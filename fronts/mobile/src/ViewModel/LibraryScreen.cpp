@@ -433,7 +433,12 @@ void LibraryScreen::rebuild()
         asked_.remove(currentSourceId_);
 
     // Each property's own signal, for a replica; they're cheap to repeat.
-    emit currentSourceIdChanged();
+    // All but the source's id: the view starts another source's page from the
+    // top, and this runs for every cover that comes in.
+    if (currentSourceId_ != announcedSourceId_) {
+        announcedSourceId_ = currentSourceId_;
+        emit currentSourceIdChanged();
+    }
     emit currentSourceNameChanged();
     emit loadingChanged();
     emit sourceStartingChanged();

@@ -3615,6 +3615,65 @@ private slots:
         QTRY_COMPARE(core.nowPlaying().track().id, QStringLiteral("t2"));
     }
 
+    // The Library is told of every cover that comes in and every change of
+    // any source: none of that moves a list scrolled by hand.
+    void theLibraryKeepsItsPlaceAsDataComesIn()
+    {
+        QTemporaryDir dir;
+        App::MobileCore core({ dir.filePath("core.ini") });
+        Remote::Host host(core, dir.filePath("core.sock"));
+        Ui::Backend backend(dir.filePath("core.sock"));
+        Ui::Platform platform(dir.path());
+        QTRY_VERIFY_WITH_TIMEOUT(backend.ready(), 5000);
+        const QString fake = QStringLiteral("fake");
+        QTRY_VERIFY_WITH_TIMEOUT(core.core().sources().playlists(fake).size() == 2, 10000);
+        core.library().selectSource(fake);
+        if (!core.core().sources().isFavorite(fake, QStringLiteral("p2")))
+            core.library().toggleFavorite(QStringLiteral("p2"));
+        if (core.core().sources().isFavorite(fake, QStringLiteral("p1")))
+            core.library().toggleFavorite(QStringLiteral("p1"));
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("aura"), new Ui::AuraImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new Ui::CoverImageProvider);
+        engine.setInitialProperties({
+            { "backend", QVariant::fromValue<QObject*>(&backend) },
+            { "platform", QVariant::fromValue<QObject*>(&platform) },
+        });
+        engine.loadFromModule("Cloudmus.Mobile", "Main");
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        // Too low for the playlists, so they scroll.
+        window->resize(360, 260);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(startScreenGone(window));
+        auto* stack = window->findChild<QQuickItem*>("stack");
+        QVERIFY(stack);
+        QMetaObject::invokeMethod(window->findChild<QQuickItem*>("playlist"), "libraryRequested");
+        QTRY_COMPARE(stack->property("depth").toInt(), 2);
+        QQuickItem* content = nullptr;
+        QTRY_VERIFY((content = findItem(window->contentItem(), QStringLiteral("sourceContent"))) != nullptr);
+        const auto end = [content] { return content->property("contentHeight").toReal() - content->height(); };
+        QTRY_COMPARE(backend.favorites()->rowCount(), 1);
+        QTRY_COMPARE(backend.otherPlaylists()->rowCount(), 1);
+        QTRY_VERIFY(end() > 20);
+        QTest::qWait(500);
+        QVERIFY(content->setProperty("contentY", 20));
+
+        // A cover that came in: the same rows.
+        emit core.core().coverArtCache().pixmapReady(QStringLiteral("https://example.com/cover.jpg"));
+        QTest::qWait(500);
+        QCOMPARE(content->property("contentY").toReal(), 20.0);
+
+        // A star: both lists change their number of rows.
+        core.library().toggleFavorite(QStringLiteral("p1"));
+        QTRY_COMPARE(backend.favorites()->rowCount(), 2);
+        QTRY_COMPARE(backend.otherPlaylists()->rowCount(), 0);
+        QTest::qWait(500);
+        QVERIFY(end() > 20);
+        QCOMPARE(content->property("contentY").toReal(), 20.0);
+    }
+
     // The pulse the views move with: the music is analyzed while any view
     // watches, saying so twice holds it once, and the level comes through.
     void pulseRunsWhileWatched()

@@ -377,6 +377,7 @@ Page {
 
             ScrollArea {
                 id: content
+                objectName: "sourceContent"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true

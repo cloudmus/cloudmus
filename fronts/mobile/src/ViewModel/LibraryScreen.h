@@ -203,6 +203,8 @@ private:
     QSet<QString> asked_;
     QString watchedSignIn_;
     QString currentSourceId_;
+    // The one currentSourceIdChanged() last told of.
+    QString announcedSourceId_;
     QString startingPlaylistId_;
     // A source was picked in the Library: it stays, as sources come and go.
     // Until then the Library follows what plays, else the first.
