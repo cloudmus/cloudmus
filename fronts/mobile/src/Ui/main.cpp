@@ -136,6 +136,8 @@ int main(int argc, char* argv[])
         backend = std::make_unique<Ui::Backend>(*core);
     }
 #endif
+    QObject::connect(
+        &app, &QGuiApplication::applicationStateChanged, backend.get(), &Ui::Backend::setApplicationState);
     Ui::Platform platform(logDir());
 
     QQmlApplicationEngine engine;

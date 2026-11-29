@@ -15,6 +15,7 @@ Q_LOGGING_CATEGORY(lcRemote, "cloudmus.remote")
 
 Host::Host(App::MobileCore& core, const QString& socketPath, QObject* parent)
     : QObject(parent)
+    , core_(core)
 {
     // A socket file left by a process that was killed blocks listen().
     QLocalServer::removeServer(socketPath);
@@ -63,7 +64,21 @@ Host::Host(App::MobileCore& core, const QString& socketPath, QObject* parent)
     host_.enableRemoting(&core.pulseScreen(), Names::pulse);
     host_.enableRemoting(&core.updateScreen(), Names::updateScreen);
     host_.enableRemoting(&core.signInHelper(), Names::signInHelper);
+    host_.enableRemoting(&core.viewSession(), Names::viewSession);
+    connect(&core.viewSession(), &ViewModel::ViewSession::pausedChanged, this, &Host::setPaused);
     qCInfo(lcRemote) << "core offered on" << socketPath;
+}
+
+void Host::setPaused(bool paused)
+{
+    if (paused == paused_)
+        return;
+    paused_ = paused;
+    qCInfo(lcRemote) << (paused ? "the view is hidden: holding NowPlaying back" : "the view is back");
+    if (paused)
+        host_.disableRemoting(&core_.nowPlaying());
+    else
+        host_.enableRemoting(&core_.nowPlaying(), Names::nowPlaying);
 }
 
 } // namespace Remote

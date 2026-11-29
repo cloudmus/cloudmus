@@ -179,10 +179,19 @@ Page {
     // Playback goes on to another track: the list goes to it, unless a finger
     // has it, and then a finger may take it anywhere until the next one.
     property int _followRow: -1
+    // Not while catching up with the player (the rows playing meanwhile come
+    // one after another); then straight to the last.
+    property bool _followAtOnce: false
     function _follow() {
         const row = _followRow
+        if (page.backend.catchingUp === true) {
+            _followAtOnce = true
+            return
+        }
         if (row < 0 || row >= list.count)
             return // its row may be yet to come
+        const atOnce = _followAtOnce
+        _followAtOnce = false
         _followRow = -1
         if (list.moving)
             return
@@ -194,9 +203,16 @@ Page {
         following.stop()
         const from = list.contentY
         list.positionViewAtIndex(row, ListView.Center)
+        if (atOnce)
+            return
         following.to = list.contentY
         list.contentY = from
         following.start()
+    }
+    Connections {
+        target: page.backend
+        ignoreUnknownSignals: true
+        function onCatchingUpChanged() { Qt.callLater(page._follow) }
     }
     NumberAnimation {
         id: following

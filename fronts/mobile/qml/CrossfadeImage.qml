@@ -42,7 +42,14 @@ Item {
     property Image _front: first
     property Image _back: second
 
-    onTargetChanged: _request()
+    // Whether the new target is to come with no show: asked of Theme.settled as
+    // it changes, as by the time it has loaded the app may have caught up.
+    property bool _atOnce: false
+
+    onTargetChanged: {
+        _atOnce = !Theme.settled
+        _request()
+    }
     onPixelsChanged: _request()
     Component.onCompleted: _load()
 
@@ -93,8 +100,10 @@ Item {
     function _reveal(animated) {
         _back.z = 1
         _front.z = 0
-        // Not while the app is just back: what it missed comes in a rush.
-        if (!animated || !Theme.settled) {
+        const atOnce = _atOnce
+        _atOnce = false
+        // Not for what changed while the app was away.
+        if (!animated || atOnce || !Theme.settled) {
             _back.opacity = 1
             _swap()
             return

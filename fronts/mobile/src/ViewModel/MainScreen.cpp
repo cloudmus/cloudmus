@@ -16,10 +16,6 @@ MainScreen::MainScreen(App::Core& core, QObject* parent)
     , core_(core)
 {
     filter_.setSourceModel(&core.activeTracks());
-    connect(&core.messages(), &Messages::posted, this,
-        [this](Messages::Kind kind, const QString& text, const QString& details) {
-            emit message(int(kind), text, details);
-        });
     connect(&core.connectionStatus(), &ConnectionStatus::changed, this, &MainScreen::offlineChanged);
     connect(&core.connectionStatus(), &ConnectionStatus::checkingChanged, this, &MainScreen::checkingConnectionChanged);
     connect(&core.preload(), &Preload::spaceWarningChanged, this, &MainScreen::spaceWarningChanged);
@@ -83,7 +79,7 @@ void MainScreen::checkConnection()
 {
     ConnectionStatus& status = core_.connectionStatus();
     status.checkNow();
-    emit message(int(Messages::Kind::Info), status.text(), status.details());
+    core_.messages().info(status.text(), status.details());
 }
 
 void MainScreen::setViewShown(bool shown)

@@ -36,6 +36,7 @@ MobileCore::MobileCore(const Paths& paths, QObject* parent)
     , updates_(core_.settings())
     , updateScreen_(updates_)
     , signInHelper_(updates_)
+    , viewSession_(core_)
 {
     core_.messages().setOfflineShownElsewhere(true); // mainScreen_.offline()
     core_.activePlaylist().setRefreshDelay(paths.refreshDelayMs);

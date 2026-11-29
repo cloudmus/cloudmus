@@ -110,6 +110,8 @@ target_sources(cloudmus-mobile-core PRIVATE
     src/ViewModel/PulseScreen.h
     src/ViewModel/TrackScreen.cpp
     src/ViewModel/TrackScreen.h
+    src/ViewModel/ViewSession.cpp
+    src/ViewModel/ViewSession.h
     src/ViewModel/RowsModel.cpp
     src/ViewModel/RowsModel.h
     src/ViewModel/SignInHelperDownload.cpp

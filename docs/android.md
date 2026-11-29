@@ -25,6 +25,10 @@ with a Linux build of the same code for debugging.
   starts in tens of milliseconds, keeps playing when the UI process is
   killed, answers media buttons and Android Auto, and resumes the last
   track. The UI process (Qt) connects to the core over a local socket. While
+  the UI is hidden (its event loop stopped) the core holds back `NowPlaying`
+  and the toasts, so a return shows the current track at once rather than all
+  that played meanwhile, and only the toasts of the last 10 seconds
+  (`ViewModel::ViewSession`, `Remote::Host`). While
   its screen is up it also binds the service (`BIND_IMPORTANT`), which carries
   nothing but priority: without it Android counts the core as a background
   service, and it and the sources it spawns run only on the slow processors (a

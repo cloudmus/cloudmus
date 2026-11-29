@@ -30,6 +30,9 @@ class Backend : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool ready READ ready NOTIFY readyChanged)
     Q_PROPERTY(bool remote READ remote CONSTANT)
+    // Back in sight, but not yet told all that happened meanwhile: changes are
+    // to be shown as they are, with no show.
+    Q_PROPERTY(bool catchingUp READ catchingUp NOTIFY catchingUpChanged)
     Q_PROPERTY(QObject* nowPlaying READ nowPlaying NOTIFY readyChanged)
     Q_PROPERTY(QObject* playlist READ playlist NOTIFY readyChanged)
     Q_PROPERTY(QAbstractItemModel* tracks READ tracks NOTIFY readyChanged)
@@ -81,6 +84,15 @@ public:
     // its process up again (Android: starts the playback service).
     void setRestartCore(std::function<void()> restart);
 
+    // Whether the view is seen (ViewModel::ViewSession); it is at first.
+    void setViewVisible(bool visible);
+    // The same from the app's state: an inactive window can still be seen.
+    void setApplicationState(Qt::ApplicationState state)
+    {
+        setViewVisible(state != Qt::ApplicationHidden && state != Qt::ApplicationSuspended);
+    }
+    bool catchingUp() const { return catchingUp_; }
+
     bool ready() const { return ready_; }
     bool remote() const { return node_ != nullptr; }
     QObject* nowPlaying() const { return ready_ ? nowPlaying_.data() : nullptr; }
@@ -128,6 +140,12 @@ public:
 signals:
     void readyChanged();
     void levelsRevisionChanged();
+    void catchingUpChanged();
+    // A toast to show (ViewModel::ViewSession::message).
+    void message(int kind, const QString& text, const QString& details);
+
+private slots:
+    void updateCatchingUp();
 
 private:
     // A level of the Playlist pages past the first.
@@ -145,6 +163,11 @@ private:
     void acquire(QPointer<QObject>& slot, const QString& name);
     void acquireModel(QPointer<QAbstractItemModel>& slot, const QString& name);
     void updateReady();
+    // Says to the core whether the view is seen.
+    void tellVisibility();
+    // The session's replica has answered: its signals are there to connect to.
+    void followViewSession();
+    void setCatchingUp(bool catchingUp);
     void tellPulseWatching();
 
     std::unique_ptr<QRemoteObjectNode> node_;
@@ -167,6 +190,11 @@ private:
     QPointer<QObject> pulse_;
     QPointer<QObject> updateScreen_;
     QPointer<QObject> signInHelper_;
+    QPointer<QObject> viewSession_;
+    bool visible_ = true;
+    bool catchingUp_ = false;
+    // Of the last time the view came into sight.
+    int shownSerial_ = 1;
     int pulseHolders_ = 0;
     QPointer<QAbstractItemModel> tracks_;
     QPointer<QAbstractItemModel> sources_;

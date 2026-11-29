@@ -20,6 +20,7 @@
 #include "TrackScreen.h"
 #include "UpdateChecker.h"
 #include "UpdateScreen.h"
+#include "ViewSession.h"
 
 namespace App {
 
@@ -65,6 +66,7 @@ public:
     ViewModel::PulseScreen& pulseScreen() { return pulseScreen_; }
     ViewModel::UpdateScreen& updateScreen() { return updateScreen_; }
     ViewModel::SignInHelperDownload& signInHelper() { return signInHelper_; }
+    ViewModel::ViewSession& viewSession() { return viewSession_; }
 
     // The sign-in on screen (LibraryScreen::watchSignIn) waiting for its code
     // to be confirmed elsewhere, in a browser, for the platform to keep the
@@ -115,6 +117,7 @@ private:
     Update::UpdateChecker updates_;
     ViewModel::UpdateScreen updateScreen_;
     ViewModel::SignInHelperDownload signInHelper_;
+    ViewModel::ViewSession viewSession_;
 };
 
 } // namespace App

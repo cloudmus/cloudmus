@@ -76,8 +76,6 @@ public slots:
     void downloadPlaylist();
 
 signals:
-    // What the app has to tell the user (ViewModel::Messages), in plain types.
-    void message(int kind, const QString& text, const QString& details);
     void offlineChanged();
     void checkingConnectionChanged();
     void spaceWarningChanged();

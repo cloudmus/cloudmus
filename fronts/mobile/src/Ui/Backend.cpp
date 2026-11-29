@@ -2,6 +2,7 @@
 
 #include <QAbstractItemModelReplica>
 #include <QJSEngine>
+#include <QLocalSocket>
 #include <QLoggingCategory>
 #include <QRemoteObjectDynamicReplica>
 #include <QRemoteObjectNode>
@@ -39,6 +40,7 @@ Backend::Backend(App::MobileCore& core, QObject* parent)
     , pulse_(&core.pulseScreen())
     , updateScreen_(&core.updateScreen())
     , signInHelper_(&core.signInHelper())
+    , viewSession_(&core.viewSession())
     , tracks_(&core.tracks())
     , sources_(&core.library().sourceRows())
     , favorites_(&core.library().favoriteRows())
@@ -55,6 +57,9 @@ Backend::Backend(App::MobileCore& core, QObject* parent)
     , ready_(true)
 {
     core_ = &core;
+    connect(&core.viewSession(), &ViewModel::ViewSession::message, this, &Backend::message);
+    // Once the views are there to hear what has been held for them.
+    QTimer::singleShot(0, this, &Backend::tellVisibility);
 }
 #endif
 
@@ -95,6 +100,12 @@ Backend::Backend(const QString& socketPath, QObject* parent)
     acquire(pulse_, Remote::Names::pulse);
     acquire(updateScreen_, Remote::Names::updateScreen);
     acquire(signInHelper_, Remote::Names::signInHelper);
+    acquire(viewSession_, Remote::Names::viewSession);
+    auto* session = qobject_cast<QRemoteObjectReplica*>(viewSession_.data());
+    connect(session, &QRemoteObjectReplica::stateChanged, this, [this](QRemoteObjectReplica::State state) {
+        if (state == QRemoteObjectReplica::Valid)
+            followViewSession();
+    });
 
     // The core may be slow to come up, or gone (its process killed while
     // the screen was off): ask for it again until it answers.
@@ -146,6 +157,7 @@ Backend::~Backend()
         delete pulse_.data();
         delete updateScreen_.data();
         delete signInHelper_.data();
+        delete viewSession_.data();
     }
 }
 
@@ -160,6 +172,8 @@ void Backend::acquire(QPointer<QObject>& slot, const QString& name)
     connect(replica, &QRemoteObjectReplica::stateChanged, this, [this, name](QRemoteObjectReplica::State state) {
         qCInfo(lcBackend) << name << "replica:" << state;
         updateReady();
+        // After the new values' own signals, which come with this one.
+        QMetaObject::invokeMethod(this, &Backend::updateCatchingUp, Qt::QueuedConnection);
     });
 }
 
@@ -295,8 +309,13 @@ void Backend::tellPulseWatching()
 void Backend::updateReady()
 {
     bool ready = modelsInitialized_ >= modelsAcquired_;
-    for (const QRemoteObjectReplica* replica : std::as_const(replicas_))
-        ready = ready && replica->state() == QRemoteObjectReplica::Valid;
+    for (const QRemoteObjectReplica* replica : std::as_const(replicas_)) {
+        // NowPlaying is held back while the view is hidden (Remote::Host), and
+        // keeps its last values meanwhile. A core that's gone shows in the
+        // others.
+        const bool heldBack = ready_ && static_cast<const QObject*>(replica) == nowPlaying_.data();
+        ready = ready && (heldBack || replica->state() == QRemoteObjectReplica::Valid);
+    }
     if (ready == ready_)
         return;
     ready_ = ready;
@@ -314,6 +333,68 @@ void Backend::updateReady()
         restartTimer_.start();
     }
     emit readyChanged();
+}
+
+void Backend::setViewVisible(bool visible)
+{
+    if (visible == visible_)
+        return;
+    visible_ = visible;
+    if (visible)
+        ++shownSerial_;
+    else if (node_)
+        setCatchingUp(true);
+    tellVisibility();
+    if (!visible && node_) {
+        // Out now: the event loop may stop before it would send this.
+        const auto sockets = node_->findChildren<QLocalSocket*>();
+        for (QLocalSocket* socket : sockets)
+            socket->flush();
+    }
+}
+
+void Backend::tellVisibility()
+{
+    QObject* session = viewSession_.data();
+    if (session == nullptr)
+        return;
+    if (const auto* replica = qobject_cast<QRemoteObjectReplica*>(session);
+        replica != nullptr && replica->state() != QRemoteObjectReplica::Valid)
+        return; // told once it is
+    if (visible_)
+        QMetaObject::invokeMethod(session, "show", Q_ARG(int, shownSerial_));
+    else
+        QMetaObject::invokeMethod(session, "hide");
+}
+
+void Backend::followViewSession()
+{
+    // By name: a dynamic replica's signals aren't known to the compiler. A core
+    // that's back is the same replica, connected already.
+    connect(viewSession_, SIGNAL(message(int, QString, QString)), this, SIGNAL(message(int, QString, QString)),
+        Qt::UniqueConnection);
+    connect(viewSession_, SIGNAL(shownSerialChanged()), this, SLOT(updateCatchingUp()),
+        Qt::ConnectionType(Qt::QueuedConnection | Qt::UniqueConnection));
+    tellVisibility();
+}
+
+void Backend::updateCatchingUp()
+{
+    if (!catchingUp_ || !visible_ || viewSession_.isNull())
+        return;
+    const auto* nowPlaying = qobject_cast<QRemoteObjectReplica*>(nowPlaying_.data());
+    if (viewSession_->property("shownSerial").toInt() == shownSerial_ && nowPlaying != nullptr
+        && nowPlaying->state() == QRemoteObjectReplica::Valid)
+        setCatchingUp(false);
+}
+
+void Backend::setCatchingUp(bool catchingUp)
+{
+    if (catchingUp == catchingUp_)
+        return;
+    catchingUp_ = catchingUp;
+    qCInfo(lcBackend) << (catchingUp ? "hidden" : "caught up");
+    emit catchingUpChanged();
 }
 
 } // namespace Ui

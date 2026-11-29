@@ -88,6 +88,7 @@ ApplicationWindow {
         }
         function onMediaDeleteConsentNeeded(uris) { window.platform.requestMediaDelete(uris) }
     }
+    Binding { target: Theme; property: "catchingUp"; value: window.backend.catchingUp === true }
     Binding { target: Theme; property: "dynamicBlur"; value: uiSettings.dynamicBlur }
     Binding { target: Theme; property: "flickMaxVelocityBase"; value: uiSettings.flickMaxVelocity }
     Binding { target: Theme; property: "flickDecelerationBase"; value: uiSettings.flickDeceleration }
@@ -391,7 +392,7 @@ ApplicationWindow {
         z: 1000
     }
     Connections {
-        target: window.backend.mainScreen
+        target: window.backend
         ignoreUnknownSignals: true
         // ViewModel::Messages::Kind: 2 is Error.
         function onMessage(kind, text, details) { appToast.show(text, kind === 2, details) }

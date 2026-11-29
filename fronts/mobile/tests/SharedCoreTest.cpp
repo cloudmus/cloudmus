@@ -273,6 +273,222 @@ private slots:
         QTRY_COMPARE(core.settings().autoplay(), false);
     }
 
+    // A hidden view (its event loop may be stopped) isn't sent each track that
+    // plays meanwhile: on return it's the same objects, showing the current one.
+    void aHiddenViewComesBackToTheCurrentTrack()
+    {
+        QTemporaryDir dir;
+        App::MobileCore core({ dir.filePath("core.ini") });
+        Remote::Host host(core, dir.filePath("core.sock"));
+        Ui::Backend backend(dir.filePath("core.sock"));
+        QTRY_VERIFY_WITH_TIMEOUT(backend.ready(), 5000);
+        playFake(core);
+        QTRY_COMPARE_WITH_TIMEOUT(core.core().playback().currentIndex(), 0, 10000);
+        QObject* nowPlaying = backend.nowPlaying();
+        QAbstractItemModel* tracks = backend.tracks();
+        QTRY_COMPARE(nowPlaying->property("title").toString(), QStringLiteral("Track t1"));
+        QTRY_COMPARE(tracks->rowCount(), 2);
+
+        QSignalSpy readiness(&backend, &Ui::Backend::readyChanged);
+        QSignalSpy resets(tracks, &QAbstractItemModel::modelReset);
+        QStringList shown;
+        bool animated = false;
+        Receiver title;
+        QVERIFY(QObject::connect(nowPlaying, SIGNAL(titleChanged()), &title, SLOT(run())));
+        connect(&title, &Receiver::ran, this, [&] {
+            shown.append(nowPlaying->property("title").toString());
+            animated = animated || !backend.catchingUp();
+        });
+        // An inactive window is still seen.
+        backend.setApplicationState(Qt::ApplicationInactive);
+        QVERIFY(!backend.catchingUp());
+
+        for (int cycle = 0; cycle < 3; ++cycle) {
+            const int before = core.core().playback().currentIndex();
+            backend.setApplicationState(Qt::ApplicationSuspended);
+            QVERIFY(backend.catchingUp());
+            QTest::qWait(100);
+            shown.clear();
+            for (int row : { 1 - before, before, 1 - before }) {
+                core.activePlaylist().playRow(row);
+                QTRY_COMPARE(core.core().playback().currentIndex(), row);
+                QTest::qWait(30);
+            }
+            QVERIFY2(shown.isEmpty(), qPrintable(shown.join(", ")));
+            const QString latest = core.nowPlaying().title();
+
+            backend.setApplicationState(Qt::ApplicationActive);
+            QTRY_VERIFY_WITH_TIMEOUT(!backend.catchingUp(), 5000);
+            QCOMPARE(nowPlaying->property("title").toString(), latest);
+            QCOMPARE(shown, QStringList { latest });
+            QVERIFY(!animated);
+            QCOMPARE(backend.nowPlaying(), nowPlaying);
+            QCOMPARE(backend.tracks(), tracks);
+        }
+        QCOMPARE(readiness.count(), 0);
+        QCOMPARE(resets.count(), 0);
+
+        // Gone and back before anything was heard of it.
+        for (int i = 0; i < 5; ++i) {
+            backend.setApplicationState(Qt::ApplicationHidden);
+            backend.setApplicationState(Qt::ApplicationActive);
+        }
+        QTRY_VERIFY_WITH_TIMEOUT(!backend.catchingUp(), 5000);
+        QCOMPARE(readiness.count(), 0);
+        // Live again, both ways.
+        const int other = 1 - core.core().playback().currentIndex();
+        QMetaObject::invokeMethod(backend.playlist(), "playRow", Q_ARG(int, other));
+        QTRY_COMPARE(core.core().playback().currentIndex(), other);
+        QTRY_COMPARE(nowPlaying->property("title").toString(), core.nowPlaying().title());
+    }
+
+    // A view that was killed while hidden leaves NowPlaying held back: the next
+    // one gets it all the same. And a core that dies is still noticed.
+    void aNewViewOfAHeldBackCoreGetsEverything()
+    {
+        QTemporaryDir dir;
+        App::MobileCore core({ dir.filePath("core.ini") });
+        auto host = std::make_unique<Remote::Host>(core, dir.filePath("core.sock"));
+        {
+            Ui::Backend first(dir.filePath("core.sock"));
+            QTRY_VERIFY_WITH_TIMEOUT(first.ready(), 5000);
+            first.setViewVisible(false);
+            QTest::qWait(100);
+        }
+        playFake(core);
+        Ui::Backend backend(dir.filePath("core.sock"));
+        QTRY_VERIFY_WITH_TIMEOUT(backend.ready(), 5000);
+        QTRY_COMPARE(backend.nowPlaying()->property("title").toString(), core.nowPlaying().title());
+
+        backend.setViewVisible(false);
+        QTest::qWait(100);
+        QVERIFY(backend.ready());
+        host.reset();
+        QTRY_VERIFY(!backend.ready());
+        host = std::make_unique<Remote::Host>(core, dir.filePath("core.sock"));
+        backend.setViewVisible(true);
+        QTRY_VERIFY_WITH_TIMEOUT(backend.ready() && !backend.catchingUp(), 10000);
+        QCOMPARE(backend.nowPlaying()->property("title").toString(), core.nowPlaying().title());
+    }
+
+    // What there is to tell a hidden view waits for it, but not for long.
+    void noticesWaitForTheViewForAWhile()
+    {
+        QTemporaryDir dir;
+        App::MobileCore core({ dir.filePath("core.ini") });
+        ViewModel::ViewSession& session = core.viewSession();
+        qint64 now = 1000;
+        session.setClock([&] { return now; });
+        auto& messages = core.core().messages();
+        QStringList told;
+        connect(&session, &ViewModel::ViewSession::message, this,
+            [&](int, const QString& text, const QString&) { told.append(text); });
+        const auto ours = [&] {
+            QStringList result = told.filter(QStringLiteral("note"));
+            told.clear();
+            return result;
+        };
+
+        session.show(1);
+        told.clear();
+        messages.info(QStringLiteral("note seen"));
+        QCOMPARE(ours(), QStringList { "note seen" });
+
+        session.hide();
+        messages.info(QStringLiteral("note old"));
+        now += ViewModel::ViewSession::noticeLifetimeMs + 1;
+        messages.info(QStringLiteral("note twice"));
+        messages.error(QStringLiteral("note new"));
+        messages.info(QStringLiteral("note twice"));
+        QCOMPARE(ours(), QStringList());
+        session.show(2);
+        QCOMPARE(ours(), (QStringList { "note new", "note twice" }));
+        session.show(3);
+        QCOMPARE(ours(), QStringList());
+
+        session.hide();
+        for (int i = 0; i < ViewModel::ViewSession::maxNotices + 2; ++i)
+            messages.info(QStringLiteral("note %1").arg(i));
+        session.show(4);
+        QCOMPARE(ours(), (QStringList { "note 2", "note 3", "note 4", "note 5" }));
+    }
+
+    void noticesReachAViewThatComesBack()
+    {
+        QTemporaryDir dir;
+        App::MobileCore core({ dir.filePath("core.ini") });
+        Remote::Host host(core, dir.filePath("core.sock"));
+        Ui::Backend backend(dir.filePath("core.sock"));
+        QTRY_VERIFY_WITH_TIMEOUT(backend.ready(), 5000);
+        QSignalSpy messages(&backend, &Ui::Backend::message);
+        const auto heard = [&](const QString& text) {
+            return std::count_if(messages.cbegin(), messages.cend(),
+                [&](const QList<QVariant>& message) { return message.at(1).toString() == text; });
+        };
+        backend.setViewVisible(false);
+        QTest::qWait(100);
+        core.core().messages().error(QStringLiteral("While away"));
+        QTest::qWait(100);
+        QCOMPARE(heard("While away"), 0);
+        backend.setViewVisible(true);
+        QTRY_COMPARE(heard("While away"), 1);
+        core.core().messages().info(QStringLiteral("Back"));
+        QTRY_COMPARE(heard("Back"), 1);
+    }
+
+    // What changes while the app catches up comes with no show, even if it's
+    // applied a moment later, when the catching up is over.
+    void whatChangedWhileAwayComesWithNoShow()
+    {
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("aura"), new Ui::AuraImageProvider);
+        QQmlComponent component(&engine);
+        component.setData(R"(
+            import QtQuick
+            import Cloudmus.Mobile
+            Window {
+                width: 300; height: 200; visible: true
+                TrackTitleBlock { objectName: "title"; width: 300; title: "First"; artist: "A" }
+                CrossfadeImage {
+                    objectName: "picture"
+                    y: 100; width: 50; height: 50
+                    pixels: Qt.size(50, 50)
+                }
+            }
+        )",
+            QUrl());
+        std::unique_ptr<QObject> root(component.create());
+        QVERIFY2(root, qPrintable(component.errorString()));
+        auto* window = qobject_cast<QQuickWindow*>(root.get());
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto* title = window->findChild<QQuickItem*>("title");
+        auto* picture = window->findChild<QQuickItem*>("picture");
+        auto* theme = engine.singletonInstance<QObject*>("Cloudmus.Mobile", "Theme");
+        QVERIFY(title && picture && theme);
+        QTRY_VERIFY(theme->property("settled").toBool());
+        // Set from here: moc trips over a "//" in a raw string.
+        const auto aura = [](const char* seed) { return QStringLiteral("image://aura/") + QLatin1String(seed); };
+        picture->setProperty("target", aura("first"));
+        QTRY_VERIFY(picture->property("showing").toBool());
+
+        QSignalSpy wipes(title, SIGNAL(wipingChanged()));
+        QSignalSpy fades(picture, SIGNAL(changingChanged()));
+        theme->setProperty("catchingUp", true);
+        title->setProperty("title", QStringLiteral("Second"));
+        picture->setProperty("target", aura("second"));
+        theme->setProperty("catchingUp", false);
+        QTRY_COMPARE(title->property("currentTitle").toString(), QStringLiteral("Second"));
+        QTRY_COMPARE(picture->property("shownSource").toString(), aura("second"));
+        QCOMPARE(wipes.count(), 0);
+        QCOMPARE(fades.count(), 0);
+
+        // The next change has its show again.
+        title->setProperty("title", QStringLiteral("Third"));
+        picture->setProperty("target", aura("third"));
+        QTRY_VERIFY(wipes.count() > 0);
+        QTRY_VERIFY(fades.count() > 0);
+    }
+
     // The Library through a replica: sources, tiles, the star, and a tile
     // that starts playing, which says so; the active one isn't started over.
     void libraryThroughAReplica()
@@ -2240,7 +2456,7 @@ private slots:
         Ui::Backend backend(dir.filePath("core.sock"));
         QTRY_VERIFY_WITH_TIMEOUT(backend.ready(), 5000);
 
-        QSignalSpy messages(backend.mainScreen(), SIGNAL(message(int,QString,QString)));
+        QSignalSpy messages(&backend, &Ui::Backend::message);
         QVERIFY(messages.isValid());
         core.core().messages().error(QStringLiteral("It broke"));
         // The fake source may have a word of its own in ahead of it.
@@ -2743,7 +2959,8 @@ private slots:
         core.core().connectivity().reportReached(QStringLiteral("fake"));
         QVERIFY(!badge->isVisible());
 
-        QSignalSpy messages(&core.mainScreen(), &ViewModel::MainScreen::message);
+        core.viewSession().show(1);
+        QSignalSpy messages(&core.viewSession(), &ViewModel::ViewSession::message);
         core.core().connectivity().reportOffline(QStringLiteral("fake"));
         core.core().messages().offline(QStringLiteral("no network"));
         QTRY_VERIFY(badge->isVisible());

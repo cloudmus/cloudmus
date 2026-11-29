@@ -34,8 +34,17 @@ Item {
     implicitHeight: incoming.implicitHeight
 
     Component.onCompleted: _showAtOnce()
-    onTitleChanged: gathering.restart()
-    onArtistChanged: gathering.restart()
+    onTitleChanged: _gather()
+    onArtistChanged: _gather()
+
+    // Whether to show the change with no wipe: asked of Theme.settled as the
+    // text changes, as by the time it's gathered the app may have caught up.
+    property bool _atOnce: false
+    function _gather() {
+        if (!Theme.settled)
+            _atOnce = true
+        gathering.restart()
+    }
 
     // A title and an artist come one after the other, over a process boundary
     // on Android: they go in one wipe.
@@ -52,13 +61,15 @@ Item {
     }
 
     function _change() {
+        const atOnce = _atOnce
+        _atOnce = false
         if (title === incomingTitle.text && artist === incomingArtist.text)
             return
         wipe.stop()
         _progress = 1
-        // Nothing to wipe away, or nothing to wipe to, or the app is just back
-        // and what it missed comes in a rush: not a wipe for each.
-        if (!Theme.settled || (incomingTitle.text === "" && incomingArtist.text === "") || (title === "" && artist === "")) {
+        // Nothing to wipe away, or nothing to wipe to, or it changed while the
+        // app was away: no wipe.
+        if (atOnce || !Theme.settled || (incomingTitle.text === "" && incomingArtist.text === "") || (title === "" && artist === "")) {
             _showAtOnce()
             return
         }

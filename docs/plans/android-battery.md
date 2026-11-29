@@ -69,10 +69,11 @@ volume before starting playback.
    with the queue (up to about 50 items). Media3 extrapolates the position by
    itself, so it needs a report only when something changes (play, pause, seek,
    track, duration).
-4. **The same properties go to the UI process**, whose event loop is blocked
-   while it's minimized (it barely woke). They are then presumably buffered in
-   the service's memory, an estimated 1–2 MB an hour. Inferred; the growth
-   wasn't measured.
+4. **The same properties went to the UI process**, whose event loop is blocked
+   while it's minimized (it barely woke), presumably piling up in the service's
+   memory, an estimated 1–2 MB an hour (inferred; not measured). Since changed:
+   `NowPlaying` is held back from a hidden view
+   ([`android-hidden-view.md`](android-hidden-view.md)).
 5. **The position is saved to the settings every 3 s**
    (`kPositionSaveIntervalMs`, `ActivePlaylist.cpp`). Saving less often would
    restore it less exactly after a sudden power cut, a car's for one.
@@ -97,6 +98,6 @@ volume before starting playback.
   not the UI managed to say anything. Its `onUnbind()` has to return true, so
   that `onRebind()` and later unbinds are delivered.
 - With no screen up: stop the audio analysis, the periodic connection checks
-  (items 1, 2) and the position updates to the views (item 4).
+  (items 1, 2).
 - Report state to Java only on changes (item 3).
 - Save the position less often, still saving at once on pause (item 5).
