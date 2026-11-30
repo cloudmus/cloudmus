@@ -18,13 +18,17 @@ ColumnLayout {
     property color troughColor: Theme.surface400
     // Over the generated background: its times get a shadow.
     property bool overAura: false
+    // The times take no height of their own, where they are all the same: what
+    // follows comes up between them, leaving the rest the height. For what's
+    // narrow enough to fit there.
+    property bool tight: false
     readonly property color bufferedColor: overAura ? Qt.rgba(1, 1, 1, 0.6)
         : Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.35)
     signal seekRequested(real positionMs)
     // Between the times, centered: what's put there (TrackPanel's play modes).
     readonly property alias center: centerRow
 
-    spacing: Theme.dp(2)
+    spacing: tight ? 0 : Theme.dp(2)
 
     RowLayout {
         Layout.fillWidth: true
@@ -89,12 +93,14 @@ ColumnLayout {
     // they leave: that changes as the time goes on.
     Item {
         Layout.fillWidth: true
-        implicitHeight: Math.max(times.implicitHeight, centerRow.height)
+        implicitHeight: bar.tight ? 0 : Math.max(times.implicitHeight, centerRow.height)
         RowLayout {
             id: times
+            objectName: "seekTimes"
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
+            // Tight: hanging below the bar's end.
+            y: bar.tight ? Theme.dp(2) : (parent.height - height) / 2
             ShadowText {
                 shadowed: bar.overAura
                 text: Theme.formatTime(slider.pressed ? slider.value : bar.positionMs)

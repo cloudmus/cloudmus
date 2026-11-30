@@ -59,7 +59,21 @@ Item {
     property real sideCoverHeightShare: 1
 
     readonly property real _gap: Theme.padding
-    readonly property real _detailsHeight: details.implicitHeight
+    // What's under and beside the cover, as tight as it goes. Not read off the
+    // layout, which has the spare height below in it.
+    readonly property real _titleHeight: compact ? _mix(_compactRow, titleRow.implicitHeight)
+                                                 : titleRow.implicitHeight
+    readonly property real _detailsHeight: _titleHeight + _belowTitle
+    // Beside the cover there's height to spare: shared out between the
+    // playlist's line, the title, the position and the transport, so that
+    // together they stand about as high as the cover. Nothing where there's none
+    // (a phone on its side).
+    readonly property real _spare: compact ? 0
+        : Math.max(0, _besideSide - _detailsHeight - (playlistTitle !== "" ? playlistLine.height + Theme.dp(6) : 0))
+    // What goes above the position and above the transport, and under the
+    // playlist's line.
+    readonly property real _loose: Math.round(Math.min(Theme.dp(28), _spare * 0.4) * progress)
+    readonly property real _playlistGap: Theme.dp(6) + Math.round(Math.min(Theme.dp(14), _spare * 0.2) * progress)
     // Below the title: the same in every layout.
     readonly property real _belowTitle: seekBar.implicitHeight + transport.implicitHeight + details.spacing * 2
     readonly property real _coverOnTop: height - _belowTitle - titleRow.implicitHeight - _gap
@@ -67,6 +81,9 @@ Item {
     // with the position and the transport under both. Set from outside: worked
     // out here from the sizes it changes, it would flip back and forth for good.
     property bool compact: false
+    // The transport up between the position's times (SeekBar's `tight`): for a
+    // screen that's wider than high.
+    property bool tightTimes: false
     readonly property real _compactRow: Math.max(0, height - _belowTitle)
     readonly property real _aboveSide: compact ? Math.min(_compactRow, width * 0.42)
                                                : Math.max(0, Math.min(width, _coverOnTop))
@@ -562,7 +579,7 @@ Item {
         id: playlistLine
         objectName: "trackPlaylist"
         x: details.x
-        y: details.y - height - Theme.dp(6)
+        y: details.y - height - panel._playlistGap
         visible: panel.progress > 0 && panel.playlistTitle !== ""
         opacity: panel.progress
         spacing: Theme.dp(8)
@@ -609,7 +626,11 @@ Item {
         id: details
         objectName: "trackDetails"
         x: panel._mix(0, panel._besideDetailsX)
-        y: panel._mix(panel.height - panel._detailsHeight, (panel.height - panel._detailsHeight) / 2)
+        // Beside the cover, in the middle of its height together with the
+        // playlist's line over them.
+        readonly property real _lineAbove: !panel.compact && panel.playlistTitle !== ""
+                                           ? playlistLine.height + panel._playlistGap : 0
+        y: panel._mix(panel.height - implicitHeight, (panel.height - implicitHeight + _lineAbove) / 2)
         width: panel._mix(panel.width, panel.width - panel._besideDetailsX)
         spacing: Theme.dp(8)
 
@@ -617,8 +638,7 @@ Item {
             id: titleHolder
             Layout.fillWidth: true
             Layout.leftMargin: panel.compact ? (panel._aboveSide + panel._gap) * (1 - panel.progress) : 0
-            Layout.preferredHeight: panel.compact ? panel._mix(panel._compactRow, titleRow.implicitHeight)
-                                                  : titleRow.implicitHeight
+            Layout.preferredHeight: panel._titleHeight
 
             RowLayout {
                 id: titleRow
@@ -729,6 +749,7 @@ Item {
         SeekBar {
             id: seekBar
             Layout.fillWidth: true
+            Layout.topMargin: panel._loose
             // Hidden, it would leave the layout and move the rest: only faded.
             opacity: panel._fullOnly
             enabled: panel.collapse < 0.5
@@ -738,6 +759,7 @@ Item {
             inkColor: panel.inkColor
             inkSecondaryColor: panel.inkSecondaryColor
             overAura: panel.overAura
+            tight: panel.tightTimes
             preloadFractions: panel.preloadFractions
             troughColor: panel.overAura ? "#40FFFFFF" : Theme.surface400
             onSeekRequested: (positionMs) => panel.nowPlaying.seek(positionMs)
@@ -748,6 +770,7 @@ Item {
         Item {
             id: transport
             Layout.alignment: Qt.AlignHCenter
+            Layout.topMargin: panel._loose
             implicitWidth: panel._rowWidth
             implicitHeight: Math.max(panel._playSize, Theme.touchLarge)
         }
@@ -812,7 +835,7 @@ Item {
     // enabled, so they don't change colour on the way.
     // The slot's place in the panel's coordinates; the reads name what moves it.
     function _slotPoint(slot) {
-        width; height; progress; _hasShuffle; details.x; details.y; details.width; details.height
+        width; height; progress; _loose; _hasShuffle; details.x; details.y; details.width; details.height
         titleRow.width; titleRow.height; seekBar.width; seekBar.height
         // Laid out after the rest at first (the track's screen at start):
         // without these the buttons stayed over the title.

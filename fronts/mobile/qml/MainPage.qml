@@ -161,6 +161,10 @@ Page {
     readonly property real _awayButtons: Theme.touch * (trackPanel.showMenu ? 3 : 2)
 
     readonly property real _heroMargin: Theme.dp(12)
+    // Under the transport, more: a head unit's screen ends in its frame, and
+    // buttons that low are awkward to reach. Not on a phone on its side, with no
+    // height to spare.
+    readonly property real _transportMargin: trackPanel.compact ? _heroMargin : Theme.padding * 1.5
     readonly property real _railWidth: Theme.touchLarge + _heroMargin * 2
     // A row's cover and its margins (TrackRow).
     readonly property real _coversWidth: Theme.dp(52) + Theme.dp(10) * 2
@@ -348,10 +352,11 @@ Page {
                 x: page._heroMargin + (page._railWidth - page._heroMargin) * page.screenProgress
                 y: page._heroMargin + (sourceBar.height + Theme.dp(10)) * (1 - page._panelRisen)
                 width: parent.width - x - page._heroMargin
-                height: parent.height - y - page._heroMargin - Theme.insetBottom
+                height: parent.height - y - page._transportMargin - Theme.insetBottom
                 progress: page.screenProgress
                 // A phone on its side.
                 compact: page.height < Theme.dp(460)
+                tightTimes: true
                 // As large as it gets, beside the rest.
                 coverMaxSide: (page.height - page._heroMargin * 2 - Theme.insetBottom) * 0.8
                 // In the row with the source's button, at its right end, until
