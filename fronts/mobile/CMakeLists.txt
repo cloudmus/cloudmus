@@ -261,11 +261,12 @@ qt_add_qml_module(cloudmus-mobile-ui
         src/Ui/LogModel.h
 )
 
-# Shaders of the views' own, built to .qsb for every graphics API; ripple.frag
-# is the touch feedback (Ripple.qml), at :/shaders/ripple.frag.qsb.
+# Shaders of the views' own, built to .qsb for every graphics API, at
+# :/shaders/<name>.frag.qsb: ripple.frag is the touch feedback (Ripple.qml),
+# rounded.frag a picture's rounded corners (CrossfadeImage.qml).
 qt_add_shaders(cloudmus-mobile-ui "shaders"
     PREFIX "/"
-    FILES shaders/ripple.frag)
+    FILES shaders/ripple.frag shaders/rounded.frag)
 
 set(_icons smartphone folder album arrow_back check chevron_right close cloud_off content_copy delete expand_less expand_more favorite favorite_border file_download heart_off
     heart_off_outline history more_horiz more_vert music_note open_in_new pause play_arrow playlist_add playlist_play

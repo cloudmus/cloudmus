@@ -62,8 +62,8 @@ ctest --test-dir fronts/mobile/build           # CLOUDMUS_MOBILE_SHOTS=<dir> sav
 ```
 
 Offscreen the tests draw in software, where shaders and effects show nothing
-(the touch ripple falls back to a flat highlight). To see them in the
-screenshots, run under Xvfb with OpenGL:
+(the touch ripple falls back to a flat highlight, covers stay square). To see
+them in the screenshots, run under Xvfb with OpenGL:
 
 ```bash
 Xvfb :97 -screen 0 1280x1024x24 -nolisten tcp &

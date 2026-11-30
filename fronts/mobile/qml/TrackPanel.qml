@@ -159,10 +159,8 @@ Item {
                 source: panel.nowPlaying ? panel.nowPlaying.coverUrl : ""
                 seed: panel.seed
                 fallbackIcon: "music_note"
-                // The same on screen at any scale. In the picture itself, without a
-                // GPU, it can't follow.
-                radius: _masked && scale > 0 ? Theme.coverRadius / scale : Theme.coverRadius
-                liveCorners: true
+                // The same on screen at any scale.
+                radius: scale > 0 ? Theme.coverRadius / scale : Theme.coverRadius
                 // Under a swipe the new one has come in already, as the neighbor.
                 zoomOnChange: !panel._swiping
                 // Going off, smaller, from its center: its own scale is from its corner.

@@ -1622,6 +1622,62 @@ private slots:
         QCOMPARE(panel->property("_swipeX").toReal(), 0.0);
     }
 
+    // A cover's corners are the item's own radius whatever picture is under
+    // them: also while one of the size before is stretched to the new one.
+    void coverCornersAreTheItemsOwn()
+    {
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("cover"), new Ui::CoverImageProvider);
+        QQmlComponent component(&engine);
+        component.setData(R"(
+            import QtQuick
+            import Cloudmus.Mobile
+            Window {
+                width: 300; height: 300; visible: true; color: "lime"
+                Cover { objectName: "cover"; width: 100; height: width; radius: 40; seed: "Road" }
+            })", QUrl());
+        std::unique_ptr<QObject> root(component.create());
+        QVERIFY2(root, qPrintable(component.errorString()));
+        auto* window = qobject_cast<QQuickWindow*>(root.get());
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto* cover = window->findChild<QQuickItem*>("cover");
+        QVERIFY(cover);
+        const auto shown = [&](int side) {
+            return cover->property("_showing").toBool() && !cover->property("changing").toBool()
+                && cover->property("shownSide").toInt() == qRound(side * window->devicePixelRatio());
+        };
+        QTRY_VERIFY(shown(100));
+        // How far down the diagonal from the corner the picture begins.
+        const auto cut = [&] {
+            const QImage grab = window->grabWindow();
+            const qreal ratio = grab.devicePixelRatio();
+            for (int i = 0; i < 100; ++i) {
+                if (grab.pixelColor(qRound(i * ratio), qRound(i * ratio)) != QColor(0, 255, 0))
+                    return i;
+            }
+            return 100;
+        };
+        if (window->rendererInterface()->graphicsApi() == QSGRendererInterface::Software) {
+            QCOMPARE(cut(), 0); // there, and square
+            return;
+        }
+        // 40 * (1 - 1 / sqrt(2)), about 12.
+        const auto asRound40 = [](int at) { return at >= 10 && at <= 13; };
+        QVERIFY2(asRound40(cut()), qPrintable(QString::number(cut())));
+        cover->setWidth(200);
+        const int stretched = cut();
+        QCOMPARE(cover->property("shownSide").toInt(), qRound(100 * window->devicePixelRatio()));
+        QVERIFY2(asRound40(stretched), qPrintable(QString::number(stretched)));
+        QTRY_VERIFY(shown(200));
+        QVERIFY2(asRound40(cut()), qPrintable(QString::number(cut())));
+        // Another radius, the same picture.
+        const QString source = cover->property("shownSource").toString();
+        cover->setProperty("radius", 10);
+        const int small = cut();
+        QVERIFY2(small >= 2 && small <= 4, qPrintable(QString::number(small)));
+        QCOMPARE(cover->property("shownSource").toString(), source);
+    }
+
     // What's downloaded ahead, as on the desktop: a cell each, thinner if there
     // are more, one bar if there are many.
     void preloadCellsFitWhatsAhead()
@@ -2291,9 +2347,9 @@ private slots:
         QCOMPARE(qAlpha(hero.pixel(200, 200)), 255);
     }
 
-    // Rounded corners in the image's own transparency, for a real file and for
-    // generated art, square whatever shape the file is.
-    void coversHaveRoundedCorners()
+    // Square to the corners, for a real file and for generated art, whatever
+    // shape the file is: rounding them is the item's business.
+    void coversAreSquare()
     {
         Ui::CoverImageProvider provider;
         QTemporaryDir dir;
@@ -2301,28 +2357,15 @@ private slots:
         wide.fill(Qt::red);
         QVERIFY(wide.save(dir.filePath("wide.png")));
         const QString file = QString::fromLatin1(QUrl::toPercentEncoding(QUrl::fromLocalFile(dir.filePath("wide.png")).toString()));
-        for (const QString& id : { QStringLiteral("12/f") + file, QStringLiteral("12/sLiked") }) {
+        for (const QString& id : { QStringLiteral("f") + file, QStringLiteral("sLiked") }) {
             QSize size;
             const QImage image = provider.requestImage(id, &size, QSize(64, 64));
             QCOMPARE(size, QSize(64, 64));
-            for (const QPoint corner : { QPoint(0, 0), QPoint(63, 0), QPoint(0, 63), QPoint(63, 63) })
-                QCOMPARE(qAlpha(image.pixel(corner)), 0);
-            QCOMPARE(qAlpha(image.pixel(32, 32)), 255);
-            QCOMPARE(qAlpha(image.pixel(32, 0)), 255);
+            QCOMPARE(image.size(), QSize(64, 64));
+            for (const QPoint at : { QPoint(0, 0), QPoint(63, 0), QPoint(0, 63), QPoint(63, 63), QPoint(32, 32) })
+                QCOMPARE(qAlpha(image.pixel(at)), 255);
         }
-        // The radius asked for, in the picture's pixels: along the top edge it's
-        // clear up to where the curve begins, solid past it.
-        {
-            const QImage image = provider.requestImage(QStringLiteral("32/sRoad"), nullptr, QSize(389, 389));
-            int firstSolid = -1;
-            for (int x = 0; x < image.width() && firstSolid < 0; ++x) {
-                if (qAlpha(image.pixel(x, 0)) == 255)
-                    firstSolid = x;
-            }
-            qInfo() << "first solid on the top edge:" << firstSolid;
-            QVERIFY(firstSolid >= 26 && firstSolid <= 34);
-        }
-        QVERIFY(provider.requestImage(QStringLiteral("12/ffile%3A%2F%2F%2Fnone.png"), nullptr, QSize(64, 64)).isNull());
+        QVERIFY(provider.requestImage(QStringLiteral("ffile%3A%2F%2F%2Fnone.png"), nullptr, QSize(64, 64)).isNull());
     }
 
     // What the source says and what the user does reach the row's roles, and

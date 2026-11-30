@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Window
-import QtQuick.Effects
 
 // A picture that never blinks: a new one (another address, or the same at
 // another size) loads behind the scenes and fades in over what's there, which
@@ -29,9 +28,11 @@ Item {
     // fading, the new one settles in from larger. The same at another size
     // always just fades in.
     property bool zoomOnChange: false
-    // Corners to mask each picture with, live: on each, for a picture growing
-    // past the bounds not to be cut off by them.
-    property Item mask: null
+    // Rounded corners, cut as each picture is drawn: each its own, for one
+    // growing past the bounds not to be cut off by them, and the same on screen
+    // while it zooms. Without a GPU the pictures stay square. 0: none.
+    property real radius: 0
+    readonly property bool _rounded: radius > 0 && GraphicsInfo.api !== GraphicsInfo.Software
 
     readonly property bool showing: _front.status === Image.Ready
     readonly property string shownSource: _front.source.toString()
@@ -170,14 +171,22 @@ Item {
         onFinished: root._swap()
     }
 
-    Component {
-        id: masking
-        MultiEffect {
-            maskEnabled: true
-            maskSource: root.mask
-            // A soft step at the edge: antialiased corners.
-            maskThresholdMin: 0.5
-            maskSpreadAtMin: 1.0
+    // What draws a picture with its corners, in the picture's place; there only
+    // while there's something to draw.
+    component RoundedPicture: Loader {
+        id: rounded
+        required property Image picture
+        property real cornerRadius: 0
+        anchors.fill: picture
+        z: picture.z
+        scale: picture.scale
+        opacity: picture.opacity
+        active: cornerRadius > 0 && picture.opacity > 0
+        sourceComponent: ShaderEffect {
+            property var source: rounded.picture
+            property real radius: rounded.cornerRadius / Math.max(0.01, rounded.scale)
+            property size size: Qt.size(width, height)
+            fragmentShader: "qrc:/shaders/rounded.frag.qsb"
         }
     }
 
@@ -186,9 +195,7 @@ Item {
         anchors.fill: parent
         asynchronous: true
         opacity: 0
-        visible: opacity > 0
-        layer.enabled: root.mask !== null && visible
-        layer.effect: masking
+        visible: opacity > 0 && !root._rounded
         onStatusChanged: root._loaded(first)
     }
     Image {
@@ -196,9 +203,15 @@ Item {
         anchors.fill: parent
         asynchronous: true
         opacity: 0
-        visible: opacity > 0
-        layer.enabled: root.mask !== null && visible
-        layer.effect: masking
+        visible: opacity > 0 && !root._rounded
         onStatusChanged: root._loaded(second)
+    }
+    RoundedPicture {
+        picture: first
+        cornerRadius: root._rounded ? root.radius : 0
+    }
+    RoundedPicture {
+        picture: second
+        cornerRadius: root._rounded ? root.radius : 0
     }
 }

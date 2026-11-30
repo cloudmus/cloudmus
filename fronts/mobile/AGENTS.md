@@ -10,6 +10,9 @@ Building, testing and running on a device: `docs/android.md`.
 - `sourceSize` is in the screen's logical pixels, Qt multiplies it by the
   density itself; and keep it off the layout's changing sizes, or the picture is
   drawn anew at each of them.
+- Rounded corners are cut as the picture is drawn (`CrossfadeImage.radius`,
+  `shaders/rounded.frag`), never into what a provider returns: they'd stretch
+  with the picture, and the cache would keep them.
 
 ## Touch feedback
 

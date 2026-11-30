@@ -3,7 +3,8 @@ import QtQuick.Window
 import QtQuick.Controls.impl
 
 // A track's cover with rounded corners, or a note on a surface when it has
-// none. The corners are in the image itself: see CoverImageProvider.
+// none. The pictures are square, the corners cut as they're drawn: they're
+// this item's radius at any size, whatever size the picture under them is.
 //
 // Nothing blinks: see CrossfadeImage. While the size changes, what's there
 // stretches; once it has settled, a picture of the new size comes that way.
@@ -26,27 +27,21 @@ Rectangle {
     })[icon] || fallbackIcon
     // An accent line around it, for the one that's active.
     property bool outlined: false
-    // For one that animates its size: corners masked live, the same at any size
-    // along the way. In the picture itself they'd stretch with it, and a list's
-    // worth of masks wouldn't scroll for free. Needs a GPU; else as in a list.
-    property bool liveCorners: false
     // Another cover comes as on the desktop's hero: see CrossfadeImage.
     property bool zoomOnChange: false
     readonly property bool changing: picture.changing
     readonly property real enteringScale: picture.enteringScale
-    readonly property bool _masked: liveCorners && GraphicsInfo.api !== GraphicsInfo.Software
 
     radius: Theme.coverRadius
     color: _showing ? "transparent" : Theme.surface300
 
-    // What's to be shown, drawn at the size it is shown at: its corners are
-    // right then, and stretching the picture keeps them in proportion.
+    // What's to be shown, drawn at the size it is shown at: sharp, and no more
+    // memory than that takes.
     property int _side: 0
     readonly property string _wanted: {
         if (_side <= 0 || (source === "" && seed === ""))
             return ""
-        const prefix = "image://cover/" + (_masked ? 0 : Math.round(radius * Screen.devicePixelRatio)) + "/"
-        return prefix + (source !== "" ? "f" + encodeURIComponent(source) : "s" + encodeURIComponent(seed))
+        return "image://cover/" + (source !== "" ? "f" + encodeURIComponent(source) : "s" + encodeURIComponent(seed))
     }
     // The picture on screen, and whether there is one.
     readonly property string shownSource: picture.shownSource
@@ -108,15 +103,8 @@ Rectangle {
         anchors.fill: parent
         target: cover._wanted
         pixels: Qt.size(cover._side, cover._side)
-        mask: cover._masked ? maskShape : null
-        zoomOnChange: cover.zoomOnChange
-    }
-    Rectangle {
-        id: maskShape
-        anchors.fill: parent
         radius: cover.radius
-        visible: false
-        layer.enabled: cover._masked
+        zoomOnChange: cover.zoomOnChange
     }
 
     // Reaching a little past the picture: right on its edge, the picture's

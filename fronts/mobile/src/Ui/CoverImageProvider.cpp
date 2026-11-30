@@ -1,7 +1,5 @@
 #include "CoverImageProvider.h"
 
-#include <QPainter>
-#include <QPainterPath>
 #include <QUrl>
 
 #include "CoverPicture.h"
@@ -22,12 +20,10 @@ CoverImageProvider::CoverImageProvider()
 
 QImage CoverImageProvider::requestImage(const QString& id, QSize* size, const QSize& requestedSize)
 {
-    const int separator = id.indexOf(QLatin1Char('/'));
-    if (separator <= 0 || separator + 1 >= id.size())
+    if (id.size() < 2)
         return { };
-    const qreal radius = id.left(separator).toDouble();
-    const QChar kind = id.at(separator + 1);
-    const QString value = QUrl::fromPercentEncoding(id.mid(separator + 2).toUtf8());
+    const QChar kind = id.at(0);
+    const QString value = QUrl::fromPercentEncoding(id.mid(1).toUtf8());
     const int side = requestedSize.width() > 0 ? requestedSize.width() : kDefaultSide;
     // What's blurred is drawn no larger than this: it looks the same, sooner.
     const qreal blurScale = qMin(1.0, 480.0 / side);
@@ -40,20 +36,10 @@ QImage CoverImageProvider::requestImage(const QString& id, QSize* size, const QS
     if (source.isNull())
         return { };
 
-    QImage rounded(side, side, QImage::Format_ARGB32_Premultiplied);
-    rounded.fill(Qt::transparent);
-    QPainter painter(&rounded);
-    painter.setRenderHint(QPainter::Antialiasing);
-    painter.setRenderHint(QPainter::SmoothPixmapTransform);
-    QPainterPath clip;
-    clip.addRoundedRect(QRectF(rounded.rect()), radius, radius);
-    painter.setClipPath(clip);
-    painter.drawImage(0, 0, Covers::fitCover(source, rounded.size(), &Covers::gaussianBlur, blurScale));
-    painter.end();
-
+    const QImage cover = Covers::fitCover(source, QSize(side, side), &Covers::gaussianBlur, blurScale);
     if (size)
-        *size = rounded.size();
-    return rounded;
+        *size = cover.size();
+    return cover;
 }
 
 } // namespace Ui
