@@ -152,14 +152,14 @@ let
   # whole point of it.
   ytDlp = python.pkgs.buildPythonPackage rec {
     pname = "yt-dlp";
-    version = "2026.9.27.232945.dev0";
+    version = "2026.11.24.232653.dev0";
     pyproject = true;
     # fetchPypi builds its URL from pname, and PyPI's source shorthand exists
     # only in the underscored form (as for yandex_music above).
     src = pkgs.fetchPypi {
       pname = "yt_dlp";
       inherit version;
-      hash = "sha256-8JFgvjfFuy5R8tF/aFflEI81Scqt8tl3AJoU3/W08eM=";
+      hash = "sha256-rfBBS1SEQHAnWiT+/xJAwA53yVO06/X8XOIvSq9Mx/g=";
     };
     # pyproject.toml: requires = ["hatchling>=1.27.0"], backend hatchling.build
     build-system = [ python.pkgs.hatchling ];

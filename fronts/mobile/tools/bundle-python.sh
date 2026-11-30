@@ -58,7 +58,7 @@ mkdir "$site"
 "$venv_python" -m pip install --quiet --target "$site" --no-deps --only-binary=:all: \
     --platform any --implementation py --abi none --python-version "${python_version%.*}" \
     certifi charset-normalizer idna PySocks requests typing-extensions urllib3 \
-    "yandex-music>=3.0.0" "ytmusicapi>=1.8,<2" "yt-dlp==2026.9.27.232945.dev0"
+    "yandex-music>=3.0.0" "ytmusicapi>=1.8,<2" "yt-dlp==2026.11.24.232653.dev0"
 (cd "$root" && "$venv_python" protocol/codegen/generate.py --lang python)
 for package in backends/py-rpc-common/rpc_common \
     backends/yandex-music/cloudmus_backend_yandex backends/youtube-music/cloudmus_backend_ytmusic; do
