@@ -125,7 +125,6 @@ public:
     // normal one. Quiet mode ducks the sound without pausing or muting, and
     // the playback volume glides between the two levels.
     int volume() const { return quiet_ ? quietVolume_ : volume_; }
-    void setVolume(int volume0To100);
     bool quiet() const { return quiet_; }
     void setQuiet(bool on);
 
@@ -173,6 +172,7 @@ public:
     bool queueRating(const QString& sourceId, const QString& trackId, const QString& method);
 
 public slots:
+    void setVolume(int volume0To100);
     // Plays or pauses whatever the state: for what asks for one or the other
     // (a media button, the audio focus).
     void play();

@@ -127,13 +127,25 @@ public final class UiBridge {
         ScreenFrame.chooseBar(context, side, size);
     }
 
+    private static boolean volumeLogged;
+
     // "<current> <max>": the music stream's volume, in the system's own steps.
+    // Empty where an app can't set it: with a fixed volume (a car's own, as on
+    // GWM head units) Android reports the maximum and ignores what's set.
     public static String volume(Context context) {
         android.media.AudioManager audio = context.getSystemService(android.media.AudioManager.class);
         if (audio == null)
             return "";
         int stream = android.media.AudioManager.STREAM_MUSIC;
-        return audio.getStreamVolume(stream) + " " + audio.getStreamMaxVolume(stream);
+        boolean fixed = audio.isVolumeFixed();
+        int current = audio.getStreamVolume(stream);
+        int max = audio.getStreamMaxVolume(stream);
+        // Once: it's asked at every swipe.
+        if (!volumeLogged) {
+            volumeLogged = true;
+            CmLog.i("Volume", "system volume fixed=" + fixed + " current=" + current + " max=" + max);
+        }
+        return fixed ? "" : current + " " + max;
     }
 
     public static void setVolume(Context context, int index) {

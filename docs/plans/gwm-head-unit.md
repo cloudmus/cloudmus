@@ -2,13 +2,14 @@
 
 An investigation of 2026-11-25 on a GWM Haval head unit (logs from the unit,
 then its firmware). Storage access has a first fix (commit `1617037`, see
-"Storage"). The volume is open work.
+"Storage"). On a fixed volume the app sets the player's own; reaching the
+unit's volume is open work.
 
 ## In short
 
-- **Volume.** The unit's Android has a fixed volume, so the player's volume
-  slider shows the maximum and changes nothing. The unit's own volume lives in
-  a GWM system service that only system apps may write to.
+- **Volume.** The unit's Android has a fixed volume: setting it does nothing.
+  The unit's own volume lives in a GWM system service that only system apps may
+  write to. CloudMus sets its player's own volume there instead.
 - **Storage.** GWM replaced Android's permission request and app info screen
   with its own pages. Those pages don't know about storage. Android's own
   Settings app is still installed, and storage can be granted from there.
@@ -41,20 +42,25 @@ With jadx, the readable dex becomes Java.
 
 ## Volume
 
-### What the user sees
+### What the user saw
 
-When the player's screen opens, the volume slider is at the maximum. The
-slider moves, but the volume doesn't change. The volume in the system's
-notification shade works.
+Before CloudMus checked for a fixed volume: the volume slider was at the
+maximum when the player's screen opened. It moved, but the volume didn't
+change. The volume in the system's notification shade worked.
 
 ### What CloudMus does
 
 - `UiBridge.volume()` reads `STREAM_MUSIC` with `getStreamVolume()` and
-  `getStreamMaxVolume()`. `UiBridge.setVolume()` sets it with
-  `setStreamVolume()`.
+  `getStreamMaxVolume()`, and gives nothing where
+  `AudioManager.isVolumeFixed()` is true. The log's `Volume` line says what it
+  found. `UiBridge.setVolume()` sets it with `setStreamVolume()`.
 - On the C++ side: `Platform::readVolume()` and
   `Platform::setSystemVolume()` (`fronts/mobile/src/Ui/Platform.cpp`). The
-  slider is in `qml/TrackPanel.qml`.
+  slider is in `qml/TrackPanel.qml` (a swipe up or down the cover).
+- With no system volume to set (`systemVolumeMax` 0), the slider sets the
+  player's own (`ViewModel::NowPlaying::volume`, mpv's `volume`, kept across
+  restarts). It only makes the music quieter than the unit's volume.
+- Not checked on the unit yet.
 
 ### What the firmware shows
 
@@ -132,16 +138,12 @@ Places to look: `GWMSystemUI.apk` and `GwmAdapterServer.apk` (both with dex),
 
 ### Proposal
 
-Where `AudioManager.isVolumeFixed()` is true (only once the questions above
-are answered):
+Where `AudioManager.isVolumeFixed()` is true, the slider sets the player's own
+volume (done). Once the questions above are answered:
 
-- the slider sets the player's own volume (question 5), or it's hidden;
 - if question 1 works, the slider shows the unit's volume, read-only, or a
   hint sits next to the player's slider;
 - if question 2 finds a way, a button opens the system's volume panel.
-
-A first step either way: log `isVolumeFixed()`, the stream's volume and its
-maximum at start.
 
 ### The QNX audio service (option 3) and its probe
 

@@ -22,10 +22,11 @@ Item {
     // Swiping sideways goes to the next or the previous track. Off under what's
     // over the panel.
     property bool swipeEnabled: true
-    // Swiping up or down on the cover sets the system's volume (a head unit,
-    // where the phone's own keys are out of reach).
+    // Swiping up or down on the cover sets the volume (a head unit, where the
+    // phone's own keys are out of reach): the system's where the app may, else
+    // the player's own (`nowPlaying`).
     property bool volumeSwipe: false
-    // Platform: the volume it sets.
+    // Platform: the system's volume.
     property QtObject platform
     // Where the volume's level goes, over all it blurs, and what that is, back to
     // front (none of which may hold the layer). Unset: in the cover, blurring the
@@ -356,7 +357,7 @@ Item {
                     Rectangle {
                         anchors.bottom: parent.bottom
                         width: parent.width
-                        // Eased, between the system's steps too.
+                        // Eased, between the volume's steps too.
                         height: parent.height * trackSwipe.volumeLevel
                         radius: width / 2
                         color: Theme.accent
@@ -435,19 +436,34 @@ Item {
             || (panel.platform !== null && panel._atRest && panel.collapse <= 0 && !panel._swiping
                 && panel._onCover(scenePress))
         readonly property bool adjustingVolume: axis === Qt.Vertical
-        // 0..1, where the finger is at, and what the bar shows and the system's
-        // volume goes by: that, eased after it. The system's few steps are taken
-        // one by one as it gets there, not jumped over by a quick finger.
+        // 0..1, where the finger is at, and what the bar shows and the volume
+        // goes by: that, eased after it. The system's few steps are taken one by
+        // one as it gets there, not jumped over by a quick finger.
         property real startLevel: 0
         property real volumeLevel: 0
         Behavior on volumeLevel {
             id: volumeEase
             SmoothedAnimation { duration: 220; velocity: -1 }
         }
+        // Which volume this swipe sets, from its start. Where the system's can't
+        // be set (a car with a fixed volume), the player's own: it only makes the
+        // music quieter than what the car is set to.
+        property bool ownVolume: false
+        // The own one as last asked for, 0..100: a replica takes a moment to
+        // say it, and isn't to be asked at every frame.
+        property int ownAsked: 0
         onVolumeLevelChanged: {
-            const range = panel.platform ? panel.platform.systemVolumeMax : 0
-            if (range > 0)
-                panel.platform.setSystemVolume(Math.round(volumeLevel * range))
+            if (!ownVolume) {
+                const range = panel.platform ? panel.platform.systemVolumeMax : 0
+                if (range > 0)
+                    panel.platform.setSystemVolume(Math.round(volumeLevel * range))
+                return
+            }
+            const asked = Math.round(volumeLevel * 100)
+            if (panel.nowPlaying && asked !== ownAsked) {
+                ownAsked = asked
+                panel.nowPlaying.setVolume(asked)
+            }
         }
         // Across the cover where the finger came down.
         property real fingerX: 0
@@ -457,9 +473,12 @@ Item {
             fingerX = coverBox.mapFromItem(null, scenePress.x, scenePress.y).x
             panel.platform.readVolume()
             const range = panel.platform.systemVolumeMax
-            startLevel = range > 0 ? panel.platform.systemVolume / range : 0
-            // From where it is, not eased in from where the last swipe left it.
+            // From where it is, not eased in from where the last swipe left it:
+            // which also keeps what that one was on its way to from being set.
             volumeEase.enabled = false
+            ownVolume = range <= 0
+            ownAsked = panel.nowPlaying ? panel.nowPlaying.volume : 0
+            startLevel = ownVolume ? ownAsked / 100 : panel.platform.systemVolume / range
             volumeLevel = startLevel
             volumeEase.enabled = true
             volumeHud.show()

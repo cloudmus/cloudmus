@@ -271,6 +271,10 @@ private slots:
 
         QMetaObject::invokeMethod(backend.settings(), "setAutoplay", Q_ARG(bool, false));
         QTRY_COMPARE(core.settings().autoplay(), false);
+
+        QMetaObject::invokeMethod(nowPlaying, "setVolume", Q_ARG(int, 40));
+        QTRY_COMPARE(core.nowPlaying().volume(), 40);
+        QTRY_COMPARE(nowPlaying->property("volume").toInt(), 40);
     }
 
     // A hidden view (its event loop may be stopped) isn't sent each track that
@@ -1309,6 +1313,31 @@ private slots:
         }
         // Over the list it scrolls the list.
         QVERIFY(!reaches(window->width() - 40, 360));
+        // Up and down the cover sets the volume: with no system volume to set
+        // (as on a car with a fixed one, or here), the player's own.
+        QCOMPARE(platform.systemVolumeMax(), 0);
+        core.nowPlaying().setVolume(100);
+        auto* cover = window->findChild<QQuickItem*>("trackCover");
+        const auto drag = [&](int dy) {
+            const QPoint from = cover->mapToScene(QPointF(cover->width() / 2, cover->height() / 2)).toPoint();
+            QTest::touchEvent(window, finger.get()).press(0, from, window);
+            for (int i = 1; i <= 10; ++i) {
+                QTest::qWait(30);
+                QTest::touchEvent(window, finger.get()).move(0, from + QPoint(0, dy * i / 10), window);
+            }
+            QTest::qWait(200);
+            QTest::touchEvent(window, finger.get()).release(0, from + QPoint(0, dy), window);
+            // The level eases after the finger.
+            QTest::qWait(400);
+        };
+        drag(120);
+        const int lowered = core.nowPlaying().volume();
+        QVERIFY2(lowered > 0 && lowered < 90, qPrintable(QString::number(lowered)));
+        // The next swipe goes on from there.
+        drag(-60);
+        const int raised = core.nowPlaying().volume();
+        QVERIFY2(raised > lowered && raised < 100, qPrintable(QString::number(raised)));
+        core.nowPlaying().setVolume(100);
         QVERIFY(QMetaObject::invokeMethod(toggle, "clicked"));
         QTRY_COMPARE(panel->property("progress").toReal(), 0.0);
     }

@@ -52,8 +52,9 @@ class Platform : public QObject {
     // drawn as on a head unit's (ScreenFrame.java). Takes effect at the next
     // start; Android only.
     Q_PROPERTY(QString screenFrame READ screenFrame WRITE setScreenFrame NOTIFY screenFrameChanged)
-    // The system's music volume and its top, in the system's own steps (0 and 0
-    // where there's no way to tell).
+    // The system's music volume and its top, in the system's own steps. 0 and 0
+    // where the app can't set it (a fixed volume, or not Android): the player's
+    // own volume is what there is then.
     Q_PROPERTY(int systemVolume READ systemVolume NOTIFY systemVolumeChanged)
     Q_PROPERTY(int systemVolumeMax READ systemVolumeMax NOTIFY systemVolumeChanged)
     // exportSystemApps() under way, and how far: 0..1, -1 while it's still

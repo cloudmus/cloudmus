@@ -173,6 +173,9 @@ adb logcat -s CloudmusStart             # startup milestones
   button brings up the player's screen. On such a unit that button goes first,
   in the row Media Center shows without unfolding; like, dislike and close
   are a row up.
+- On a head unit's screen a swipe up or down the cover sets the volume: the
+  system's music volume, or the player's own where Android's is fixed
+  (`AudioManager.isVolumeFixed()`, as on GWM units).
 - Settings → App → Developer tools holds what's for working on the app. It's
   hidden until the version on the About page is tapped five times in a row
   (a toast says it's on); its own first switch hides it again. The device,
