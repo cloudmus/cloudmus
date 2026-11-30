@@ -4585,6 +4585,33 @@ private slots:
         QTRY_COMPARE(toasts->property("count").toInt(), 1);
         QMetaObject::invokeMethod(close, "clicked");
         QTRY_COMPARE(toasts->property("count").toInt(), 0);
+
+        // Swiped away, to either side; a short drag lets it come back.
+        std::unique_ptr<QPointingDevice> finger(QTest::createTouchDevice());
+        for (const int way : {-1, 1}) {
+            core.core().messages().error(QStringLiteral("Swipe me away"));
+            QTRY_COMPARE(cards().size(), 1);
+            auto* card = qobject_cast<QQuickItem*>(cards().first());
+            QQuickItem* cell = card->parentItem();
+            QTRY_COMPARE(cell->opacity(), 1.0);
+            const QPoint from = card->mapToScene(QPointF(card->width() / 3, card->height() / 2)).toPoint();
+            const auto swipe = [&](int by) {
+                QTest::touchEvent(window, finger.get()).press(0, from, window);
+                for (int i = 1; i <= 10; ++i) {
+                    QTest::qWait(30);
+                    QTest::touchEvent(window, finger.get()).move(0, from + QPoint(by * i / 10, 0), window);
+                }
+                // Stopped before lifting: nothing is thrown, the distance decides.
+                QTest::qWait(200);
+                QTest::touchEvent(window, finger.get()).release(0, from + QPoint(by, 0), window);
+            };
+            swipe(way * qRound(card->width() * 0.15));
+            QTRY_COMPARE(cell->property("swiped").toReal(), 0.0);
+            QCOMPARE(toasts->property("count").toInt(), 1);
+            swipe(way * qRound(card->width() * 0.5));
+            QVERIFY(cell->property("swiped").toReal() * way > 0);
+            QTRY_COMPARE(toasts->property("count").toInt(), 0);
+        }
     }
 };
 

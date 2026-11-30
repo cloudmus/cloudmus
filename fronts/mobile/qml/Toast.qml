@@ -6,8 +6,9 @@ import QtQuick.Window
 // One thing the app has to tell the user: a short line, a × that closes it,
 // and — when there is a technical line behind it — a chevron that unfolds that
 // line (the toast then stays until it is closed). A long press copies what is
-// shown. Placed, stacked and slid in by ToastStack; it asks to be closed by
-// `closeRequested` (the ×, or its time running out).
+// shown. Placed, stacked, slid in and moved under a swiping finger by
+// ToastStack; it asks to be closed by `closeRequested` (the ×, or its time
+// running out) and tells of a swipe across by `dragged` and `letGo`.
 Rectangle {
     id: toast
 
@@ -26,7 +27,14 @@ Rectangle {
     readonly property int lifetimeMs: 4000
     readonly property color inkColor: isError || isSuccess ? "#FFFFFF" : Theme.ink
 
+    // Off while it's on its way out.
+    property bool swipeable: true
+
     signal closeRequested()
+    // A finger going across it: how far from where it came down, then how fast
+    // it was let go.
+    signal dragged(real distance)
+    signal letGo(real velocity)
     // On its way out: the bar holds where it is.
     function stopCountdown() { countdown.stop() }
 
@@ -65,6 +73,18 @@ Rectangle {
     MouseArea {
         anchors.fill: parent
         onPressAndHold: if (toast.platform) toast.platform.copyText(toast.shownText)
+    }
+
+    // Its time doesn't run out under the finger.
+    AxisSwipe {
+        objectName: "toastSwipe"
+        allowed: toast.swipeable
+        onBegan: countdown.pause()
+        onMoved: (distance) => toast.dragged(distance)
+        onReleased: (velocity) => {
+            countdown.resume()
+            toast.letGo(velocity)
+        }
     }
 
     ColumnLayout {

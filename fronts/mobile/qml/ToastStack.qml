@@ -5,7 +5,8 @@ import QtQuick.Window
 // pushed up — as on the desktop. On a tall screen they span the width and
 // slide in from below; on a wide one (a head unit, a phone on its side) they
 // keep to the right side and slide in from there. A toast leaves the way it
-// came, and the rest glide to close the gap. Fill the item you want them over.
+// came, or to the side it's swiped to, and the rest glide to close the gap.
+// Fill the item you want them over.
 Item {
     id: stack
 
@@ -27,6 +28,10 @@ Item {
         : margin + Theme.insetLeft
     // Above the mini player when it's over the pages, not over it.
     readonly property real bottomY: height - margin - Theme.pageInsetBottom
+    // A swipe takes a toast away once it's this share of its width off, or
+    // thrown this fast.
+    readonly property real dismissShare: 0.3
+    readonly property real dismissVelocity: Theme.dp(600)
 
     property int _nextUid: 0
 
@@ -91,24 +96,47 @@ Item {
             property bool leaving: false
             // 0 = off to the side and clear, 1 = in place.
             property real presence: 0
+            // How far a swipe has taken it to the side.
+            property real swiped: 0
 
-            function leave() {
+            // `towards`: -1 or 1 for off to that side, as swiped; unset, back
+            // the way it came.
+            function leave(towards) {
                 if (leaving)
                     return
                 leaving = true
                 card.stopCountdown()
                 enter.stop()
-                exit.start()
+                slideBack.stop()
+                if (towards) {
+                    flyOut.to = towards * width
+                    flyOut.start()
+                } else {
+                    exit.start()
+                }
                 stack.layout()
+            }
+
+            // Thrown back to where it was, it stays however far it had gone.
+            function letGo(velocity) {
+                if (leaving)
+                    return
+                const thrown = Math.abs(velocity) > stack.dismissVelocity
+                const away = thrown ? velocity * swiped > 0
+                                    : Math.abs(swiped) > width * stack.dismissShare
+                if (away)
+                    leave(Math.sign(swiped))
+                else
+                    slideBack.restart()
             }
 
             x: stack.cardX
             y: stack.bottomY - offset - height
             width: stack.cardWidth
             height: card.height
-            opacity: presence
+            opacity: presence * Math.max(0, 1 - Math.abs(swiped) / Math.max(1, width))
             transform: Translate {
-                x: stack.landscape ? (1 - cell.presence) * stack.slide : 0
+                x: cell.swiped + (stack.landscape ? (1 - cell.presence) * stack.slide : 0)
                 y: stack.landscape ? 0 : (1 - cell.presence) * stack.slide
             }
             Behavior on offset {
@@ -130,6 +158,17 @@ Item {
                 duration: 200; easing.type: Easing.InCubic
                 onFinished: stack._remove(cell.uid)
             }
+            NumberAnimation {
+                id: slideBack
+                target: cell; property: "swiped"; to: 0
+                duration: Theme.durationFast; easing.type: Easing.OutCubic
+            }
+            NumberAnimation {
+                id: flyOut
+                target: cell; property: "swiped"
+                duration: Theme.durationFast; easing.type: Easing.OutCubic
+                onFinished: stack._remove(cell.uid)
+            }
 
             Toast {
                 id: card
@@ -139,7 +178,13 @@ Item {
                 details: cell.details
                 isError: cell.isError
                 isSuccess: cell.isSuccess
+                swipeable: !cell.leaving
                 onCloseRequested: cell.leave()
+                onDragged: (distance) => {
+                    slideBack.stop()
+                    cell.swiped = distance
+                }
+                onLetGo: (velocity) => cell.letGo(velocity)
             }
         }
     }
