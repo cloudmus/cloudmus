@@ -61,6 +61,9 @@ final class StartScreen {
         int[] origin = new int[2];
         icon.getLocationInWindow(at);
         content.getLocationInWindow(origin);
+        // Qt's view is inside the padding (ScreenFrame).
+        origin[0] += content.getPaddingLeft();
+        origin[1] += content.getPaddingTop();
         int w = icon.getWidth();
         int h = icon.getHeight();
         float left;

@@ -48,6 +48,10 @@ class Platform : public QObject {
     // What the on-screen keyboard covers from the bottom of the window, the
     // navigation bar included; 0 with it hidden.
     Q_PROPERTY(int insetKeyboard READ insetKeyboard NOTIFY insetsChanged)
+    // Developer tools' "Screen": "" the device's own, or "fullhd", the app
+    // drawn as on a head unit's (ScreenFrame.java). Takes effect at the next
+    // start; Android only.
+    Q_PROPERTY(QString screenFrame READ screenFrame WRITE setScreenFrame NOTIFY screenFrameChanged)
     // The system's music volume and its top, in the system's own steps (0 and 0
     // where there's no way to tell).
     Q_PROPERTY(int systemVolume READ systemVolume NOTIFY systemVolumeChanged)
@@ -121,6 +125,13 @@ public:
     int insetRight() const { return insetRight_; }
     int insetBottom() const { return insetBottom_; }
     int insetKeyboard() const { return insetKeyboard_; }
+    QString screenFrame() const;
+    void setScreenFrame(const QString& frame);
+    // A bar of that frame, as a head unit's own take some of its screen, in
+    // the frame's pixels. `side`: 0 top, 1 bottom, 2 left, 3 right. What's set
+    // is kept within what leaves the app room.
+    Q_INVOKABLE int screenBar(int side) const;
+    Q_INVOKABLE void setScreenBar(int side, int size) const;
     int systemVolume() const { return volume_; }
     int systemVolumeMax() const { return volumeMax_; }
     Q_INVOKABLE void setSystemVolume(int index);
@@ -220,6 +231,7 @@ public:
 
 signals:
     void insetsChanged();
+    void screenFrameChanged();
     void systemVolumeChanged();
     void exportProgressChanged();
     // What to tell the user: where the zip went, or what went wrong.

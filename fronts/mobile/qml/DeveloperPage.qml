@@ -376,6 +376,74 @@ Page {
                 }
             }
 
+            SettingsGroup {
+                shown: page.platform.android
+                title: qsTr("Screen (after a restart)")
+                SettingsCell {
+                    SettingText {
+                        description: qsTr("16:9 shows the app as on a head unit's Full HD screen: sideways, scaled to fit, without the system's bars.")
+                    }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: Theme.spacing
+                        Repeater {
+                            model: [{ t: qsTr("Standard"), v: "" }, { t: "16:9 (Full HD)", v: "fullhd" }]
+                            Chip {
+                                required property var modelData
+                                objectName: "screenFrame" + modelData.v
+                                text: modelData.t
+                                checked: page.platform.screenFrame === modelData.v
+                                onClicked: page.platform.screenFrame = modelData.v
+                            }
+                        }
+                    }
+                }
+                SettingsCell {
+                    shown: page.platform.screenFrame === "fullhd"
+                    SettingText {
+                        title: qsTr("System bars")
+                        description: qsTr("How much of the 1920×1080 screen the head unit's own bars take at each side, in its pixels: left black, the app gets the rest.")
+                    }
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: 4
+                        columnSpacing: Theme.spacing
+                        rowSpacing: Theme.dp(4)
+                        Repeater {
+                            model: [qsTr("Top"), qsTr("Bottom"), qsTr("Left"), qsTr("Right")]
+                            BodyText {
+                                required property string modelData
+                                required property int index
+                                Layout.row: 0
+                                Layout.column: index
+                                Layout.preferredWidth: 1
+                                text: modelData
+                                color: Theme.inkSecondary
+                                font.pixelSize: Theme.fontSmall
+                            }
+                        }
+                        Repeater {
+                            model: 4
+                            InputField {
+                                required property int index
+                                objectName: "screenBar" + index
+                                Layout.row: 1
+                                Layout.column: index
+                                Layout.preferredWidth: 1
+                                inputMethodHints: Qt.ImhDigitsOnly
+                                validator: IntValidator { bottom: 0; top: 9999 }
+                                Component.onCompleted: text = page.platform.screenBar(index)
+                                // Kept as typed: leaving the page needn't end
+                                // the editing first.
+                                onTextEdited: page.platform.setScreenBar(index, Number(text))
+                                // What was kept of it.
+                                onEditingFinished: text = page.platform.screenBar(index)
+                            }
+                        }
+                    }
+                }
+            }
+
             // Experiments for a finger drag that stutters at a steady frame
             // rate: how Qt draws and how it hands touches to the views.
             SettingsGroup {

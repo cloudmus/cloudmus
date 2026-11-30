@@ -573,6 +573,49 @@ void Platform::readVolume()
 #endif
 }
 
+QString Platform::screenFrame() const
+{
+#ifdef Q_OS_ANDROID
+    return bridgeString("screenFrame");
+#else
+    return { };
+#endif
+}
+
+void Platform::setScreenFrame(const QString& frame)
+{
+#ifdef Q_OS_ANDROID
+    QJniObject::callStaticMethod<void>("app/cloudmus/mobile/UiBridge", "setScreenFrame",
+        "(Landroid/content/Context;Ljava/lang/String;)V", QNativeInterface::QAndroidApplication::context().object(),
+        QJniObject::fromString(frame).object<jstring>());
+    emit screenFrameChanged();
+#else
+    Q_UNUSED(frame)
+#endif
+}
+
+int Platform::screenBar(int side) const
+{
+#ifdef Q_OS_ANDROID
+    return bridgeString("screenBars").section(QLatin1Char(' '), side, side).toInt();
+#else
+    Q_UNUSED(side)
+    return 0;
+#endif
+}
+
+void Platform::setScreenBar(int side, int size) const
+{
+#ifdef Q_OS_ANDROID
+    QJniObject::callStaticMethod<void>("app/cloudmus/mobile/UiBridge", "setScreenBar",
+        "(Landroid/content/Context;II)V", QNativeInterface::QAndroidApplication::context().object(), jint(side),
+        jint(size));
+#else
+    Q_UNUSED(side)
+    Q_UNUSED(size)
+#endif
+}
+
 void Platform::setSystemVolume(int index)
 {
 #ifdef Q_OS_ANDROID

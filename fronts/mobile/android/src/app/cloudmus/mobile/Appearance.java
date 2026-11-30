@@ -90,6 +90,12 @@ final class Appearance {
         // A keyboard counts too, and has a say of its own: only the bar's.
         int bottom = Math.min(withKeyboard, insets.getStableInsetBottom());
         int keyboard = withKeyboard > bottom ? withKeyboard : 0;
+        // A head unit's screen has none of a phone's bars in it (ScreenFrame).
+        if (ScreenFrame.on()) {
+            top = left = right = bottom = 0;
+            // The window ends above the screen's bottom there.
+            keyboard = Math.max(0, keyboard - ScreenFrame.below());
+        }
         if (top == insetTop && left == insetLeft && right == insetRight && bottom == insetBottom
             && keyboard == insetKeyboard)
             return;
@@ -165,7 +171,10 @@ final class Appearance {
     }
 
     private static void layOutUnderNavigationBar(View decor, int otherFlags) {
+        // The whole screen for a head unit's frame (ScreenFrame).
+        int frame = ScreenFrame.on() ? View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_FULLSCREEN
+            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY : 0;
         decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-            | otherFlags);
+            | frame | otherFlags);
     }
 }

@@ -36,8 +36,10 @@ public class MainActivity extends QtActivity {
         CmLog.mark("activity onCreate");
         CmLog.i(TAG, "onCreate action=" + getIntent().getAction());
         UiBridge.pythonProbeRequested = getIntent().getBooleanExtra("pythonProbe", false);
+        ScreenFrame.setUp(this);
         super.onCreate(savedInstanceState);
         Appearance.setUp(this);
+        ScreenFrame.apply(this);
         StartScreen.hold(this);
         preferFastestRefreshRate();
         hideFromOtherAccessibility();

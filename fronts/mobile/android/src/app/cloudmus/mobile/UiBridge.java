@@ -109,6 +109,24 @@ public final class UiBridge {
         });
     }
 
+    // Developer tools' "Screen" (ScreenFrame): "" or "fullhd".
+    public static String screenFrame(Context context) {
+        return ScreenFrame.chosen(context);
+    }
+
+    public static void setScreenFrame(Context context, String frame) {
+        ScreenFrame.choose(context, frame);
+    }
+
+    // "<top> <bottom> <left> <right>": the bars of that frame.
+    public static String screenBars(Context context) {
+        return ScreenFrame.bars(context);
+    }
+
+    public static void setScreenBar(Context context, int side, int size) {
+        ScreenFrame.chooseBar(context, side, size);
+    }
+
     // "<current> <max>": the music stream's volume, in the system's own steps.
     public static String volume(Context context) {
         android.media.AudioManager audio = context.getSystemService(android.media.AudioManager.class);

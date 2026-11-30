@@ -366,6 +366,42 @@
       <source>Check now</source>
       <translation type="unfinished" />
     </message>
+    <message>
+      <source>Screen (after a restart)</source>
+      <translation type="unfinished" />
+    </message>
+    <message>
+      <source>16:9 shows the app as on a head unit's Full HD screen: sideways, scaled to fit, without the system&apos;s bars.</source>
+      <translation type="unfinished" />
+    </message>
+    <message>
+      <source>Standard</source>
+      <translation type="unfinished" />
+    </message>
+    <message>
+      <source>System bars</source>
+      <translation type="unfinished" />
+    </message>
+    <message>
+      <source>How much of the 1920×1080 screen the head unit's own bars take at each side, in its pixels: left black, the app gets the rest.</source>
+      <translation type="unfinished" />
+    </message>
+    <message>
+      <source>Top</source>
+      <translation type="unfinished" />
+    </message>
+    <message>
+      <source>Bottom</source>
+      <translation type="unfinished" />
+    </message>
+    <message>
+      <source>Left</source>
+      <translation type="unfinished" />
+    </message>
+    <message>
+      <source>Right</source>
+      <translation type="unfinished" />
+    </message>
   </context>
   <context>
     <name>DownloadsPage</name>

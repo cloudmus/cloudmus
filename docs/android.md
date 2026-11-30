@@ -180,6 +180,13 @@ adb logcat -s CloudmusStart             # startup milestones
   and drawing experiments, and for a head unit **Export system apps** (the
   launcher's and media apps' APKs with their compiled code, into a zip, to
   decompile) and **Log system probe**.
+- Developer tools → **Screen** → **16:9 (Full HD)** shows on a phone how the
+  app looks on a head unit: sideways, without the system's bars, in a 16:9
+  frame that is 1920×1080 at density 1 to the views (`ScreenFrame.java`). It
+  applies at the next start (**Stop and close**, or swipe the app away from the
+  recent ones). A head unit's own bars take some of the screen: **System
+  bars** sets how much at each side, left black. By default 128 at the left, as
+  on a GWM unit, which gives the app 1792×1080.
 - To read the startup time: lines tagged `Startup` give `+N ms since process
   start` and `S s since boot`; `receiver:` lines name the broadcast that
   started the player. Head units differ in what they send when the car
