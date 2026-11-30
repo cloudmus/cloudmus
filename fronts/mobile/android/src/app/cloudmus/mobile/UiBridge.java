@@ -235,6 +235,14 @@ public final class UiBridge {
         return "Written to the log";
     }
 
+    // Option 3 of the volume task: resolve the QNX audio service through the
+    // FDBus name-server and dump the answers to the log (AudioVolumeProbe).
+    // Networking, so off the UI thread; the dump lands in the log file.
+    public static String probeAudioVolume(Context context) {
+        new Thread(() -> AudioVolumeProbe.run(), "audio-volume-probe").start();
+        return "Running — the dump goes to the log (give it a minute).";
+    }
+
     // Blocks for long: from a worker thread, the UI polls exportProgress().
     public static String exportSystemApps(Context context) {
         return SystemProbe.exportApks(context);

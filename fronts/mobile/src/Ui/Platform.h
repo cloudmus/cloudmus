@@ -161,6 +161,10 @@ public:
     // The head unit's media setup (launcher, media services, the apps the
     // car's widget lists) into the log; what to tell the user.
     Q_INVOKABLE QString logSystemProbe() const;
+    // Option 3 of the volume task: resolve svc://fdbus_qnx_audio through the
+    // QNX FDBus name-server and dump the answers to the log, to read the
+    // service's port off a live head unit. See docs/plans/gwm-head-unit.md.
+    Q_INVOKABLE QString probeAudioVolume() const;
     Q_INVOKABLE QString probeMusicStorage() const;
     // The system's question for reading the device's music, which a source
     // asked for (ViewModel::SettingsScreen::mediaPermissionNeeded).

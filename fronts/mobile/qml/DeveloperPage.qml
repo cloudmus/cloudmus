@@ -167,6 +167,12 @@ Page {
                     text: qsTr("Log system probe")
                     onClicked: exportResult.text = page.platform.logSystemProbe()
                 }
+                // Option 3 of the volume task: resolve the QNX audio service
+                // through the FDBus name-server and dump it to the log.
+                TextButton {
+                    text: qsTr("Probe audio volume")
+                    onClicked: exportResult.text = page.platform.probeAudioVolume()
+                }
                 // The head unit's system apps, to decompile; a few hundred
                 // MB, so it shows how far along it is.
                 TextButton {

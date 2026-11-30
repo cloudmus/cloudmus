@@ -143,6 +143,54 @@ are answered):
 A first step either way: log `isVolumeFixed()`, the stream's volume and its
 maximum at start.
 
+### The QNX audio service (option 3) and its probe
+
+A later static pass over `system.img`/`vendor.img` (2026-11-30; full options
+table on vm-host in `GWM/GW35OVBPU1G091203B11-volume-task.md`) found the one
+path that doesn't need a platform key: the unit's "hardware" volume lives in a
+**QNX-side FDBus service, `svc://fdbus_qnx_audio`**. The Android audio HAL
+(`vendor/lib64/hw/audio.primary.msmnile.so`) is its FDBus client and calls
+`setVolume(bus, volume, flag)`, `muteBus`, `unmuteBus` on it; media is
+`BUS00_MEDIA` (bus 0). This is the audio analogue of what the `autobright` app
+does for brightness over the CAN service (`other/gwm-hut-autobright`): a raw
+TCP client to the QNX host `193.18.2.100`, needing only `INTERNET`, with
+Android's permission checks never in the path.
+
+The difference from brightness: that service's port isn't fixed — the FDBus
+name-server at `193.18.2.100:60000` (`vendor/etc/init/fdbus-name-server.rc`)
+hands it out. So the first unknowns are the **port**, then the FDBus **method
+codes** and the **protobuf shape** of `setVolume`/`getVolume` (wired constants
+in the HAL — a disasm or live capture, not readable statically).
+
+`AudioVolumeProbe.java` (reached from **Developer tools → Head unit → "Probe
+audio volume"**, Android only) covers the first unknown and is read-only: it
+resolves `fdbus_qnx_audio` (and two sibling services, as a control) through the
+name-server and dumps every byte of every answer to the log — hex, ASCII, and
+any `tcp://…`/`svc://…` it can scan out — so the port can be read off a live
+unit. It never sends a `setVolume`/mute invoke (unknown codes could mute or
+disturb the whole car's audio); if a `tcp://` endpoint turns up it only
+connects and listens. The FDBus framing is the `autobright` client's,
+verified live on the same host; the name-server message codes are guessed
+across a small spread because they vary by FDBus version, and the point is the
+dump, not a clean parse.
+
+To capture it on the unit:
+
+1. Install the arm64 APK and open CloudMus on the head unit.
+2. If Developer tools are hidden: Settings → About, tap the version five times.
+3. Settings → Developer tools → **Head unit** → **Probe audio volume**. It runs
+   for about a minute (several connections, each read for a couple of seconds).
+   Leave the app in the foreground until the line about it being done appears.
+4. Settings → Developer tools → **Log** → **Export zip** (or pull the log from
+   `Download/Cloudmus/logs`), and send it over. The relevant lines are tagged
+   `AudioVolumeProbe`; the final `=== audio FDBus probe done … ===` line sums
+   up which services answered and which URLs were seen.
+
+What the dump should settle: whether `fdbus_qnx_audio` resolves for an ordinary
+app and on what `tcp://…:PORT`, and whether the siblings resolve (if they do
+and audio doesn't, that's itself the answer). The method codes and protobuf
+schema for `setVolume` are a separate, later step.
+
 ## Storage
 
 ### What the user saw

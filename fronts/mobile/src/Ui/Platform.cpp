@@ -376,6 +376,15 @@ QString Platform::logSystemProbe() const
 #endif
 }
 
+QString Platform::probeAudioVolume() const
+{
+#ifdef Q_OS_ANDROID
+    return bridgeString("probeAudioVolume");
+#else
+    return tr("Android only");
+#endif
+}
+
 QString Platform::probeMusicStorage() const
 {
 #ifdef Q_OS_ANDROID
