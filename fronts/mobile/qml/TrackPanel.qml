@@ -96,7 +96,10 @@ Item {
     readonly property real _miniTitleX: miniRect.x + _miniPad + _miniCover + Theme.dp(12)
     // Shuffle and repeat, right of the title, when the queue has them.
     readonly property bool _hasModes: nowPlaying !== null && nowPlaying.repeat !== undefined
-    readonly property real _miniModesWidth: _hasModes ? Theme.touch * 2 : 0
+    // A radio has nothing to shuffle (its new tracks are asked for in the
+    // list's menu): the title has the room.
+    readonly property bool _hasShuffle: _hasModes && nowPlaying.radio !== true
+    readonly property real _miniModesWidth: _hasModes ? Theme.touch * (_hasShuffle ? 2 : 1) : 0
     readonly property real _miniTitleWidth: Math.max(1, miniRect.x + miniRect.width - _miniPad - _miniTitleX
                                                      - (_hasModes ? _miniModesWidth - Theme.dp(4) : 0))
     // The transport's row, under the cover and the title.
@@ -703,7 +706,7 @@ Item {
                     spacing: 0
                     Item {
                         id: shuffleSlot
-                        Layout.preferredWidth: Theme.touch * (1 - panel.modesElsewhere)
+                        Layout.preferredWidth: panel._hasShuffle ? Theme.touch * (1 - panel.modesElsewhere) : 0
                         Layout.preferredHeight: Theme.touch
                     }
                     Item {
@@ -791,8 +794,7 @@ Item {
     }
 
     component ShuffleButton: IconButton {
-        // A radio has nothing to shuffle (its new tracks are asked for in the
-        // list's menu): the slot stays empty.
+        // Not for a radio (_hasShuffle).
         readonly property bool radio: panel.nowPlaying !== null && panel.nowPlaying.radio === true
         readonly property bool canClick: panel.nowPlaying !== null && !radio
         iconName: "shuffle"
@@ -810,7 +812,7 @@ Item {
     // enabled, so they don't change colour on the way.
     // The slot's place in the panel's coordinates; the reads name what moves it.
     function _slotPoint(slot) {
-        width; height; progress; details.x; details.y; details.width; details.height
+        width; height; progress; _hasShuffle; details.x; details.y; details.width; details.height
         titleRow.width; titleRow.height; seekBar.width; seekBar.height
         // Laid out after the rest at first (the track's screen at start):
         // without these the buttons stayed over the title.
