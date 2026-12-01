@@ -33,7 +33,7 @@ fi
 export PKG_CONFIG_PATH=$prefix/lib/pkgconfig
 jobs=$(sysctl -n hw.ncpu)
 
-for tool in meson ninja pkg-config; do
+for tool in cmake meson ninja pkg-config; do
     command -v "$tool" >/dev/null || { echo "build-deps: $tool not found (pip install meson ninja pkgconf)" >&2; exit 1; }
 done
 
@@ -48,6 +48,7 @@ sources=(
     "fast_float 8.2.10 https://github.com/fastfloat/fast_float/archive/refs/tags/v8.2.10.tar.gz 76f958dd97b1cf4d8862d1f0986a47d4bdfa8845252bae15ef0f40de3b95961f"
     "libplacebo 7.360.1 https://github.com/haasn/libplacebo/archive/refs/tags/v7.360.1.tar.gz d05fdf90bea2f629eaa2d115e909fd356388ac639e54f77b87a018a6d76224bd"
     "mpv 0.41.0 https://github.com/mpv-player/mpv/archive/refs/tags/v0.41.0.tar.gz ee21092a5ee427353392360929dc64645c54479aefdb5babc5cfbb5fad626209"
+    "quickjs 0.18.0 https://github.com/quickjs-ng/quickjs/archive/refs/tags/v0.18.0.tar.gz 28bcd89aa3683fd2a946537e5ce3f11cc46b5cbf3383c7561aaef3df5ff9f1dd"
 )
 
 # Downloads and unpacks one source into $work/<name>-<version>, prints the path.
@@ -185,6 +186,16 @@ build_mpv() {
         cc --version | head -1 >&2
         exit 1
     fi
+}
+
+# Not a part of libmpv: the JavaScript engine the YouTube backend's yt-dlp
+# runs, which build-app.sh puts beside the bundled interpreter. From source,
+# for the deployment target.
+build_quickjs() {
+    cmake -S "$1" -B "$1/_build" -G Ninja -DCMAKE_BUILD_TYPE=Release
+    cmake --build "$1/_build" --target qjs_exe
+    mkdir -p "$prefix/bin"
+    cp "$1/_build/qjs" "$prefix/bin/qjs"
 }
 
 mkdir -p "$cache" "$work" "$prefix"

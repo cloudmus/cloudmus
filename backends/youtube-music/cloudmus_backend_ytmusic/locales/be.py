@@ -68,4 +68,8 @@ STRINGS = {'expected true or false': 'чакаецца true або false',
  'the connection is refused': 'злучэнне адхілена',
  "the proxy can't be reached": 'проксі недаступны',
  'the network is unreachable': 'сетка недаступная',
- "a secure connection can't be made": 'не ўдаецца ўсталяваць абароненае злучэнне'}
+ "a secure connection can't be made": 'не ўдаецца ўсталяваць абароненае злучэнне',
+ 'Get streams with your account':
+     'Атрымліваць патокі ад імя ўліковага запісу',
+ "Helps when YouTube asks to verify that you're human. YouTube may restrict or ban an account used this way. Applies from the next track.":
+     'Дапамагае, калі YouTube просіць пацвердзіць, што вы чалавек. YouTube можа абмежаваць або заблакіраваць уліковы запіс, які так выкарыстоўваецца. Ужыецца з наступнага трэка.'}

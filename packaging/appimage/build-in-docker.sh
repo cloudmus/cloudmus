@@ -120,6 +120,8 @@ cp -a "$(dirname "$(dirname "${BUNDLED_PYTHON3}")")" "${APPDIR}/usr/python-runti
     ./backends/yandex-music \
     ./backends/youtube-music
 ln -s ../python-runtime/bin/python3 "${APPDIR}/usr/bin/python3"
+# Among the interpreter's own scripts: where the YouTube backend looks for it.
+install -m 755 /opt/qjs "${APPDIR}/usr/python-runtime/bin/qjs"
 
 # Desktop integration: .desktop + icon, under the standard FHS paths
 # linuxdeploy actually scans (usr/share/applications, usr/share/icons) —

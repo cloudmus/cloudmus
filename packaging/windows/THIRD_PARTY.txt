@@ -13,6 +13,9 @@ QR Code generator library (sign-in QR codes), statically linked, used under
 the MIT License, copyright Project Nayuki:
 https://github.com/nayuki/QR-Code-generator
 CPython: https://docs.python.org/3/license.html
+QuickJS-ng 0.18.0 (python/Scripts/qjs.exe), used under the MIT License,
+copyright Fabrice Bellard, Charlie Gordon, Ben Noordhuis and Saúl Ibarra
+Corretgé: https://github.com/quickjs-ng/quickjs
 MinGW-w64: https://www.mingw-w64.org/licensing/
 
 Python package licenses and versions are recorded in the accompanying

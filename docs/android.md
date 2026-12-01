@@ -16,6 +16,8 @@ with a Linux build of the same code for debugging.
   Android extracts `libcmlocalfolder.so` and `libcmpython.so` to its
   executable library directory. The Python runtime and packages are
   unpacked into app files on first run (`tools/bundle-python.sh`).
+  QuickJS-ng for the YouTube backend is built along with the app and packaged
+  as `libqjs.so`.
   The local-folder source can start if Python preparation fails. APKs are
   built for arm64-v8a and x86_64.
 - **Views** (`qml/`, `src/Ui`): `Ui::Backend` hands QML the view models

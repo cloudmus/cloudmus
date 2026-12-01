@@ -65,7 +65,7 @@ version="${version#v}"
 bundle_version=${version%%[-+]*}
 
 deps=$here/deps/$arch
-if [[ ! -f $deps/lib/libmpv.2.dylib ]]; then
+if [[ ! -f $deps/lib/libmpv.2.dylib || ! -x $deps/bin/qjs ]]; then
     echo '==> Building libmpv'
     "$here/build-deps.sh" "$deps"
 fi
@@ -143,6 +143,8 @@ rm -rf "$pylib"/{test,idlelib,tkinter,turtledemo} "$pylib"/lib-dynload/_tkinter*
 # this machine's absolute interpreter path in their #! line (broken once
 # moved), and the rest is gone with what was removed above.
 find "$python/bin" -mindepth 1 ! -name python3 ! -name python3.13 -delete
+# Where the YouTube backend looks for its JavaScript engine.
+cp "$deps/bin/qjs" "$python/bin/qjs"
 
 mkdir -p "$resources/backends"
 cargo build --release --locked --target "$python_triple" \

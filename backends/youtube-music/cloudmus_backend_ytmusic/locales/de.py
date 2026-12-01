@@ -75,4 +75,8 @@ STRINGS = {'expected true or false': 'true oder false erwartet',
  'the connection is refused': 'die Verbindung wird abgelehnt',
  "the proxy can't be reached": 'der Proxy ist nicht erreichbar',
  'the network is unreachable': 'das Netzwerk ist nicht erreichbar',
- "a secure connection can't be made": 'eine sichere Verbindung kommt nicht zustande'}
+ "a secure connection can't be made": 'eine sichere Verbindung kommt nicht zustande',
+ 'Get streams with your account':
+     'Streams mit deinem Konto abrufen',
+ "Helps when YouTube asks to verify that you're human. YouTube may restrict or ban an account used this way. Applies from the next track.":
+     'Hilft, wenn YouTube eine Bestätigung verlangt, dass du ein Mensch bist. YouTube kann ein so genutztes Konto einschränken oder sperren. Gilt ab dem nächsten Titel.'}

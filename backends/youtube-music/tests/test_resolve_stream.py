@@ -73,7 +73,10 @@ async def test_unavailable_and_offline_errors_carry_the_track_and_reason(monkeyp
     ("ru", "Смените подключение в настройках источника YouTube Music"),
 ])
 async def test_youtube_bot_check_explains_how_to_retry(monkeypatch, locale, hint):
+    asked = []
+
     def extract(video_id):
+        asked.append(video_id)
         raise DownloadError(f"ERROR: [youtube] {video_id}: Sign in to confirm you’re not a bot.")
 
     monkeypatch.setattr(playback, "_extract_info", extract)
@@ -97,6 +100,8 @@ async def test_youtube_bot_check_explains_how_to_retry(monkeypatch, locale, hint
         translator.set_locale(previous_locale)
 
     assert method == "error"
-    assert info.value.code == 1200
-    assert info.value.data == {"retryable": True, "trackId": "42"}
+    # Once for each of the two calls: no retries against a block.
+    assert asked == ["42", "42"]
+    assert info.value.code == 1201
+    assert info.value.data == {"retryable": False, "trackId": "42", "reason": "blocked"}
     assert params == {"code": info.value.code, "message": str(info.value), "data": info.value.data}

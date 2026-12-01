@@ -17,6 +17,9 @@ SETTINGS_FILE = CONFIG_DIR / "config.json"
 BROWSER_HEADERS_FILE = CONFIG_DIR / "browser_headers.json"
 
 
+STREAM_WITH_ACCOUNT = "streamWithAccount"
+
+
 def browser_headers_path() -> Path:
     """Ensures the config directory exists and returns browser_headers.json's path."""
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
@@ -46,6 +49,16 @@ def settings_store() -> SettingsStore:
                 options=quality.OPTIONS,
                 group="playback",
                 description="Applies from the next track, and to the tracks you save.",
+            ),
+            # Off by default: it puts the account itself at risk.
+            Field.boolean(
+                STREAM_WITH_ACCOUNT,
+                "Get streams with your account",
+                group="playback",
+                description=(
+                    "Helps when YouTube asks to verify that you're human. "
+                    "YouTube may restrict or ban an account used this way. Applies from the next track."
+                ),
             ),
         ],
     )

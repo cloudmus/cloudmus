@@ -46,6 +46,11 @@ CAPABILITIES = {
 }
 
 
+def blocked_data(track_id: str) -> dict:
+    """The error data of a track refused to this connection (docs/protocol.md §9.1)."""
+    return errors.app_error_data(retryable=False, track_id=track_id, reason=errors.REASON_BLOCKED)
+
+
 def build_server() -> BackendServer:
     server = BackendServer(
         source_id="youtube-music",
@@ -199,6 +204,8 @@ def build_server() -> BackendServer:
                     retryable=False, track_id=params["trackId"], reason=errors.REASON_UNAVAILABLE
                 ),
             ) from e
+        except playback.BotCheckRequired as e:
+            raise BackendError(errors.UPSTREAM_RATE_LIMITED, str(e), blocked_data(params["trackId"])) from e
         except Exception as e:
             offline = isinstance(e, errors.OfflineError)
             raise BackendError(
@@ -236,16 +243,18 @@ def build_server() -> BackendServer:
                     },
                 )
                 return
-            except Exception as e:
-                message = (
-                    str(e) if isinstance(e, playback.BotCheckRequired)
-                    else tr("Failed to resolve stream for {track}: {error}", track=track_id, error=e)
+            except playback.BotCheckRequired as e:
+                await server.notify(
+                    "error",
+                    {"code": errors.UPSTREAM_RATE_LIMITED, "message": str(e), "data": blocked_data(track_id)},
                 )
+                return
+            except Exception as e:
                 await server.notify(
                     "error",
                     {
                         "code": errors.UPSTREAM_UNREACHABLE,
-                        "message": message,
+                        "message": tr("Failed to resolve stream for {track}: {error}", track=track_id, error=e),
                         "data": errors.app_error_data(
                             retryable=True,
                             track_id=track_id,

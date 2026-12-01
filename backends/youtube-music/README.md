@@ -19,6 +19,31 @@ resolve stream URLs.
   the stream and writes the tags and cover itself.
 - No search yet.
 
+## When YouTube asks "are you human"
+
+YouTube may refuse streams to a connection ("Sign in to confirm you're not a
+bot"). The backend then reports the track as `blocked` (`docs/protocol.md`
+§9.1) and the front stops playing instead of going through the queue. What
+helps:
+
+- another connection (the source's **Connection** setting);
+- **Settings → Get streams with your account**, off by default: yt-dlp is
+  given the signed-in session's cookies, in memory only. YouTube may restrict
+  or ban an account used this way. The request is made as the browser's first
+  account.
+
+## JavaScript engine
+
+yt-dlp solves YouTube's challenges with the scripts of `yt-dlp-ejs` run in a
+JavaScript engine; without one it is down to a single YouTube client. That one
+client is what a guest asks, as it is quicker; the engine and the clients that
+need it come in when it gives no stream, or its URL is refused. Streams with
+the account need the engine for every track. The
+packages carry QuickJS-ng (`CLOUDMUS_JS_RUNTIME`, or `qjs` in the bundled
+interpreter's scripts folder); from a checkout, `deno`, Node 22+ or QuickJS on
+`PATH` is used. What yt-dlp prepares from YouTube's player is kept in
+`~/.cache/cloudmus/yt-dlp/`, the newest few players.
+
 ## Authentication
 
 The session is a browser's cookies. The backend offers two ways to get them
@@ -63,12 +88,14 @@ In `~/.config/cloudmus/backends/youtube-music/`:
 | File | Purpose |
 |---|---|
 | `browser_headers.json` | The signed-in session, written `chmod 0600`. Delete it (or sign out) to force re-authentication. |
-| `config.json` | `"settings"`: the stream quality chosen in **Settings**. |
+| `config.json` | `"settings"`: what's chosen in **Settings** (stream quality, streams with the account). |
 
 ## Dependencies
 
 - `ytmusicapi>=1.8,<2` — catalog and library, and the session headers.
 - `yt-dlp` (pinned in `pyproject.toml`, bumped by hand) — stream URLs (`playback.py`).
+- `yt-dlp-ejs` — at the version that yt-dlp expects (a test checks it). The
+  Android bundle pins both too (`fronts/mobile/tools/bundle-python.sh`).
 - `cloudmus-rpc-common` — shared transport (`backends/py-rpc-common`).
 
 Tests and the conformance suite: see [`docs/development.md`](../../docs/development.md#tests).

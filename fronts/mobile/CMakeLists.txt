@@ -433,6 +433,28 @@ if(ANDROID)
         add_custom_target(cloudmus-python-package
             COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:cloudmus-python> ${_jni_libs}/libcmpython.so)
         add_dependencies(cloudmus-mobile cloudmus-python-package)
+        # QuickJS-ng, which the YouTube backend's yt-dlp runs YouTube's
+        # challenges in: an executable named as a library, like Python. A
+        # project of its own, so its options stay out of this one's.
+        include(ExternalProject)
+        set(_qjs_dir ${CMAKE_CURRENT_BINARY_DIR}/quickjs)
+        ExternalProject_Add(cloudmus-qjs
+            URL https://github.com/quickjs-ng/quickjs/archive/refs/tags/v0.18.0.tar.gz
+            URL_HASH SHA256=28bcd89aa3683fd2a946537e5ce3f11cc46b5cbf3383c7561aaef3df5ff9f1dd
+            DOWNLOAD_EXTRACT_TIMESTAMP FALSE
+            BINARY_DIR ${_qjs_dir}
+            CMAKE_ARGS
+                -DCMAKE_TOOLCHAIN_FILE=${ANDROID_NDK_ROOT}/build/cmake/android.toolchain.cmake
+                -DANDROID_ABI=${ANDROID_ABI} -DANDROID_PLATFORM=${ANDROID_PLATFORM}
+                -DCMAKE_BUILD_TYPE=Release
+            BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target qjs_exe
+            BUILD_BYPRODUCTS ${_qjs_dir}/qjs
+            INSTALL_COMMAND "")
+        # Stripped here: the NDK builds with debug info, six times the size.
+        add_custom_target(cloudmus-qjs-package
+            COMMAND ${CMAKE_STRIP} -o ${_jni_libs}/libqjs.so ${_qjs_dir}/qjs)
+        add_dependencies(cloudmus-qjs-package cloudmus-qjs)
+        add_dependencies(cloudmus-mobile cloudmus-qjs-package)
         foreach(_file python.zip python.stamp)
             configure_file(${CLOUDMUS_PYTHON_ANDROID_DIR}/${_file} ${_package}/assets/${_file} COPYONLY)
         endforeach()

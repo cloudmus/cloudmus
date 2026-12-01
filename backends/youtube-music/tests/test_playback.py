@@ -211,7 +211,7 @@ def test_session_is_dropped_on_extraction_error_and_after_max_age(monkeypatch):
         def extract_info(self, url, download=False):
             if self.fail:
                 raise TimeoutError("boom")
-            return {"formats": []}
+            return {"formats": [{"acodec": "opus", "vcodec": "none"}]}
 
     monkeypatch.setattr(playback.yt_dlp, "YoutubeDL", FakeYdl)
     monkeypatch.setattr(playback, "_ydl", None)

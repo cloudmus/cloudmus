@@ -208,6 +208,16 @@ RUN mkdir -p /opt/python-standalone && \
     | tar xz -C /opt/python-standalone --strip-components=1
 ENV BUNDLED_PYTHON3=/opt/python-standalone/bin/python3.11
 
+# QuickJS-ng: the JavaScript engine the bundled yt-dlp runs YouTube's
+# challenges in. The official binary is statically linked, so the glibc floor
+# doesn't concern it.
+ARG QUICKJS_VERSION=0.18.0
+ARG QUICKJS_SHA256=85ded23b9fabe8c1644fc40a8d2bbdd71157affcbd807359c618cc717ee24d7d
+RUN curl -fL --retry 3 -o /opt/qjs \
+        "https://github.com/quickjs-ng/quickjs/releases/download/v${QUICKJS_VERSION}/qjs-linux-x86_64" \
+    && echo "${QUICKJS_SHA256}  /opt/qjs" | sha256sum -c - \
+    && chmod 755 /opt/qjs
+
 # Only the two .so files actually needed, out of the whole
 # openssl3-source stage above.
 RUN mkdir -p /opt/openssl3-bundle

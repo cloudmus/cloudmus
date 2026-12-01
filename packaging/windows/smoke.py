@@ -38,6 +38,19 @@ def main(install_dir: pathlib.Path) -> None:
             if proc.poll() is None:
                 proc.kill()
                 proc.communicate(timeout=10)
+    check_js_runtime(python)
+
+
+def check_js_runtime(python: pathlib.Path) -> None:
+    """The YouTube backend finds the packaged JavaScript engine, and it runs."""
+    code = (
+        "import subprocess; from cloudmus_backend_ytmusic import playback; "
+        "qjs = playback._bundled_js_runtime(); assert qjs, 'no packaged qjs'; "
+        "print(subprocess.run([qjs, '-e', 'console.log(6 * 7)'], capture_output=True, text=True, check=True).stdout)"
+    )
+    result = subprocess.run([str(python), "-c", code], capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0 and result.stdout.strip() == "42", result.stderr
+    print("youtube-music: JavaScript engine OK")
 
 
 if __name__ == "__main__":

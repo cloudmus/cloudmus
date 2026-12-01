@@ -73,6 +73,14 @@ ARG PYTHON_VERSION=3.13.7
 RUN curl -fL --retry 3 -o /opt/python-embed.zip \
     "https://www.python.org/ftp/python/${PYTHON_VERSION}/python-${PYTHON_VERSION}-embed-amd64.zip"
 
+# QuickJS-ng: the JavaScript engine the bundled yt-dlp runs YouTube's
+# challenges in.
+ARG QUICKJS_VERSION=0.18.0
+ARG QUICKJS_SHA256=ff03398d74ea6e6bd3a8e58058f7003225abcac229d7d57775b7aaae812a49c7
+RUN curl -fL --retry 3 -o /opt/qjs.exe \
+        "https://github.com/quickjs-ng/quickjs/releases/download/v${QUICKJS_VERSION}/qjs-windows-x86_64.exe" \
+    && echo "${QUICKJS_SHA256}  /opt/qjs.exe" | sha256sum -c -
+
 RUN mkdir -p "${WINEPREFIX}" && xvfb-run -a wineboot --init && wineserver -w
 
 # sentry-native for crash reports, here rather than fetched by CMake: under

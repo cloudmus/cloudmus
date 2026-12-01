@@ -439,6 +439,8 @@ void setUpPython(const QString& pythonHome, const QString& libraryDir)
     set("SSL_CERT_FILE", pythonHome + QStringLiteral("/site-packages/certifi/cacert.pem"));
     set("CLOUDMUS_BACKENDS_DIR", pythonHome + QStringLiteral("/backends"));
     set("CLOUDMUS_BACKENDS_PYTHON", libraryDir + QStringLiteral("/libcmpython.so"));
+    // The JavaScript engine for YouTube's challenges, packaged beside it.
+    set("CLOUDMUS_JS_RUNTIME", libraryDir + QStringLiteral("/libqjs.so"));
 }
 
 void runCore(QString filesDir, QString cacheDir, QString libraryDir, QString nativeBackendDir, int audioSession)

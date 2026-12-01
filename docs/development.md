@@ -85,6 +85,8 @@ python protocol/codegen/generate.py --lang python cpp
 # Shared transport, the Python backends, and the TUI front
 pip install -e backends/py-rpc-common -e backends/yandex-music \
     -e backends/youtube-music -e fronts/tui
+# YouTube Music also wants a JavaScript engine on PATH: deno, Node 22+ or
+# QuickJS (the packages carry their own).
 
 # Rust backend, used by both fronts in dev mode
 cargo build --locked --manifest-path backends/local-folder/Cargo.toml

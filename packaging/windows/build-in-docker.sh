@@ -75,6 +75,9 @@ pip wheel --no-deps --wheel-dir "${wheel_dir}" \
     ./backends/yandex-music ./backends/youtube-music
 python3 packaging/windows/build-python-env.py \
     "${stage_dir}/python/Lib/site-packages" "${wheel_dir}"
+# In the interpreter's scripts folder: where the YouTube backend looks for it.
+mkdir -p "${stage_dir}/python/Scripts"
+cp /opt/qjs.exe "${stage_dir}/python/Scripts/qjs.exe"
 # Without bytecode every fresh install compiles all of site-packages on each
 # backend's first start (under the virus scanner, too). The bundled 3.13
 # must do it — the host Python is another version — and unchecked-hash

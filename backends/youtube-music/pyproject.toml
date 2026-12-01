@@ -9,6 +9,9 @@ dependencies = [
     # Pinned, bumped by hand when YouTube breaks stream extraction. A
     # pre-release version in the specifier lets pip install this nightly.
     "yt-dlp==2026.11.24.232653.dev0",
+    # The scripts yt-dlp runs in a JavaScript engine to solve YouTube's
+    # challenges. The version is the one that yt-dlp expects: bump together.
+    "yt-dlp-ejs==0.8.0",
     # SOCKS proxies for requests (ALL_PROXY=socks5h://..., set by the front
     # per source — see docs/protocol.md §4.3).
     "PySocks>=1.7",
