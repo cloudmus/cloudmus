@@ -57,6 +57,15 @@ void replyError(const QJsonValue& id, int code, const QString& message)
             QJsonObject { { QStringLiteral("code"), code }, { QStringLiteral("message"), message } } } });
 }
 
+// What a source says of a track it refuses to this connection
+// (docs/protocol.md §9.1): ids starting with "blocked".
+const QString kBlockedMessage = QStringLiteral("verify that you're human");
+QJsonObject blockedData(const QString& trackId)
+{
+    return { { QStringLiteral("retryable"), false }, { QStringLiteral("trackId"), trackId },
+        { QStringLiteral("reason"), QStringLiteral("blocked") } };
+}
+
 void notify(const QString& method, const QJsonObject& params)
 {
     send({ { QStringLiteral("jsonrpc"), QStringLiteral("2.0") }, { QStringLiteral("method"), method },
@@ -144,6 +153,9 @@ QJsonObject capabilities()
     // Switched by a test: a source with settings of its own.
     if (qEnvironmentVariable("CLOUDMUS_FAKE_SETTINGS") == QStringLiteral("1"))
         caps.insert(QStringLiteral("settings"), true);
+    // Switched by a test: a source that can't save tracks itself.
+    if (qEnvironmentVariable("CLOUDMUS_FAKE_DOWNLOAD") == QStringLiteral("0"))
+        caps.insert(QStringLiteral("download"), false);
     // Switched by a test: a source that only reads local files.
     if (qEnvironmentVariable("CLOUDMUS_FAKE_NETWORK") == QStringLiteral("0"))
         caps.insert(QStringLiteral("network"), false);
@@ -294,9 +306,14 @@ int runFakeBackend()
                     { QStringLiteral("title"), QStringLiteral("Track %1").arg(trackId) },
                     { QStringLiteral("artists"), QJsonArray { } }, { QStringLiteral("durationMs"), 180000 } };
             };
+            const bool blocked
+                = request.value(QStringLiteral("params")).toObject().value(QStringLiteral("playlistId")).toString()
+                == QStringLiteral("blocked-list");
             reply(id,
                 { { QStringLiteral("tracks"),
-                    QJsonArray { track(QStringLiteral("t1")), track(QStringLiteral("t2")) } } });
+                    blocked ? QJsonArray { track(QStringLiteral("blocked-1")), track(QStringLiteral("blocked-2")),
+                                  track(QStringLiteral("blocked-3")) }
+                            : QJsonArray { track(QStringLiteral("t1")), track(QStringLiteral("t2")) } } });
         } else if (method == QStringLiteral("catalog.listLiked")) {
             reply(id,
                 { { QStringLiteral("tracks"),
@@ -377,6 +394,10 @@ int runFakeBackend()
                                 { QStringLiteral("reason"),
                                     offline ? QStringLiteral("offline") : QStringLiteral("unavailable") } } } });
             }
+            if (trackId.startsWith(QStringLiteral("blocked")))
+                notify(QStringLiteral("error"),
+                    { { QStringLiteral("code"), 1201 }, { QStringLiteral("message"), kBlockedMessage },
+                        { QStringLiteral("data"), blockedData(trackId) } });
             if (!url.isEmpty())
                 notify(QStringLiteral("track/streamReady"),
                     { { QStringLiteral("requestId"), id }, { QStringLiteral("trackId"), trackId },
@@ -388,7 +409,12 @@ int runFakeBackend()
             // Only a track whose id is a URL has a stream to resolve.
             const QString trackId
                 = request.value(QStringLiteral("params")).toObject().value(QStringLiteral("trackId")).toString();
-            if (trackId.startsWith(QStringLiteral("http://")) || trackId.startsWith(QStringLiteral("file://")))
+            if (trackId.startsWith(QStringLiteral("blocked")))
+                send({ { QStringLiteral("jsonrpc"), QStringLiteral("2.0") }, { QStringLiteral("id"), id },
+                    { QStringLiteral("error"),
+                        QJsonObject { { QStringLiteral("code"), 1201 }, { QStringLiteral("message"), kBlockedMessage },
+                            { QStringLiteral("data"), blockedData(trackId) } } } });
+            else if (trackId.startsWith(QStringLiteral("http://")) || trackId.startsWith(QStringLiteral("file://")))
                 reply(id,
                     { { QStringLiteral("stream"),
                         QJsonObject { { QStringLiteral("kind"), QStringLiteral("url") },

@@ -44,7 +44,7 @@ void SourceSession::wire(Rpc::RpcClient* client)
         // An error about the track being started moves playback on, saying
         // so itself; any other is shown as the source worded it.
         const QJsonObject data = e.data && e.data->isObject() ? e.data->toObject() : QJsonObject();
-        if (playback_.handleTrackError(client->sourceId(), data))
+        if (playback_.handleTrackError(client->sourceId(), data, e.message))
             return;
         messages_.failure(QString(), e.message,
             data.value(QStringLiteral("reason")).toString() == QStringLiteral("offline"),

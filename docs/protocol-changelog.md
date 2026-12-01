@@ -5,6 +5,14 @@ Tracks changes to the CloudMus front/backend JSON-RPC protocol
 are additive/backward-compatible, MAJOR bumps change or remove existing
 meaning.
 
+## 2.1 — a connection the service refuses
+
+- New `data.reason: "blocked"` (§9.1), with `1201` and `retryable: false`:
+  the service refuses to serve this connection, so every track would fail
+  alike. A front stops there and stops asking for streams on its own; an
+  older one treats it as an error without a reason. YouTube Music sends it
+  when YouTube asks to verify that the listener is human.
+
 ## 2.0 — ways to sign in
 
 - **Breaking**: `capabilities.auth.flow` is gone; `auth` is just

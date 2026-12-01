@@ -14,7 +14,7 @@ Events and their parameters:
 | `app_launch` | `at_login`, `hidden` (started into the tray), `theme`, `glass`, `ui_language` (the one picked in Settings, or `system`) |
 | `app_crashed` | `count`: crash reports the previous runs left |
 | `playback_started`, `source_opened` | `source` |
-| `playback_failed` | `source`, `reason`: `unavailable`, `rejected`, `stream`, `timeout`, `station_empty` |
+| `playback_failed` | `source`, `reason`: `unavailable`, `rejected`, `blocked`, `stream`, `timeout`, `station_empty` |
 | `backend_failed` | `source`, `reason`: `crashed` (restarted) or `gave_up` |
 | `sign_in` | `source`, `action`: `prompt`, `success`, `error` |
 | `download_completed` | `source`, `kind`, `saved_count` |

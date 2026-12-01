@@ -152,9 +152,11 @@ public:
     // (docs/protocol.md §9.1). When it is the track being started, it is
     // told to the user and playback goes on to the next track that plays —
     // for "offline", the next downloaded one — at once, instead of waiting
-    // out the start timeout. False: nothing here to act on (no track or
-    // reason, or not the track being started); the caller shows the error.
-    bool handleTrackError(const QString& sourceId, const QJsonObject& data);
+    // out the start timeout. "blocked" stops on the track instead, showing
+    // `message`, and the source is asked for no more streams ahead.
+    // False: nothing here to act on (no track or reason, or not the track
+    // being started); the caller shows the error.
+    bool handleTrackError(const QString& sourceId, const QJsonObject& data, const QString& message = { });
 
     void togglePause();
     void stop();
@@ -247,7 +249,8 @@ signals:
     void trackAvailableAgain(const QString& sourceId, const QString& trackId);
     // The same failure, for statistics: the source it was on and a fixed
     // reason — "unavailable" (the source is down), "rejected" (the source
-    // refused to play the track), "stream" (the audio didn't start),
+    // refused to play the track), "blocked" (the source's service refuses
+    // this connection), "stream" (the audio didn't start),
     // "timeout", "station_empty", "audio_output" (no audio output could be
     // opened).
     void failed(const QString& sourceId, const QString& reason);
@@ -380,8 +383,13 @@ private:
     // before the next track's start is sent.
     Rpc::Sequence radioFeedback_;
     std::optional<StreamReadyParams> earlyStreamReady_;
-    // Same for a track error (see handleTrackError()): sourceId and data.
-    std::optional<std::pair<QString, QJsonObject>> earlyTrackError_;
+    // Same for a track error: handleTrackError()'s arguments.
+    struct TrackError {
+        QString sourceId;
+        QJsonObject data;
+        QString message;
+    };
+    std::optional<TrackError> earlyTrackError_;
     // The playing track's stream as playback.play resolved it; none when
     // it plays from the cache.
     std::optional<StreamDescriptor> currentStream_;

@@ -249,6 +249,47 @@ private slots:
         QCOMPARE(errors.size(), 1);
     }
 
+    // The source refuses this connection: playback stops on the track it
+    // refused, and nothing more is asked of it ahead of time.
+    void aBlockedSourceStopsPlayback()
+    {
+        Track refused;
+        refused.id = QStringLiteral("blocked");
+        refused.title = QStringLiteral("refused");
+        QSignalSpy failed(playback_.get(), &Playback::PlaybackController::failed);
+        QSignalSpy errors(playback_.get(), &Playback::PlaybackController::errorOccurred);
+        QSignalSpy unavailable(playback_.get(), &Playback::PlaybackController::trackUnavailable);
+        playback_->loadQueue(
+            QStringLiteral("fake"), { track(QStringLiteral("a")), refused, track(QStringLiteral("c")) }, 0);
+        // Found out while preloading: what plays goes on, the rest isn't asked.
+        QTRY_VERIFY(playback_->preloader().isBlocked(QStringLiteral("fake")));
+        QTRY_VERIFY(playback_->isPlaying());
+        QTest::qWait(300);
+        QVERIFY(!cached(QStringLiteral("c")));
+        QCOMPARE(errors.size(), 0);
+
+        playback_->next();
+        QTRY_COMPARE(failed.size(), 1);
+        QCOMPARE(failed.first().at(1).toString(), QStringLiteral("blocked"));
+        QTest::qWait(500);
+        QCOMPARE(playback_->currentTrack().title, QStringLiteral("refused"));
+        QVERIFY(!playback_->isPlaying());
+        QCOMPARE(errors.size(), 1);
+        QCOMPARE(errors.first().first().toString(), QStringLiteral("verify that you're human"));
+        QCOMPARE(unavailable.size(), 0); // the track itself is fine
+        QVERIFY(!cached(QStringLiteral("c")));
+    }
+
+    // A stream from the source is its word that it serves again: what comes
+    // after is preloaded as before.
+    void aStreamLiftsTheBlock()
+    {
+        playback_->preloader().block(QStringLiteral("fake"), QStringLiteral("no"));
+        playback_->loadQueue(QStringLiteral("fake"), { track(QStringLiteral("a")), track(QStringLiteral("b")) }, 0);
+        QTRY_VERIFY(cached(QStringLiteral("b")));
+        QVERIFY(!playback_->preloader().isBlocked(QStringLiteral("fake")));
+    }
+
     // A source busy past the play's timeout still answers it, the stream
     // right behind: the play was given up, and its stream goes with it.
     void aStreamForAPlayThatTimedOutIsIgnored()

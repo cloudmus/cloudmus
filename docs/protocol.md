@@ -910,8 +910,11 @@ and asks again once there may be a network.
 A front reacts without a retry loop of its own: for `unavailable` it tells
 the user and moves on to the next track; for `offline` it tells the user
 and moves on to the next track it can play without the network (one it has
-cached), and stops when there is none. A source that leaves `reason` out is
-treated as before: the front may retry once or twice, then stops.
+cached), and stops when there is none; for `blocked` it stops on that track,
+shows `message`, and asks that source for no more streams on its own (no
+preloading, no further tracks of a download) until the user asks to play or
+save something again, or the source restarts. A source that leaves `reason`
+out is treated as before: the front may retry once or twice, then stops.
 
 ---
 

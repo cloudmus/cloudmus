@@ -110,8 +110,19 @@ public:
     // Forgets a track that turned out unplayable, cached file included.
     void discard(const QString& sourceId, const QString& trackId);
     // Another try for a source's wanted tracks that failed — it wasn't
-    // there to ask when they were first wanted, and is now.
+    // there to ask when they were first wanted, and is now. Lifts block().
     void retryFailed(const QString& sourceId);
+    // The source's service refuses this connection (error reason "blocked",
+    // `message` saying so): it isn't asked to resolve anything more, and
+    // tracks that need it to are given up on at once. What has its stream
+    // or is on disk goes on as ever.
+    void block(const QString& sourceId, const QString& message);
+    // Ask it again: the listener wants something of it, or it just gave a
+    // stream. Retries what failed. Nothing to do unless it was blocked.
+    void unblock(const QString& sourceId);
+    bool isBlocked(const QString& sourceId) const { return blocked_.contains(sourceId); }
+    // What the source said when it was blocked; empty if it isn't.
+    QString blockedMessage(const QString& sourceId) const { return blocked_.value(sourceId); }
 
     // A track to fetch because it is to be saved, whether or not it is in
     // the window. Told by ready() or failed() as for any other; asking for
@@ -195,6 +206,7 @@ private:
     QVector<QString> order_; // keys, in play order
     QVector<QString> demanded_; // keys, in the order they were asked for
     QHash<QString, Entry> entries_;
+    QHash<QString, QString> blocked_; // source id -> its message
     bool schedulePending_ = false;
 };
 

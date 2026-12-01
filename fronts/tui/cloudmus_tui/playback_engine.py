@@ -260,17 +260,18 @@ class PlaybackEngine:
         self._cancel_latest_request()
         asyncio.create_task(self._advance(direction=1, auto=True))
 
-    def handle_track_error(self, source_id: str, data: dict[str, Any]) -> bool:
+    def handle_track_error(self, source_id: str, data: dict[str, Any], message: str = "") -> bool:
         """An `error` notification naming the track being started and why it
         won't play (docs/protocol.md §9.1). "unavailable": say so and go on
         to the next track at once, not after PLAY_TIMEOUT_SEC. "offline":
         say so and stop — this front keeps no downloaded tracks, so every
-        next one would fail the same way. False: not about the track being
-        started; the caller shows the error as is."""
+        next one would fail the same way. "blocked": show the source's
+        `message` and stop, for the same reason. False: not about the track
+        being started; the caller shows the error as is."""
         reason = data.get("reason")
         entry = self.current()
         if (
-            reason not in ("unavailable", "offline")
+            reason not in ("unavailable", "offline", "blocked")
             or entry is None
             or entry.source_id != source_id
             or entry.track.get("id") != data.get("trackId")
@@ -283,8 +284,10 @@ class PlaybackEngine:
         if reason == "unavailable":
             self._report_error(f"“{title}” is unavailable, skipping")
             asyncio.create_task(self._advance(direction=1, auto=True))
-        else:
+        elif reason == "offline":
             self._report_error(f"No network connection: can't play “{title}”")
+        else:
+            self._report_error(message or f"“{title}” was refused: the connection is blocked")
         return True
 
     def handle_stream_ready(self, source_id: str, request_id: int, stream: dict[str, Any]) -> None:

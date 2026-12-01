@@ -31,6 +31,8 @@ DOWNLOAD_CANCELLED = 1410
 # data.reason of a track that will not play (docs/protocol.md §9.1, 1.16+)
 REASON_UNAVAILABLE = "unavailable"
 REASON_OFFLINE = "offline"
+# The service refuses this connection: every track would fail alike (2.1+).
+REASON_BLOCKED = "blocked"
 
 
 class OfflineError(Exception):

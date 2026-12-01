@@ -224,8 +224,12 @@ class PlayerApp(App):
             self._on_auth_status_changed(source_id, params)
         elif method == "error":
             data = params.get("data") or {}
-            if not (self.playback_engine is not None and self.playback_engine.handle_track_error(source_id, data)):
-                self.notify(params.get("message", "Backend error"), severity="error", timeout=6)
+            message = params.get("message", "Backend error")
+            if not (
+                self.playback_engine is not None
+                and self.playback_engine.handle_track_error(source_id, data, message)
+            ):
+                self.notify(message, severity="error", timeout=6)
         elif method == BACKEND_UNAVAILABLE:
             self.notify(f"{source_id} is unavailable: {params.get('reason', '?')}", severity="error", timeout=8)
         elif method == "state/changed":

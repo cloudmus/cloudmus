@@ -97,8 +97,22 @@ void Preloader::restart(const QString& key)
     setState(key, State::Waiting);
 }
 
+void Preloader::block(const QString& sourceId, const QString& message)
+{
+    if (!blocked_.contains(sourceId))
+        qCInfo(lcPreload) << sourceId << "refuses this connection: asking it for no more streams";
+    blocked_.insert(sourceId, message);
+}
+
+void Preloader::unblock(const QString& sourceId)
+{
+    if (blocked_.contains(sourceId))
+        retryFailed(sourceId);
+}
+
 void Preloader::retryFailed(const QString& sourceId)
 {
+    blocked_.remove(sourceId);
     bool any = false;
     for (auto it = entries_.begin(); it != entries_.end(); ++it) {
         if (it->state != State::Failed || it->item.sourceId != sourceId)
@@ -271,6 +285,8 @@ bool Preloader::start(const QString& key)
 bool Preloader::resolve(const QString& key)
 {
     Entry& entry = entries_[key];
+    if (isBlocked(entry.item.sourceId))
+        return false;
     std::optional<Resolution> resolution
         = resolver_ ? resolver_(entry.item.sourceId, entry.item.trackId) : std::nullopt;
     if (!resolution)
@@ -297,6 +313,12 @@ Rpc::Task<void> Preloader::resolveAsync(QString key, int generation, Rpc::Task<S
             const auto it = entries_.find(key);
             if (it != entries_.end())
                 emit offlineSeen(it->item.sourceId);
+        }
+        // About the connection: the other tracks would fail alike.
+        if (alive && data.value(QStringLiteral("reason")).toString() == QStringLiteral("blocked")) {
+            const auto it = entries_.find(key);
+            if (it != entries_.end())
+                block(it->item.sourceId, QString::fromStdString(e.error().message.toStdString()));
         }
         // The source says it can never be played: tell, so it is skipped
         // rather than tried again whenever it comes up.

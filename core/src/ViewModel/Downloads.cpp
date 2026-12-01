@@ -140,6 +140,9 @@ void Downloads::downloadTrack(const QString& sourceId, const Track& track)
     // A new round: what finished before has been told about already.
     if (!isActive())
         clearFinished();
+    // Asked for by the listener: a source that refused before is tried again.
+    if (preloader_ != nullptr)
+        preloader_->unblock(sourceId);
     Job job;
     job.id = nextJobId_++;
     job.sourceId = sourceId;
@@ -157,6 +160,8 @@ void Downloads::downloadPlaylist(const QString& sourceId, const Playlist& playli
         return;
     if (!isActive())
         clearFinished();
+    if (preloader_ != nullptr)
+        preloader_->unblock(sourceId);
     Job job;
     job.id = nextJobId_++;
     job.sourceId = sourceId;
@@ -448,6 +453,14 @@ Rpc::Task<void> Downloads::run(int jobId)
         } else {
             ++job->failed;
             qCWarning(lcDownloads) << "downloading" << track.id << "failed:" << lastError;
+        }
+        // Refused for the connection: the rest would be refused too.
+        if (!saved && byTheFront && preloader_->isBlocked(sourceId)) {
+            const Rpc::RpcClient* source = sourceManager_.client(sourceId);
+            lastError = tr("%1: %2").arg(
+                source != nullptr ? source->sourceName() : sourceId, preloader_->blockedMessage(sourceId));
+            job->failed = int(job->tracks.size()) - job->saved - job->skipped;
+            break;
         }
         job->received = 0;
         job->total = -1;

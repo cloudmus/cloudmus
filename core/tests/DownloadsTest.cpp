@@ -97,6 +97,7 @@ private slots:
 
     void init()
     {
+        qputenv("CLOUDMUS_FAKE_DOWNLOAD", QByteArray(QTest::currentTestFunction()).startsWith("aBlocked") ? "0" : "1");
         upstream_ = std::make_unique<FakeUpstream>();
         const QByteArray audio = mp3();
         for (const char* name : { "a", "b", "c" })
@@ -312,6 +313,27 @@ private slots:
         QTRY_VERIFY(!downloads_->isActive());
         QCOMPARE(downloads_->jobs().first().state, ViewModel::Downloads::State::Cancelled);
         QCOMPARE(downloads_->jobs().last().state, ViewModel::Downloads::State::Done);
+    }
+
+    // The source refuses this connection: the rest of the playlist isn't
+    // asked for, and asking to save again does ask.
+    void aBlockedSourceEndsTheWholeJob()
+    {
+        useThePlayersOwnDownloads();
+        Playback::Preloader& preloader = playback_->preloader();
+        QSignalSpy failed(&preloader, &Playback::Preloader::failed);
+        downloads_->downloadPlaylist(QStringLiteral("fake"), playlist(QStringLiteral("blocked-list")));
+        QTRY_VERIFY(!downloads_->isActive());
+        const ViewModel::Downloads::Job& job = downloads_->jobs().first();
+        QCOMPARE(job.state, ViewModel::Downloads::State::Failed);
+        QCOMPARE(job.failed, 3);
+        QCOMPARE(failed.size(), 1);
+        QVERIFY(preloader.isBlocked(QStringLiteral("fake")));
+
+        downloads_->downloadTrack(QStringLiteral("fake"), streamTrack(QStringLiteral("a")));
+        QTRY_VERIFY(!downloads_->isActive());
+        QCOMPARE(downloads_->jobs().last().saved, 1);
+        QVERIFY(!preloader.isBlocked(QStringLiteral("fake")));
     }
 
     void aFailedTrackIsSaidSo()

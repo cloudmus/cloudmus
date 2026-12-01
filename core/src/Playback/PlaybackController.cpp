@@ -281,7 +281,7 @@ int PlaybackController::nextPlayableAfter(int from, bool downloadedOnly) const
     return -1;
 }
 
-bool PlaybackController::handleTrackError(const QString& sourceId, const QJsonObject& data)
+bool PlaybackController::handleTrackError(const QString& sourceId, const QJsonObject& data, const QString& message)
 {
     const QString reason = data.value(QStringLiteral("reason")).toString();
     const QString trackId = data.value(QStringLiteral("trackId")).toString();
@@ -289,8 +289,12 @@ bool PlaybackController::handleTrackError(const QString& sourceId, const QJsonOb
         return false;
     const bool unavailable = reason == QStringLiteral("unavailable");
     const bool offline = reason == QStringLiteral("offline");
-    if (!unavailable && !offline)
+    const bool blocked = reason == QStringLiteral("blocked");
+    if (!unavailable && !offline && !blocked)
         return false;
+    // Before anything else gets resolved, whatever track this is about.
+    if (blocked)
+        preloader_->block(sourceId, message);
     if (offline)
         emit offlineSeen(sourceId);
     // Whatever the track is, the next time it comes up it is known.
@@ -301,7 +305,7 @@ bool PlaybackController::handleTrackError(const QString& sourceId, const QJsonOb
     // coroutine awaiting it has made the track current: kept till then.
     if (startingIndex_ >= 0 && startingIndex_ < queue_.size() && queue_[startingIndex_].sourceId == sourceId
         && queue_[startingIndex_].track.id == trackId) {
-        earlyTrackError_ = std::make_pair(sourceId, data);
+        earlyTrackError_ = TrackError { sourceId, data, message };
         return true;
     }
     // Only the track being started is ours to act on: the current one,
@@ -316,6 +320,13 @@ bool PlaybackController::handleTrackError(const QString& sourceId, const QJsonOb
     playTimeoutTimer_->stop();
     latestRequestId_ = -1;
     startRetries_ = 0;
+    // Every other track of the source would be refused too, and each asked
+    // for counts against the connection: paused on this one.
+    if (blocked) {
+        stopAfterFailure();
+        reportError(sourceId, reason, message);
+        return true;
+    }
     int next = nextPlayableAfter(index, /*downloadedOnly=*/offline);
     if (next < 0 && offline)
         next = fillRadioFromCache(index);
@@ -390,8 +401,9 @@ void PlaybackController::attachStation(const QString& sourceId, const QString& s
     Rpc::RpcClient* client = sourceManager_.client(sourceId);
     if (hasCurrentTrack() && currentSourceId() == sourceId && client != nullptr && client->available()) {
         const TrackStartedParams started { currentTrack().id, queuedAfter(index_) };
-        sendRadioFeedback(sourceId, [started](Rpc::RpcClient& c) { return Rpc::feedbackTrackStarted(c, started); })
-            .detach();
+        sendRadioFeedback(sourceId, [started](Rpc::RpcClient& c) {
+            return Rpc::feedbackTrackStarted(c, started);
+        }).detach();
     }
 }
 
@@ -653,11 +665,14 @@ Rpc::Task<void> PlaybackController::playIndexAsync(int index, bool isRetry)
             startingIndex_ = -1;
             playTimeoutTimer_->stop();
             emit loadingChanged(false);
+            const QString message = QString::fromStdString(e.error().message.toStdString());
+            const bool blocked = e.error().data.value(QStringLiteral("reason")).toString() == QStringLiteral("blocked");
+            if (blocked)
+                preloader_->block(entry.sourceId, message);
             if (e.isOffline())
                 goOnOffline(index, entry.sourceId);
             else
-                reportError(entry.sourceId, QStringLiteral("rejected"),
-                    QString::fromStdString(e.error().message.toStdString()));
+                reportError(entry.sourceId, blocked ? QStringLiteral("blocked") : QStringLiteral("rejected"), message);
         }
         co_return;
     }
@@ -678,7 +693,7 @@ Rpc::Task<void> PlaybackController::playIndexAsync(int index, bool isRetry)
     if (earlyTrackError_) {
         const auto error = *earlyTrackError_;
         earlyTrackError_.reset();
-        handleTrackError(error.first, error.second);
+        handleTrackError(error.sourceId, error.data, error.message);
     }
 }
 
@@ -715,9 +730,9 @@ void PlaybackController::becomeCurrent(int index, const QueueEntry& entry, bool 
         Rpc::RpcClient* client = sourceManager_.client(entry.sourceId);
         if (client != nullptr && client->available()) {
             const TrackStartedParams started { entry.track.id, queuedAfter(index) };
-            sendRadioFeedback(
-                entry.sourceId, [started](Rpc::RpcClient& c) { return Rpc::feedbackTrackStarted(c, started); })
-                .detach();
+            sendRadioFeedback(entry.sourceId, [started](Rpc::RpcClient& c) {
+                return Rpc::feedbackTrackStarted(c, started);
+            }).detach();
         }
     }
     if (!isRetry)
@@ -732,6 +747,8 @@ void PlaybackController::handleStreamReady(const QString& sourceId, const Stream
         return; // superseded by a later playback.play — discard, see docs/protocol.md §11.1
     }
     emit streamResolved(sourceId, params.trackId, params.stream);
+    // The source serves this connection after all.
+    preloader_->unblock(sourceId);
     if (startingIndex_ >= 0) {
         earlyStreamReady_ = params;
         return;
@@ -1335,9 +1352,9 @@ void PlaybackController::promotePrepared(int nextIndex, bool manual)
     if (waveMode_) {
         if (sourceManager_.client(entry.sourceId) != nullptr) {
             const TrackStartedParams params { entry.track.id, queuedAfter(index_) };
-            sendRadioFeedback(
-                entry.sourceId, [params](Rpc::RpcClient& c) { return Rpc::feedbackTrackStarted(c, params); })
-                .detach();
+            sendRadioFeedback(entry.sourceId, [params](Rpc::RpcClient& c) {
+                return Rpc::feedbackTrackStarted(c, params);
+            }).detach();
         }
     }
     emit trackChanged(entry.track, entry.sourceId);
