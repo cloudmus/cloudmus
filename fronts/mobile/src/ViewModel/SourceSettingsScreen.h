@@ -37,6 +37,7 @@ class SourceSettingsScreen : public QObject {
     Q_PROPERTY(int radioRepeatDays READ radioRepeatDays NOTIFY radioRepeatDaysChanged)
     Q_PROPERTY(bool downloadsStreams READ downloadsStreams NOTIFY downloadsStreamsChanged)
     Q_PROPERTY(int downloadConnections READ downloadConnections NOTIFY downloadConnectionsChanged)
+    Q_PROPERTY(int startTimeout READ startTimeout NOTIFY startTimeoutChanged)
     // Its own settings: on their way, or why they didn't come.
     Q_PROPERTY(bool fieldsLoading READ fieldsLoading NOTIFY fieldsLoadingChanged)
     Q_PROPERTY(QString fieldsError READ fieldsError NOTIFY fieldsErrorChanged)
@@ -60,6 +61,7 @@ public:
     int radioRepeatDays() const;
     bool downloadsStreams() const;
     int downloadConnections() const;
+    int startTimeout() const;
     bool fieldsLoading() const { return fieldsLoading_; }
     QString fieldsError() const { return fieldsError_; }
 
@@ -71,6 +73,7 @@ public slots:
     void setRadioRepeatGap(int tracks);
     void setRadioRepeatDays(int days);
     void setDownloadConnections(int connections);
+    void setStartTimeout(int seconds);
     // One of its own settings, by its type: a QVariant doesn't get across to the
     // core. What the source says against it shows in the field's row.
     void setFieldText(const QString& key, const QString& value);
@@ -91,6 +94,7 @@ signals:
     void radioRepeatDaysChanged();
     void downloadsStreamsChanged();
     void downloadConnectionsChanged();
+    void startTimeoutChanged();
     void fieldsLoadingChanged();
     void fieldsErrorChanged();
 

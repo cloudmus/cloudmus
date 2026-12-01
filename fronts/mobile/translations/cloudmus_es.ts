@@ -1219,6 +1219,22 @@
       <translation>En cuántas partes se descarga una pista a la vez. Un servicio que ralentiza cada conexión da más en total. Se aplica a la próxima pista.</translation>
     </message>
     <message>
+      <source>Starting</source>
+      <translation>Inicio</translation>
+    </message>
+    <message>
+      <source>Timeout</source>
+      <translation>Tiempo límite</translation>
+    </message>
+    <message>
+      <source>How long a track may take to start playing before it is tried again. Raise it when tracks time out on a slow connection. Applies to the next track.</source>
+      <translation>Cuánto puede tardar una pista en empezar antes de reintentarla. Auméntalo si las pistas agotan el tiempo en una conexión lenta. Se aplica a la siguiente pista.</translation>
+    </message>
+    <message>
+      <source>s</source>
+      <translation>s</translation>
+    </message>
+    <message>
       <source>Auto</source>
       <translation>Auto</translation>
     </message>

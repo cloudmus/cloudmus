@@ -117,6 +117,21 @@ Page {
             }
 
             SettingsGroup {
+                shown: page.screen.downloadsStreams
+                title: qsTr("Starting")
+                SettingStepper {
+                    title: qsTr("Timeout")
+                    description: qsTr("How long a track may take to start playing before it is tried again. Raise it when tracks time out on a slow connection. Applies to the next track.")
+                    value: page.screen.startTimeout
+                    from: 5
+                    to: 120
+                    step: 5
+                    suffix: " " + qsTr("s")
+                    onMoved: (value) => page.screen.setStartTimeout(value)
+                }
+            }
+
+            SettingsGroup {
                 shown: page.screen.fieldsLoading || page.screen.fieldsError !== ""
                 SettingsCell {
                     SettingText {

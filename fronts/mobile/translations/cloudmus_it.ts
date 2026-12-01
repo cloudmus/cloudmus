@@ -1219,6 +1219,22 @@
       <translation>In quante parti viene scaricato un brano alla volta. Un servizio che rallenta ogni connessione ne dà di più in tutto. Vale dal prossimo brano.</translation>
     </message>
     <message>
+      <source>Starting</source>
+      <translation>Avvio</translation>
+    </message>
+    <message>
+      <source>Timeout</source>
+      <translation>Timeout</translation>
+    </message>
+    <message>
+      <source>How long a track may take to start playing before it is tried again. Raise it when tracks time out on a slow connection. Applies to the next track.</source>
+      <translation>Quanto può impiegare un brano ad avviarsi prima di essere riprovato. Aumentalo se i brani vanno in timeout su una connessione lenta. Vale dal brano successivo.</translation>
+    </message>
+    <message>
+      <source>s</source>
+      <translation>s</translation>
+    </message>
+    <message>
       <source>Auto</source>
       <translation>Auto</translation>
     </message>

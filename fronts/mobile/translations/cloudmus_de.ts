@@ -1219,6 +1219,22 @@
       <translation>In wie vielen Teilen ein Titel gleichzeitig heruntergeladen wird. Ein Dienst, der jede Verbindung bremst, liefert insgesamt mehr. Gilt ab dem nächsten Titel.</translation>
     </message>
     <message>
+      <source>Starting</source>
+      <translation>Start</translation>
+    </message>
+    <message>
+      <source>Timeout</source>
+      <translation>Zeitlimit</translation>
+    </message>
+    <message>
+      <source>How long a track may take to start playing before it is tried again. Raise it when tracks time out on a slow connection. Applies to the next track.</source>
+      <translation>Wie lange ein Titel zum Starten brauchen darf, bevor es erneut versucht wird. Erhöhen, wenn Titel bei einer langsamen Verbindung ins Zeitlimit laufen. Gilt ab dem nächsten Titel.</translation>
+    </message>
+    <message>
+      <source>s</source>
+      <translation>s</translation>
+    </message>
+    <message>
       <source>Auto</source>
       <translation>Auto</translation>
     </message>

@@ -90,6 +90,8 @@ bool SourceSettingsScreen::downloadsStreams() const { return sourceSettings_.fac
 
 int SourceSettingsScreen::downloadConnections() const { return core_.settings().sourceDownloadConnections(sourceId_); }
 
+int SourceSettingsScreen::startTimeout() const { return core_.settings().sourceStartTimeout(sourceId_); }
+
 void SourceSettingsScreen::open(const QString& sourceId)
 {
     sourceId_ = sourceId;
@@ -134,6 +136,13 @@ void SourceSettingsScreen::setDownloadConnections(int connections)
     core_.settings().setSourceDownloadConnections(
         sourceId_, qBound(0, connections, Config::Settings::kMaxDownloadConnections));
     emit downloadConnectionsChanged();
+}
+
+void SourceSettingsScreen::setStartTimeout(int seconds)
+{
+    core_.settings().setSourceStartTimeout(
+        sourceId_, qBound(Config::Settings::kMinStartTimeout, seconds, Config::Settings::kMaxStartTimeout));
+    emit startTimeoutChanged();
 }
 
 void SourceSettingsScreen::setFieldText(const QString& key, const QString& value) { setField(key, value); }

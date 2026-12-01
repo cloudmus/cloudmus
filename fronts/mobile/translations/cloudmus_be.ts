@@ -1224,6 +1224,22 @@
       <translation>На колькі частак спампоўваецца трэк адначасова. Сервіс, які запавольвае кожнае злучэнне, у суме дае болей. Дзейнічае з наступнага трэка.</translation>
     </message>
     <message>
+      <source>Starting</source>
+      <translation>Запуск</translation>
+    </message>
+    <message>
+      <source>Timeout</source>
+      <translation>Таймаўт</translation>
+    </message>
+    <message>
+      <source>How long a track may take to start playing before it is tried again. Raise it when tracks time out on a slow connection. Applies to the next track.</source>
+      <translation>Колькі трэк можа запускацца, перш чым яго запусцяць нанова. Павялічце, калі на павольным злучэнні трэкі не паспяваюць пачацца. Ужываецца да наступнага трэка.</translation>
+    </message>
+    <message>
+      <source>s</source>
+      <translation>с</translation>
+    </message>
+    <message>
       <source>Auto</source>
       <translation>Аўта</translation>
     </message>

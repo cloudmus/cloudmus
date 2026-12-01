@@ -117,6 +117,11 @@ private:
     QWidget* connectionsRow_ = nullptr;
     QSpinBox* connectionsSpin_ = nullptr;
     QLabel* connectionsHint_ = nullptr;
+    // How long a track of the source may take to start
+    // (Settings::sourceStartTimeout()).
+    QWidget* startTimeoutRow_ = nullptr;
+    QSpinBox* startTimeoutSpin_ = nullptr;
+    QLabel* startTimeoutHint_ = nullptr;
     QList<Config::ProxyConfig> proxyChoices_;
     // The saved choice names a proxy no longer in proxyChoices_.
     bool connectionOrphaned_ = false;

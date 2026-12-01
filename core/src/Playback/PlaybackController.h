@@ -83,6 +83,13 @@ public:
     // over; 0: as many as the stream suggests.
     using DownloadConnectionsProvider = std::function<int(const QString& sourceId)>;
     void setDownloadConnectionsProvider(DownloadConnectionsProvider provider);
+    // How long a track of the source may take to start, in ms: its stream
+    // resolved and the first of it played. Past that it is resolved again,
+    // and after a few tries playback stops. Asked at each start, so a
+    // changed setting applies from the next track. Without one:
+    // startTimeoutMs_.
+    using StartTimeoutProvider = std::function<int(const QString& sourceId)>;
+    void setStartTimeoutProvider(StartTimeoutProvider provider) { startTimeoutProvider_ = std::move(provider); }
     // Whether a radio's feedback for the source is to be kept rather than
     // sent (App::Outbox::holds()): then feedbackDeferred() takes it.
     using FeedbackHold = std::function<bool(const QString& sourceId)>;
@@ -317,6 +324,9 @@ private:
     void reportError(const QString& sourceId, const QString& reason, const QString& message);
     // Nothing plays now: shown as paused, Play loads the track again.
     void stopAfterFailure();
+    // What a start of the queue's track at `index` is given (see
+    // setStartTimeoutProvider()).
+    int startTimeoutFor(int index) const;
     // The track can't be started for lack of a network: on to the next one
     // that's on disk, or paused here.
     void goOnOffline(int index, const QString& sourceId);
@@ -427,7 +437,8 @@ private:
     static constexpr int kSourceWaitMs = 30000;
     void playAwaited();
     void clearAwaited();
-    int startTimeoutMs_ = 10000;
+    int startTimeoutMs_ = 20000;
+    StartTimeoutProvider startTimeoutProvider_;
     qint64 lastKnownPositionMs_ = 0;
     QString resumeTrackId_;
     qint64 resumePositionMs_ = 0;

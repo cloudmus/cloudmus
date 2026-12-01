@@ -243,6 +243,8 @@ Core::Core(QObject* parent)
     });
     playback_.setDownloadConnectionsProvider(
         [this](const QString& sourceId) { return settings_.sourceDownloadConnections(sourceId); });
+    playback_.setStartTimeoutProvider(
+        [this](const QString& sourceId) { return settings_.sourceStartTimeout(sourceId) * 1000; });
 }
 
 Net::Connection Core::connectionOf(const QString& sourceId) const

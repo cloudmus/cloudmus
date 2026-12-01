@@ -1340,6 +1340,19 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Wie viele Teile eines Titels gleichzeitig heruntergeladen werden. Ein Dienst, der jede Verbindung drosselt, liefert über mehrere insgesamt mehr. Auto: so viele, wie die Quelle vorschlägt. Gilt ab dem nächsten Titel.</translation>
     </message>
     <message>
+        <source>Track start timeout:</source>
+        <translation>Zeitlimit für den Start eines Titels:</translation>
+    </message>
+    <message>
+        <source>How long a track may take to start playing before it is tried again. Raise it when tracks time out on a slow connection. Applies to the next track.</source>
+        <translation>Wie lange ein Titel zum Starten brauchen darf, bevor es erneut versucht wird. Erhöhen, wenn Titel bei einer langsamen Verbindung ins Zeitlimit laufen. Gilt ab dem nächsten Titel.</translation>
+    </message>
+    <message>
+        <source> s</source>
+        <extracomment>Seconds, after a number: &quot;20 s&quot;</extracomment>
+        <translation> s</translation>
+    </message>
+    <message>
         <source>Account</source>
         <translation>Konto</translation>
     </message>

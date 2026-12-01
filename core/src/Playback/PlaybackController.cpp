@@ -113,6 +113,13 @@ PlaybackController::~PlaybackController() = default;
 
 void PlaybackController::setStartTimeout(int ms) { startTimeoutMs_ = ms; }
 
+int PlaybackController::startTimeoutFor(int index) const
+{
+    if (startTimeoutProvider_ && index >= 0 && index < queue_.size())
+        return startTimeoutProvider_(queue_[index].sourceId);
+    return startTimeoutMs_;
+}
+
 void PlaybackController::setStreamRouteProvider(StreamRouteProvider provider)
 {
     streamRouteProvider_ = std::move(provider);
@@ -574,7 +581,7 @@ Rpc::Task<void> PlaybackController::playIndexAsync(int index, bool isRetry)
             || (!isRetry && preloader_->download(cached.sourceId, cached.track.id) != nullptr)) {
             qCDebug(lcPlayback) << "playing" << cached.track.id << (onDisk ? "from the cache" : "from its download");
             emit loadingChanged(true);
-            playTimeoutTimer_->start(startTimeoutMs_);
+            playTimeoutTimer_->start(startTimeoutFor(index));
             becomeCurrent(index, cached, isRetry);
             updatePreloadWindow();
             startCurrentAudio(std::nullopt);
@@ -646,7 +653,7 @@ Rpc::Task<void> PlaybackController::playIndexAsync(int index, bool isRetry)
     latestRequestSourceId_ = entry.sourceId;
     startingIndex_ = index;
     emit loadingChanged(true);
-    playTimeoutTimer_->start(startTimeoutMs_);
+    playTimeoutTimer_->start(startTimeoutFor(index));
     // Whatever was downloading for the old track makes way now.
     updatePreloadWindow();
 
@@ -1341,7 +1348,7 @@ void PlaybackController::promotePrepared(int nextIndex, bool manual)
     preparedStartPending_ = true;
     currentStream_.reset();
     emit loadingChanged(true);
-    playTimeoutTimer_->start(startTimeoutMs_);
+    playTimeoutTimer_->start(startTimeoutFor(nextIndex));
     if (playing_) {
         playing_ = false;
         emit playingChanged(false);

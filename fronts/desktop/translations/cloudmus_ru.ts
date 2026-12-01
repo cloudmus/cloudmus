@@ -1345,6 +1345,19 @@ Do you agree to use downloads only this way?</source>
         <translation>Сколько частей трека скачивается одновременно. Сервис, замедляющий каждое соединение, по нескольким отдаёт больше. Авто — сколько предлагает источник. Применится к следующему треку.</translation>
     </message>
     <message>
+        <source>Track start timeout:</source>
+        <translation>Таймаут старта трека:</translation>
+    </message>
+    <message>
+        <source>How long a track may take to start playing before it is tried again. Raise it when tracks time out on a slow connection. Applies to the next track.</source>
+        <translation>Сколько трек может запускаться, прежде чем его запустят заново. Увеличьте, если на медленном соединении треки не успевают начаться. Применится к следующему треку.</translation>
+    </message>
+    <message>
+        <source> s</source>
+        <extracomment>Seconds, after a number: &quot;20 s&quot;</extracomment>
+        <translation> с</translation>
+    </message>
+    <message>
         <source>Account</source>
         <translation>Аккаунт</translation>
     </message>

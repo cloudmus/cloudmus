@@ -1219,6 +1219,22 @@
       <translation>En combien de parties une piste est téléchargée à la fois. Un service qui ralentit chaque connexion en donne plus au total. S’applique à la prochaine piste.</translation>
     </message>
     <message>
+      <source>Starting</source>
+      <translation>Démarrage</translation>
+    </message>
+    <message>
+      <source>Timeout</source>
+      <translation>Délai</translation>
+    </message>
+    <message>
+      <source>How long a track may take to start playing before it is tried again. Raise it when tracks time out on a slow connection. Applies to the next track.</source>
+      <translation>Combien de temps un titre peut mettre à démarrer avant d’être relancé. Augmentez-le si les titres dépassent le délai sur une connexion lente. S’applique au titre suivant.</translation>
+    </message>
+    <message>
+      <source>s</source>
+      <translation>s</translation>
+    </message>
+    <message>
       <source>Auto</source>
       <translation>Auto</translation>
     </message>

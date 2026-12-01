@@ -1340,6 +1340,19 @@ Do you agree to use downloads only this way?</source>
         <translation>Cuántas partes de una pista se descargan a la vez. Un servicio que frena cada conexión da más en total por varias. Auto: tantas como sugiera la fuente. Se aplica a la siguiente pista.</translation>
     </message>
     <message>
+        <source>Track start timeout:</source>
+        <translation>Tiempo límite de inicio de la pista:</translation>
+    </message>
+    <message>
+        <source>How long a track may take to start playing before it is tried again. Raise it when tracks time out on a slow connection. Applies to the next track.</source>
+        <translation>Cuánto puede tardar una pista en empezar antes de reintentarla. Auméntalo si las pistas agotan el tiempo en una conexión lenta. Se aplica a la siguiente pista.</translation>
+    </message>
+    <message>
+        <source> s</source>
+        <extracomment>Seconds, after a number: &quot;20 s&quot;</extracomment>
+        <translation> s</translation>
+    </message>
+    <message>
         <source>Account</source>
         <translation>Cuenta</translation>
     </message>

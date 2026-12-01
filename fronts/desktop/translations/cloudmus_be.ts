@@ -1345,6 +1345,19 @@ Do you agree to use downloads only this way?</source>
         <translation>Колькі частак трэка спампоўваецца адначасова. Сэрвіс, які запавольвае кожнае злучэнне, праз некалькі аддае больш. Аўта — колькі прапануе крыніца. Ужываецца да наступнага трэка.</translation>
     </message>
     <message>
+        <source>Track start timeout:</source>
+        <translation>Таймаўт старту трэка:</translation>
+    </message>
+    <message>
+        <source>How long a track may take to start playing before it is tried again. Raise it when tracks time out on a slow connection. Applies to the next track.</source>
+        <translation>Колькі трэк можа запускацца, перш чым яго запусцяць нанова. Павялічце, калі на павольным злучэнні трэкі не паспяваюць пачацца. Ужываецца да наступнага трэка.</translation>
+    </message>
+    <message>
+        <source> s</source>
+        <extracomment>Seconds, after a number: &quot;20 s&quot;</extracomment>
+        <translation> с</translation>
+    </message>
+    <message>
         <source>Account</source>
         <translation>Акаўнт</translation>
     </message>

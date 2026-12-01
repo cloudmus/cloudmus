@@ -1224,6 +1224,22 @@
       <translation>На сколько частей скачивается трек одновременно. Сервис, замедляющий каждое соединение, в сумме даёт больше. Действует со следующего трека.</translation>
     </message>
     <message>
+      <source>Starting</source>
+      <translation>Запуск</translation>
+    </message>
+    <message>
+      <source>Timeout</source>
+      <translation>Таймаут</translation>
+    </message>
+    <message>
+      <source>How long a track may take to start playing before it is tried again. Raise it when tracks time out on a slow connection. Applies to the next track.</source>
+      <translation>Сколько трек может запускаться, прежде чем его запустят заново. Увеличьте, если на медленном соединении треки не успевают начаться. Применится к следующему треку.</translation>
+    </message>
+    <message>
+      <source>s</source>
+      <translation>с</translation>
+    </message>
+    <message>
       <source>Auto</source>
       <translation>Авто</translation>
     </message>

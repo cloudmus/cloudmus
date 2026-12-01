@@ -95,8 +95,28 @@ private slots:
         QCOMPARE(settings_->sourceDownloadConnections(QStringLiteral("fake")), 0);
     }
 
+    void theStartTimeoutIsSavedOnApply()
+    {
+        auto* spin = spinBoxes().value(3);
+        QVERIFY(spin != nullptr);
+        QCOMPARE(spin->value(), Config::Settings::kDefaultStartTimeout);
+        QCOMPARE(spin->minimum(), Config::Settings::kMinStartTimeout);
+        QCOMPARE(spin->maximum(), Config::Settings::kMaxStartTimeout);
+
+        spin->setValue(45);
+        QVERIFY(page_->isDirty());
+        QVERIFY(await(page_->apply()));
+        QCOMPARE(settings_->sourceStartTimeout(QStringLiteral("fake")), 45);
+        QVERIFY(!page_->isDirty());
+
+        spin->setValue(Config::Settings::kDefaultStartTimeout);
+        QVERIFY(await(page_->apply()));
+        QCOMPARE(settings_->sourceStartTimeout(QStringLiteral("fake")), Config::Settings::kDefaultStartTimeout);
+    }
+
 private:
-    // In the page's order: radio repeat gap, download connections.
+    // In the page's order: radio repeat gap, radio days, download
+    // connections, start timeout.
     QList<QSpinBox*> spinBoxes() const { return widget_->findChildren<QSpinBox*>(); }
 
     QTemporaryDir dir_;

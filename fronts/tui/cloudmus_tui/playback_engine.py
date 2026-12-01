@@ -20,7 +20,7 @@ from typing import Any, Callable, Optional
 
 logger = logging.getLogger(__name__)
 
-PLAY_TIMEOUT_SEC = 10.0
+PLAY_TIMEOUT_SEC = 20.0
 
 
 def _patch_find_library_for_bundled_mpv() -> None:

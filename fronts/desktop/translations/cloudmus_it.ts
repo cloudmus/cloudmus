@@ -1340,6 +1340,19 @@ Accetti di usare i download solo in questo modo?</translation>
         <translation>Quante parti di un brano vengono scaricate insieme. Un servizio che rallenta ogni connessione ne dà di più in totale su diverse. Auto: quante ne suggerisce la sorgente. Vale dal brano successivo.</translation>
     </message>
     <message>
+        <source>Track start timeout:</source>
+        <translation>Timeout di avvio del brano:</translation>
+    </message>
+    <message>
+        <source>How long a track may take to start playing before it is tried again. Raise it when tracks time out on a slow connection. Applies to the next track.</source>
+        <translation>Quanto può impiegare un brano ad avviarsi prima di essere riprovato. Aumentalo se i brani vanno in timeout su una connessione lenta. Vale dal brano successivo.</translation>
+    </message>
+    <message>
+        <source> s</source>
+        <extracomment>Seconds, after a number: &quot;20 s&quot;</extracomment>
+        <translation> s</translation>
+    </message>
+    <message>
         <source>Account</source>
         <translation>Account</translation>
     </message>

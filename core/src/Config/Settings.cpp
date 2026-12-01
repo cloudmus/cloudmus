@@ -654,6 +654,23 @@ void Settings::setSourceDownloadConnections(const QString& sourceId, int connect
         settings_.setValue(key, connections);
 }
 
+int Settings::sourceStartTimeout(const QString& sourceId) const
+{
+    return qBound(kMinStartTimeout,
+        settings_.value(QStringLiteral("sources/%1/startTimeout").arg(sourceId), kDefaultStartTimeout).toInt(),
+        kMaxStartTimeout);
+}
+
+void Settings::setSourceStartTimeout(const QString& sourceId, int seconds)
+{
+    const QString key = QStringLiteral("sources/%1/startTimeout").arg(sourceId);
+    seconds = qBound(kMinStartTimeout, seconds, kMaxStartTimeout);
+    if (seconds == kDefaultStartTimeout)
+        settings_.remove(key);
+    else
+        settings_.setValue(key, seconds);
+}
+
 void Settings::setSourceConnection(const QString& sourceId, const QString& connection)
 {
     const QString key = QStringLiteral("sources/%1/connection").arg(sourceId);

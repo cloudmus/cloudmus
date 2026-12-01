@@ -221,6 +221,15 @@ public:
     static constexpr int kMaxDownloadConnections = 6;
     int sourceDownloadConnections(const QString& sourceId) const;
     void setSourceDownloadConnections(const QString& sourceId, int connections);
+    // How many seconds a source's track may take to start playing — its
+    // stream resolved, and the first of it played — before it is tried again
+    // (Playback::PlaybackController::setStartTimeoutProvider()). A slow
+    // connection wants more.
+    static constexpr int kDefaultStartTimeout = 20;
+    static constexpr int kMinStartTimeout = 5;
+    static constexpr int kMaxStartTimeout = 120;
+    int sourceStartTimeout(const QString& sourceId) const;
+    void setSourceStartTimeout(const QString& sourceId, int seconds);
     void setSourceConnection(const QString& sourceId, const QString& connection);
 
     // Backend manifest ids the user switched off (Rpc::SourceManager).

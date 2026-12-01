@@ -1340,6 +1340,19 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
         <translation>Combien de parties d’un titre sont téléchargées à la fois. Un service qui ralentit chaque connexion en donne davantage au total sur plusieurs. Auto : autant que la source le suggère. S’applique au titre suivant.</translation>
     </message>
     <message>
+        <source>Track start timeout:</source>
+        <translation>Délai de démarrage d’un titre :</translation>
+    </message>
+    <message>
+        <source>How long a track may take to start playing before it is tried again. Raise it when tracks time out on a slow connection. Applies to the next track.</source>
+        <translation>Combien de temps un titre peut mettre à démarrer avant d’être relancé. Augmentez-le si les titres dépassent le délai sur une connexion lente. S’applique au titre suivant.</translation>
+    </message>
+    <message>
+        <source> s</source>
+        <extracomment>Seconds, after a number: &quot;20 s&quot;</extracomment>
+        <translation> s</translation>
+    </message>
+    <message>
         <source>Account</source>
         <translation>Compte</translation>
     </message>

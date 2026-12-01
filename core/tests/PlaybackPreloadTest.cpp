@@ -249,6 +249,21 @@ private slots:
         QCOMPARE(errors.size(), 1);
     }
 
+    // Each source is given the time its setting says for a track to start.
+    void aTrackIsGivenItsSourcesStartTimeout()
+    {
+        QStringList asked;
+        playback_->setStartTimeoutProvider([&asked](const QString& sourceId) {
+            asked.append(sourceId);
+            return 30000;
+        });
+        playback_->loadQueue(QStringLiteral("fake"), { track(QStringLiteral("a")), track(QStringLiteral("b")) }, 0);
+        QTRY_VERIFY(playback_->isPlaying());
+        QVERIFY(!asked.isEmpty());
+        QCOMPARE(asked.first(), QStringLiteral("fake"));
+        QCOMPARE(asked.count(QStringLiteral("fake")), asked.size());
+    }
+
     // The source refuses this connection: playback stops on the track it
     // refused, and nothing more is asked of it ahead of time.
     void aBlockedSourceStopsPlayback()

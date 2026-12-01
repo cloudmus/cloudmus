@@ -151,6 +151,26 @@ QWidget* SourcePage::createWidget(QWidget* parent)
                                    "suggests. Applies to the next track."),
         widget);
 
+    startTimeoutRow_ = new QWidget(widget);
+    startTimeoutSpin_ = new QSpinBox(startTimeoutRow_);
+    startTimeoutSpin_->setFont(Theme::font(Theme::TextStyle::Body));
+    startTimeoutSpin_->setRange(Config::Settings::kMinStartTimeout, Config::Settings::kMaxStartTimeout);
+    //: Seconds, after a number: "20 s"
+    startTimeoutSpin_->setSuffix(tr(" s"));
+    startTimeoutSpin_->setValue(settings_.sourceStartTimeout(manifest_.id));
+    connect(startTimeoutSpin_, &QSpinBox::valueChanged, this, &Page::dirtyChanged);
+    auto* startTimeoutLayout = new QHBoxLayout(startTimeoutRow_);
+    startTimeoutLayout->setContentsMargins(0, 0, 0, 0);
+    startTimeoutLayout->setSpacing(Theme::Spacing::space3);
+    auto* startTimeoutLabel = new QLabel(tr("Track start timeout:"), startTimeoutRow_);
+    startTimeoutLabel->setFont(Theme::font(Theme::TextStyle::Body));
+    startTimeoutLayout->addWidget(startTimeoutLabel);
+    startTimeoutLayout->addWidget(startTimeoutSpin_);
+    startTimeoutLayout->addStretch(1);
+    startTimeoutHint_ = makeHint(tr("How long a track may take to start playing before it is tried again. Raise it "
+                                    "when tracks time out on a slow connection. Applies to the next track."),
+        widget);
+
     accountSection_ = new QWidget(widget);
     auto* accountTitle = new QLabel(tr("Account").toUpper(), accountSection_);
     accountTitle->setProperty("hint", true);
@@ -202,6 +222,8 @@ QWidget* SourcePage::createWidget(QWidget* parent)
     layout->addWidget(repeatGapHint_);
     layout->addWidget(connectionsRow_);
     layout->addWidget(connectionsHint_);
+    layout->addWidget(startTimeoutRow_);
+    layout->addWidget(startTimeoutHint_);
     layout->addWidget(accountSection_);
     layout->addWidget(settingsSection_);
 
@@ -249,6 +271,9 @@ void SourcePage::refresh()
 
     connectionsRow_->setVisible(facts.downloadsStreams);
     connectionsHint_->setVisible(facts.downloadsStreams);
+
+    startTimeoutRow_->setVisible(facts.downloadsStreams);
+    startTimeoutHint_->setVisible(facts.downloadsStreams);
 
     settingsSection_->setVisible(facts.hasSettings);
     if (facts.hasSettings && settingsClient_ != client) {
@@ -491,13 +516,14 @@ bool SourcePage::isDirty() const
 {
     // Asked while createWidget() is still at it, too (filling the
     // Connection choices says dirtyChanged()).
-    if (!enabledCheck_ || !repeatGapSpin_ || !repeatDaysSpin_ || !connectionsSpin_)
+    if (!enabledCheck_ || !repeatGapSpin_ || !repeatDaysSpin_ || !connectionsSpin_ || !startTimeoutSpin_)
         return false;
     return enabledCheck_->isChecked() != sourceManager_.isEnabled(manifest_.id)
         || selectedConnection() != settings_.sourceConnection(manifest_.id)
         || repeatGapSpin_->value() != settings_.sourceRadioRepeatGap(manifest_.id)
         || repeatDaysSpin_->value() != settings_.sourceRadioRepeatDays(manifest_.id)
         || connectionsSpin_->value() != settings_.sourceDownloadConnections(manifest_.id)
+        || startTimeoutSpin_->value() != settings_.sourceStartTimeout(manifest_.id)
         || (settingsForm_ != nullptr && settingsForm_->isDirty());
 }
 
@@ -538,6 +564,8 @@ Rpc::Task<bool> SourcePage::apply()
     settings_.setSourceRadioRepeatDays(manifest_.id, repeatDaysSpin_->value());
     // Read when a track's download starts.
     settings_.setSourceDownloadConnections(manifest_.id, connectionsSpin_->value());
+    // Read when a track starts.
+    settings_.setSourceStartTimeout(manifest_.id, startTimeoutSpin_->value());
 
     if (enabledCheck_->isChecked() == sourceManager_.isEnabled(manifest_.id))
         co_return true;
