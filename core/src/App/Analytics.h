@@ -3,6 +3,7 @@
 #include <QList>
 #include <QNetworkAccessManager>
 #include <QPointer>
+#include <QSize>
 #include <QSet>
 #include <QString>
 #include <QStringList>
@@ -11,6 +12,7 @@
 #include <QUrlQuery>
 
 #include <functional>
+#include <optional>
 
 class QNetworkReply;
 
@@ -38,6 +40,16 @@ public:
 
     void configure(QString measurementId, QString appVersion,
         QUrl endpoint = QUrl(QStringLiteral("https://www.google-analytics.com/g/collect")));
+    // What the platform says about the device, where QSysInfo can't (Android:
+    // it would report plain Linux). Leave unset on a desktop.
+    struct Device {
+        QString platform; // "Android": uap, and `os` of app_launch
+        QString platformVersion; // "14"
+        QString model; // "Google Pixel 7": uam
+        QString userAgentPlatform; // "Linux; Android 14; Pixel 7": inside the User-Agent's parentheses
+        QSize screenSize; // logical pixels, for a process without a QGuiApplication
+    };
+    void setDevice(Device device);
     void setEnabled(bool enabled);
     // Marks events for GA4's DebugView (Admin → DebugView), to check them
     // live without digging through the reports.
@@ -45,6 +57,11 @@ public:
     // Sends whatever is queued, then calls done once nothing is left or
     // after timeoutMs, whichever comes first.
     void flush(int timeoutMs, std::function<void()> done);
+    // For a "check it works" button: sends one `debug_test` event now,
+    // marked for DebugView and apart from the queue, and tells how it went
+    // ("sent, HTTP 204", "off in Settings", "no measurement ID in this build",
+    // or the network error).
+    void sendTestEvent(std::function<void(QString)> done);
 
     // How the app was started and set up, sent with app_launch.
     struct LaunchInfo {
@@ -111,6 +128,7 @@ private:
     QUrl endpoint_;
     QString measurementId_;
     QString appVersion_;
+    std::optional<Device> device_;
     QString clientId_;
     QString sessionId_;
     int sessionNumber_ = 0;

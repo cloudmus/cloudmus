@@ -163,6 +163,58 @@ private slots:
         QVERIFY(!request.url.toString().contains(QStringLiteral("personal-source-id")));
     }
 
+    void aDeviceReplacesTheDesktopDescription()
+    {
+        Config::Settings settings;
+        settings.setAnalyticsEnabled(true);
+        FakeNetwork network;
+        App::Analytics analytics(settings, nullptr, &network);
+        analytics.configure(QStringLiteral("G-TEST123"), QStringLiteral("1.2.3"));
+        analytics.setDevice({ QStringLiteral("Android"), QStringLiteral("14"), QStringLiteral("Google Pixel 7"),
+            QStringLiteral("Linux; Android 14; Pixel 7"), QSize(412, 915) });
+        analytics.recordLaunch();
+        QTRY_COMPARE(network.requests.size(), 1);
+        const auto& request = network.requests.first();
+        QCOMPARE(request.param(QStringLiteral("uap")), QStringLiteral("Android"));
+        QCOMPARE(request.param(QStringLiteral("uapv")), QStringLiteral("14"));
+        QCOMPARE(request.param(QStringLiteral("uam")), QStringLiteral("Google Pixel 7"));
+        QCOMPARE(request.param(QStringLiteral("uamb")), QStringLiteral("1"));
+        QCOMPARE(request.param(QStringLiteral("sr")), QStringLiteral("412x915"));
+        QCOMPARE(request.userAgent, QByteArray("Mozilla/5.0 (Linux; Android 14; Pixel 7) CloudMus/1.2.3"));
+        QCOMPARE(request.param(QStringLiteral("ep.os")), QStringLiteral("Android"));
+        QCOMPARE(request.param(QStringLiteral("ep.os_version")), QStringLiteral("14"));
+    }
+
+    void testEventTellsHowItWent()
+    {
+        Config::Settings settings;
+        FakeNetwork network;
+        App::Analytics analytics(settings, nullptr, &network);
+        QString result;
+        analytics.sendTestEvent([&result](const QString& text) { result = text; });
+        QCOMPARE(result, QStringLiteral("no measurement ID in this build"));
+
+        analytics.configure(QStringLiteral("G-TEST123"), QStringLiteral("1.2.3"));
+        settings.setAnalyticsEnabled(false);
+        analytics.sendTestEvent([&result](const QString& text) { result = text; });
+        QCOMPARE(result, QStringLiteral("off in Settings"));
+        QVERIFY(network.requests.isEmpty());
+
+        settings.setAnalyticsEnabled(true);
+        result.clear();
+        analytics.sendTestEvent([&result](const QString& text) { result = text; });
+        QTRY_COMPARE(result, QStringLiteral("sent, HTTP 204"));
+        QCOMPARE(network.requests.size(), 1);
+        QCOMPARE(network.requests.first().param(QStringLiteral("en")), QStringLiteral("debug_test"));
+        QCOMPARE(network.requests.first().param(QStringLiteral("_dbg")), QStringLiteral("1"));
+
+        network.fail = true;
+        result.clear();
+        analytics.sendTestEvent([&result](const QString& text) { result = text; });
+        QTRY_VERIFY(!result.isEmpty());
+        QVERIFY(!result.startsWith(QStringLiteral("sent")));
+    }
+
     void sendsHealthAndUsageEvents()
     {
         Config::Settings settings;

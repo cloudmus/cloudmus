@@ -88,6 +88,8 @@ void Analytics::configure(QString measurementId, QString appVersion, QUrl endpoi
                          << "user agent" << userAgent();
 }
 
+void Analytics::setDevice(Device device) { device_ = std::move(device); }
+
 void Analytics::setEnabled(bool enabled)
 {
     settings_.setAnalyticsEnabled(enabled);
@@ -116,6 +118,45 @@ void Analytics::flush(int timeoutMs, std::function<void()> done)
     send();
 }
 
+void Analytics::sendTestEvent(std::function<void(QString)> done)
+{
+    if (!settings_.analyticsEnabled()) {
+        done(QStringLiteral("off in Settings"));
+        return;
+    }
+    if (measurementId_.isEmpty() || !endpoint_.isValid()) {
+        done(QStringLiteral("no measurement ID in this build"));
+        return;
+    }
+    QUrlQuery query = sharedParams();
+    query.addQueryItem(QStringLiteral("en"), QStringLiteral("debug_test"));
+    query.addQueryItem(QStringLiteral("_et"), QStringLiteral("1"));
+    query.addQueryItem(QStringLiteral("ep.app_version"), appVersion_);
+    // Always for DebugView: seeing it there is the point.
+    query.addQueryItem(QStringLiteral("_dbg"), QStringLiteral("1"));
+    QUrl url = endpoint_;
+    url.setQuery(query);
+    QNetworkRequest request(url);
+    request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("text/plain;charset=UTF-8"));
+    request.setHeader(QNetworkRequest::UserAgentHeader, userAgent());
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+    request.setTransferTimeout(5000);
+    QNetworkReply* reply = network_->post(request, QByteArray());
+    connect(reply, &QNetworkReply::finished, this, [this, reply, done = std::move(done)]() {
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        QString result;
+        if (reply->error() == QNetworkReply::NoError && status >= 200 && status < 300) {
+            result = QStringLiteral("sent, HTTP %1").arg(status);
+        } else {
+            result = reply->errorString();
+            result.replace(clientId_, QStringLiteral("<redacted>"));
+        }
+        qCDebug(lcAnalytics) << "test event:" << result;
+        reply->deleteLater();
+        done(result);
+    });
+}
+
 void Analytics::finishFlushIfIdle(bool timedOut)
 {
     if (!flushDone_ || (!timedOut && (inFlight_ || !pending_.isEmpty())))
@@ -132,7 +173,9 @@ QByteArray Analytics::userAgent() const
     // rather than posing as a browser.
     QString platform;
     const QString kernel = QSysInfo::kernelType();
-    if (kernel == QLatin1String("winnt"))
+    if (device_ && !device_->userAgentPlatform.isEmpty())
+        platform = device_->userAgentPlatform;
+    else if (kernel == QLatin1String("winnt"))
         platform = QStringLiteral("Windows NT %1; %2")
                        .arg(QSysInfo::kernelVersion().section(u'.', 0, 1),
                             isArm() ? QStringLiteral("ARM64") : QStringLiteral("Win64; x64"));
@@ -173,8 +216,8 @@ void Analytics::recordLaunch(const LaunchInfo& info)
         params.append({ QStringLiteral("ui_language"), info.uiLanguage });
     // Beside the client hints in sharedParams(), which GA4 may not use for a
     // desktop app: these can be registered as custom dimensions.
-    params.append({ QStringLiteral("os"), platformName() });
-    params.append({ QStringLiteral("os_version"), platformVersion() });
+    params.append({ QStringLiteral("os"), device_ ? device_->platform : platformName() });
+    params.append({ QStringLiteral("os_version"), device_ ? device_->platformVersion : platformVersion() });
     params.append({ QStringLiteral("arch"), QSysInfo::currentCpuArchitecture() });
     record(QStringLiteral("app_launch"), params);
 }
@@ -349,24 +392,26 @@ QUrlQuery Analytics::sharedParams()
     if (!language.isEmpty())
         query.addQueryItem(QStringLiteral("ul"), language);
     // Logical pixels, as a browser reports screen.width x screen.height.
-    if (const QScreen* screen = QGuiApplication::primaryScreen()) {
-        const QSize size = screen->size();
-        if (!size.isEmpty())
-            query.addQueryItem(QStringLiteral("sr"), QStringLiteral("%1x%2").arg(size.width()).arg(size.height()));
-    }
+    QSize screenSize = device_ ? device_->screenSize : QSize();
+    if (screenSize.isEmpty())
+        if (const QScreen* screen = QGuiApplication::primaryScreen())
+            screenSize = screen->size();
+    if (!screenSize.isEmpty())
+        query.addQueryItem(
+            QStringLiteral("sr"), QStringLiteral("%1x%2").arg(screenSize.width()).arg(screenSize.height()));
     query.addQueryItem(QStringLiteral("dl"), QStringLiteral("https://github.com/cloudmus/cloudmus"));
     query.addQueryItem(QStringLiteral("dt"), QStringLiteral("CloudMus"));
     query.addQueryItem(QStringLiteral("npa"), QStringLiteral("1"));
     // The browser's user-agent client hints: GA4 fills OS, OS version and
     // architecture from these, not from the User-Agent string. uam (device
-    // model) stays empty: a desktop has no portable one.
-    query.addQueryItem(QStringLiteral("uap"), platformName());
-    query.addQueryItem(QStringLiteral("uapv"), platformVersion());
+    // model) stays empty on a desktop, which has no portable one.
+    query.addQueryItem(QStringLiteral("uap"), device_ ? device_->platform : platformName());
+    query.addQueryItem(QStringLiteral("uapv"), device_ ? device_->platformVersion : platformVersion());
     query.addQueryItem(QStringLiteral("uaa"), isArm() ? QStringLiteral("arm") : QStringLiteral("x86"));
     query.addQueryItem(QStringLiteral("uab"),
         QSysInfo::currentCpuArchitecture().contains(QLatin1String("64")) ? QStringLiteral("64") : QStringLiteral("32"));
-    query.addQueryItem(QStringLiteral("uamb"), QStringLiteral("0"));
-    query.addQueryItem(QStringLiteral("uam"), QString());
+    query.addQueryItem(QStringLiteral("uamb"), device_ ? QStringLiteral("1") : QStringLiteral("0"));
+    query.addQueryItem(QStringLiteral("uam"), device_ ? device_->model : QString());
     query.addQueryItem(QStringLiteral("uafvl"), QStringLiteral("CloudMus;%1").arg(appVersion_));
     query.addQueryItem(QStringLiteral("uaw"), QStringLiteral("0"));
     if (debugView_)
