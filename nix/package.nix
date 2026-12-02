@@ -169,6 +169,26 @@ let
     doCheck = false;
   };
 
+  # The scripts yt-dlp runs in a JavaScript engine to solve YouTube's
+  # challenges; the backend's pyproject.toml pins the version yt-dlp expects
+  # ("bump together"). Installed from the wheel: the sdist's build hook bundles
+  # the scripts with npm, pnpm, deno or bun, which the sandbox has none of,
+  # while the wheel ships them built. It is pure Python with no dependencies.
+  ytDlpEjs = python.pkgs.buildPythonPackage rec {
+    pname = "yt-dlp-ejs";
+    version = "0.8.0";
+    format = "wheel";
+    src = pkgs.fetchPypi {
+      pname = "yt_dlp_ejs";
+      inherit version;
+      format = "wheel";
+      dist = "py3-none-any";
+      python = "py3";
+      hash = "sha256-eTAOX8p/k3oe7t4R8EVoYsG0EQfOHXJoceAgdCT0vbQ=";
+    };
+    doCheck = false;
+  };
+
   backendLocalFolder = pkgs.rustPlatform.buildRustPackage {
     pname = "cloudmus-backend-local-folder";
     version = "0.1.0";
@@ -187,6 +207,7 @@ let
       python.pkgs.pysocks # SOCKS proxies (ALL_PROXY), see docs/protocol.md
       python.pkgs.ytmusicapi
       ytDlp
+      ytDlpEjs
     ];
     doCheck = false;
   };
