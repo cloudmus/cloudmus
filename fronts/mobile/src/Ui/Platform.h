@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <QQmlError>
 #include <QRectF>
 #include <QString>
 #include <QVariantList>
@@ -21,6 +22,10 @@ class Platform : public QObject {
     Q_PROPERTY(QString publicLogDirectory READ publicLogDirectory CONSTANT)
     Q_PROPERTY(QString deviceInfo READ deviceInfo CONSTANT)
     Q_PROPERTY(bool android READ android CONSTANT)
+    // This build can send crash reports (it has a Sentry DSN), and the
+    // Settings switch for them; changes apply from the next start (Crashes.java).
+    Q_PROPERTY(bool crashReportsAvailable READ crashReportsAvailable CONSTANT)
+    Q_PROPERTY(bool crashReports READ crashReports NOTIFY crashReportsChanged)
     // There's a browser to sign in to a source in (signInWithBrowser()).
     Q_PROPERTY(bool hasSignInBrowser READ hasSignInBrowser CONSTANT)
     // That browser can be sent through a proxy (an old WebView can't).
@@ -152,6 +157,17 @@ public:
     // downloadsOpened() for them.
     void takeOpenRequests();
 
+    // An error QML reported, if it is a bug in our QML (isReportableQmlError):
+    // sent to Sentry, the app going on. From the UI process's engine.
+    static void reportQmlError(const QQmlError& error);
+    bool crashReportsAvailable() const;
+    bool crashReports() const;
+    Q_INVOKABLE void setCrashReports(bool on);
+    // Developer tools: crash this process, in Java and in C++ — the same
+    // for the core's process is SettingsScreen's — and see what turns up.
+    Q_INVOKABLE void crashJavaForTest() const;
+    Q_INVOKABLE void crashNativeForTest() const;
+
     // Packs the log into a zip a file manager can reach; what to tell the
     // user (where it went, or what went wrong).
     Q_INVOKABLE QString exportLogs() const;
@@ -235,6 +251,7 @@ public:
     static void limitAccessibility();
 
 signals:
+    void crashReportsChanged();
     void insetsChanged();
     void screenFrameChanged();
     void systemVolumeChanged();

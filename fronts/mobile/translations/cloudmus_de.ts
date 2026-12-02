@@ -973,6 +973,14 @@
       <translation>Nutzungsstatistiken an Google Analytics senden</translation>
     </message>
     <message>
+      <source>Send crash reports to Sentry</source>
+      <translation>Absturzberichte an Sentry senden</translation>
+    </message>
+    <message>
+      <source>Applies the next time the app starts.</source>
+      <translation>Gilt ab dem nächsten Start der App.</translation>
+    </message>
+    <message>
       <source>Interface</source>
       <translation>Oberfläche</translation>
     </message>

@@ -1,6 +1,7 @@
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
+#include <QEventLoop>
 #include <QFileInfo>
 #include <QSet>
 #include <QImageWriter>
@@ -20,11 +21,14 @@
 #include <thread>
 #include <vector>
 
+#include "Analytics.h"
 #include "Core.h"
 #include "Downloads.h"
+#include "GA4Config.h"
 #include "HostMedia.h"
 #include "Host.h"
 #include "Jni.h"
+#include "ListeningTime.h"
 #include "Log.h"
 #include "Messages.h"
 #include "MobileCore.h"
@@ -88,6 +92,9 @@ jmethodID onBrowseResultMethod = nullptr;
 jmethodID onLibraryChangedMethod = nullptr;
 jmethodID onDownloadsMethod = nullptr;
 jmethodID onSignInMethod = nullptr;
+jmethodID deviceInfoMethod = nullptr;
+jmethodID crashedLastRunMethod = nullptr;
+jmethodID crashJavaMethod = nullptr;
 
 std::mutex mutex;
 QObject* receiver = nullptr; // lives in the core thread, once it's up
@@ -443,6 +450,38 @@ void setUpPython(const QString& pythonHome, const QString& libraryDir)
     set("CLOUDMUS_JS_RUNTIME", libraryDir + QStringLiteral("/libqjs.so"));
 }
 
+QString toQString(JNIEnv* env, jstring text);
+
+// Google Analytics for this process: the build's measurement ID, and the
+// device as Android describes it (the core can only see "Linux"). A build
+// with no ID sends nothing.
+void setUpAnalytics(App::MobileCore& core)
+{
+    App::Analytics& analytics = core.core().analytics();
+    analytics.configure(QStringLiteral(CLOUDMUS_GA4_MEASUREMENT_ID), QStringLiteral(CLOUDMUS_MOBILE_VERSION));
+    JNIEnv* env = Android::Jni::env();
+    const auto info = static_cast<jstring>(env->CallStaticObjectMethod(bridgeClass, deviceInfoMethod));
+    if (!Android::Jni::checkException(env, "CoreBridge.deviceInfo") && info != nullptr) {
+        // Version, model, the User-Agent's platform, the screen as WxH.
+        const QStringList lines = toQString(env, info).split(QLatin1Char('\n'));
+        env->DeleteLocalRef(info);
+        if (lines.size() == 4) {
+            const QStringList size = lines[3].split(QLatin1Char('x'));
+            analytics.setDevice({ QStringLiteral("Android"), lines[0], lines[1], lines[2],
+                size.size() == 2 ? QSize(size[0].toInt(), size[1].toInt()) : QSize() });
+        }
+    }
+    const bool crashed = env->CallStaticBooleanMethod(bridgeClass, crashedLastRunMethod);
+    if (Android::Jni::checkException(env, "CoreBridge.crashedLastRun"))
+        return;
+    if (crashed)
+        analytics.recordCrashes(1);
+    App::Analytics::LaunchInfo launch;
+    const QString language = core.core().settings().language();
+    launch.uiLanguage = language.isEmpty() ? QStringLiteral("system") : language;
+    analytics.recordLaunch(launch);
+}
+
 void runCore(QString filesDir, QString cacheDir, QString libraryDir, QString nativeBackendDir, int audioSession)
 {
     static int argc = 1;
@@ -467,6 +506,12 @@ void runCore(QString filesDir, QString cacheDir, QString libraryDir, QString nat
 #endif
     App::MobileCore core({ filesDir + QStringLiteral("/core.ini"), 1000, 5000, &hostMedia, updatesDir });
     coreInstance = &core;
+    setUpAnalytics(core);
+    core.settingsScreen().javaCrashForTest = [] {
+        JNIEnv* env = Android::Jni::env();
+        env->CallStaticVoidMethod(bridgeClass, crashJavaMethod);
+        Android::Jni::checkException(env, "CoreBridge.crashJavaForTest");
+    };
     // Before anything plays: the equalizers are told of this one (CorePlayer).
     if (audioSession > 0)
         core.core().playback().setAudioSession(audioSession);
@@ -569,6 +614,20 @@ void runCore(QString filesDir, QString cacheDir, QString libraryDir, QString nat
 
     app.exec();
 
+    // What was listened to since the last hour, and the events still queued:
+    // a couple of seconds for them to go out.
+    core.core().listeningTime().finish();
+    {
+        QEventLoop wait;
+        bool done = false;
+        core.core().analytics().flush(2000, [&] {
+            done = true;
+            wait.quit();
+        });
+        if (!done)
+            wait.exec();
+    }
+
     std::lock_guard lock(mutex);
     receiver = nullptr;
     coreInstance = nullptr;
@@ -626,6 +685,9 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*)
         bridgeClass, "onDownloads", "(ZZZLjava/lang/String;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;)V");
     onSignInMethod = env->GetStaticMethodID(
         bridgeClass, "onSignIn", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V");
+    deviceInfoMethod = env->GetStaticMethodID(bridgeClass, "deviceInfo", "()Ljava/lang/String;");
+    crashedLastRunMethod = env->GetStaticMethodID(bridgeClass, "crashedLastRun", "()Z");
+    crashJavaMethod = env->GetStaticMethodID(bridgeClass, "crashJavaForTest", "()V");
     return JNI_VERSION_1_6;
 }
 

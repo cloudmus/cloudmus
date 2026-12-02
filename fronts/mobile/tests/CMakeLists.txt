@@ -6,3 +6,11 @@ qt_add_executable(cloudmus-mobile-tests
 target_link_libraries(cloudmus-mobile-tests PRIVATE cloudmus-core-test-support cloudmus-mobile-ui cloudmus-mobile-uiplugin Qt6::Test)
 add_test(NAME cloudmus-mobile-tests COMMAND cloudmus-mobile-tests)
 set_tests_properties(cloudmus-mobile-tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# Which of QML's errors are bugs worth a crash report (a plain Qt Test).
+qt_add_executable(cloudmus-mobile-qmlerrors-tests
+    QmlErrorsTest.cpp
+)
+target_link_libraries(cloudmus-mobile-qmlerrors-tests PRIVATE cloudmus-mobile-ui Qt6::Test)
+add_test(NAME cloudmus-mobile-qmlerrors-tests COMMAND cloudmus-mobile-qmlerrors-tests)
+set_tests_properties(cloudmus-mobile-qmlerrors-tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

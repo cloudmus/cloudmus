@@ -137,6 +137,7 @@ public final class CmLog {
     // `priority`: android.util.Log's.
     public static void write(int priority, String tag, String message) {
         Log.println(priority, tag, message);
+        Crashes.breadcrumb(priority, tag, message);
         if (writer == null)
             return;
         String line = format(priority, tag, message);

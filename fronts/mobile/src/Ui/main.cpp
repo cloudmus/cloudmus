@@ -141,6 +141,11 @@ int main(int argc, char* argv[])
     Ui::Platform platform(logDir());
 
     QQmlApplicationEngine engine;
+    // The engine also logs them; what's a bug of ours goes to Sentry too.
+    QObject::connect(&engine, &QQmlEngine::warnings, &app, [](const QList<QQmlError>& errors) {
+        for (const QQmlError& error : errors)
+            Ui::Platform::reportQmlError(error);
+    });
     Ui::Localizer localizer(*backend, engine);
     engine.addImageProvider(QStringLiteral("aura"), new Ui::AuraImageProvider);
     engine.addImageProvider(QStringLiteral("cover"), new Ui::CoverImageProvider);

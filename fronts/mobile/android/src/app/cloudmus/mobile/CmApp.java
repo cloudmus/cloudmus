@@ -9,6 +9,8 @@ public class CmApp extends QtApplication {
     @Override
     public void onCreate() {
         CmLog.init(this);
+        // After the log, which it reports to; before Qt and the components.
+        Crashes.init(this);
         super.onCreate();
     }
 

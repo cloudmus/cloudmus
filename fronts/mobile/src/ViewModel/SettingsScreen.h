@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <functional>
 #include <QString>
 #include <QStringList>
 
@@ -30,6 +31,9 @@ class SettingsScreen : public QObject {
     Q_PROPERTY(double cacheUsedFraction READ cacheUsedFraction NOTIFY cacheUsedTextChanged)
     Q_PROPERTY(QString cacheUsedText READ cacheUsedText NOTIFY cacheUsedTextChanged)
     Q_PROPERTY(bool analytics READ analytics NOTIFY analyticsChanged)
+    // How the last "test analytics event" of Developer tools went; empty
+    // before one, and while one is on its way.
+    Q_PROPERTY(QString analyticsTestResult READ analyticsTestResult NOTIFY analyticsTestResultChanged)
     // The language setting: a code from I18n::supportedLanguages(), empty for
     // "follow the system".
     Q_PROPERTY(QString language READ language NOTIFY languageChanged)
@@ -47,6 +51,10 @@ public:
     RowsModel& sourceRows() { return sourceRows_; }
     RowsModel& proxyRows() { return proxyRows_; }
 
+    // The platform's part of crashJavaForTest(): Android's, set by the
+    // service. Without it the slot only says so in the log.
+    std::function<void()> javaCrashForTest;
+
     int playlistTracks() const;
     int radioTracks() const;
     int cacheMaxMb() const;
@@ -56,6 +64,7 @@ public:
     // Of the disk space set aside for tracks, 0..1.
     double cacheUsedFraction() const;
     bool analytics() const;
+    QString analyticsTestResult() const { return analyticsTestResult_; }
     QString language() const;
     bool proxyChecking() const { return proxyChecking_; }
     bool proxyCheckOk() const { return proxyCheckOk_; }
@@ -69,6 +78,12 @@ public slots:
     void setReserveMb(int megabytes);
     void clearCache();
     void setAnalytics(bool on);
+    // Developer tools: one event to GA4's DebugView, and what came of it.
+    void testAnalytics();
+    // Developer tools: crashes of this (the core's) process, to see what the
+    // crash reports make of them: a real SIGSEGV, and an exception in Java.
+    void crashNativeForTest();
+    void crashJavaForTest();
     // `code` empty: follow the system.
     void setLanguage(const QString& code);
     // What "the system's language" is for the core, which can't tell on
@@ -89,6 +104,7 @@ signals:
     void diskFreeTextChanged();
     void cacheUsedTextChanged();
     void analyticsChanged();
+    void analyticsTestResultChanged();
     void languageChanged();
     void proxyCheckingChanged();
     void mediaPermissionNeededChanged();
@@ -107,6 +123,7 @@ private:
     SourceSettings& sourceSettings_;
     RowsModel sourceRows_;
     RowsModel proxyRows_;
+    QString analyticsTestResult_;
     bool proxyChecking_ = false;
     bool proxyCheckOk_ = false;
     QString proxyCheckText_;

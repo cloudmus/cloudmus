@@ -255,6 +255,87 @@ Page {
                 }
             }
 
+            // To see that crash reports and statistics reach their places: a
+            // test event for GA4's DebugView, and crashes made on purpose, in
+            // each language and each process (the core's is the playback one).
+            SettingsGroup {
+                id: diagnostics
+                shown: page.platform.android
+                title: qsTr("Crash reports and statistics")
+                property bool analyticsPending: false
+                readonly property QtObject screen: page.backend.settingsScreen
+                SettingsCell {
+                    BodyText {
+                        text: qsTr("The crash buttons close the app. Its report goes out the next time it starts, if crash reports are on in Settings.")
+                        color: Theme.inkSecondary
+                        font.pixelSize: Theme.fontSmall
+                    }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: Theme.spacing
+                        TextButton {
+                            objectName: "testAnalytics"
+                            text: qsTr("Send a test event")
+                            onClicked: {
+                                diagnostics.analyticsPending = true
+                                diagnostics.screen.testAnalytics()
+                            }
+                        }
+                        TextButton {
+                            objectName: "qmlError"
+                            text: qsTr("Error in QML")
+                            // A real JavaScript error; the app goes on.
+                            onClicked: {
+                                const missing = undefined
+                                missing.fail()
+                            }
+                        }
+                        TextButton {
+                            objectName: "crashJavaUi"
+                            text: qsTr("Crash in Java (UI)")
+                            onClicked: page.platform.crashJavaForTest()
+                        }
+                        TextButton {
+                            objectName: "crashJavaPlayback"
+                            text: qsTr("Crash in Java (playback)")
+                            onClicked: diagnostics.screen.crashJavaForTest()
+                        }
+                        TextButton {
+                            objectName: "crashNativeUi"
+                            text: qsTr("Crash in C++ (UI)")
+                            onClicked: page.platform.crashNativeForTest()
+                        }
+                        TextButton {
+                            objectName: "crashNativePlayback"
+                            text: qsTr("Crash in C++ (playback)")
+                            onClicked: diagnostics.screen.crashNativeForTest()
+                        }
+                    }
+                    Panel {
+                        shown: analyticsResult.text.length > 0
+                        color: "transparent"
+                        radius: 0
+                        padding: 0
+                        BodyText {
+                            id: analyticsResult
+                            objectName: "analyticsTestResult"
+                            text: diagnostics.analyticsPending
+                                ? qsTr("Sending…")
+                                : (diagnostics.screen ? diagnostics.screen.analyticsTestResult : "")
+                            color: Theme.inkSecondary
+                            font.pixelSize: Theme.fontSmall
+                        }
+                    }
+                    Connections {
+                        target: diagnostics.screen
+                        function onAnalyticsTestResultChanged() {
+                            if (diagnostics.screen.analyticsTestResult !== "")
+                                diagnostics.analyticsPending = false
+                        }
+                    }
+                }
+            }
+
             // Against the click of a pause or a track changed by hand: mpv's
             // volume fades a whole output chunk at a time, so it's smooth only
             // with OpenSL's small chunks (see Playback::AudioPlayer::setEdges()).

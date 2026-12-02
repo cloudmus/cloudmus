@@ -212,15 +212,32 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.CLOUDMUS_ANDROID_KEYSTORE_BASE64 }}
           CLOUDMUS_ANDROID_KEY_ALIAS: ${{ secrets.CLOUDMUS_ANDROID_KEY_ALIAS }}
           CLOUDMUS_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.CLOUDMUS_ANDROID_KEYSTORE_PASSWORD }}
+          CLOUDMUS_GA4_MEASUREMENT_ID: ${{ inputs.release && secrets.CLOUDMUS_GA4_MEASUREMENT_ID || '' }}
+          # Its own Sentry project, apart from the desktop's cloudmus-qt.
+          CLOUDMUS_ANDROID_SENTRY_DSN: ${{ secrets.CLOUDMUS_ANDROID_SENTRY_DSN }}
+          RELEASE: ${{ inputs.release }}
         # Always the one key: Android won't update an app from an APK signed
         # with another, and uninstalling it takes the sign-ins with it.
         run: |
           test -n "$KEYSTORE_BASE64" && test -n "$CLOUDMUS_ANDROID_KEY_ALIAS"
           test -n "$CLOUDMUS_ANDROID_KEYSTORE_PASSWORD"
+          if [ "$RELEASE" = true ]; then test -n "$CLOUDMUS_GA4_MEASUREMENT_ID"; fi
+          test -n "$CLOUDMUS_ANDROID_SENTRY_DSN"
           export CLOUDMUS_ANDROID_KEYSTORE="$RUNNER_TEMP/release.keystore"
           base64 -d <<< "$KEYSTORE_BASE64" > "$CLOUDMUS_ANDROID_KEYSTORE"
           export ANDROID_SDK_ROOT="$ANDROID_HOME" CLOUDMUS_JAVA17_HOME="$JAVA_HOME_17_X64" QT_ROOT="$HOME/Qt/6.7.3"
           ./build-android.sh arm64-v8a
+
+      - name: Upload debug symbols to Sentry
+        uses: ./.github/actions/upload-symbols
+        with:
+          auth-token: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          org: ${{ secrets.SENTRY_ORG }}
+          project: cloudmus-android
+          path: dist/symbols-android/arm64-v8a
+          # Built on the runner itself: the debug info names its checkout.
+          source-root: ${{ github.workspace }}
+          check-file: fronts/mobile/src/Android/ServiceMain.cpp
 
       - uses: actions/upload-artifact@v7
         with:

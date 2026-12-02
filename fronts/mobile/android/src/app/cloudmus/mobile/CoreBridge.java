@@ -216,6 +216,45 @@ public final class CoreBridge {
         return context != null ? defaultResumeAfterLossSec(context) : 0;
     }
 
+    // What the core's analytics tells Google about the device, as lines:
+    // Android version, model, the User-Agent's platform, the screen's size
+    // in dp. The core (no Qt Gui there) can't know any of it.
+    @SuppressWarnings("unused")
+    static String deviceInfo() {
+        String model = android.os.Build.MODEL == null ? "" : android.os.Build.MODEL;
+        String maker = android.os.Build.MANUFACTURER == null ? "" : android.os.Build.MANUFACTURER;
+        String full = model.toLowerCase(java.util.Locale.ROOT).startsWith(maker.toLowerCase(java.util.Locale.ROOT))
+                ? model : (maker + " " + model).trim();
+        Context context = CmLog.context();
+        int width = 0;
+        int height = 0;
+        if (context != null) {
+            android.util.DisplayMetrics metrics = context.getResources().getDisplayMetrics();
+            width = Math.round(metrics.widthPixels / metrics.density);
+            height = Math.round(metrics.heightPixels / metrics.density);
+            // Held in portrait, as a browser's screen.width x screen.height.
+            if (width > height) {
+                int swap = width;
+                width = height;
+                height = swap;
+            }
+        }
+        return android.os.Build.VERSION.RELEASE + "\n" + full + "\n" + "Linux; Android "
+                + android.os.Build.VERSION.RELEASE + "; " + model + "\n" + width + "x" + height;
+    }
+
+    // The previous run of this process crashed (analytics: app_crashed).
+    @SuppressWarnings("unused")
+    static boolean crashedLastRun() {
+        return Crashes.crashedLastRun();
+    }
+
+    // Developer tools: an exception in the playback process.
+    @SuppressWarnings("unused")
+    static void crashJavaForTest() {
+        Crashes.crashForTest("playback");
+    }
+
     public static synchronized void setListener(Listener value) {
         listener = value;
     }

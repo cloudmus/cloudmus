@@ -51,6 +51,8 @@
         android:allowBackup="false"
         android:fullBackupOnly="false">
 
+        <!-- %%CLOUDMUS_SENTRY%% -->
+
         <!-- Tells Android Auto this is a media app. -->
         <meta-data
             android:name="com.google.android.gms.car.application"

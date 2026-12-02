@@ -161,6 +161,8 @@ qt_add_library(cloudmus-mobile-ui STATIC
     src/Ui/Localizer.h
     src/Ui/Platform.cpp
     src/Ui/Platform.h
+    src/Ui/QmlErrors.cpp
+    src/Ui/QmlErrors.h
     src/Ui/QrImageProvider.cpp
     src/Ui/QrImageProvider.h
 )
@@ -356,6 +358,16 @@ if(ANDROID)
         src/Android/ServiceMain.cpp
     )
     target_link_libraries(cloudmus-mobile-service PRIVATE cloudmus-mobile-core)
+    # The GA4 measurement ID, from the environment as the desktop's is: the
+    # generated header stays in the build directory, the value out of compiler
+    # command lines. Empty: the core's analytics sends nothing (docs/analytics.md).
+    set(CLOUDMUS_GA4_MEASUREMENT_ID "$ENV{CLOUDMUS_GA4_MEASUREMENT_ID}")
+    if(CLOUDMUS_GA4_MEASUREMENT_ID AND NOT CLOUDMUS_GA4_MEASUREMENT_ID MATCHES "^G-[A-Z0-9]+$")
+        message(FATAL_ERROR "Invalid GA4 Measurement ID")
+    endif()
+    configure_file(cmake/GA4Config.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/GA4Config.h @ONLY)
+    target_include_directories(cloudmus-mobile-service PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
+    target_compile_definitions(cloudmus-mobile-service PRIVATE CLOUDMUS_MOBILE_VERSION="${CLOUDMUS_APK_VERSION}")
     qt_add_resources(cloudmus-mobile-service "i18n" PREFIX "/i18n" BASE ${CMAKE_CURRENT_BINARY_DIR} FILES ${_qm_files})
     # Plain names: CorePaths.java loads it with System.loadLibrary().
     set_target_properties(cloudmus-mobile-service PROPERTIES OUTPUT_NAME cloudmus-core)
@@ -393,8 +405,19 @@ if(ANDROID)
     endif()
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
         ${CMAKE_CURRENT_SOURCE_DIR}/android/AndroidManifest.xml ${CMAKE_CURRENT_SOURCE_DIR}/android/build.gradle)
+    # Crash reports (Crashes.java): the DSN of the Sentry project
+    # cloudmus-android goes into the manifest; without one nothing is sent.
+    set(CLOUDMUS_ANDROID_SENTRY_DSN "$ENV{CLOUDMUS_ANDROID_SENTRY_DSN}")
+    if(CLOUDMUS_ANDROID_SENTRY_DSN AND NOT CLOUDMUS_ANDROID_SENTRY_DSN MATCHES "^https://[A-Za-z0-9]+(:[A-Za-z0-9]+)?@[A-Za-z0-9.-]+/[0-9]+$")
+        message(FATAL_ERROR "Invalid Sentry DSN")
+    endif()
+    set(_sentry "<meta-data android:name=\"io.sentry.auto-init\" android:value=\"false\" />")
+    if(CLOUDMUS_ANDROID_SENTRY_DSN)
+        string(APPEND _sentry "\n        <meta-data android:name=\"io.sentry.dsn\" android:value=\"${CLOUDMUS_ANDROID_SENTRY_DSN}\" />")
+    endif()
     file(READ android/AndroidManifest.xml _text)
     string(REPLACE "<!-- %%CLOUDMUS_INSTALL_PERMISSION%% -->" "${_install_permission}" _text "${_text}")
+    string(REPLACE "<!-- %%CLOUDMUS_SENTRY%% -->" "${_sentry}" _text "${_text}")
     cloudmus_write_if_changed(${_package}/AndroidManifest.xml "${_text}")
     file(READ android/build.gradle _text)
     string(REPLACE "// %%CLOUDMUS_STORE_REPOSITORIES%%" "${_store_repositories}" _text "${_text}")

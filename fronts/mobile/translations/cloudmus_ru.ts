@@ -978,6 +978,14 @@
       <translation>Отправлять статистику использования в Google Analytics</translation>
     </message>
     <message>
+      <source>Send crash reports to Sentry</source>
+      <translation>Отправлять отчёты о сбоях в Sentry</translation>
+    </message>
+    <message>
+      <source>Applies the next time the app starts.</source>
+      <translation>Применяется при следующем запуске приложения.</translation>
+    </message>
+    <message>
       <source>Interface</source>
       <translation>Интерфейс</translation>
     </message>

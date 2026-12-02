@@ -106,6 +106,11 @@ rustup target add aarch64-linux-android x86_64-linux-android
 ./build-android.sh x86_64             # for the emulator
 ```
 
+`CLOUDMUS_GA4_MEASUREMENT_ID` and `CLOUDMUS_ANDROID_SENTRY_DSN` in the
+environment turn on usage statistics and crash reports (`docs/analytics.md`,
+"Android"); without them the APK sends nothing. The unstripped libraries for
+the crash reports' stacks are left in `dist/symbols-android/<abi>/`.
+
 Beside each APK it builds `dist/CloudMus-<version>-<abi>-signin.apk`,
 CloudMus Sign-in (see Signing in), which also needs `platforms/android-37.2`;
 `CLOUDMUS_ANDROID_HELPER=0` leaves it out.

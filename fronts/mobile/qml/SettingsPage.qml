@@ -170,6 +170,14 @@ Page {
                     checked: page.screen ? page.screen.analytics : false
                     onToggled: (checked) => page.screen.setAnalytics(checked)
                 }
+                SettingSwitch {
+                    objectName: "crashReports"
+                    shown: page.platform.crashReportsAvailable
+                    title: qsTr("Send crash reports to Sentry")
+                    description: qsTr("Applies the next time the app starts.")
+                    checked: page.platform.crashReports
+                    onToggled: (checked) => page.platform.setCrashReports(checked)
+                }
             }
 
             SettingsGroup {

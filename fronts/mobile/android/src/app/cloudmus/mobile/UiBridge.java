@@ -10,6 +10,29 @@ public final class UiBridge {
     private UiBridge() {
     }
 
+    // Settings → Privacy → crash reports (Crashes.java).
+    public static String crashReportsAvailable(Context context) {
+        return Crashes.available(context) ? "yes" : "";
+    }
+
+    public static String crashReportsEnabled(Context context) {
+        return Crashes.enabled(context) ? "yes" : "";
+    }
+
+    public static void setCrashReports(Context context, String on) {
+        Crashes.setEnabled(context, !on.isEmpty());
+    }
+
+    // Developer tools: an exception in this process, on its main thread.
+    public static void crashJava() {
+        Crashes.crashForTest("ui");
+    }
+
+    // An unexpected error in QML (Platform::reportQmlError).
+    public static void qmlError(String message, String file, int line) {
+        Crashes.captureQmlError(message, file, line);
+    }
+
     // Brings the playback service, and the core in it, up.
     public static void startService(Context context) {
         CmLog.i("UiBridge", "starting the playback service");

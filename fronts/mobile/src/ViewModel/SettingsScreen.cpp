@@ -1,6 +1,8 @@
 #include "SettingsScreen.h"
 
 #include <QLocale>
+#include <QLoggingCategory>
+#include <QPointer>
 #include <QUrl>
 #include <QUuid>
 
@@ -16,6 +18,8 @@
 namespace ViewModel {
 
 namespace {
+
+Q_LOGGING_CATEGORY(lcSettingsScreen, "cloudmus.mobile.settingsscreen")
 
 const QString kSocks5 = QStringLiteral("socks5");
 
@@ -104,6 +108,36 @@ void SettingsScreen::setAnalytics(bool on)
         return;
     core_.analytics().setEnabled(on);
     emit analyticsChanged();
+}
+
+void SettingsScreen::testAnalytics()
+{
+    analyticsTestResult_.clear();
+    emit analyticsTestResultChanged();
+    QPointer<SettingsScreen> self(this);
+    core_.analytics().sendTestEvent([self](const QString& result) {
+        if (!self)
+            return;
+        self->analyticsTestResult_ = result;
+        emit self->analyticsTestResultChanged();
+    });
+}
+
+void SettingsScreen::crashNativeForTest()
+{
+    qCWarning(lcSettingsScreen) << "crashing on purpose (C++)";
+    // A real fault, the way a bug makes one: through a pointer the compiler
+    // can't prove is null.
+    volatile int* nothing = nullptr;
+    *nothing = 1;
+}
+
+void SettingsScreen::crashJavaForTest()
+{
+    if (javaCrashForTest)
+        javaCrashForTest();
+    else
+        qCWarning(lcSettingsScreen) << "no Java here to crash";
 }
 
 bool SettingsScreen::mediaPermissionNeeded() const

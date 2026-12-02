@@ -158,11 +158,20 @@ for abi in "${abis[@]}"; do
     [ -x "$QT_ROOT/$kit/bin/qt-cmake" ] || chmod +x "$QT_ROOT/$kit/bin/"*
     "$QT_ROOT/$kit/bin/qt-cmake" -S fronts/mobile -B "$build" -G Ninja \
         -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_C_FLAGS_RELEASE="-O2 -DNDEBUG -g1" -DCMAKE_CXX_FLAGS_RELEASE="-O2 -DNDEBUG -g1" \
         -DQT_HOST_PATH="$QT_ROOT/gcc_64" \
         -DANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" -DANDROID_NDK_ROOT="$ANDROID_NDK_ROOT" \
         -DQT_ANDROID_SIGN_APK=ON -DCLOUDMUS_ANDROID_DISTRIBUTION="$distribution" \
         -DCLOUDMUS_MPV_ANDROID_DIR="$mpv_dir" -DCLOUDMUS_LOCAL_ANDROID_BINARY="$native_backend" "${python_args[@]}"
     cmake --build "$build" --target apk
+    # The libraries as the linker left them, with their debug info (the APK's
+    # are stripped): what the crash reports' stacks are read with. Sentry
+    # matches them by build ID (.github/actions/upload-symbols).
+    symbols=dist/symbols-android/$abi$suffix
+    rm -rf "$symbols"
+    mkdir -p "$symbols"
+    for lib in "$build"/lib*.so; do cp "$lib" "$symbols/"; done
+    cp "$native_backend" "$symbols/libcmlocalfolder.so"
     apk=$(find "$build" -name '*.apk' -path '*release*' | head -1)
     [ -n "$apk" ] || { echo "no APK built for $abi" >&2; exit 1; }
     cp "$apk" "dist/CloudMus-$version-$abi$suffix.apk"

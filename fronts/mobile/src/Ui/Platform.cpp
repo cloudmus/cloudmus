@@ -30,6 +30,7 @@
 
 #include "Log.h"
 #include "People.h"
+#include "QmlErrors.h"
 
 namespace Ui {
 
@@ -355,6 +356,66 @@ void Platform::runPythonProbe()
     watcher->setFuture(QtConcurrent::run([] { return bridgeString("preparePython"); }));
 #else
     emit pythonProbeFinished(tr("Only on Android"));
+#endif
+}
+
+bool Platform::crashReportsAvailable() const
+{
+#ifdef Q_OS_ANDROID
+    return !bridgeString("crashReportsAvailable").isEmpty();
+#else
+    return false;
+#endif
+}
+
+bool Platform::crashReports() const
+{
+#ifdef Q_OS_ANDROID
+    return !bridgeString("crashReportsEnabled").isEmpty();
+#else
+    return false;
+#endif
+}
+
+void Platform::setCrashReports(bool on)
+{
+#ifdef Q_OS_ANDROID
+    if (on == crashReports())
+        return;
+    QJniObject::callStaticMethod<void>("app/cloudmus/mobile/UiBridge", "setCrashReports",
+        "(Landroid/content/Context;Ljava/lang/String;)V", QNativeInterface::QAndroidApplication::context().object(),
+        QJniObject::fromString(on ? QStringLiteral("yes") : QString()).object<jstring>());
+    emit crashReportsChanged();
+#else
+    Q_UNUSED(on)
+#endif
+}
+
+void Platform::crashJavaForTest() const
+{
+#ifdef Q_OS_ANDROID
+    QJniObject::callStaticMethod<void>("app/cloudmus/mobile/UiBridge", "crashJava");
+#else
+    qCWarning(lcPlatform) << "no Java here to crash";
+#endif
+}
+
+void Platform::crashNativeForTest() const
+{
+    qCWarning(lcPlatform) << "crashing on purpose (C++)";
+    // A real fault, through a pointer the compiler can't prove is null.
+    volatile int* nothing = nullptr;
+    *nothing = 1;
+}
+
+void Platform::reportQmlError(const QQmlError& error)
+{
+    if (!isReportableQmlError(error))
+        return;
+#ifdef Q_OS_ANDROID
+    QJniObject::callStaticMethod<void>("app/cloudmus/mobile/UiBridge", "qmlError",
+        "(Ljava/lang/String;Ljava/lang/String;I)V", QJniObject::fromString(error.description()).object<jstring>(),
+        QJniObject::fromString(error.url().fileName()).object<jstring>(), jint(error.line()));
 #endif
 }
 

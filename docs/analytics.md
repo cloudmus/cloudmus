@@ -1,5 +1,7 @@
 # Usage statistics and crash reports in the Qt front
 
+The Android app has the same statistics, and its own crash reports: see "Android" at the end.
+
 The Qt front sends usage events to Google Analytics when built with a GA4
 measurement ID. This is on by default and can be turned off under
 **Settings → General → Send usage statistics to Google Analytics**. Turning
@@ -211,3 +213,71 @@ Crash a build that has a DSN — `kill -SEGV <pid>` of a running
 `cloudmus-qt` — then start it again and look for the event in the project's
 Issues. The release is `cloudmus-qt@<version>`; the environment is
 `production` for a tagged release and `development` for any other build.
+
+# Android
+
+## Usage statistics
+
+The mobile front uses the same client (`App::Analytics`) in the core, which
+runs in the `:playback` process, with the same events, the same switch
+(**Settings → Privacy → Send usage statistics to Google Analytics**), and the
+same GA4 property. What differs is the device: the core would report plain
+Linux, so `ServiceMain.cpp` asks `CoreBridge.deviceInfo()` and hands the
+answer to `Analytics::setDevice()`. Requests then carry `uap=Android`, the
+Android version, the device model (`uam`, e.g. `Google Pixel 7`, with `uamb=1`
+for a mobile device), the screen's size in dp, and a User-Agent like
+`Mozilla/5.0 (Linux; Android 14; Pixel 7) CloudMus/0.7.0`; `app_launch` carries
+`os=Android`. The model is the one extra piece of data compared to the
+desktop. `app_launch` is sent each time the core's process starts,
+`app_crashed` when the previous run left a crash Sentry saw, and
+`listening_time` hourly and when the core stops.
+
+The measurement ID is `CLOUDMUS_GA4_MEASUREMENT_ID` at configure time, as on
+the desktop (the release workflow passes the same secret to the `android`
+job). A build without it sends nothing; the Linux debug build of the mobile
+front never does.
+
+**Checking it.** Settings → Developer tools → *Crash reports and statistics*
+→ **Send a test event** sends one `debug_test` event, marked for DebugView
+(**Admin → DebugView**), and shows how it went: `sent, HTTP 204`, `off in
+Settings`, `no measurement ID in this build`, or the network error. The core's
+log (`cloudmus.app.analytics`, on the Log page) has every request.
+
+## Crash reports
+
+A build made with `CLOUDMUS_ANDROID_SENTRY_DSN` reports crashes to the Sentry
+project **cloudmus-android** (apart from the desktop's `cloudmus-qt`), using
+the Sentry Android SDK, in both processes (`Crashes.java`, started from
+`CmApp.onCreate()`): Java exceptions, native crashes (`sentry-android-ndk`)
+and ANRs. The DSN goes into the manifest (`io.sentry.dsn`); the SDK's own
+start-up is off (`io.sentry.auto-init`), since it would start in the main
+process only. Without a DSN nothing is sent.
+
+On by default; **Settings → Privacy → Send crash reports to Sentry** turns it
+off from the next start, and deletes the events stored and not yet sent. A
+report holds the stack, the app version, the Android version, the device model
+and ABI, and the last 40 log lines at Info and above (a URL's query string is
+cut). The release is `cloudmus-android@<version>`; the environment is
+`production` for a tagged release and `development` otherwise; the tag
+`process` is `ui` or `playback`. No user ID, no sessions, no screenshots.
+
+**Errors in QML.** The UI process also reports a QML error that is a bug
+(a `TypeError`, `ReferenceError`, a binding loop, a wrong assignment — in our
+own files: `isReportableQmlError()`), as a non-fatal event with the tag
+`qml`, once per error per run and at most 20 a run. Failures the app lives
+with — a picture that doesn't load, no network, a timeout — are only logged.
+
+**Symbols.** The release build keeps `-g1` and copies the unstripped libraries
+to `dist/symbols-android/<abi>/`; the `android` job uploads them with
+`sentry-cli debug-files upload --include-sources` to `cloudmus-android`
+(`.github/actions/upload-symbols`, with `project`, `path` and `check-file`),
+matched by build ID, using the same `SENTRY_AUTH_TOKEN` and `SENTRY_ORG`
+secrets. Java frames need no upload. Setting up: create the project
+`cloudmus-android` in Sentry and add its DSN as the GitHub secret
+`CLOUDMUS_ANDROID_SENTRY_DSN`; the workflow fails without it.
+
+**Checking it.** Settings → Developer tools → *Crash reports and statistics*:
+**Crash in Java (UI)**, **(playback)**, **Crash in C++ (UI)**, **(playback)**
+close the app on purpose; the report goes out at the next start. **Error in
+QML** raises a real JavaScript error and the app goes on. Look for the
+events in the project's Issues, with the `process` tag.
