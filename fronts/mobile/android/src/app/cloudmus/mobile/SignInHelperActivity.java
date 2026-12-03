@@ -21,6 +21,8 @@ public final class SignInHelperActivity extends Activity {
     static final String EXTRA_REQUEST = "request";
     static final String EXTRA_METHOD = "method";
     static final String EXTRA_TITLE = "title";
+    // The player's scale, for the page's.
+    static final String EXTRA_SCALE = "scale";
     private static final int SIGN_IN = 1;
 
     @Override
@@ -39,7 +41,8 @@ public final class SignInHelperActivity extends Activity {
         Intent helper = new Intent("app.cloudmus.signin.SIGN_IN")
                 .setComponent(new ComponentName(SignInHelper.PACKAGE, SignInHelper.PACKAGE + ".SignInActivity"))
                 .putExtra("method", getIntent().getStringExtra(EXTRA_METHOD))
-                .putExtra("title", getIntent().getStringExtra(EXTRA_TITLE));
+                .putExtra("title", getIntent().getStringExtra(EXTRA_TITLE))
+                .putExtra("scale", getIntent().getFloatExtra(EXTRA_SCALE, 1));
         SignInService.update(this, getString(R.string.sign_in_waiting, getIntent().getStringExtra(EXTRA_TITLE)),
                 getString(R.string.sign_in_waiting_text), getString(R.string.sign_in_channel));
         try {

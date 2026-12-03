@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.content.res.TypedArray;
+import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -25,6 +26,7 @@ import org.json.JSONObject;
 import org.mozilla.geckoview.AllowOrDeny;
 import org.mozilla.geckoview.GeckoResult;
 import org.mozilla.geckoview.GeckoRuntime;
+import org.mozilla.geckoview.GeckoRuntimeSettings;
 import org.mozilla.geckoview.GeckoSession;
 import org.mozilla.geckoview.GeckoView;
 import org.mozilla.geckoview.StorageController;
@@ -53,6 +55,8 @@ public final class SignInActivity extends Activity {
     // The main app's SignInHelperActivity names these.
     static final String EXTRA_METHOD = "method";
     static final String EXTRA_TITLE = "title";
+    // The player's scale (its Theme.scale): the page's 100 %.
+    static final String EXTRA_SCALE = "scale";
     static final String EXTRA_RESULT = "result";
 
     private static final long RESEND_MS = 300;
@@ -62,6 +66,8 @@ public final class SignInActivity extends Activity {
     // port: the process outlives a sign-in, and the next one's screen takes
     // them over (current).
     private static GeckoRuntime runtime;
+    // The scale the runtime was made with: its density is fixed from then on.
+    private static float runtimeScale = 1;
     private static WebExtension.Port port;
     private static boolean listening;
     private static SignInActivity current;
@@ -70,6 +76,7 @@ public final class SignInActivity extends Activity {
     private GeckoSession session;
     private ProgressBar progress;
     private TextView address;
+    private PageZoom zoom;
     private boolean canGoBack;
     private boolean answered;
     private String lastUrl = "";
@@ -108,8 +115,18 @@ public final class SignInActivity extends Activity {
             answer(null);
             return;
         }
-        if (runtime == null)
-            runtime = GeckoRuntime.create(getApplicationContext());
+        float scale = Math.max(1, getIntent().getFloatExtra(EXTRA_SCALE, 1));
+        if (runtime == null) {
+            // The page as large as the player's own screens: at its density,
+            // where it lays itself out for that width (a 1920 px head unit at
+            // 2.0 gets a 960 px page).
+            runtimeScale = scale;
+            runtime = GeckoRuntime.create(getApplicationContext(), new GeckoRuntimeSettings.Builder()
+                    .displayDensityOverride(getResources().getDisplayMetrics().density * scale)
+                    .build());
+        }
+        // A scale changed since the runtime was made: the rest goes in its zoom.
+        zoom = new PageZoom(this, scale / runtimeScale, factor -> postZoom());
 
         GeckoView view = new GeckoView(this);
         setContentView(layout(view));
@@ -223,7 +240,8 @@ public final class SignInActivity extends Activity {
             JSONObject connection = method.optJSONObject("connection");
             port.postMessage(new JSONObject()
                     .put("type", "connection")
-                    .put("connection", connection != null ? connection : JSONObject.NULL));
+                    .put("connection", connection != null ? connection : JSONObject.NULL)
+                    .put("zoom", zoom.factor()));
         } catch (JSONException error) {
             Log.e(TAG, "the connection", error);
             answer(null);
@@ -254,6 +272,18 @@ public final class SignInActivity extends Activity {
                 cookiesCame(cookies);
             break;
         default:
+        }
+    }
+
+    // A zoom button: to the pages, which follow it at once (zoom.js). Before
+    // the extension is there it goes with the connection.
+    private void postZoom() {
+        if (port == null || !connected)
+            return;
+        try {
+            port.postMessage(new JSONObject().put("type", "zoom").put("zoom", zoom.factor()));
+        } catch (JSONException error) {
+            Log.e(TAG, "the zoom", error);
         }
     }
 
@@ -448,7 +478,8 @@ public final class SignInActivity extends Activity {
     }
 
     // A bar with a close button, what it's for and where it is — the user is
-    // about to type a password — then the page. As CloudMus's own.
+    // about to type a password — and the page's zoom, then the page. As
+    // CloudMus's own.
     private View layout(GeckoView view) {
         float dp = getResources().getDisplayMetrics().density;
         LinearLayout root = new LinearLayout(this);
@@ -478,12 +509,35 @@ public final class SignInActivity extends Activity {
         address.setAlpha(0.7f);
         texts.addView(address);
         bar.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        zoom.addButtons(bar, primaryText());
         root.addView(bar);
 
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        root.addView(progress, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (4 * dp)));
-        root.addView(view, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        page.addView(progress, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (4 * dp)));
+        page.addView(view, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        root.addView(page, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        keepAboveKeyboard(root, page);
         return root;
+    }
+
+    // adjustResize makes room for the keyboard by shrinking the window, and
+    // Gecko then scrolls the field into view. A keyboard that doesn't resize
+    // it (some head unit's own) would still cover the page: what of the
+    // window it hides goes under the page as padding. Nothing on a device
+    // that resizes.
+    private static void keepAboveKeyboard(View root, View page) {
+        Rect visible = new Rect();
+        int[] at = new int[2];
+        root.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+            root.getWindowVisibleDisplayFrame(visible);
+            root.getLocationOnScreen(at);
+            int bottom = at[1] + root.getHeight() - root.getPaddingBottom();
+            int covered = Math.max(0, bottom - visible.bottom);
+            if (page.getPaddingBottom() != covered)
+                page.setPadding(0, 0, 0, covered);
+        });
     }
 
     // The theme's own color for text: a TextView made in code gets a fainter

@@ -1,10 +1,12 @@
 // The app's two requests, over one port:
 //
-//   {type: "connection", connection}  go out as the source does (docs/protocol.md
-//       §4.3), before anything loads; answered {type: "connected"}, or
-//       {type: "refused"} if that can't be done: nothing may go past a proxy.
+//   {type: "connection", connection, zoom}  go out as the source does
+//       (docs/protocol.md §4.3), with the pages' zoom, before anything loads;
+//       answered {type: "connected"}, or {type: "refused"} if that can't be
+//       done: nothing may go past a proxy.
 //   {type: "cookies", urls}  answered {type: "cookies", cookies: {url:
 //       "name=value; ..."}}, httpOnly ones included, which no page script sees.
+//   {type: "zoom", zoom}  the pages' zoom (zoom.js applies it), not answered.
 
 let route = null;
 let credentials = null;
@@ -67,12 +69,15 @@ function connect() {
     if (message.type === "connection") {
       try {
         connectThrough(message.connection);
+        await browser.storage.local.set({zoom: message.zoom || 1});
         port.postMessage({type: "connected"});
       } catch (error) {
         port.postMessage({type: "refused", error: String(error)});
       }
     } else if (message.type === "cookies") {
       port.postMessage({type: "cookies", cookies: await cookiesOf(message.urls)});
+    } else if (message.type === "zoom") {
+      await browser.storage.local.set({zoom: message.zoom});
     }
   });
 }

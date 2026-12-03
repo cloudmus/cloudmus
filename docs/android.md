@@ -251,6 +251,16 @@ the Library's page shows that source's card (behind a browser it still counts;
   `browser` method in a helper app with an engine of its own, below.
 - **With a code** and **Manually**: the `code` and `form` methods.
 
+Both browsers show the page as large as the player's own screens: it gets
+the views' scale (`Theme.scale`, 2.0 on a Full HD head unit) as its 100 %.
+CloudMus Sign-in sets it as GeckoView's density, so the page lays itself out
+for the narrower width; a WebView's density can't be set, so there it's CSS
+`zoom` on the page's root. The bar's − / % / + buttons (`PageZoom.java`, one
+in each app) zoom the page further with CSS `zoom` (50–300 %, the percentage
+back to 100 %), kept for the next sign-in. Both resize for the keyboard
+(`adjustResize`); for a keyboard that doesn't resize the window, the part of
+the page it covers goes under it as padding.
+
 ### CloudMus Sign-in
 
 `fronts/mobile/signin-helper/` is a separate app (`app.cloudmus.signin`) with

@@ -425,9 +425,9 @@ Page {
                         onSignInRequested: page.library.signIn()
                         onPrepareRequested: page.library.prepareSignIn()
                         onHelperRequested: page.platform.signInWithHelper(
-                            page.library.currentSourceId, browser, page.library.currentSourceName)
+                            page.library.currentSourceId, browser, page.library.currentSourceName, Theme.scale)
                         onBrowserRequested: page.platform.signInWithBrowser(
-                            page.library.currentSourceId, browser, page.library.currentSourceName)
+                            page.library.currentSourceId, browser, page.library.currentSourceName, Theme.scale)
                         sourceName: page.library && page.library.currentSourceName ? page.library.currentSourceName : ""
                         onFormSubmitted: (values) => page.library.submitSignInForm(values)
                     }

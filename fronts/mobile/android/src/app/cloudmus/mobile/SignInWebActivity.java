@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -45,12 +46,15 @@ public final class SignInWebActivity extends Activity {
     private static final String EXTRA_REQUEST = "request";
     private static final String EXTRA_METHOD = "method";
     private static final String EXTRA_TITLE = "title";
+    // The player's scale (its Theme.scale): the page's 100 %.
+    private static final String EXTRA_SCALE = "scale";
     // setResult()'s: what the browser ended up with.
     static final String EXTRA_RESULT = "result";
 
     private WebView web;
     private ProgressBar progress;
     private TextView address;
+    private PageZoom zoom;
     private JSONObject method;
     private boolean answered;
     private ProxyTunnel tunnel;
@@ -65,11 +69,14 @@ public final class SignInWebActivity extends Activity {
         }
     }
 
-    static Intent intent(Context context, String request, String method, String title) {
+    // `scale`: the player's, 1 where there's none (the phone's side of a
+    // sign-in for a head unit).
+    static Intent intent(Context context, String request, String method, String title, float scale) {
         return new Intent(context, SignInWebActivity.class)
                 .putExtra(EXTRA_REQUEST, request)
                 .putExtra(EXTRA_METHOD, method)
-                .putExtra(EXTRA_TITLE, title);
+                .putExtra(EXTRA_TITLE, title)
+                .putExtra(EXTRA_SCALE, scale);
     }
 
     // `result` empty: the user left.
@@ -101,6 +108,9 @@ public final class SignInWebActivity extends Activity {
             answer("");
             return;
         }
+        // The page as large as the player's own screens. A WebView's density
+        // can't be set, so all of it goes in the page's zoom.
+        zoom = new PageZoom(this, Math.max(1, getIntent().getFloatExtra(EXTRA_SCALE, 1)), factor -> applyZoom());
         setContentView(layout());
 
         WebSettings settings = web.getSettings();
@@ -181,8 +191,19 @@ public final class SignInWebActivity extends Activity {
         }
     }
 
+    // The zoom on the page that's there: CSS zoom on its root, so it lays
+    // itself out again for it, as a browser's own zoom does; a pinch would
+    // only magnify it past the edges.
+    private void applyZoom() {
+        if (web == null)
+            return;
+        float factor = zoom.factor();
+        web.evaluateJavascript("document.documentElement && (document.documentElement.style.zoom = '"
+                + (factor != 1 ? String.valueOf(factor) : "") + "')", null);
+    }
+
     // A bar with a close button, what it's for and where it is — the user is
-    // about to type a password — then the page.
+    // about to type a password — and the page's zoom, then the page.
     private View layout() {
         float dp = getResources().getDisplayMetrics().density;
         LinearLayout root = new LinearLayout(this);
@@ -212,12 +233,35 @@ public final class SignInWebActivity extends Activity {
         address.setAlpha(0.7f);
         texts.addView(address);
         bar.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        zoom.addButtons(bar, primaryText(this));
         root.addView(bar);
 
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        root.addView(progress, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (4 * dp)));
-        root.addView(web, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        page.addView(progress, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (4 * dp)));
+        page.addView(web, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        root.addView(page, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        keepAboveKeyboard(root, page);
         return root;
+    }
+
+    // adjustResize makes room for the keyboard by shrinking the window, and
+    // the page then scrolls the field into view. A keyboard that doesn't
+    // resize it (some head unit's own) would still cover the page: what of
+    // the window it hides goes under the page as padding. Nothing on a device
+    // that resizes.
+    private static void keepAboveKeyboard(View root, View page) {
+        Rect visible = new Rect();
+        int[] at = new int[2];
+        root.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+            root.getWindowVisibleDisplayFrame(visible);
+            root.getLocationOnScreen(at);
+            int bottom = at[1] + root.getHeight() - root.getPaddingBottom();
+            int covered = Math.max(0, bottom - visible.bottom);
+            if (page.getPaddingBottom() != covered)
+                page.setPadding(0, 0, 0, covered);
+        });
     }
 
     private final class Client extends WebViewClient {
@@ -238,8 +282,16 @@ public final class SignInWebActivity extends Activity {
                 address.setText(Uri.parse(url).getHost());
         }
 
+        // The zoom as soon as the new page is there, and again once it's
+        // loaded: a page may have put its root in place anew.
+        @Override
+        public void onPageCommitVisible(WebView view, String url) {
+            applyZoom();
+        }
+
         @Override
         public void onPageFinished(WebView view, String url) {
+            applyZoom();
             if (!answered && hasDoneCookies())
                 finishSignIn(url);
         }

@@ -217,31 +217,37 @@ void Platform::uninstallSignInHelper() const
 #endif
 }
 
-void Platform::signInWithHelper(const QString& request, const QString& method, const QString& title) const
+void Platform::signInWithHelper(const QString& request, const QString& method, const QString& title,
+    double scale) const
 {
 #ifdef Q_OS_ANDROID
     QJniObject::callStaticMethod<void>("app/cloudmus/mobile/UiBridge", "signInWithHelper",
-        "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
+        "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;F)V",
         QNativeInterface::QAndroidApplication::context().object(), QJniObject::fromString(request).object<jstring>(),
-        QJniObject::fromString(method).object<jstring>(), QJniObject::fromString(title).object<jstring>());
+        QJniObject::fromString(method).object<jstring>(), QJniObject::fromString(title).object<jstring>(),
+        jfloat(scale));
 #else
     Q_UNUSED(request)
     Q_UNUSED(method)
     Q_UNUSED(title)
+    Q_UNUSED(scale)
 #endif
 }
 
-void Platform::signInWithBrowser(const QString& request, const QString& method, const QString& title) const
+void Platform::signInWithBrowser(const QString& request, const QString& method, const QString& title,
+    double scale) const
 {
 #ifdef Q_OS_ANDROID
     QJniObject::callStaticMethod<void>("app/cloudmus/mobile/UiBridge", "signInWithBrowser",
-        "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
+        "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;F)V",
         QNativeInterface::QAndroidApplication::context().object(), QJniObject::fromString(request).object<jstring>(),
-        QJniObject::fromString(method).object<jstring>(), QJniObject::fromString(title).object<jstring>());
+        QJniObject::fromString(method).object<jstring>(), QJniObject::fromString(title).object<jstring>(),
+        jfloat(scale));
 #else
     Q_UNUSED(request)
     Q_UNUSED(method)
     Q_UNUSED(title)
+    Q_UNUSED(scale)
 #endif
 }
 

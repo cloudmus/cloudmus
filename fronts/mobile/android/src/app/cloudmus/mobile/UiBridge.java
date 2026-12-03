@@ -77,19 +77,20 @@ public final class UiBridge {
     }
 
     // The same method in CloudMus Sign-in (SignInHelperActivity).
-    public static void signInWithHelper(Context context, String request, String method, String title) {
+    public static void signInWithHelper(Context context, String request, String method, String title, float scale) {
         Intent intent = new Intent(context, SignInHelperActivity.class)
                 .putExtra(SignInHelperActivity.EXTRA_REQUEST, request)
                 .putExtra(SignInHelperActivity.EXTRA_METHOD, method)
-                .putExtra(SignInHelperActivity.EXTRA_TITLE, title);
+                .putExtra(SignInHelperActivity.EXTRA_TITLE, title)
+                .putExtra(SignInHelperActivity.EXTRA_SCALE, scale);
         if (!(context instanceof android.app.Activity))
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         context.startActivity(intent);
     }
 
     // A source's `browser` sign-in method (SignInWebActivity).
-    public static void signInWithBrowser(Context context, String request, String method, String title) {
-        Intent intent = SignInWebActivity.intent(context, request, method, title);
+    public static void signInWithBrowser(Context context, String request, String method, String title, float scale) {
+        Intent intent = SignInWebActivity.intent(context, request, method, title, scale);
         if (!(context instanceof android.app.Activity))
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         context.startActivity(intent);

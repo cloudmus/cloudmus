@@ -162,7 +162,7 @@ public final class PhoneSignInActivity extends Activity {
             done(R.string.phone_expired);
             return;
         }
-        Intent browser = SignInWebActivity.intent(this, null, method.toString(), sourceName);
+        Intent browser = SignInWebActivity.intent(this, null, method.toString(), sourceName, 1);
         startActivityForResult(browser, BROWSER);
     }
 

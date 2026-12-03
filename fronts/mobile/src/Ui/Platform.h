@@ -104,8 +104,9 @@ public:
     // Opens a source's `browser` sign-in method (`method`, as JSON) in the
     // built-in browser (SignInWebActivity); what it ends up with comes in
     // signedInWithBrowser(), with `request` passed back. `title` is shown
-    // over it.
-    Q_INVOKABLE void signInWithBrowser(const QString& request, const QString& method, const QString& title) const;
+    // over it; `scale` is the views' (Theme.scale), for the page's size.
+    Q_INVOKABLE void signInWithBrowser(const QString& request, const QString& method, const QString& title,
+        double scale) const;
     // CloudMus Sign-in, a helper app with a modern browser, for a device whose
     // own is too old (SignInHelper): "installed", "foreign" (a build signed
     // with another key) or "". Looked at again by refreshSignInHelper(), and
@@ -121,7 +122,8 @@ public:
     // app is back in front.
     Q_INVOKABLE void uninstallSignInHelper() const;
     // As signInWithBrowser(), in the helper.
-    Q_INVOKABLE void signInWithHelper(const QString& request, const QString& method, const QString& title) const;
+    Q_INVOKABLE void signInWithHelper(const QString& request, const QString& method, const QString& title,
+        double scale) const;
     QString version() const;
     QString licenseText() const;
     QVariantList authors() const;

@@ -13,6 +13,7 @@
         <activity
             android:name=".SignInActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode"
+            android:windowSoftInputMode="adjustResize"
             android:exported="true">
             <intent-filter>
                 <action android:name="app.cloudmus.signin.SIGN_IN" />
