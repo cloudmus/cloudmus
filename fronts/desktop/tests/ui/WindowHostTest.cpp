@@ -217,23 +217,32 @@ private slots:
         QTRY_COMPARE(list->model()->rowCount(), 40);
         const auto rowRect = [list](int row) { return list->visualRect(list->model()->index(row, 0)); };
         const QRect viewport = list->viewport()->rect();
+        // Where the list stops with `row` in the middle, as near as its
+        // range allows.
+        QScrollBar* bar = list->verticalScrollBar();
+        const auto centered = [&](int row) {
+            const QRect rect = rowRect(row);
+            const int top = rect.top() + bar->value();
+            return qBound(bar->minimum(), top + rect.height() / 2 - viewport.height() / 2, bar->maximum());
+        };
+        // The list glides there: wait for it to arrive.
         QTRY_VERIFY(viewport.contains(rowRect(30)));
-        QCOMPARE(rowRect(30).bottom(), viewport.bottom());
 
-        list->verticalScrollBar()->setValue(0);
-        core.playback().playAt(35);
-        QTRY_COMPARE(core.playback().currentIndex(), 35);
-        QCOMPARE(rowRect(35).bottom(), viewport.bottom());
+        bar->setValue(0);
+        core.playback().playAt(20);
+        QTRY_COMPARE(core.playback().currentIndex(), 20);
+        QTRY_COMPARE(bar->value(), centered(20));
+        QVERIFY(bar->value() < bar->maximum()); // really in the middle, not just at the end
 
         const int scroll = list->verticalScrollBar()->value();
-        core.playback().playAt(34);
-        QTRY_COMPARE(core.playback().currentIndex(), 34);
+        core.playback().playAt(21);
+        QTRY_COMPARE(core.playback().currentIndex(), 21);
         QCOMPARE(list->verticalScrollBar()->value(), scroll);
 
         list->verticalScrollBar()->setValue(list->verticalScrollBar()->maximum());
         core.playback().playAt(3);
         QTRY_COMPARE(core.playback().currentIndex(), 3);
-        QCOMPARE(rowRect(3).top(), viewport.top());
+        QTRY_COMPARE(bar->value(), centered(3));
 
         for (Rpc::RpcClient* client : core.sourceManager().clients())
             await(client->shutdown());

@@ -10,8 +10,8 @@
 #include <optional>
 
 #include "AuthStates.h"
-#include "DesktopCore.h"
 #include "Coro.h"
+#include "DesktopCore.h"
 #include "PlaybackController.h"
 #include "Settings.h"
 #include "SourceManager.h"
@@ -58,6 +58,7 @@ namespace Ui {
 class NavItemDelegate;
 using ViewModel::TrackListModel;
 class TrackRowDelegate;
+class SmoothScroller;
 class NowPlayingBar;
 class SourcePanel;
 class ToastNotifier;
@@ -267,6 +268,10 @@ private:
     HeroPanel* heroPanel_ = nullptr;
     TrackListModel* trackListModel_ = nullptr;
     QListView* trackListView_ = nullptr;
+    SmoothScroller* trackListScroller_ = nullptr;
+    // Glides the playing row to the middle of the main list when it's out
+    // of view.
+    void glideTrackListTo(const QModelIndex& index);
     // The active playlist's rows that match what's typed in trackListFilterEdit_.
     // trackListView_ shows these, so a view row isn't a playlist row:
     // trackListRow() / trackListIndex() map between them.

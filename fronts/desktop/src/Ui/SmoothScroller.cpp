@@ -70,6 +70,27 @@ bool SmoothScroller::eventFilter(QObject* watched, QEvent* event)
 
 void SmoothScroller::scrollTo(int value) { animateTo(value, kJumpAnimationMs); }
 
+void SmoothScroller::centerIfHidden(int top, int bottom, int margin)
+{
+    QScrollBar* bar = area_->verticalScrollBar();
+    if (!bar)
+        return;
+    const int height = area_->viewport()->height();
+    const int from = isAnimating() ? target_ : bar->value();
+    if (top >= from + margin && bottom <= from + height - margin)
+        return;
+    const int to = qBound(bar->minimum(), (top + bottom - height) / 2, bar->maximum());
+    if (to == from)
+        return;
+    if (!area_->isVisible()) {
+        if (animation_)
+            animation_->stop();
+        bar->setValue(to);
+        return;
+    }
+    scrollTo(to);
+}
+
 void SmoothScroller::shift(int delta)
 {
     QScrollBar* bar = area_->verticalScrollBar();

@@ -316,7 +316,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     // hover-only play button drawn over the cover thumbnail.
     trackListView_->setMouseTracking(true);
     trackListView_->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
-    SmoothScroller::attach(trackListView_);
+    trackListScroller_ = SmoothScroller::attach(trackListView_);
     ScrollEdgeFade::attach(trackListView_, [] {
         const Theme::Palette& pal = Theme::palette();
         if (!Theme::glassEnabled())
@@ -666,7 +666,7 @@ void MainWindow::bindNowPlaying()
         if (playback_.hasCurrentTrack()) {
             const QModelIndex index = trackListIndex(playback_.currentIndex());
             if (index.isValid())
-                trackListView_->scrollTo(index, QAbstractItemView::EnsureVisible);
+                glideTrackListTo(index);
         }
     });
     connect(&nowPlaying_, &NowPlaying::feedbackChanged, this, showFeedback);
@@ -1037,6 +1037,15 @@ void MainWindow::refreshMainList()
         setTrackListVisible(showList);
     if (restoreTrackPositionPending_ && isVisible())
         QTimer::singleShot(0, this, &MainWindow::restoreSavedTrackPosition);
+}
+
+void MainWindow::glideTrackListTo(const QModelIndex& index)
+{
+    const QRect rect = trackListView_->visualRect(index);
+    const int scroll = trackListView_->verticalScrollBar()->value();
+    // Clear of the edges, where rows fade out (ScrollEdgeFade).
+    const int margin = qMin(rect.height() / 2, trackListView_->viewport()->height() / 4);
+    trackListScroller_->centerIfHidden(rect.top() + scroll, rect.top() + rect.height() + scroll, margin);
 }
 
 void MainWindow::restoreSavedTrackPosition()

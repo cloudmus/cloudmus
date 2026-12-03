@@ -31,6 +31,15 @@ public:
     // to a section should look — longer than one wheel notch's glide.
     void scrollTo(int value);
 
+    // Glides content from `top` to `bottom` (exclusive; in scrollbar units
+    // — for a per-pixel item view, a row's visualRect() plus the
+    // scrollbar's value) to the middle of the view, unless it's in view
+    // already, at least `margin` clear of the edges: the mobile front
+    // follows the playing row the same way. Judged by where a glide in
+    // flight is heading. A hidden area just jumps — nobody would see the
+    // glide.
+    void centerIfHidden(int top, int bottom, int margin);
+
     // Moves the whole motion by `delta` — current position, start and end
     // alike — for content above the viewport that just changed height:
     // keeps what's on screen still, and keeps an in-flight glide heading
