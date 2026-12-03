@@ -21,6 +21,8 @@
 # own; the APK is then CloudMus-<version>-<abi>-store.apk.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
+# The keys and IDs of a production build, from .env.local if it exists.
+. packaging/load-env.sh
 root=$PWD
 
 QT_ROOT=${QT_ROOT:-$HOME/Qt/6.7.3}

@@ -26,6 +26,8 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 cd "$repo"
+# The signing identity and the DSN of a production build, from .env.local if it exists.
+. packaging/load-env.sh
 arch=$(uname -m)
 qt_dir=${QT_DIR:-$HOME/Qt/6.9.3/macos}
 identity=${CLOUDMUS_CODESIGN_IDENTITY:--}

@@ -203,6 +203,14 @@ built. To change a version, edit the script and delete that directory.
 The TUI's python-mpv finds that libmpv with
 `DYLD_FALLBACK_LIBRARY_PATH=$PWD/packaging/macos/deps/$(uname -m)/lib`.
 
+The build scripts (`build-android.sh`, `build-appimage.sh`, `build-windows.sh`,
+`packaging/macos/build-app.sh`) read `.env.local` from the repository's root
+if it exists (`packaging/load-env.sh`): the GA4 ID, the Sentry DSNs and the
+Android release key of a production build, one `KEY=VALUE` per line. It is not
+committed. An empty value leaves that part out of the build, and a variable
+already set in the shell wins over the file. CI takes the same names from
+GitHub secrets.
+
 `packaging/macos/build-app.sh` builds what a release ships,
 `dist/CloudMus-<version>-<arch>.dmg` (this machine's arch, `x86_64` or
 `arm64`): `CloudMus.app` with Qt (`macdeployqt`), libmpv, CPython 3.13

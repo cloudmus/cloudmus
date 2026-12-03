@@ -1,4 +1,6 @@
 .venv/
+# Keys and IDs for a production build, read by the build scripts (packaging/load-env.sh).
+.env.local
 __pycache__/
 *.pyc
 *.egg-info/
