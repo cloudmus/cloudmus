@@ -372,7 +372,7 @@ pkgs.stdenv.mkDerivation {
   dontUseNinjaInstall = true;
 
   # The debug information goes to a separate `debug` output instead of being
-  # stripped away: .github/workflows/nix.yml uploads it to Sentry, so a crash
+  # stripped away: .github/workflows/build.yml uploads it to Sentry, so a crash
   # from a NixOS build arrives with symbols, like an AppImage's does. The
   # runtime closure does not grow — the symbols live in their own output.
   separateDebugInfo = true;

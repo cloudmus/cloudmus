@@ -2,6 +2,8 @@
 # for a release (release.yml), for every push to develop (develop.yml) and for
 # pull requests (pull-request.yml).
 # Uploads them as workflow artifacts, and the debug symbols to Sentry.
+# Also builds the Nix package (flake.nix), so a broken flake fails the pull
+# request and blocks the release like any other platform.
 name: Build
 
 on:
@@ -260,3 +262,51 @@ jobs:
             dist/CloudMus-*-arm64-v8a.apk
             dist/CloudMus-*-arm64-v8a-signin.apk
           retention-days: ${{ inputs.retention-days }}
+
+  # The Nix package, built with nixpkgs' dependencies rather than the ones the
+  # other platforms bundle, so it breaks on its own (a backend dependency
+  # nixpkgs lacks). Published to a Cachix binary cache when one is configured:
+  # NixOS users then download the binary instead of compiling it themselves.
+  # Set CACHIX_CACHE_NAME as a repository variable and CACHIX_AUTH_TOKEN as a
+  # secret; without them the cache steps are skipped. `release` does not apply:
+  # a Nix build never calls itself a release (nix/package.nix).
+  nix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: cachix/install-nix-action@v31
+
+      - name: Set up the binary cache
+        if: inputs.require-secrets && vars.CACHIX_CACHE_NAME != ''
+        uses: cachix/cachix-action@v17
+        with:
+          name: ${{ vars.CACHIX_CACHE_NAME }}
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+
+      - name: Build
+        run: nix build .#default --print-build-logs
+
+      - name: Push to the binary cache
+        if: inputs.require-secrets && vars.CACHIX_CACHE_NAME != ''
+        run: cachix push "$CACHE" ./result
+        env:
+          CACHE: ${{ vars.CACHIX_CACHE_NAME }}
+
+      # A crash from a NixOS build has to arrive with symbols, as one from the
+      # AppImage does. The `debug` output of nix/package.nix is what sentry-cli
+      # reads; there are no sources to attach — the debug information names the
+      # build sandbox, not this checkout — so frames are symbolized from the
+      # DWARF alone, without the upload-symbols action.
+      - name: Upload debug symbols to Sentry
+        if: inputs.require-secrets
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: cloudmus-qt
+        run: |
+          test -n "$SENTRY_AUTH_TOKEN"
+          symbols=$(nix build --print-out-paths .#default^debug)
+          # sentry-cli from nixpkgs: the job has Nix anyway, so the runner needs
+          # no Python of its own for it.
+          nix run nixpkgs#sentry-cli -- debug-files upload "$symbols"
