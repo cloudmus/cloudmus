@@ -3,9 +3,12 @@
 #include <QDateTime>
 #include <QElapsedTimer>
 #include <QHash>
+#include <QPersistentModelIndex>
 #include <QPointer>
 #include <QSet>
 #include <QStyledItemDelegate>
+
+class QTimer;
 
 namespace Covers {
 class CoverArtCache;
@@ -27,11 +30,16 @@ public:
     explicit TrackRowDelegate(Covers::CoverArtCache* coverCache, QObject* parent = nullptr);
 
     // Marks (sourceId, trackId) as the row to render as "currently
-    // playing" — an accent-colored, bold title. Pass empty strings to
-    // clear the indicator (e.g. nothing loaded). Does not itself trigger a
-    // repaint — callers update the view (see MainWindow's
-    // PlaybackController::trackChanged wiring).
-    void setCurrentlyPlaying(const QString& sourceId, const QString& trackId);
+    // playing" — an accent-colored title and equalizer bars over its
+    // cover. Pass empty strings to clear the indicator (e.g. nothing
+    // loaded). `animate` greets a newly started track: the row flashes
+    // accent and the bars rise — not for a track that was already playing
+    // when the window opened. Does not itself trigger a repaint — callers
+    // update the view (see MainWindow's NowPlaying::trackChanged wiring).
+    void setCurrentlyPlaying(const QString& sourceId, const QString& trackId, bool animate = false);
+    // Whether the current track plays: its bars move only then, and hold
+    // still while paused. Repaints like setCurrentlyPlaying().
+    void setPlaying(bool playing);
     // Horizontal padding inside the view: each row (highlight and content)
     // is inset by this much, e.g. to line up with a header above the list
     // and keep the right-hand text clear of an overlay scrollbar.
@@ -66,12 +74,60 @@ private:
     // mutable since paint() is const. See paintThumb().
     void paintThumb(QPainter* painter, const QRect& thumb, const QString& coverUrl, const QString& stableId,
         const QWidget* view) const;
-    void tickFades();
+    void tick();
+    // Keeps the frame ticker running and repainting `view` until the next
+    // tick: for short effects (fades, the play greeting, the press pulse).
+    void animateView(const QWidget* view) const;
     mutable QSet<QString> placeholderShown_; // URLs painted as a placeholder, still loading
     mutable QHash<QString, qint64> fadeStartMs_; // URL -> when its fade-in began
-    mutable QHash<QWidget*, QPointer<QWidget>> fadingViews_; // viewports to repaint while fading
+    mutable QHash<QWidget*, QPointer<QWidget>> animatedViews_; // viewports to repaint while animating
     QElapsedTimer clock_;
-    FrameTicker* fadeTicker_ = nullptr;
+    FrameTicker* ticker_ = nullptr;
+
+    // The bars keep moving for as long as music plays, so they don't ride
+    // the display-rate ticker: a few frames a second (as often as the seek
+    // bar moves) and only the playing row's cover gets repainted. The row
+    // asks again each time it's painted, so once it's scrolled away,
+    // hidden or paused, the timer stops by itself.
+    void repaintEqualizers();
+    void scheduleEqualizer(const QWidget* view, const QRect& rect) const;
+    struct EqualizerRect {
+        QPointer<QWidget> view;
+        QRect rect;
+    };
+    mutable QHash<QWidget*, EqualizerRect> equalizerRects_;
+    QTimer* equalizerTimer_ = nullptr;
+
+    // The cover's play button fades in and out with the hover rather than
+    // snapping (the row's own hover fill stays instant). Keyed by row;
+    // mutable since paint() is the one that notices the hover change.
+    struct HoverFade {
+        bool in = true;
+        qreal from = 0; // linear progress when this direction began
+        qint64 startMs = 0;
+    };
+    static qreal hoverValue(const HoverFade& fade, qint64 nowMs);
+    qreal playButtonProgress(const QModelIndex& index, bool hovered, const QWidget* view) const;
+    mutable QHash<QPersistentModelIndex, HoverFade> hoverFades_;
+
+    // Press feedback for the cover's play button: it shrinks while held,
+    // and a release that plays sends a pulse out across the cover.
+    QPersistentModelIndex pressedIndex_;
+    QPersistentModelIndex pulseIndex_;
+    qint64 pulseStartMs_ = -1;
+    // 0 -> 1 over the pulse; -1 when there's none on this row.
+    qreal pulseProgress(const QModelIndex& index, const QWidget* view) const;
+
+    // 0 -> 1 over the greeting of a newly started track; 1 when settled.
+    qreal playStartProgress(const QWidget* view) const;
+    qint64 playStartMs_ = -1;
+
+    // The bars' own clock: it only runs while playing, so a pause freezes
+    // them where they were and resuming carries on from there.
+    qint64 equalizerMs() const;
+    bool playing_ = false;
+    qint64 equalizerOffsetMs_ = 0; // clock_ minus bar time, while playing
+    qint64 equalizerFrozenMs_ = 0; // bar time, while paused
 
     Covers::CoverArtCache* coverCache_;
     QString currentSourceId_;

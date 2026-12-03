@@ -630,7 +630,9 @@ void MainWindow::bindNowPlaying()
     // ...and what it says is shown: the toolbar, the hero panel (the
     // playing track; once playback stops, the active playlist again) and
     // the playing row in both track lists.
-    const auto showTrack = [this]() {
+    // `started`: a track change, greeted on its row — not the state a new
+    // window opens with.
+    const auto showTrack = [this](bool started) {
         const bool hasTrack = nowPlaying_.hasTrack();
         nowPlayingBar_->setTrackAvailable(hasTrack);
         nowPlayingBar_->setTrackWebUrl(nowPlaying_.webUrl());
@@ -641,9 +643,9 @@ void MainWindow::bindNowPlaying()
             refreshHero();
         const QString sourceId = nowPlaying_.sourceId();
         const QString trackId = hasTrack ? nowPlaying_.track().id : QString();
-        trackRowDelegate_->setCurrentlyPlaying(sourceId, trackId);
+        trackRowDelegate_->setCurrentlyPlaying(sourceId, trackId, started);
         trackListView_->viewport()->update();
-        sheet_->trackDelegate()->setCurrentlyPlaying(sourceId, trackId);
+        sheet_->trackDelegate()->setCurrentlyPlaying(sourceId, trackId, started);
         sheet_->updateRows();
     };
     const auto showFeedback = [this]() {
@@ -660,7 +662,7 @@ void MainWindow::bindNowPlaying()
         nowPlayingBar_->setPlayModes(nowPlaying_.shuffle(), nowPlaying_.repeatMode(), nowPlaying_.isRadio());
     };
     connect(&nowPlaying_, &NowPlaying::trackChanged, this, [this, showTrack]() {
-        showTrack();
+        showTrack(true);
         if (playback_.hasCurrentTrack()) {
             const QModelIndex index = trackListIndex(playback_.currentIndex());
             if (index.isValid())
@@ -670,6 +672,14 @@ void MainWindow::bindNowPlaying()
     connect(&nowPlaying_, &NowPlaying::feedbackChanged, this, showFeedback);
     connect(&nowPlaying_, &NowPlaying::playModesChanged, this, showPlayModes);
     connect(&nowPlaying_, &NowPlaying::playingChanged, nowPlayingBar_, &NowPlayingBar::setPlaying);
+    // The playing row's bars move only while it plays.
+    const auto showPlaying = [this](bool playing) {
+        trackRowDelegate_->setPlaying(playing);
+        trackListView_->viewport()->update();
+        sheet_->trackDelegate()->setPlaying(playing);
+        sheet_->updateRows();
+    };
+    connect(&nowPlaying_, &NowPlaying::playingChanged, this, showPlaying);
     connect(&nowPlaying_, &NowPlaying::loadingChanged, nowPlayingBar_, &NowPlayingBar::setLoading);
     connect(&nowPlaying_, &NowPlaying::positionChanged, nowPlayingBar_, &NowPlayingBar::setPosition);
     connect(&nowPlaying_, &NowPlaying::bufferedChanged, nowPlayingBar_, &NowPlayingBar::setBuffered);
@@ -682,10 +692,11 @@ void MainWindow::bindNowPlaying()
     nowPlayingBar_->setVolume(nowPlaying_.volume());
     nowPlayingBar_->setQuiet(nowPlaying_.quiet());
     nowPlayingBar_->setPlaying(nowPlaying_.playing());
+    showPlaying(nowPlaying_.playing());
     if (nowPlaying_.loading())
         nowPlayingBar_->setLoading(true);
     nowPlayingBar_->setQueueAvailable(nowPlaying_.queueAvailable());
-    showTrack();
+    showTrack(false);
     if (nowPlaying_.hasTrack())
         nowPlayingBar_->setPosition(nowPlaying_.positionMs(), nowPlaying_.durationMs());
     showFeedback();

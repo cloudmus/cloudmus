@@ -1,11 +1,16 @@
 #include "TrackRowDelegate.h"
 
+#include <QAbstractItemView>
 #include <QEasingCurve>
 #include <QFont>
 #include <QIcon>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPen>
+#include <QTimer>
+
+#include <cmath>
 
 #include "CoverArtCache.h"
 #include "CoverPlaceholder.h"
@@ -21,8 +26,8 @@
 
 namespace Ui {
 
-using ViewModel::TrackListModel;
 using ViewModel::trackCountText;
+using ViewModel::TrackListModel;
 
 namespace {
 void fillRoundedRect(QPainter* painter, const QRect& rect, const QColor& color, int radius)
@@ -38,40 +43,95 @@ void fillRoundedRect(QPainter* painter, const QRect& rect, const QColor& color, 
     painter->fillPath(path, color);
 }
 
-constexpr int kEqualizerWidth = 12;
-constexpr int kEqualizerGap = Theme::Spacing::space2;
+constexpr int kColumnGap = Theme::Spacing::space2;
 constexpr int kCachedDotSize = 6;
 // What's downloaded is marked like the seek bar marks it (ThemedSlider).
 constexpr qreal kDownloadedAlpha = 0.35;
 constexpr qreal kUnavailableAlpha = 0.45;
 
-// 3 uneven, fixed-height bars — not animated. Drawn immediately left of the
-// duration column on the currently-playing row (see paint()).
-void paintEqualizerGlyph(QPainter* painter, const QRect& rect, const QColor& color)
+// The cover's dark scrim under the play button and the bars: fixed, not a
+// theme token — what's under it is a cover, not a theme surface.
+constexpr int kScrimAlpha = 140;
+constexpr int kPlayingScrimAlpha = 128; // the mobile front's #80000000
+
+constexpr int kPressedScrimAlpha = 185;
+constexpr int kPlayIconSize = 18;
+constexpr int kPressedIconSize = 14;
+
+// Three bars moving out of step over the playing row's cover, the same as
+// the mobile front's EqualizerBars.qml: not tied to the music. Each swings
+// between a low and a high share of the height and back, one way per
+// `period`, eased in and out.
+struct EqualizerBar {
+    int periodMs;
+    qreal low;
+    qreal high;
+};
+constexpr EqualizerBar kEqualizerBars[3] = { { 430, 0.35, 0.85 }, { 310, 0.55, 1.0 }, { 520, 0.25, 0.7 } };
+constexpr int kEqualizerBarWidth = 3;
+constexpr int kEqualizerBarGap = 2;
+constexpr int kEqualizerHeight = 14;
+
+// `rise` 0 -> 1 grows the bars up from nothing, one after another, when a
+// track starts.
+void paintEqualizer(QPainter* painter, const QRect& cover, qint64 timeMs, qreal rise)
 {
-    static const int kBarHeights[3] = { 5, 12, 8 };
-    constexpr int kBarWidth = 2;
-    constexpr int kBarGap = 2;
-    const int totalWidth = 3 * kBarWidth + 2 * kBarGap;
-    int maxBarHeight = kBarHeights[0];
-    for (int h : kBarHeights)
-        maxBarHeight = qMax(maxBarHeight, h);
-    // Bars share a baseline (classic equalizer look), but that baseline
-    // itself is centered in `rect` via the tallest bar's own extent — not
-    // pinned to rect.bottom(), which glued the whole glyph to the bottom
-    // of the (full row-height) rect it's given instead of centering it.
-    const int baseline = rect.center().y() + maxBarHeight / 2;
-    int x = rect.center().x() - totalWidth / 2;
-    for (int barHeight : kBarHeights) {
-        const QRect bar(x, baseline - barHeight, kBarWidth, barHeight);
-        painter->fillRect(bar, color);
-        x += kBarWidth + kBarGap;
+    const int totalWidth = 3 * kEqualizerBarWidth + 2 * kEqualizerBarGap;
+    const qreal left = cover.center().x() + 0.5 - totalWidth / 2.0;
+    const qreal baseline = cover.center().y() + 0.5 + kEqualizerHeight / 2.0;
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(QColor(255, 255, 255));
+    for (int i = 0; i < 3; ++i) {
+        const EqualizerBar& bar = kEqualizerBars[i];
+        const qreal phase = std::fmod(qreal(timeMs), 2.0 * bar.periodMs) / bar.periodMs;
+        const qreal swing = phase < 1.0 ? phase : 2.0 - phase;
+        const qreal eased = (1.0 - std::cos(M_PI * swing)) / 2.0;
+        qreal share = bar.low + (bar.high - bar.low) * eased;
+        if (rise < 1.0) {
+            const qreal own = qBound(0.0, (rise - i * 0.15) / 0.7, 1.0);
+            share *= QEasingCurve(QEasingCurve::OutBack).valueForProgress(own);
+        }
+        const qreal height = qMax(0.0, kEqualizerHeight * share);
+        if (height <= 0)
+            continue;
+        const qreal radius = qMin(kEqualizerBarWidth / 2.0, height / 2.0);
+        painter->drawRoundedRect(
+            QRectF(left + i * (kEqualizerBarWidth + kEqualizerBarGap), baseline - height, kEqualizerBarWidth, height),
+            radius, radius);
     }
 }
 } // namespace
 
 namespace {
 constexpr int kCoverFadeMs = 250;
+// The play button comes in quick, so the list feels responsive, and
+// leaves a bit slower, so moving across rows leaves a short trail rather
+// than flicker.
+constexpr int kHoverInMs = 120;
+constexpr int kHoverOutMs = 220;
+// The greeting of a newly started track: the row's accent flash and the
+// bars' rise.
+constexpr int kPlayStartMs = 700;
+constexpr qreal kPlayFlashAlpha = 0.28;
+// The pulse from a pressed play button.
+constexpr int kPulseMs = 380;
+// A frame past an animation's end, so its final state gets painted.
+constexpr int kFinalFrameMs = 32;
+// How often the playing row's bars move: the seek bar's own pace
+// (NowPlaying's kPositionIntervalMs) — enough to read as alive, and a
+// steady few repaints a second rather than one per display frame.
+constexpr int kEqualizerFrameMs = 250;
+
+// What to repaint for a view: item views hand the delegate the view itself
+// as option.widget, but rows are painted on (and in the coordinates of)
+// its viewport.
+QWidget* paintTarget(const QWidget* view)
+{
+    auto* widget = const_cast<QWidget*>(view);
+    if (auto* area = qobject_cast<QAbstractScrollArea*>(widget))
+        return area->viewport();
+    return widget;
+}
 } // namespace
 
 TrackRowDelegate::TrackRowDelegate(Covers::CoverArtCache* coverCache, QObject* parent)
@@ -79,28 +139,146 @@ TrackRowDelegate::TrackRowDelegate(Covers::CoverArtCache* coverCache, QObject* p
     , coverCache_(coverCache)
 {
     clock_.start();
-    fadeTicker_ = new FrameTicker(this);
-    connect(fadeTicker_, &FrameTicker::frame, this, &TrackRowDelegate::tickFades);
+    ticker_ = new FrameTicker(this);
+    connect(ticker_, &FrameTicker::frame, this, &TrackRowDelegate::tick);
+    equalizerTimer_ = new QTimer(this);
+    equalizerTimer_->setInterval(kEqualizerFrameMs);
+    connect(equalizerTimer_, &QTimer::timeout, this, &TrackRowDelegate::repaintEqualizers);
 }
 
-void TrackRowDelegate::tickFades()
+void TrackRowDelegate::tick()
 {
     const qint64 now = clock_.elapsed();
+    bool animating = false;
     for (auto it = fadeStartMs_.begin(); it != fadeStartMs_.end();) {
-        // A frame past the end, so the final fully-opaque paint happens.
-        if (now - it.value() > kCoverFadeMs + 32)
+        if (now - it.value() > kCoverFadeMs + kFinalFrameMs) {
             it = fadeStartMs_.erase(it);
-        else
+        } else {
+            animating = true;
             ++it;
+        }
     }
-    for (const QPointer<QWidget>& view : std::as_const(fadingViews_)) {
+    if (playStartMs_ >= 0 && now - playStartMs_ <= kPlayStartMs + kFinalFrameMs)
+        animating = true;
+    if (pulseStartMs_ >= 0 && now - pulseStartMs_ <= kPulseMs + kFinalFrameMs)
+        animating = true;
+    for (auto it = hoverFades_.begin(); it != hoverFades_.end();) {
+        const qreal value = hoverValue(it.value(), now);
+        // A row hovered and fully faded in keeps its entry (that's how
+        // paint() tells when the hover leaves) but needs no frames.
+        const bool settledIn = it->in && value >= 1.0 && now - it->startMs > kHoverInMs + kFinalFrameMs;
+        if (!it.key().isValid() || (!it->in && value <= 0.0)) {
+            it = hoverFades_.erase(it);
+            continue;
+        }
+        if (!settledIn)
+            animating = true;
+        ++it;
+    }
+
+    for (const QPointer<QWidget>& view : std::as_const(animatedViews_)) {
         if (view)
-            view->update();
+            paintTarget(view)->update();
     }
-    if (fadeStartMs_.isEmpty()) {
-        fadeTicker_->stop();
-        fadingViews_.clear();
+    if (!animating) {
+        ticker_->stop();
+        animatedViews_.clear();
     }
+}
+
+void TrackRowDelegate::animateView(const QWidget* view) const
+{
+    if (view != nullptr)
+        animatedViews_.insert(const_cast<QWidget*>(view), const_cast<QWidget*>(view));
+    if (ticker_->state() != QAbstractAnimation::Running)
+        ticker_->start();
+}
+
+void TrackRowDelegate::repaintEqualizers()
+{
+    if (equalizerRects_.isEmpty()) {
+        equalizerTimer_->stop();
+        return;
+    }
+    for (const EqualizerRect& entry : std::as_const(equalizerRects_)) {
+        if (entry.view)
+            paintTarget(entry.view)->update(entry.rect);
+    }
+    equalizerRects_.clear();
+}
+
+void TrackRowDelegate::scheduleEqualizer(const QWidget* view, const QRect& rect) const
+{
+    if (view == nullptr)
+        return;
+    auto* widget = const_cast<QWidget*>(view);
+    EqualizerRect& entry = equalizerRects_[widget];
+    entry.view = widget;
+    entry.rect = entry.rect.isNull() ? rect : entry.rect.united(rect);
+    if (!equalizerTimer_->isActive())
+        equalizerTimer_->start();
+}
+
+qreal TrackRowDelegate::hoverValue(const HoverFade& fade, qint64 nowMs)
+{
+    const qreal elapsed = nowMs - fade.startMs;
+    return fade.in ? qMin(1.0, fade.from + elapsed / kHoverInMs) : qMax(0.0, fade.from - elapsed / kHoverOutMs);
+}
+
+qreal TrackRowDelegate::playButtonProgress(const QModelIndex& index, bool hovered, const QWidget* view) const
+{
+    const qint64 now = clock_.elapsed();
+    const QPersistentModelIndex key(index);
+    auto it = hoverFades_.find(key);
+    if (it == hoverFades_.end()) {
+        if (!hovered)
+            return 0.0;
+        it = hoverFades_.insert(key, HoverFade { true, 0.0, now });
+    } else if (it->in != hovered) {
+        // Turned around mid-fade: carry on from where it is.
+        *it = HoverFade { hovered, hoverValue(*it, now), now };
+    }
+    const qreal value = hoverValue(*it, now);
+    if (hovered ? value < 1.0 : value > 0.0)
+        animateView(view);
+    return QEasingCurve(QEasingCurve::InOutSine).valueForProgress(value);
+}
+
+qreal TrackRowDelegate::playStartProgress(const QWidget* view) const
+{
+    if (playStartMs_ < 0)
+        return 1.0;
+    const qreal t = qBound(0.0, qreal(clock_.elapsed() - playStartMs_) / kPlayStartMs, 1.0);
+    if (t < 1.0)
+        animateView(view);
+    return t;
+}
+
+qreal TrackRowDelegate::pulseProgress(const QModelIndex& index, const QWidget* view) const
+{
+    if (pulseStartMs_ < 0 || !pulseIndex_.isValid() || pulseIndex_ != index)
+        return -1.0;
+    const qreal t = qreal(clock_.elapsed() - pulseStartMs_) / kPulseMs;
+    if (t >= 1.0)
+        return -1.0;
+    animateView(view);
+    return qMax(0.0, t);
+}
+
+qint64 TrackRowDelegate::equalizerMs() const
+{
+    return playing_ ? clock_.elapsed() - equalizerOffsetMs_ : equalizerFrozenMs_;
+}
+
+void TrackRowDelegate::setPlaying(bool playing)
+{
+    if (playing == playing_)
+        return;
+    if (playing)
+        equalizerOffsetMs_ = clock_.elapsed() - equalizerFrozenMs_;
+    else
+        equalizerFrozenMs_ = equalizerMs();
+    playing_ = playing;
 }
 
 void TrackRowDelegate::paintThumb(
@@ -119,8 +297,7 @@ void TrackRowDelegate::paintThumb(
     // never showed the placeholder and just appear.
     if (placeholderShown_.remove(coverUrl)) {
         fadeStartMs_.insert(coverUrl, clock_.elapsed());
-        if (fadeTicker_->state() != QAbstractAnimation::Running)
-            fadeTicker_->start();
+        animateView(view);
     }
     qreal opacity = 1.0;
     if (auto it = fadeStartMs_.constFind(coverUrl); it != fadeStartMs_.constEnd()) {
@@ -128,8 +305,7 @@ void TrackRowDelegate::paintThumb(
         opacity = QEasingCurve(QEasingCurve::OutCubic).valueForProgress(t);
         if (opacity < 1.0) {
             Theme::paintCoverPlaceholder(painter, thumb, stableId);
-            if (view != nullptr)
-                fadingViews_.insert(const_cast<QWidget*>(view), const_cast<QWidget*>(view));
+            animateView(view);
         }
     }
 
@@ -142,10 +318,14 @@ void TrackRowDelegate::paintThumb(
     painter->restore();
 }
 
-void TrackRowDelegate::setCurrentlyPlaying(const QString& sourceId, const QString& trackId)
+void TrackRowDelegate::setCurrentlyPlaying(const QString& sourceId, const QString& trackId, bool animate)
 {
+    const bool changed = sourceId != currentSourceId_ || trackId != currentTrackId_;
     currentSourceId_ = sourceId;
     currentTrackId_ = trackId;
+    if (!changed)
+        return;
+    playStartMs_ = (animate && !trackId.isEmpty()) ? clock_.elapsed() : -1;
 }
 
 void TrackRowDelegate::setRowInsets(int left, int right)
@@ -195,6 +375,7 @@ void TrackRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
         && index.data(TrackListModel::SourceIdRole).toString() == currentSourceId_;
     const bool selected = option.state & QStyle::State_Selected;
     const bool hovered = option.state & QStyle::State_MouseOver;
+    const qreal playStart = isCurrentTrack ? playStartProgress(option.widget) : 1.0;
 
     // Selected and playing render identically per the design system's
     // States table (surface-400 + accent text/icon) — this app has no
@@ -206,10 +387,18 @@ void TrackRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
     // A row spanning the view's full width (the main list) gets square
     // corners — rounding them against the view's own edges looks chipped.
     const int radius = (insetLeft_ > 0 || insetRight_ > 0) ? Theme::Radius::md : 0;
-    if (selected || isCurrentTrack)
+    if (selected || isCurrentTrack) {
         fillRoundedRect(painter, rect, Theme::selectedFill(pal.surface0), radius);
-    else if (hovered)
+    } else if (hovered) {
         fillRoundedRect(painter, rect, Theme::hoverFill(pal.surface0), radius);
+    }
+    // A track that has just started flashes accent and settles into the
+    // playing fill: the answer to the click (or the next track arriving).
+    if (playStart < 1.0) {
+        QColor flash = pal.accent;
+        flash.setAlphaF(kPlayFlashAlpha * (1.0 - QEasingCurve(QEasingCurve::OutCubic).valueForProgress(playStart)));
+        fillRoundedRect(painter, rect, flash, radius);
+    }
 
     if ((option.state & QStyle::State_HasFocus) && Theme::focusVisible(option.widget))
         Theme::paintFocusRing(painter, QRectF(rect).adjusted(1, 1, -1, -1), radius > 0 ? radius : Theme::Radius::sm);
@@ -224,22 +413,60 @@ void TrackRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
     // Spotify/YouTube Music convention) rather than as a separate widget —
     // requires the view to have mouse tracking on for State_MouseOver to be
     // set at all (see MainWindow.cpp). editorEvent() below hit-tests clicks
-    // against the same thumbRect().
-    if (hovered) {
+    // against the same thumbRect(). On the playing row the bars sit there
+    // instead, white over a dark scrim like on mobile, and give way to the
+    // play button while hovered.
+    const bool pressed = hovered && pressedIndex_.isValid() && pressedIndex_ == index;
+    const qreal pulse = pulseProgress(index, option.widget);
+    const qreal button = playButtonProgress(index, hovered, option.widget);
+    if (button > 0.0 || isCurrentTrack || pulse >= 0.0) {
+        painter->save();
         QPainterPath clip;
         clip.addRoundedRect(thumb, Theme::Radius::coverArtSm, Theme::Radius::coverArtSm);
         painter->setClipPath(clip);
-        painter->fillRect(thumb, QColor(0, 0, 0, 140));
-        painter->setClipping(false);
+        // The scrim fades with the button; on the playing row it's there
+        // anyway, under the bars. None for a pulse alone (the pointer has
+        // left a row that isn't playing): the flash goes over the cover.
+        const int buttonScrim = pressed ? kPressedScrimAlpha : kScrimAlpha;
+        const int baseScrim = isCurrentTrack ? kPlayingScrimAlpha : 0;
+        const int scrimAlpha = qRound(baseScrim + (buttonScrim - baseScrim) * button);
+        if (scrimAlpha > 0)
+            painter->fillRect(thumb, QColor(0, 0, 0, scrimAlpha));
 
-        // Always white: it sits over the fixed dark scrim above, not over a
-        // theme surface — a theme token like Ink turns near-black in the
-        // light theme and vanishes against the scrim.
-        const QIcon playIcon = Theme::iconWithColor(QStringLiteral("play_arrow"), QColor(255, 255, 255), 18);
-        const QSize iconSize(18, 18);
-        const QRect iconRect(thumb.center().x() - iconSize.width() / 2, thumb.center().y() - iconSize.height() / 2,
-            iconSize.width(), iconSize.height());
-        playIcon.paint(painter, iconRect, Qt::AlignCenter, QIcon::Normal, QIcon::On);
+        // The bars give way to the button as it fades in, and come back as
+        // it fades out.
+        if (isCurrentTrack && button < 1.0) {
+            painter->setOpacity(1.0 - button);
+            paintEqualizer(painter, thumb, equalizerMs(), playStart);
+            painter->setOpacity(1.0);
+            if (playing_)
+                scheduleEqualizer(option.widget, thumb);
+        }
+        if (button > 0.0) {
+            // Always white: it sits over the fixed dark scrim above, not
+            // over a theme surface — a theme token like Ink turns
+            // near-black in the light theme and vanishes against the scrim.
+            const int side = pressed ? kPressedIconSize : kPlayIconSize;
+            const QIcon playIcon = Theme::iconWithColor(QStringLiteral("play_arrow"), QColor(255, 255, 255), side);
+            const QRect iconRect(thumb.center().x() - side / 2 + 1, thumb.center().y() - side / 2 + 1, side, side);
+            painter->setOpacity(button);
+            playIcon.paint(painter, iconRect, Qt::AlignCenter, QIcon::Normal, QIcon::On);
+            painter->setOpacity(1.0);
+        }
+        // The pulse of a pressed play: a white flash over the cover and a
+        // ring widening out from the button, both fading as they go.
+        if (pulse >= 0.0) {
+            const qreal eased = QEasingCurve(QEasingCurve::OutCubic).valueForProgress(pulse);
+            const qreal fade = 1.0 - eased;
+            painter->fillRect(thumb, QColor(255, 255, 255, qRound(90 * fade)));
+            const qreal radiusFrom = kPlayIconSize / 2.0;
+            const qreal radiusTo = kThumbSize * 0.75;
+            const qreal ring = radiusFrom + (radiusTo - radiusFrom) * eased;
+            painter->setBrush(Qt::NoBrush);
+            painter->setPen(QPen(QColor(255, 255, 255, qRound(220 * fade)), 2.0));
+            painter->drawEllipse(QRectF(thumb).center(), ring, ring);
+        }
+        painter->restore();
     }
 
     // A track the source couldn't play is dimmed: it is skipped, not broken.
@@ -270,18 +497,13 @@ void TrackRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
     const QString playedAtText = playedAt.isValid() ? formatPlayedAt(playedAt) : QString();
     const int playedAtWidth = playedAtText.isEmpty() ? 0 : captionMetrics.horizontalAdvance(playedAtText);
     const int rightColumnWidth = qMax(durationWidth, playedAtWidth);
-    // The 3-bar equalizer sits immediately left of the duration column on
-    // the playing row — it sits *before* the duration rather than replacing
-    // it, so remaining/elapsed context stays visible (design system allows
-    // either; this app keeps the duration).
-    const int equalizerReserve = isCurrentTrack ? kEqualizerWidth + kEqualizerGap : 0;
 
-    // Liked / disliked badge, left of the equalizer and the right column.
+    // Liked / disliked badge, left of the right column.
     const bool liked = index.data(TrackListModel::LikedRole).toBool();
     const bool disliked = !liked && index.data(TrackListModel::DislikedRole).toBool();
-    const int badgeReserve = (liked || disliked) ? kBadgeSize + kEqualizerGap : 0;
+    const int badgeReserve = (liked || disliked) ? kBadgeSize + kColumnGap : 0;
     if (liked || disliked) {
-        const QRect badgeRect(rect.right() - margin - rightColumnWidth - equalizerReserve - badgeReserve + 1,
+        const QRect badgeRect(rect.right() - margin - rightColumnWidth - badgeReserve + 1,
             rect.center().y() - kBadgeSize / 2, kBadgeSize, kBadgeSize);
         Theme::icon(liked ? QStringLiteral("favorite") : QStringLiteral("heart_off"),
             liked ? Theme::IconColor::Accent : Theme::IconColor::InkTertiary, kBadgeSize)
@@ -290,20 +512,18 @@ void TrackRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
 
     // A dot for a track that's downloaded — it starts at once, and plays
     // without the network — left of the badge.
-    const int cachedReserve = index.data(TrackListModel::CachedRole).toBool() ? kCachedDotSize + kEqualizerGap : 0;
+    const int cachedReserve = index.data(TrackListModel::CachedRole).toBool() ? kCachedDotSize + kColumnGap : 0;
     if (cachedReserve > 0) {
         QColor dot = pal.accent;
         dot.setAlphaF(kDownloadedAlpha);
         painter->setPen(Qt::NoPen);
         painter->setBrush(dot);
-        painter->drawEllipse(
-            QRectF(rect.right() - margin - rightColumnWidth - equalizerReserve - badgeReserve - cachedReserve + 1,
-                rect.center().y() + 0.5 - kCachedDotSize / 2.0, kCachedDotSize, kCachedDotSize));
+        painter->drawEllipse(QRectF(rect.right() - margin - rightColumnWidth - badgeReserve - cachedReserve + 1,
+            rect.center().y() + 0.5 - kCachedDotSize / 2.0, kCachedDotSize, kCachedDotSize));
     }
 
     const int textLeft = thumb.right() + margin;
-    const int textRight
-        = rect.right() - margin - rightColumnWidth - equalizerReserve - badgeReserve - cachedReserve - margin;
+    const int textRight = rect.right() - margin - rightColumnWidth - badgeReserve - cachedReserve - margin;
 
     // ...and while it downloads, a thin line along the bottom of the row,
     // as far as it has got.
@@ -339,12 +559,6 @@ void TrackRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
     painter->drawText(artistRect, Qt::AlignVCenter | Qt::AlignLeft,
         secondaryMetrics.elidedText(artistNames, Qt::ElideRight, artistRect.width()));
 
-    if (isCurrentTrack) {
-        const QRect eqRect(
-            rect.right() - margin - rightColumnWidth - equalizerReserve, rect.top(), kEqualizerWidth, rect.height());
-        paintEqualizerGlyph(painter, eqRect, pal.accent);
-    }
-
     painter->setFont(captionFont);
     painter->setPen(secondaryColor);
     if (!playedAtText.isEmpty()) {
@@ -367,9 +581,32 @@ QSize TrackRowDelegate::sizeHint(const QStyleOptionViewItem&, const QModelIndex&
 bool TrackRowDelegate::editorEvent(
     QEvent* event, QAbstractItemModel* model, const QStyleOptionViewItem& option, const QModelIndex& index)
 {
-    if (event->type() == QEvent::MouseButtonRelease) {
+    const auto repaintRow = [&option]() {
+        if (option.widget != nullptr)
+            paintTarget(option.widget)->update(option.rect);
+    };
+    if (event->type() == QEvent::MouseButtonPress) {
         auto* mouseEvent = static_cast<QMouseEvent*>(event);
         if (mouseEvent->button() == Qt::LeftButton && thumbRect(insetRow(option.rect)).contains(mouseEvent->pos())) {
+            pressedIndex_ = index;
+            repaintRow();
+        }
+    } else if (event->type() == QEvent::MouseButtonRelease) {
+        auto* mouseEvent = static_cast<QMouseEvent*>(event);
+        if (pressedIndex_.isValid()) {
+            // Released anywhere: the button is no longer held. Its own
+            // row repaints with it, wherever the release landed.
+            if (option.widget != nullptr && pressedIndex_ != index) {
+                if (auto* view = qobject_cast<const QAbstractItemView*>(option.widget))
+                    view->viewport()->update(view->visualRect(pressedIndex_));
+            }
+            pressedIndex_ = QPersistentModelIndex();
+            repaintRow();
+        }
+        if (mouseEvent->button() == Qt::LeftButton && thumbRect(insetRow(option.rect)).contains(mouseEvent->pos())) {
+            pulseIndex_ = index;
+            pulseStartMs_ = clock_.elapsed();
+            repaintRow(); // the pulse keeps itself going from paint()
             emit playRequested(index);
             return true;
         }
