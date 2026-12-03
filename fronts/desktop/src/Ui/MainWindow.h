@@ -17,6 +17,7 @@
 #include "SourceManager.h"
 
 class QTreeView;
+class QLineEdit;
 class QListView;
 class QModelIndex;
 class QProgressBar;
@@ -48,6 +49,7 @@ class SidebarModel;
 }
 
 namespace ViewModel {
+class TrackFilterModel;
 class TrackListModel;
 }
 
@@ -265,6 +267,15 @@ private:
     HeroPanel* heroPanel_ = nullptr;
     TrackListModel* trackListModel_ = nullptr;
     QListView* trackListView_ = nullptr;
+    // The active playlist's rows that match what's typed in trackListFilterEdit_.
+    // trackListView_ shows these, so a view row isn't a playlist row:
+    // trackListRow() / trackListIndex() map between them.
+    ViewModel::TrackFilterModel* trackListFilter_ = nullptr;
+    QLineEdit* trackListFilterEdit_ = nullptr;
+    // The playlist the filter was typed for: another one empties it.
+    ActiveContext trackListFilterContext_;
+    int trackListRow(const QModelIndex& viewIndex) const;
+    QModelIndex trackListIndex(int playlistRow) const;
     QSplitter* contentSplitter_ = nullptr;
     // Where a splitter drag has left each split, until the drag settles:
     // writing the setting on every move rewrites and fsyncs the config

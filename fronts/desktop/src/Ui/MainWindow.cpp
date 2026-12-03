@@ -9,6 +9,7 @@
 #include <QEvent>
 #include <QGuiApplication>
 #include <QHBoxLayout>
+#include <QLineEdit>
 #include <QListView>
 #include <QLoggingCategory>
 #include <QMenu>
@@ -19,6 +20,7 @@
 #include <QPushButton>
 #include <QResizeEvent>
 #include <QScrollBar>
+#include <QShortcut>
 #include <QSignalBlocker>
 #include <QSplitter>
 #include <QTimer>
@@ -65,6 +67,7 @@
 #include "ToastNotifier.h"
 #include "Tokens.h"
 #include "TrackFetch.h"
+#include "TrackFilterModel.h"
 #include "TrackHoverCard.h"
 #include "TrackListModel.h"
 #include "TrackRowDelegate.h"
@@ -300,12 +303,14 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     trackListModel_ = new TrackListModel(this);
     trackListModel_->setTrackStates(trackStates_);
     trackListModel_->setPreload(&preload_);
+    trackListFilter_ = new ViewModel::TrackFilterModel(this);
+    trackListFilter_->setSourceModel(trackListModel_);
     trackRowDelegate_ = new TrackRowDelegate(coverArtCache_, this);
     connect(
         coverArtCache_, &Covers::CoverArtCache::pixmapReady, this, [this]() { trackListView_->viewport()->update(); });
     trackListView_ = new QListView(this);
     trackListView_->setObjectName(QStringLiteral("trackListView")); // see StyleSheet.cpp's trackListBlock()
-    trackListView_->setModel(trackListModel_);
+    trackListView_->setModel(trackListFilter_);
     trackListView_->setItemDelegate(trackRowDelegate_);
     // Needed for State_MouseOver to be set at all — see the delegate's
     // hover-only play button drawn over the cover thumbnail.
@@ -345,7 +350,44 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     auto* trackListPaneLayout = new QVBoxLayout(trackListPane_);
     trackListPaneLayout->setContentsMargins(0, 0, 0, 0);
     trackListPaneLayout->setSpacing(0);
-    trackListPaneLayout->addWidget(trackListView_);
+
+    // The same filter as the sheet's, over the active playlist's rows.
+    trackListFilterEdit_ = new QLineEdit(trackListPane_);
+    trackListFilterEdit_->setObjectName(QStringLiteral("trackListFilter"));
+    trackListFilterEdit_->setProperty("variant", "filter"); // see StyleSheet.cpp's inputsBlock()
+    trackListFilterEdit_->setPlaceholderText(tr("Filter by title, artist or album"));
+    trackListFilterEdit_->setClearButtonEnabled(true);
+    trackListFilterEdit_->setFont(Theme::font(Theme::TextStyle::Body));
+    auto* filterSearchAction = trackListFilterEdit_->addAction(QIcon(), QLineEdit::LeadingPosition);
+    Theme::followTheme(trackListFilterEdit_, [filterSearchAction]() {
+        filterSearchAction->setIcon(Theme::icon(QStringLiteral("search"), Theme::IconColor::InkTertiary, 16));
+    });
+    connect(trackListFilterEdit_, &QLineEdit::textChanged, trackListFilter_, &ViewModel::TrackFilterModel::setNeedle);
+    // What was found starts at the top, not wherever the whole list was scrolled.
+    connect(trackListFilterEdit_, &QLineEdit::textChanged, trackListView_, &QAbstractItemView::scrollToTop);
+    // Escape empties the filter; on an empty one it goes back to the list.
+    auto* filterEscape = new QShortcut(QKeySequence(Qt::Key_Escape), trackListFilterEdit_);
+    filterEscape->setContext(Qt::WidgetShortcut);
+    connect(filterEscape, &QShortcut::activated, this, [this]() {
+        if (trackListFilterEdit_->text().isEmpty())
+            trackListView_->setFocus();
+        else
+            trackListFilterEdit_->clear();
+    });
+    // Down from the filter into what it found.
+    auto* filterDown = new QShortcut(QKeySequence(Qt::Key_Down), trackListFilterEdit_);
+    filterDown->setContext(Qt::WidgetShortcut);
+    connect(filterDown, &QShortcut::activated, this, [this]() {
+        trackListView_->setFocus();
+        if (!trackListView_->currentIndex().isValid() && trackListFilter_->rowCount() > 0)
+            trackListView_->setCurrentIndex(trackListFilter_->index(0, 0));
+    });
+    auto* filterBlock = new QVBoxLayout;
+    filterBlock->setContentsMargins(
+        Theme::Spacing::space3, Theme::Spacing::space3, Theme::Spacing::space3, Theme::Spacing::space3);
+    filterBlock->addWidget(trackListFilterEdit_);
+    trackListPaneLayout->addLayout(filterBlock);
+    trackListPaneLayout->addWidget(trackListView_, 1);
 
     contentSplitter_ = new QSplitter(Qt::Horizontal, trackListContainer);
     contentSplitter_->setProperty("themed", true); // 1px line handle — see Theme::CloudMusStyle
@@ -476,8 +518,19 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     connect(authStates_, &Rpc::AuthStates::changed, this, &MainWindow::updateSourceAuthIndicator);
 
     // The track list is under the sheet while it's open: out of the way of Tab.
-    connect(sheet_, &PlaylistSheet::presentedChanged, this,
-        [this](bool presented) { trackListView_->setFocusPolicy(presented ? Qt::NoFocus : Qt::StrongFocus); });
+    connect(sheet_, &PlaylistSheet::presentedChanged, this, [this](bool presented) {
+        trackListView_->setFocusPolicy(presented ? Qt::NoFocus : Qt::StrongFocus);
+        trackListFilterEdit_->setFocusPolicy(presented ? Qt::NoFocus : Qt::StrongFocus);
+    });
+    // Ctrl+F: to the active playlist's filter (the sheet, while open, has
+    // its own field focused already).
+    auto* findShortcut = new QShortcut(QKeySequence::Find, this);
+    connect(findShortcut, &QShortcut::activated, this, [this]() {
+        if (sheet_->isPresented() || !trackListPane_->isVisible())
+            return;
+        trackListFilterEdit_->setFocus(Qt::ShortcutFocusReason);
+        trackListFilterEdit_->selectAll();
+    });
 
     // Sidebar, hero, list, sheet, then the transport bar at the bottom — the
     // bar is created first, which would put it first in the chain. The bar's
@@ -487,7 +540,8 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
         setTabOrder(last, heroPlay);
         last = heroPlay;
     }
-    setTabOrder(last, trackListView_);
+    setTabOrder(last, trackListFilterEdit_);
+    setTabOrder(trackListFilterEdit_, trackListView_);
     last = chainTabOrderAfter(trackListView_, sheet_);
     chainTabOrderAfter(last, nowPlayingBar_);
 
@@ -608,7 +662,7 @@ void MainWindow::bindNowPlaying()
     connect(&nowPlaying_, &NowPlaying::trackChanged, this, [this, showTrack]() {
         showTrack();
         if (playback_.hasCurrentTrack()) {
-            const QModelIndex index = trackListModel_->index(playback_.currentIndex());
+            const QModelIndex index = trackListIndex(playback_.currentIndex());
             if (index.isValid())
                 trackListView_->scrollTo(index, QAbstractItemView::EnsureVisible);
         }
@@ -642,6 +696,11 @@ void MainWindow::bindActivePlaylist()
 {
     using ViewModel::ActivePlaylist;
     connect(&activePlaylist_, &ActivePlaylist::contextChanged, this, [this]() {
+        // Another playlist: what was typed was for the last one.
+        if (!activePlaylist_.context().sameAs(trackListFilterContext_)) {
+            trackListFilterContext_ = activePlaylist_.context();
+            trackListFilterEdit_->clear();
+        }
         refreshHero();
         syncSidebarSelection();
     });
@@ -663,7 +722,7 @@ void MainWindow::bindActivePlaylist()
     refreshMainList();
     nowPlayingBar_->setPlaylistAvailable(!activePlaylist_.entries().isEmpty());
     if (playback_.hasCurrentTrack()) {
-        const QModelIndex index = trackListModel_->index(playback_.currentIndex());
+        const QModelIndex index = trackListIndex(playback_.currentIndex());
         if (index.isValid())
             trackListView_->scrollTo(index, QAbstractItemView::EnsureVisible);
     }
@@ -977,7 +1036,7 @@ void MainWindow::restoreSavedTrackPosition()
         restoreTrackPositionPending_ = false;
         return;
     }
-    const QModelIndex index = trackListModel_->index(activePlaylist_.resumeIndex());
+    const QModelIndex index = trackListIndex(activePlaylist_.resumeIndex());
     if (!index.isValid())
         return; // Cached tracks may still be loading from the source.
     trackListView_->scrollTo(index, QAbstractItemView::EnsureVisible);
@@ -1057,7 +1116,17 @@ void MainWindow::onTrackDoubleClicked(const QModelIndex& index)
 {
     if (!index.isValid())
         return;
-    activePlaylist_.playRow(index.row());
+    activePlaylist_.playRow(trackListRow(index));
+}
+
+int MainWindow::trackListRow(const QModelIndex& viewIndex) const
+{
+    return trackListFilter_->mapToSource(viewIndex).row();
+}
+
+QModelIndex MainWindow::trackListIndex(int playlistRow) const
+{
+    return trackListFilter_->mapFromSource(trackListModel_->index(playlistRow));
 }
 
 void MainWindow::onTrackContextMenuRequested(const QPoint& pos)
@@ -1065,7 +1134,7 @@ void MainWindow::onTrackContextMenuRequested(const QPoint& pos)
     const QModelIndex index = trackListView_->indexAt(pos);
     if (!index.isValid())
         return;
-    const int row = index.row();
+    const int row = trackListRow(index);
     const QPoint globalPos = trackListView_->viewport()->mapToGlobal(pos);
     // On one of several selected: what's for all of them — deleting the
     // ones of the clicked row's source that can be.
@@ -1074,8 +1143,9 @@ void MainWindow::onTrackContextMenuRequested(const QPoint& pos)
         const QString sourceId = trackListModel_->sourceIdAt(row);
         QList<Track> tracks;
         for (const QModelIndex& other : selected) {
-            const Track track = trackListModel_->trackAt(other.row());
-            if (trackListModel_->sourceIdAt(other.row()) == sourceId && trackDeletion_.canDelete(sourceId, track))
+            const int otherRow = trackListRow(other);
+            const Track track = trackListModel_->trackAt(otherRow);
+            if (trackListModel_->sourceIdAt(otherRow) == sourceId && trackDeletion_.canDelete(sourceId, track))
                 tracks.append(track);
         }
         if (tracks.isEmpty())

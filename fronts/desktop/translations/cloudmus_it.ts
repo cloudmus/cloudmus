@@ -774,6 +774,10 @@
         <source>No playlists</source>
         <translation>Nessuna playlist</translation>
     </message>
+    <message>
+        <source>Filter by title, artist or album</source>
+        <translation>Filtra per titolo, artista o album</translation>
+    </message>
 </context>
 <context>
     <name>Ui::NowPlayingBar</name>

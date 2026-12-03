@@ -2,6 +2,7 @@
 #include <QDir>
 #include <QFile>
 #include <QImage>
+#include <QLineEdit>
 #include <QListView>
 #include <QPointer>
 #include <QPushButton>
@@ -284,6 +285,70 @@ private slots:
         refreshed.liked = true;
         core.trackStates().observe(QStringLiteral("fake"), refreshed);
         QVERIFY(like->isChecked());
+    }
+
+    void filterNarrowsTheActivePlaylist()
+    {
+        App::DesktopCore core;
+        Ui::WindowHost host(core);
+        host.show();
+        QSignalSpy ready(&core.sourceManager(), &Rpc::SourceManager::sourceReady);
+        core.sourceManager().startAll();
+        QVERIFY(ready.wait(10000));
+
+        Playlist playlist;
+        playlist.id = QStringLiteral("filtered");
+        playlist.title = QStringLiteral("Filtered playlist");
+        playlist.kind = QStringLiteral("playlist");
+        QVector<Playback::QueueEntry> entries;
+        for (int i = 0; i < 40; ++i) {
+            Track track;
+            track.id = QStringLiteral("t%1").arg(i);
+            track.title = QStringLiteral("Track %1").arg(i);
+            entries.append({ QStringLiteral("fake"), track });
+        }
+        core.activePlaylist().activate({ QStringLiteral("fake"), playlist }, entries, 0);
+
+        auto* list = host.window()->findChild<QListView*>(QStringLiteral("trackListView"));
+        auto* filter = host.window()->findChild<QLineEdit*>(QStringLiteral("trackListFilter"));
+        QVERIFY(list != nullptr);
+        QVERIFY(filter != nullptr);
+        QTRY_COMPARE(list->model()->rowCount(), 40);
+
+        // Ctrl+F goes to it; what's typed leaves the matching rows.
+        host.window()->activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(host.window()));
+        QTest::keySequence(host.window(), QKeySequence::Find);
+        QTRY_VERIFY(filter->hasFocus());
+        QTest::keyClicks(filter, QStringLiteral("track 3"));
+        QCOMPARE(list->model()->rowCount(), 11); // 3, 30..39
+        const QString snapshots = qEnvironmentVariable("CLOUDMUS_TEST_SNAPSHOTS");
+        if (!snapshots.isEmpty())
+            host.window()->grab().save(QDir(snapshots).filePath(QStringLiteral("active-playlist-filter.png")));
+
+        // A filtered row plays its own track of the playlist.
+        QTest::keyClick(filter, Qt::Key_Down);
+        QVERIFY(list->hasFocus());
+        QTest::keyClick(list, Qt::Key_Down);
+        QTest::keyClick(list, Qt::Key_Return);
+        QTRY_COMPARE(core.playback().currentIndex(), 30);
+
+        // Escape empties it.
+        filter->setFocus();
+        QTest::keyClick(filter, Qt::Key_Escape);
+        QVERIFY(filter->text().isEmpty());
+        QCOMPARE(list->model()->rowCount(), 40);
+
+        // Another playlist doesn't keep what was typed for this one.
+        filter->setText(QStringLiteral("track 3"));
+        Playlist other = playlist;
+        other.id = QStringLiteral("other");
+        core.activePlaylist().activate({ QStringLiteral("fake"), other }, entries, 0);
+        QVERIFY(filter->text().isEmpty());
+        QTRY_COMPARE(list->model()->rowCount(), 40);
+
+        for (Rpc::RpcClient* client : core.sourceManager().clients())
+            await(client->shutdown());
     }
 
     void playButtonStartsAnAvailablePlaylist()

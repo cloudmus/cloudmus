@@ -779,6 +779,10 @@
         <source>No playlists</source>
         <translation>Нет плейлистов</translation>
     </message>
+    <message>
+        <source>Filter by title, artist or album</source>
+        <translation>Фильтр по названию, исполнителю или альбому</translation>
+    </message>
 </context>
 <context>
     <name>Ui::NowPlayingBar</name>
