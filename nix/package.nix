@@ -1,4 +1,4 @@
-# The CloudMus package: the Qt6 front, the three Python backends and the
+# The CloudMus package: the Qt6 front, the bundled backends and the
 # launcher that seeds their manifests. flake.nix at the repository root builds
 # it from this checkout.
 #
@@ -60,7 +60,7 @@ let
   # --- Generated protocol code --------------------------------------------
   # protocol/codegen/generate.py renders both language bindings from
   # protocol/schema/*.yaml + methods.yaml. CMake regenerates the C++ ones
-  # itself into fronts/qt/generated/, but the Python ones land in
+  # itself into core/generated/, but the Python ones land in
   # backends/py-rpc-common/rpc_common/generated/ and are imported by
   # rpc_common and by every backend, so they must exist before that package is
   # built. Both output directories are gitignored, so the checkout has no
@@ -152,14 +152,14 @@ let
   # whole point of it.
   ytDlp = python.pkgs.buildPythonPackage rec {
     pname = "yt-dlp";
-    version = "2026.9.27.232945.dev0";
+    version = "2026.11.24.232653.dev0";
     pyproject = true;
     # fetchPypi builds its URL from pname, and PyPI's source shorthand exists
     # only in the underscored form (as for yandex_music above).
     src = pkgs.fetchPypi {
       pname = "yt_dlp";
       inherit version;
-      hash = "sha256-8JFgvjfFuy5R8tF/aFflEI81Scqt8tl3AJoU3/W08eM=";
+      hash = "sha256-rfBBS1SEQHAnWiT+/xJAwA53yVO06/X8XOIvSq9Mx/g=";
     };
     # pyproject.toml: requires = ["hatchling>=1.27.0"], backend hatchling.build
     build-system = [ python.pkgs.hatchling ];
@@ -169,17 +169,31 @@ let
     doCheck = false;
   };
 
-  backendLocalFolder = python.pkgs.buildPythonPackage {
+  # The scripts yt-dlp runs in a JavaScript engine to solve YouTube's
+  # challenges; the backend's pyproject.toml pins the version yt-dlp expects
+  # ("bump together"). Installed from the wheel: the sdist's build hook bundles
+  # the scripts with npm, pnpm, deno or bun, which the sandbox has none of,
+  # while the wheel ships them built. It is pure Python with no dependencies.
+  ytDlpEjs = python.pkgs.buildPythonPackage rec {
+    pname = "yt-dlp-ejs";
+    version = "0.8.0";
+    format = "wheel";
+    src = pkgs.fetchPypi {
+      pname = "yt_dlp_ejs";
+      inherit version;
+      format = "wheel";
+      dist = "py3";
+      python = "py3";
+      hash = "sha256-eTAOX8p/k3oe7t4R8EVoYsG0EQfOHXJoceAgdCT0vbQ=";
+    };
+    doCheck = false;
+  };
+
+  backendLocalFolder = pkgs.rustPlatform.buildRustPackage {
     pname = "cloudmus-backend-local-folder";
     version = "0.1.0";
-    pyproject = true;
     src = "${src}/backends/local-folder";
-    build-system = [ python.pkgs.setuptools ];
-    dependencies = [
-      rpcCommon
-      python.pkgs.mutagen
-    ];
-    doCheck = false;
+    cargoLock.lockFile = "${src}/backends/local-folder/Cargo.lock";
   };
 
   backendYoutubeMusic = python.pkgs.buildPythonPackage {
@@ -193,6 +207,7 @@ let
       python.pkgs.pysocks # SOCKS proxies (ALL_PROXY), see docs/protocol.md
       python.pkgs.ytmusicapi
       ytDlp
+      ytDlpEjs
     ];
     doCheck = false;
   };
@@ -216,10 +231,9 @@ let
     ];
   };
 
-  # All three sources the AppImage ships.
+  # The Python sources the AppImage ships.
   backendPython = python.withPackages (_: [
     rpcCommon
-    backendLocalFolder
     backendYandexMusic
     backendYoutubeMusic
   ]);
@@ -254,7 +268,9 @@ let
     builtins.toJSON (
       backend
       // {
-        argv = [
+        argv = if id == "local-folder" then [
+          "${backendLocalFolder}/bin/cloudmus-backend-local-folder"
+        ] else [
           "${backendPython}/bin/python3"
           "-m"
           (builtins.elemAt backend.argv 2)
@@ -295,7 +311,7 @@ pkgs.stdenv.mkDerivation {
   version = fullVersion;
 
   nativeBuildInputs = [
-    pkgs.cmake # fronts/qt/CMakeLists.txt requires >= 3.21
+    pkgs.cmake # fronts/desktop/CMakeLists.txt requires >= 3.21
     pkgs.ninja
     pkgs.pkg-config # find_package(PkgConfig) for libmpv
     pkgs.qt6.qttools # Qt6::LinguistTools (lupdate/lrelease), a build-time tool
@@ -321,19 +337,19 @@ pkgs.stdenv.mkDerivation {
     pkgs.libxcb # xcb: KWin's X11 blur property + X11 global hotkeys
   ]
   # sentry-native from nixpkgs instead of the FetchContent call in
-  # fronts/qt/CMakeLists.txt: that one downloads the SDK during the build, and
+  # fronts/desktop/CMakeLists.txt: that one downloads the SDK during the build, and
   # a nix build runs without network.
   ++ lib.optional enableSentry pkgs.sentry-native;
 
-  # Read by fronts/qt/CMakeLists.txt when it configures. Empty means "this
+  # Read by fronts/desktop/CMakeLists.txt when it configures. Empty means "this
   # build reports nothing", which is what the disabled switches above are for.
   CLOUDMUS_SENTRY_DSN = lib.optionalString enableSentry sentryDsn;
   CLOUDMUS_GA4_MEASUREMENT_ID = lib.optionalString enableAnalytics analyticsMeasurementId;
 
-  # The CMake project is fronts/qt, there is no CMakeLists at the repo root.
+  # The CMake project is fronts/desktop, there is no CMakeLists at the repo root.
   # The cmake hook configures from a "build" subdirectory, so this is relative
   # to that.
-  cmakeDir = "../fronts/qt";
+  cmakeDir = "../fronts/desktop";
   cmakeBuildType = "Release";
   cmakeFlags = [
     # Beats the hook's own PATH lookup: generate.py needs jinja2+pyyaml.
@@ -356,7 +372,7 @@ pkgs.stdenv.mkDerivation {
   dontUseNinjaInstall = true;
 
   # The debug information goes to a separate `debug` output instead of being
-  # stripped away: .github/workflows/nix.yml uploads it to Sentry, so a crash
+  # stripped away: .github/workflows/build.yml uploads it to Sentry, so a crash
   # from a NixOS build arrives with symbols, like an AppImage's does. The
   # runtime closure does not grow — the symbols live in their own output.
   separateDebugInfo = true;
@@ -371,7 +387,7 @@ pkgs.stdenv.mkDerivation {
   # path, so the xcb/wayland platform plugins are found.
 
   postInstall = ''
-    # fronts/qt/CMakeLists.txt declares no install() rules (upstream's AppImage
+    # fronts/desktop/CMakeLists.txt declares no install() rules (upstream's AppImage
     # copies the binary straight out of the build tree), so the binary and the
     # desktop integration are installed here. The cwd of this phase is the
     # cmake build directory, where the CMakeLists' CMAKE_RUNTIME_OUTPUT_DIRECTORY

@@ -208,6 +208,16 @@ RUN mkdir -p /opt/python-standalone && \
     | tar xz -C /opt/python-standalone --strip-components=1
 ENV BUNDLED_PYTHON3=/opt/python-standalone/bin/python3.11
 
+# QuickJS-ng: the JavaScript engine the bundled yt-dlp runs YouTube's
+# challenges in. The official binary is statically linked, so the glibc floor
+# doesn't concern it.
+ARG QUICKJS_VERSION=0.18.0
+ARG QUICKJS_SHA256=85ded23b9fabe8c1644fc40a8d2bbdd71157affcbd807359c618cc717ee24d7d
+RUN curl -fL --retry 3 -o /opt/qjs \
+        "https://github.com/quickjs-ng/quickjs/releases/download/v${QUICKJS_VERSION}/qjs-linux-x86_64" \
+    && echo "${QUICKJS_SHA256}  /opt/qjs" | sha256sum -c - \
+    && chmod 755 /opt/qjs
+
 # Only the two .so files actually needed, out of the whole
 # openssl3-source stage above.
 RUN mkdir -p /opt/openssl3-bundle
@@ -294,7 +304,7 @@ RUN apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Not from apt: bullseye's cmake package is 3.18.4, but
-# fronts/qt/CMakeLists.txt requires 3.21+ (cmake_minimum_required).
+# fronts/desktop/CMakeLists.txt requires 3.21+ (cmake_minimum_required).
 # PyPI's cmake wheel ships a recent prebuilt binary (manylinux, so it
 # runs fine against this old glibc) — simpler than adding Kitware's own
 # apt repo just for this.
@@ -308,7 +318,7 @@ RUN python3 -m pip install --no-cache-dir "cmake>=3.21"
 # the AppImage still needs nothing newer from the target machine.
 #
 # Also here: lld, which links the executables several times faster than
-# bullseye's GNU ld (fronts/qt/CMakeLists.txt picks it up from PATH), and
+# bullseye's GNU ld (fronts/desktop/CMakeLists.txt picks it up from PATH), and
 # ccache, whose cache directory build-in-docker.sh keeps in the workspace so
 # CI can restore it between runs.
 RUN curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key -o /etc/apt/trusted.gpg.d/apt.llvm.org.asc \
@@ -319,7 +329,7 @@ RUN curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key -o /etc/apt/trusted.gp
     && ln -s /usr/lib/llvm-19/bin/ld.lld /usr/local/bin/ld.lld \
     && rm -rf /var/lib/apt/lists/*
 
-# sentry-native's HTTP transport (crash reports, see fronts/qt/CMakeLists.txt).
+# sentry-native's HTTP transport (crash reports, see fronts/desktop/CMakeLists.txt).
 # linuxdeploy bundles libcurl and what it needs along with the other
 # libraries cloudmus-qt links.
 RUN apt-get update \

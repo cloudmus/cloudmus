@@ -1,6 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
+# The keys and IDs of a production build, from .env.local if it exists.
+. packaging/load-env.sh
 
 proxy_build_args=()
 proxy_run_envs=()

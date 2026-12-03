@@ -29,7 +29,7 @@ qt_win="$(winepath -w "${qt_dir}")"
 mpv_win="$(winepath -w /opt/mpv)"
 ninja_win="$(winepath -w /opt/windows-ninja/ninja.exe)"
 mkdir -p "${build_dir}"
-xvfb-run -a wine "${cmake_exe}" -S "${repo_win}\\fronts\\qt" -B "${build_win}" \
+xvfb-run -a wine "${cmake_exe}" -S "${repo_win}\\fronts\\desktop" -B "${build_win}" \
     -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
     "-DCMAKE_C_FLAGS=-g1 -ffile-prefix-map=Z:/workspace=/workspace" \
     "-DCMAKE_CXX_FLAGS=-g1 -ffile-prefix-map=Z:/workspace=/workspace" \
@@ -71,16 +71,24 @@ EOF
 wheel_dir="$(mktemp -d)"
 trap 'rm -rf "${wheel_dir}"' EXIT
 pip wheel --no-deps --wheel-dir "${wheel_dir}" \
-    ./backends/py-rpc-common ./backends/local-folder \
+    ./backends/py-rpc-common \
     ./backends/yandex-music ./backends/youtube-music
 python3 packaging/windows/build-python-env.py \
     "${stage_dir}/python/Lib/site-packages" "${wheel_dir}"
+# In the interpreter's scripts folder: where the YouTube backend looks for it.
+mkdir -p "${stage_dir}/python/Scripts"
+cp /opt/qjs.exe "${stage_dir}/python/Scripts/qjs.exe"
 # Without bytecode every fresh install compiles all of site-packages on each
 # backend's first start (under the virus scanner, too). The bundled 3.13
 # must do it — the host Python is another version — and unchecked-hash
 # pycs stay valid whatever mtimes the installer gives the sources.
 xvfb-run -a wine "${stage_dir}/python/python.exe" -m compileall -q -j 0 \
     --invalidation-mode unchecked-hash "$(winepath -w "${stage_dir}/python/Lib/site-packages")"
+
+CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc \
+    cargo build --release --locked --target x86_64-pc-windows-gnu \
+    --manifest-path backends/local-folder/Cargo.toml --target-dir "${build_dir}/rust"
+cp "${build_dir}/rust/x86_64-pc-windows-gnu/release/cloudmus-backend-local-folder.exe" "${stage_dir}/backends/"
 
 python3 - "${stage_dir}/backends" <<'PY'
 import json
@@ -91,7 +99,10 @@ dest = pathlib.Path(sys.argv[1])
 for backend_id in ('local-folder', 'yandex-music', 'youtube-music'):
     source = pathlib.Path('backends') / backend_id
     manifest = json.loads((source / 'manifest.json').read_text(encoding='utf-8'))
-    manifest['argv'] = ['../python/python.exe', *manifest['argv'][1:]]
+    manifest['argv'] = (
+        ['cloudmus-backend-local-folder.exe'] if backend_id == 'local-folder'
+        else ['../python/python.exe', *manifest['argv'][1:]]
+    )
     # manifest['icon'] is "icon.svg", resolved relative to the manifest's
     # own directory (Rpc::BackendManifest::parseManifest) — on Linux/dev
     # that's backends/<id>/icon.svg, next to backends/<id>/manifest.json,

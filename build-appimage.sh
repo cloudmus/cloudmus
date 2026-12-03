@@ -13,6 +13,8 @@
 # only the AppImage shows. Never for publishing.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
+# The keys and IDs of a production build, from .env.local if it exists.
+. packaging/load-env.sh
 
 asan_run_envs=()
 for arg in "$@"; do
@@ -65,7 +67,8 @@ docker run --rm \
     -v "$PWD":/workspace:z \
     -w /workspace/packaging/appimage/apprun \
     rust:1.98.0-alpine \
-    cargo build --release --locked
+    sh -ec 'cargo build --release --locked
+            cargo build --release --locked --manifest-path /workspace/backends/local-folder/Cargo.toml'
 
 docker build \
     "${proxy_build_args[@]}" \

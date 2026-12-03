@@ -1,10 +1,19 @@
 name: Upload debug symbols to Sentry
-description: Sends dist/symbols/ (the unstripped executables of this build) and the sources they were built from to the cloudmus-qt project.
+description: Sends the unstripped executables of this build (dist/symbols/ by default) and the sources they were built from to a Sentry project (cloudmus-qt by default).
 inputs:
   auth-token:
     required: true
   org:
     required: true
+  project:
+    description: The Sentry project the symbols belong to.
+    default: cloudmus-qt
+  path:
+    description: The folder with the unstripped files.
+    default: dist/symbols
+  check-file:
+    description: A source file, relative to source-root, that must be there for the stacks to get their source.
+    default: fronts/desktop/src/main.cpp
   source-root:
     description: Where the sources the debug info names are. The Docker builds see the checkout as /workspace; macOS builds in the checkout itself.
     default: /workspace
@@ -15,8 +24,10 @@ runs:
       env:
         SENTRY_AUTH_TOKEN: ${{ inputs.auth-token }}
         SENTRY_ORG: ${{ inputs.org }}
-        SENTRY_PROJECT: cloudmus-qt
+        SENTRY_PROJECT: ${{ inputs.project }}
         SOURCE_ROOT: ${{ inputs.source-root }}
+        SYMBOLS_PATH: ${{ inputs.path }}
+        CHECK_FILE: ${{ inputs.check-file }}
       run: |
         test -n "$SENTRY_AUTH_TOKEN" && test -n "$SENTRY_ORG"
         pip install --quiet sentry-cli
@@ -27,5 +38,5 @@ runs:
         if [ "$SOURCE_ROOT" = /workspace ]; then sudo ln -sfn "$GITHUB_WORKSPACE" /workspace; fi
         # Without it the upload still succeeds, just with no source in the
         # stacks: fail here instead of finding out from a crash.
-        test -f "$SOURCE_ROOT/fronts/qt/src/main.cpp"
-        sentry-cli debug-files upload --include-sources dist/symbols
+        test -f "$SOURCE_ROOT/$CHECK_FILE"
+        sentry-cli debug-files upload --include-sources "$SYMBOLS_PATH"

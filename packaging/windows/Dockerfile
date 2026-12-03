@@ -1,5 +1,4 @@
 FROM ubuntu:24.04
-
 ENV DEBIAN_FRONTEND=noninteractive \
     WINEARCH=win64 \
     WINEPREFIX=/opt/cloudmus-wine \
@@ -74,6 +73,14 @@ ARG PYTHON_VERSION=3.13.7
 RUN curl -fL --retry 3 -o /opt/python-embed.zip \
     "https://www.python.org/ftp/python/${PYTHON_VERSION}/python-${PYTHON_VERSION}-embed-amd64.zip"
 
+# QuickJS-ng: the JavaScript engine the bundled yt-dlp runs YouTube's
+# challenges in.
+ARG QUICKJS_VERSION=0.18.0
+ARG QUICKJS_SHA256=ff03398d74ea6e6bd3a8e58058f7003225abcac229d7d57775b7aaae812a49c7
+RUN curl -fL --retry 3 -o /opt/qjs.exe \
+        "https://github.com/quickjs-ng/quickjs/releases/download/v${QUICKJS_VERSION}/qjs-windows-x86_64.exe" \
+    && echo "${QUICKJS_SHA256}  /opt/qjs.exe" | sha256sum -c -
+
 RUN mkdir -p "${WINEPREFIX}" && xvfb-run -a wineboot --init && wineserver -w
 
 # sentry-native for crash reports, here rather than fetched by CMake: under
@@ -104,3 +111,17 @@ RUN curl -fL --retry 3 -o /tmp/taglib.tar.gz \
     && mkdir -p /opt/taglib \
     && tar -xzf /tmp/taglib.tar.gz -C /opt/taglib --strip-components=1 \
     && rm /tmp/taglib.tar.gz
+
+# Rust builds the native local-folder backend with the Windows GNU ABI.
+ARG RUST_VERSION=1.98.0
+ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo
+ENV PATH=/opt/cargo/bin:$PATH
+RUN apt-get update && apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64 \
+    && rm -rf /var/lib/apt/lists/* \
+    && curl -fsSL --retry 3 https://sh.rustup.rs -o /tmp/rustup.sh \
+    && sh /tmp/rustup.sh -y --profile minimal --no-modify-path --default-toolchain "${RUST_VERSION}" \
+        --target x86_64-pc-windows-gnu \
+    && rm /tmp/rustup.sh
+# Cargo's procedural macros link for the Linux host even during a cross-build.
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev \
+    && rm -rf /var/lib/apt/lists/*

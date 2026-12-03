@@ -1,4 +1,4 @@
-"""Exercise each backend through its packaged Windows Python and stdio pipes."""
+"""Exercise each backend through its packaged command and stdio pipes."""
 
 import json
 import pathlib
@@ -12,7 +12,8 @@ def main(install_dir: pathlib.Path) -> None:
         manifest = json.loads((install_dir / "backends" / f"{backend_id}.json").read_text(encoding="utf-8"))
         argv = manifest["argv"]
         argv[0] = str((install_dir / "backends" / argv[0]).resolve())
-        assert pathlib.Path(argv[0]).resolve() == python.resolve(), argv
+        expected = install_dir / "backends" / "cloudmus-backend-local-folder.exe" if backend_id == "local-folder" else python
+        assert pathlib.Path(argv[0]).resolve() == expected.resolve(), argv
         request = {
             "jsonrpc": "2.0",
             "id": 1,
@@ -37,6 +38,19 @@ def main(install_dir: pathlib.Path) -> None:
             if proc.poll() is None:
                 proc.kill()
                 proc.communicate(timeout=10)
+    check_js_runtime(python)
+
+
+def check_js_runtime(python: pathlib.Path) -> None:
+    """The YouTube backend finds the packaged JavaScript engine, and it runs."""
+    code = (
+        "import subprocess; from cloudmus_backend_ytmusic import playback; "
+        "qjs = playback._bundled_js_runtime(); assert qjs, 'no packaged qjs'; "
+        "print(subprocess.run([qjs, '-e', 'console.log(6 * 7)'], capture_output=True, text=True, check=True).stdout)"
+    )
+    result = subprocess.run([str(python), "-c", code], capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0 and result.stdout.strip() == "42", result.stderr
+    print("youtube-music: JavaScript engine OK")
 
 
 if __name__ == "__main__":
