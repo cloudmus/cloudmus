@@ -182,7 +182,7 @@ let
       pname = "yt_dlp_ejs";
       inherit version;
       format = "wheel";
-      dist = "py3-none-any";
+      dist = "py3";
       python = "py3";
       hash = "sha256-eTAOX8p/k3oe7t4R8EVoYsG0EQfOHXJoceAgdCT0vbQ=";
     };
