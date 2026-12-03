@@ -74,7 +74,9 @@ public:
     void set(const QString& title, const QString& subtitle, const QString& coverUrl, const QString& coverSeed,
         const QString& iconPath, const QString& logoPath)
     {
-        iconPath_ = iconPath;
+        // The icon marks a generated cover only: a playlist's own artwork
+        // is shown as it is (as in SourcePanel's tiles).
+        iconPath_ = coverUrl.isEmpty() ? iconPath : QString();
         logoPath_ = logoPath;
         title_ = title;
         subtitle_ = subtitle;
