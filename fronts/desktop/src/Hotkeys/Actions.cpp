@@ -37,6 +37,9 @@ const QList<ActionInfo>& actions()
             chord(Qt::Key_D), true, true, false, true },
         { Action::Download, QStringLiteral("download"), QT_TRANSLATE_NOOP("Hotkeys", "Download track"), QKeySequence(),
             true, true, true, true },
+        // No notice setting: the notification is all it does.
+        { Action::ShowTrack, QStringLiteral("showTrack"), QT_TRANSLATE_NOOP("Hotkeys", "Show the current track"),
+            chord(Qt::Key_I), true, false },
     };
     return list;
 }

@@ -256,6 +256,26 @@ private slots:
         QCOMPARE(notice.body, QStringLiteral("Track t1"));
     }
 
+    void theShowTrackKeyNamesThePlayingTrack()
+    {
+        QSignalSpy notices(dispatcher_.get(), &Hotkeys::Dispatcher::noticeRequested);
+        dispatcher_->trigger(Hotkeys::Action::ShowTrack);
+        QCOMPARE(notices.count(), 1);
+        QCOMPARE(
+            notices.last().first().value<Hotkeys::Dispatcher::Notice>().body, QStringLiteral("Nothing is playing"));
+
+        Track t = track(QStringLiteral("t1"));
+        Artist artist;
+        artist.name = QStringLiteral("Someone");
+        t.artists = { artist };
+        play({ t });
+        dispatcher_->trigger(Hotkeys::Action::ShowTrack);
+        QCOMPARE(notices.count(), 2);
+        const auto notice = notices.last().first().value<Hotkeys::Dispatcher::Notice>();
+        QCOMPARE(notice.title, QStringLiteral("Track t1"));
+        QCOMPARE(notice.body, QStringLiteral("Someone"));
+    }
+
     void noticesCanBeTurnedOffPerAction()
     {
         play({ track(QStringLiteral("t1")) });

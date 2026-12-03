@@ -21,6 +21,7 @@ enum class Action {
     Like,
     Dislike,
     Download,
+    ShowTrack,
 };
 
 // One thing a hotkey can do. Everything that varies per user (the key, global

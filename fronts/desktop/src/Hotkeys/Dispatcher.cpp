@@ -25,6 +25,18 @@ void Dispatcher::trigger(const QString& actionId, const QString& activationToken
         trigger(entry->action, activationToken);
 }
 
+QString Dispatcher::artists() const
+{
+    QString artists;
+    const Track& track = nowPlaying_.track();
+    for (int i = 0; i < track.artists.size(); ++i) {
+        if (i > 0)
+            artists += QStringLiteral(", ");
+        artists += track.artists[i].name;
+    }
+    return artists;
+}
+
 Dispatcher::Notice Dispatcher::trackNotice(const QString& title) const
 {
     Notice notice;
@@ -32,12 +44,7 @@ Dispatcher::Notice Dispatcher::trackNotice(const QString& title) const
     if (!nowPlaying_.hasTrack())
         return notice;
     const Track& track = nowPlaying_.track();
-    QString artists;
-    for (int i = 0; i < track.artists.size(); ++i) {
-        if (i > 0)
-            artists += QStringLiteral(", ");
-        artists += track.artists[i].name;
-    }
+    const QString artists = this->artists();
     notice.body = artists.isEmpty() ? track.title : track.title + QStringLiteral(" — ") + artists;
     notice.coverUrl = track.coverUrl.value_or(QString());
     if (notice.coverUrl.isEmpty() && track.album.has_value())
@@ -132,6 +139,18 @@ void Dispatcher::trigger(Action action, const QString& activationToken)
             nowPlaying_.download();
             say(notice);
             sound(Playback::Cue::Download);
+            break;
+        }
+        case Action::ShowTrack: {
+            // Always shown, whatever the binding says: it is the whole action.
+            if (!nowPlaying_.hasTrack()) {
+                emit noticeRequested({ tr("Now playing"), tr("Nothing is playing"), { } });
+                break;
+            }
+            // Laid out as the track change notification is: the title, then the artists.
+            Notice notice = trackNotice(nowPlaying_.track().title);
+            notice.body = artists();
+            emit noticeRequested(notice);
             break;
         }
     }

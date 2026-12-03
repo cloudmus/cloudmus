@@ -42,6 +42,7 @@ signals:
 
 private:
     Notice trackNotice(const QString& title) const;
+    QString artists() const;
 
     ViewModel::NowPlaying& nowPlaying_;
     Registry& registry_;
