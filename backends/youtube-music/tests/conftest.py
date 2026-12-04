@@ -13,3 +13,4 @@ def _own_files(tmp_path, monkeypatch):
     monkeypatch.setattr(playback, "_ydl", None)
     monkeypatch.setattr(playback, "_engine_ydl", None)
     monkeypatch.setattr(playback, "_ask_engine_first", set())
+    monkeypatch.setattr(playback, "_streams", playback.OrderedDict())

@@ -25,6 +25,8 @@ import shutil
 import sysconfig
 import threading
 import time
+import urllib.parse
+from collections import OrderedDict
 from pathlib import Path
 
 import requests
@@ -62,6 +64,12 @@ VALIDATE_OFFSET = 2 * 1024 * 1024
 # googlevideo holds each connection to about playback pace; a few ranges
 # fetched at once get a track down that much sooner.
 STREAM_CONNECTIONS = 4
+# A stream URL stays good for hours (its `expire`), and every new one costs
+# YouTube's player API requests, which is what its bot check counts on a
+# connection. Replays, retries and downloads take the stream already had,
+# until this long before it expires.
+STREAM_CACHE_MARGIN = 10 * 60
+STREAM_CACHE_SIZE = 50
 
 _YDL_OPTS = {
     "format": "bestaudio/best",
@@ -70,6 +78,9 @@ _YDL_OPTS = {
     "no_warnings": True,
     "skip_download": True,
 }
+# The guest's formats come in the player response; the HLS manifest yt-dlp
+# fetches on top of it is one more request a track that adds nothing.
+_GUEST_EXTRACTOR_ARGS = {"youtube": {"skip": ["hls"]}}
 
 # The JavaScript engine yt-dlp solves YouTube's challenges with: QuickJS-ng,
 # which the packages carry (the Android one names it in this variable). A guest
@@ -142,6 +153,9 @@ _engine_ydl: yt_dlp.YoutubeDL | None = None  # the guest's, with the engine
 # client is asked first for them.
 _ask_engine_first: set[str] = set()
 _ydl_lock = threading.Lock()
+# (video id, quality, _account_stamp()) -> (stream, monotonic time it stops being handed out)
+_streams: OrderedDict[tuple, tuple[StreamDescriptor, float]] = OrderedDict()
+_streams_lock = threading.Lock()
 
 
 class StreamRejected(Exception):
@@ -157,6 +171,42 @@ def _drop_session() -> None:
     with _ydl_lock:
         _ydl = None
         _engine_ydl = None
+    with _streams_lock:
+        _streams.clear()
+
+
+def _cached_stream(key: tuple) -> StreamDescriptor | None:
+    with _streams_lock:
+        entry = _streams.get(key)
+        if entry is None:
+            return None
+        stream, until = entry
+        if time.monotonic() >= until:
+            del _streams[key]
+            return None
+        _streams.move_to_end(key)
+        return stream
+
+
+def _forget_stream(key: tuple) -> None:
+    with _streams_lock:
+        _streams.pop(key, None)
+
+
+def _remember_stream(key: tuple, stream: StreamDescriptor) -> None:
+    """Kept only when the URL says when it expires."""
+    expire = urllib.parse.parse_qs(urllib.parse.urlparse(stream.url).query).get("expire")
+    try:
+        left = int(expire[0]) - time.time() - STREAM_CACHE_MARGIN if expire else 0
+    except ValueError:
+        return
+    if left <= 0:
+        return
+    with _streams_lock:
+        _streams[key] = (stream, time.monotonic() + left)
+        _streams.move_to_end(key)
+        while len(_streams) > STREAM_CACHE_SIZE:
+            _streams.popitem(last=False)
 
 
 def _bundled_js_runtime() -> str | None:
@@ -236,6 +286,8 @@ def _new_session(account: bool, client: str | None = None, engine: bool = True) 
     }
     if client:
         options["extractor_args"] = {"youtube": {"player_client": [client]}}
+    elif not account and not engine:
+        options["extractor_args"] = _GUEST_EXTRACTOR_ARGS
     ydl = yt_dlp.YoutubeDL(options)
     if account:
         for cookie in _account_cookies():
@@ -351,6 +403,13 @@ def _stream_accepted(url: str, headers: dict | None, size: int | None = None) ->
 
 
 def _resolve_stream_sync(video_id: str, quality_level: str) -> StreamDescriptor:
+    key = (video_id, quality_level, _account_stamp())
+    if (cached := _cached_stream(key)) is not None:
+        # Checked again: the URL is bound to the address it was asked from,
+        # and the proxy may have changed since. googlevideo, not the API.
+        if _stream_accepted(cached.url, cached.headers):
+            return cached
+        _forget_stream(key)
     info = _extract_info(video_id)
     audio_formats = _audio_only(info)
     if not audio_formats:
@@ -363,7 +422,7 @@ def _resolve_stream_sync(video_id: str, quality_level: str) -> StreamDescriptor:
         _drop_session()
         raise StreamRejected(f"googlevideo refused the stream URL for {video_id} (403)")
     bitrate = round(best.get("abr") or best.get("tbr") or 0)
-    return StreamDescriptor(
+    stream = StreamDescriptor(
         kind="url",
         url=best["url"],
         mimeType=mime,
@@ -372,6 +431,8 @@ def _resolve_stream_sync(video_id: str, quality_level: str) -> StreamDescriptor:
         bitrateKbps=bitrate or None,
         maxConnections=STREAM_CONNECTIONS,
     )
+    _remember_stream(key, stream)
+    return stream
 
 
 def _is_non_transient(exc: Exception) -> bool:

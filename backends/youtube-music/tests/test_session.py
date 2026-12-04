@@ -77,7 +77,8 @@ def test_a_guest_sends_no_cookies(fake_ydl):
     playback._extract_info("a")
     (session,) = fake_ydl.created
     assert session.cookiejar == []
-    assert "extractor_args" not in session.opts
+    # No HLS manifest: one request a track fewer.
+    assert session.opts["extractor_args"] == {"youtube": {"skip": ["hls"]}}
     assert session.urls == ["https://music.youtube.com/watch?v=a"]
 
 
