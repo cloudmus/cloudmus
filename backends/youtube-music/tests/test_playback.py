@@ -208,6 +208,7 @@ def test_session_is_dropped_on_extraction_error_and_after_max_age(monkeypatch):
         def __init__(self, opts):
             created.append(self)
             self.fail = False
+            self.cookiejar = []
 
         def extract_info(self, url, download=False):
             if self.fail:

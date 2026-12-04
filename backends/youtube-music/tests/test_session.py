@@ -1,4 +1,6 @@
 """The yt-dlp session: the JavaScript engine, the account's cookies, the cache."""
+import asyncio
+import contextlib
 import json
 import os
 
@@ -226,3 +228,82 @@ def test_cache_keeps_only_the_newest_players():
     kept = [f"player,{name}.json" for name in names[: playback.CACHED_PLAYERS]]
     assert sorted(f.name for f in solver.iterdir()) == kept
     assert [d.name for d in playback.CACHE_ROOT.iterdir()] == [playback._cache_dir().name]
+
+
+def _cookie(name, value="v", expires=None, domain=".youtube.com"):
+    import http.cookiejar
+    import time
+
+    expires = int(time.time()) + 3600 if expires is None else expires
+    return http.cookiejar.Cookie(
+        version=0, name=name, value=value, port=None, port_specified=False,
+        domain=domain, domain_specified=True, domain_initial_dot=domain.startswith("."),
+        path="/", path_specified=True, secure=True, expires=expires or None, discard=not expires,
+        comment=None, comment_url=None, rest={},
+    )
+
+
+def _visit_setting(fake_ydl, *cookies):
+    """One track, on which YouTube sets these cookies."""
+    playback._extract_info("a")
+    fake_ydl.created[-1].cookiejar.extend(cookies)
+    playback._extract_info("b")
+
+
+def _next_session(fake_ydl):
+    playback._ydl = None
+    playback._extract_info("c")
+    return fake_ydl.created[-1]
+
+
+def test_a_guest_comes_back_as_the_same_visitor(fake_ydl):
+    _visit_setting(fake_ydl, _cookie("VISITOR_INFO1_LIVE", "me"), _cookie("YSC", expires=0),
+                   _cookie("other", domain=".example.com"))
+    later = _next_session(fake_ydl)
+    # Not the browser-session cookie, nor anybody else's.
+    assert [(c.name, c.value) for c in later.cookiejar] == [("VISITOR_INFO1_LIVE", "me")]
+
+
+def test_the_account_is_not_given_the_guests_cookies(fake_ydl):
+    _visit_setting(fake_ydl, _cookie("VISITOR_INFO1_LIVE", "me"))
+    _sign_in()
+    _stream_with_account()
+    playback._extract_info("c")
+    assert "VISITOR_INFO1_LIVE" not in {c.name for c in fake_ydl.created[-1].cookiejar}
+
+
+def test_an_unreadable_cookie_file_means_a_new_visitor(fake_ydl):
+    playback.CACHE_ROOT.mkdir(parents=True)
+    (playback.CACHE_ROOT / playback.GUEST_COOKIES_NAME).write_text("garbage")
+    playback._extract_info("a")
+    assert fake_ydl.created[0].cookiejar == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("trouble", ["bot check", "403", "unavailable"])
+async def test_trouble_with_the_visitor_makes_a_new_one(fake_ydl, monkeypatch, trouble):
+
+    _visit_setting(fake_ydl, _cookie("VISITOR_INFO1_LIVE", "me"))
+    monkeypatch.setattr(playback, "RETRY_INITIAL_DELAY", 0.01)
+    monkeypatch.setattr(playback, "RETRY_MAX_DELAY", 0.01)
+    if trouble == "bot check":
+        fake_ydl.answers = [_error("Sign in to confirm you're not a bot")]
+    elif trouble == "unavailable":
+        fake_ydl.answers = [_error("Video unavailable"), NO_AUDIO]
+    verdicts = iter([trouble != "403", True, True])
+    monkeypatch.setattr(playback, "_stream_accepted", lambda url, headers, size=None: next(verdicts))
+    fake_ydl.answers += [{"formats": [{"acodec": "opus", "vcodec": "none", "url": "https://u"}]}] * 3
+    with contextlib.suppress(playback.BotCheckRequired):
+        await playback.resolve_stream_with_retry("z", asyncio.Event())
+    playback._ydl = None
+    playback._extract_info("y")
+    assert fake_ydl.created[-1].cookiejar == []
+
+
+def test_an_ordinary_failure_keeps_the_visitor(fake_ydl):
+    _visit_setting(fake_ydl, _cookie("VISITOR_INFO1_LIVE", "me"))
+    fake_ydl.answers = [TimeoutError("boom")]
+    with pytest.raises(TimeoutError):
+        playback._extract_info("c")
+    playback._extract_info("d")
+    assert [c.value for c in fake_ydl.created[-1].cookiejar] == ["me"]

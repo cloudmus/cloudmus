@@ -31,6 +31,7 @@ from pathlib import Path
 
 import requests
 import yt_dlp
+from yt_dlp.cookies import YoutubeDLCookieJar
 from yt_dlp.extractor.youtube.jsc._builtin.ejs import EJSBaseJCP
 
 from rpc_common.errors import OfflineError
@@ -52,9 +53,10 @@ OFFLINE_ATTEMPTS = 2
 # times, each on a fresh session, before it counts.
 UNAVAILABLE_ANSWERS = 2
 # A YoutubeDL session YouTube has flagged keeps getting URLs that
-# googlevideo answers with 403, until the process restarts — so it's
-# thrown away after this long even when nothing failed.
-YDL_MAX_AGE = 30 * 60
+# googlevideo answers with 403, until the process restarts. The stream
+# check catches that and starts a new session; this is only the backstop,
+# long, since every new session is also a new visitor to YouTube.
+YDL_MAX_AGE = 6 * 3600
 VALIDATE_TIMEOUT = 5.0
 # A flagged session's URLs serve the first ~1 MiB and answer 403 to any
 # byte past it, so the check has to ask for one that lies beyond. Used
@@ -94,6 +96,10 @@ JS_RUNTIME_ENV = "CLOUDMUS_JS_RUNTIME"
 # but leaves that off because it never deletes any — _prune_cache() does.
 EJSBaseJCP._ENABLE_PREPROCESSED_PLAYER_CACHE = True
 CACHE_ROOT = cache_home() / "cloudmus" / "yt-dlp"
+# The guest's cookies (VISITOR_INFO1_LIVE and kin): one returning visitor
+# across sessions and restarts, rather than a new one each time, which no
+# browser looks like. Session cookies are left out, as a browser would.
+GUEST_COOKIES_NAME = "guest-cookies.txt"
 # YouTube hands out more than one player version at a time.
 CACHED_PLAYERS = 4
 
@@ -164,6 +170,49 @@ class StreamRejected(Exception):
 
 class BotCheckRequired(Exception):
     """YouTube requested human verification on the current connection."""
+
+
+def _guest_cookies_file() -> Path:
+    return CACHE_ROOT / GUEST_COOKIES_NAME
+
+
+def _load_identity(ydl: yt_dlp.YoutubeDL) -> None:
+    jar = YoutubeDLCookieJar()
+    try:
+        jar.load(str(_guest_cookies_file()), ignore_discard=False, ignore_expires=False)
+    except FileNotFoundError:
+        logger.info("YouTube guest: a new visitor")
+        return
+    except (OSError, http.cookiejar.LoadError) as e:
+        logger.info("YouTube guest: saved cookies unreadable, a new visitor: %s", e)
+        return
+    for cookie in jar:
+        ydl.cookiejar.set_cookie(cookie)
+
+
+def _save_identity(ydl: yt_dlp.YoutubeDL) -> None:
+    path = _guest_cookies_file()
+    jar = YoutubeDLCookieJar()
+    for cookie in ydl.cookiejar:
+        if cookie.domain.lstrip(".").endswith("youtube.com"):
+            jar.set_cookie(cookie)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        jar.save(str(path), ignore_discard=False, ignore_expires=False)
+    except OSError as e:
+        logger.debug("saving the guest's cookies failed: %s", e)
+
+
+def _new_identity(reason: str) -> None:
+    """When it is the visitor YouTube has something against: the next
+    session is someone else."""
+    global _ydl, _engine_ydl
+    logger.info("YouTube guest: a new visitor (%s)", reason)
+    with _ydl_lock:
+        # Its sessions go too, before they save the old visitor again.
+        _ydl = None
+        _engine_ydl = None
+        _guest_cookies_file().unlink(missing_ok=True)
 
 
 def _drop_session() -> None:
@@ -292,6 +341,8 @@ def _new_session(account: bool, client: str | None = None, engine: bool = True) 
     if account:
         for cookie in _account_cookies():
             ydl.cookiejar.set_cookie(cookie)
+    else:
+        _load_identity(ydl)
     return ydl
 
 
@@ -362,6 +413,11 @@ def _extract_info(video_id: str) -> dict:
     with _ydl_lock:
         stamp = _account_stamp()
         if _ydl is None or stamp != _ydl_account or time.monotonic() - _ydl_created > YDL_MAX_AGE:
+            if _ydl is not None:
+                logger.info(
+                    "YouTube: a new session (%s)",
+                    "sign-in setting changed" if stamp != _ydl_account else "session too old",
+                )
             account = stamp is not None
             _ydl = _new_session(account, ACCOUNT_CLIENT if account else None, engine=account)
             _engine_ydl = None
@@ -370,7 +426,12 @@ def _extract_info(video_id: str) -> dict:
         try:
             if stamp is not None:
                 return _extract_as_account(_ydl, video_id)
-            return _extract_as_guest(_ydl, video_id)
+            info = _extract_as_guest(_ydl, video_id)
+            # What YouTube set on this visit, from whichever session made it.
+            for ydl in (_ydl, _engine_ydl):
+                if ydl is not None:
+                    _save_identity(ydl)
+            return info
         except Exception:
             _ydl = None
             _engine_ydl = None
@@ -419,6 +480,7 @@ def _resolve_stream_sync(video_id: str, quality_level: str) -> StreamDescriptor:
     headers = best.get("http_headers") or info.get("http_headers") or None
     if not _stream_accepted(best["url"], headers, best.get("filesize")):
         _ask_engine_first.add(video_id)
+        _new_identity("stream refused with 403")
         _drop_session()
         raise StreamRejected(f"googlevideo refused the stream URL for {video_id} (403)")
     bitrate = round(best.get("abr") or best.get("tbr") or 0)
@@ -480,6 +542,7 @@ async def resolve_stream_with_retry(
             if isinstance(e, yt_dlp.utils.DownloadError) and _is_bot_check(e):
                 # About the connection, not the track: asking again only adds
                 # to what YouTube is counting.
+                _new_identity("bot check")
                 _drop_session()
                 raise BotCheckRequired(tr(
                     "YouTube wants to verify that you're human. "
@@ -493,6 +556,7 @@ async def resolve_stream_with_retry(
                 unavailable_answers += 1
                 if unavailable_answers >= UNAVAILABLE_ANSWERS:
                     raise LookupError(f"video unavailable: {video_id}") from e
+                _new_identity("track answered unavailable")
                 _drop_session()
                 try:
                     await asyncio.wait_for(cancel_event.wait(), timeout=RETRY_INITIAL_DELAY)
