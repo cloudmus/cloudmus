@@ -404,6 +404,9 @@ void LibraryScreen::rebuild()
     }
     sourceRows_.setRows(sourceRows);
 
+    // Another source needs new delegates: their covers otherwise keep the
+    // previous source's pictures while the new ones load.
+    const bool sourceChanged = currentSourceId_ != announcedSourceId_;
     const QList<Playlist> playlists = sources_.playlists(currentSourceId_);
     QList<QVariantHash> favorites;
     // In the user's order.
@@ -413,7 +416,7 @@ void LibraryScreen::rebuild()
         if (it != playlists.cend())
             favorites.append(playlistRow(*it));
     }
-    favoriteRows_.setRows(favorites);
+    favoriteRows_.setRows(favorites, sourceChanged);
     QList<QVariantHash> others;
     const auto listed = [&playlists](const QString& id) {
         return std::any_of(
@@ -426,7 +429,7 @@ void LibraryScreen::rebuild()
         if (!sources_.isFavorite(currentSourceId_, playlist.id))
             others.append(playlistRow(playlist));
     }
-    otherRows_.setRows(others);
+    otherRows_.setRows(others, sourceChanged);
 
     // Asked again if it goes down, or once it needs signing in anew.
     if (sourceStarting() || !authNeeded())

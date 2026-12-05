@@ -10,9 +10,9 @@ RowsModel::RowsModel(const QList<QByteArray>& roles, QObject* parent)
         roles_.insert(role++, name);
 }
 
-void RowsModel::setRows(const QList<QVariantHash>& rows)
+void RowsModel::setRows(const QList<QVariantHash>& rows, bool reset)
 {
-    if (rows.size() != rows_.size()) {
+    if (reset || rows.size() != rows_.size()) {
         beginResetModel();
         rows_ = rows;
         endResetModel();

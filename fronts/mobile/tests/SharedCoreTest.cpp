@@ -540,6 +540,98 @@ private slots:
         QVERIFY(core.nowPlaying().title() != track);
     }
 
+    void libraryRowsResetOnlyWhenTheirSourceChanges()
+    {
+        QTemporaryDir dir;
+        App::MobileCore core({ dir.filePath("core.ini") });
+        auto& sources = core.core().sources();
+        QTRY_COMPARE_WITH_TIMEOUT(sources.playlists(QStringLiteral("fake")).size(), 2, 10000);
+
+        Playlist favorite = fakePlaylist();
+        favorite.featured = true;
+        Playlist other = favorite;
+        other.id = QStringLiteral("p2");
+        other.featured = false;
+        const QString first = QStringLiteral("first");
+        const QString second = QStringLiteral("second");
+        // Identical ids and row values across sources still mean new entities.
+        sources.model().setSource(first, first, { favorite, other });
+        sources.model().setSource(second, second, { favorite, other });
+        auto& library = core.library();
+        library.selectSource(first);
+        QCOMPARE(library.favoriteRows().rowCount(), 1);
+        QCOMPARE(library.otherRows().rowCount(), 1);
+        QSignalSpy favoriteReset(&library.favoriteRows(), &QAbstractItemModel::modelReset);
+        QSignalSpy otherReset(&library.otherRows(), &QAbstractItemModel::modelReset);
+        QSignalSpy sourceReset(&library.sourceRows(), &QAbstractItemModel::modelReset);
+        QSignalSpy favoriteChanged(&library.favoriteRows(), &QAbstractItemModel::dataChanged);
+        QSignalSpy otherChanged(&library.otherRows(), &QAbstractItemModel::dataChanged);
+
+        library.selectSource(second);
+        QCOMPARE(library.currentSourceId(), second);
+        QCOMPARE(favoriteReset.count(), 1);
+        QCOMPARE(otherReset.count(), 1);
+        QCOMPARE(sourceReset.count(), 0);
+        QCOMPARE(favoriteChanged.count(), 0);
+        QCOMPARE(otherChanged.count(), 0);
+
+        favorite.title = QStringLiteral("Updated favorite");
+        other.title = QStringLiteral("Updated other");
+        // As Sources::fetch does: publish its listing, then tell the screen.
+        sources.model().setSource(second, second, { favorite, other });
+        emit sources.sourceChanged(second);
+        QCOMPARE(favoriteChanged.count(), 1);
+        QCOMPARE(otherChanged.count(), 1);
+        QCOMPARE(favoriteReset.count(), 1);
+        QCOMPARE(otherReset.count(), 1);
+
+        library.selectSource(second);
+        emit core.core().coverArtCache().pixmapReady(QStringLiteral("unused"));
+        QCOMPARE(favoriteReset.count(), 1);
+        QCOMPARE(otherReset.count(), 1);
+        QCOMPARE(favoriteChanged.count(), 1);
+        QCOMPARE(otherChanged.count(), 1);
+
+        library.selectSource(first);
+        QCOMPARE(favoriteReset.count(), 2);
+        QCOMPARE(otherReset.count(), 2);
+        QCOMPARE(sourceReset.count(), 0);
+    }
+
+    void reusedPlaylistScreenResetsItsFolders()
+    {
+        QTemporaryDir dir;
+        App::MobileCore core({ dir.filePath("core.ini") });
+        const QString fake = QStringLiteral("fake");
+        auto& sources = core.core().sources();
+        QTRY_COMPARE_WITH_TIMEOUT(sources.playlists(fake).size(), 2, 10000);
+        Playlist parent = fakePlaylist();
+        Playlist child = parent;
+        child.id = QStringLiteral("child");
+        child.parentId = parent.id;
+        Playlist grandchild = child;
+        grandchild.id = QStringLiteral("grandchild");
+        grandchild.parentId = child.id;
+        sources.model().setSource(fake, QStringLiteral("Fake Source"), { parent, child, grandchild });
+
+        const int last = ViewModel::PlaylistScreens::kLevels - 1;
+        auto& screen = core.playlistScreens().at(last);
+        screen.openPlaylist(fake, parent.id);
+        QCOMPARE(screen.folderRows().rowCount(), 1);
+        QSignalSpy reset(&screen.folderRows(), &QAbstractItemModel::modelReset);
+        QSignalSpy changed(&screen.folderRows(), &QAbstractItemModel::dataChanged);
+        core.playlistScreens().openFolder(last, child.id);
+        QCOMPARE(screen.folderRows().rowCount(), 1);
+        QCOMPARE(reset.count(), 1);
+        QCOMPARE(changed.count(), 0);
+
+        grandchild.title = QStringLiteral("Updated folder");
+        sources.model().setSource(fake, QStringLiteral("Fake Source"), { parent, child, grandchild });
+        emit sources.sourceChanged(fake);
+        QCOMPARE(reset.count(), 1);
+        QCOMPARE(changed.count(), 1);
+    }
+
     // What a car's Media Center lists: the source as a folder, even the one
     // source (its tabs are the root's folders), its playlists in it,
     // favorites first, and a tap starts one.

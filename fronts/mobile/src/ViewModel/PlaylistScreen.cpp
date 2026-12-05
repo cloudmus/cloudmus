@@ -247,7 +247,11 @@ void PlaylistScreen::rebuildFolders()
             });
         }
     }
-    folders_.setRows(rows);
+    // The last navigation level can be reused for another folder without
+    // closing first; its delegates must not carry pictures into that folder.
+    const bool contextChanged = !context.sameAs(folderContext_);
+    folderContext_ = context;
+    folders_.setRows(rows, contextChanged);
     if (folders_.rowCount() != shownFolderCount_) {
         shownFolderCount_ = folders_.rowCount();
         emit folderCountChanged();
