@@ -32,12 +32,7 @@ Item {
             context.arc(width / 2, height / 2, radius, 0, Math.PI * 1.4)
             context.stroke()
         }
-        RotationAnimator on rotation {
-            running: spinner.running && spinner.visible
-            from: 0
-            to: 360
-            duration: 900
-            loops: Animation.Infinite
-        }
+        rotation: clock.timeMs / 900 * 360 % 360
     }
+    AmbientClock { id: clock; running: spinner.running && spinner.visible }
 }

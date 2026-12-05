@@ -118,6 +118,8 @@ add_library(cloudmus-core STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Covers/CoverArtCache.cpp
 
     ${CMAKE_CURRENT_SOURCE_DIR}/src/App/Core.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/App/PowerSaver.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/App/PowerSaver.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/App/Analytics.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/App/SourceSession.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/App/PlaylistEditing.cpp
@@ -281,6 +283,7 @@ if(BUILD_TESTING AND NOT ANDROID)
             tests/PathsTest.cpp
             tests/PlaybackPreloadTest.cpp
             tests/PlaylistEditingTest.cpp
+            tests/PowerSaverTest.cpp
             tests/PreloaderTest.cpp
             tests/PreloadTest.cpp
             tests/QrPictureTest.cpp

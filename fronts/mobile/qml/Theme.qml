@@ -11,6 +11,8 @@ QtObject {
     // Set by Main.qml from the window: auto from its short side unless the
     // user picked a scale in Settings.
     property real scale: 1.0
+    property bool powerSaving: false
+    property int ambientFps: 5
     property bool dark: Qt.styleHints.colorScheme !== Qt.ColorScheme.Light
 
     function dp(value) { return Math.round(value * scale) }

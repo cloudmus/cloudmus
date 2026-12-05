@@ -772,16 +772,16 @@ Item {
             // Hidden, it would leave the layout and move the rest: only faded.
             opacity: panel._fullOnly
             enabled: panel.collapse < 0.5
-            positionMs: panel.nowPlaying ? panel.nowPlaying.positionMs : 0
-            durationMs: panel.nowPlaying ? panel.nowPlaying.durationMs : 0
-            bufferedMs: panel.nowPlaying && panel.nowPlaying.bufferedMs !== undefined ? panel.nowPlaying.bufferedMs : -1
+            positionMs: PlaybackPosition.valueFor(panel.nowPlaying)
+            durationMs: PlaybackPosition.durationFor(panel.nowPlaying)
+            bufferedMs: PlaybackPosition.bufferFor(panel.nowPlaying)
             inkColor: panel.inkColor
             inkSecondaryColor: panel.inkSecondaryColor
             overAura: panel.overAura
             tight: panel.tightTimes
             preloadFractions: panel.preloadFractions
             troughColor: panel.overAura ? "#40FFFFFF" : Theme.surface400
-            onSeekRequested: (positionMs) => panel.nowPlaying.seek(positionMs)
+            onSeekRequested: (positionMs) => PlaybackPosition.seek(panel.nowPlaying, positionMs)
         }
 
         // The transport's place: its buttons are the panel's own (below), each

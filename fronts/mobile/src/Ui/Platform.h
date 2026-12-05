@@ -62,6 +62,9 @@ class Platform : public QObject {
     // own volume is what there is then.
     Q_PROPERTY(int systemVolume READ systemVolume NOTIFY systemVolumeChanged)
     Q_PROPERTY(int systemVolumeMax READ systemVolumeMax NOTIFY systemVolumeChanged)
+    // Android's battery saver is on, which the views follow in their "Auto"
+    // mode (PowerSaveWatcher.java). Always false where the system doesn't say.
+    Q_PROPERTY(bool systemPowerSave READ systemPowerSave NOTIFY systemPowerSaveChanged)
     // exportSystemApps() under way, and how far: 0..1, -1 while it's still
     // counting what to copy; the package being copied.
     Q_PROPERTY(bool exportingApps READ exportingApps NOTIFY exportProgressChanged)
@@ -145,6 +148,7 @@ public:
     Q_INVOKABLE void setSystemVolume(int index);
     // Asks the system again: its own keys and knobs change it too.
     Q_INVOKABLE void readVolume();
+    bool systemPowerSave() const { return systemPowerSave_; }
     // The theme for what's the system's to draw: the bars, the first frame of a
     // start. `scheme`: "auto", "light" or "dark"; `dark`: what that comes to.
     Q_INVOKABLE void setAppearance(
@@ -154,6 +158,8 @@ public:
     Q_INVOKABLE void setStatusBarOverAura(bool over) const;
     // Android told of new insets: from its thread.
     void readInsets();
+    // Android told the battery saver changes: from its thread.
+    void readPowerSave();
     // Audio opened from another app, or the downloads notification tapped,
     // which Android may have told before Qt was up: audioOpened() and
     // downloadsOpened() for them.
@@ -257,6 +263,7 @@ signals:
     void insetsChanged();
     void screenFrameChanged();
     void systemVolumeChanged();
+    void systemPowerSaveChanged();
     void exportProgressChanged();
     // What to tell the user: where the zip went, or what went wrong.
     void systemAppsExported(const QString& result);
@@ -302,6 +309,7 @@ private:
     int insetKeyboard_ = 0;
     int volume_ = 0;
     int volumeMax_ = 0;
+    bool systemPowerSave_ = false;
     QThread* exportThread_ = nullptr;
     QTimer* exportPoll_ = nullptr;
     double exportFraction_ = -1;

@@ -131,6 +131,10 @@ public:
     QObject* pulse() const { return ready_ ? pulse_.data() : nullptr; }
     QObject* updateScreen() const { return ready_ ? updateScreen_.data() : nullptr; }
     QObject* signInHelper() const { return ready_ ? signInHelper_.data() : nullptr; }
+    // The core polls the pulse and sends levels less often while saving power.
+    // Zero restores the normal rate.
+    Q_INVOKABLE void setAmbientIntervalMs(int ms);
+
     // A view that shows the pulse holds it while shown, and lets it go: the
     // core analyzes the music only while any view holds it. Counted here, so
     // views come and go as they like; the core is told again when it's back.
@@ -169,6 +173,7 @@ private:
     void followViewSession();
     void setCatchingUp(bool catchingUp);
     void tellPulseWatching();
+    void tellAmbientInterval();
 
     std::unique_ptr<QRemoteObjectNode> node_;
     QPointer<QObject> nowPlaying_;
@@ -196,6 +201,7 @@ private:
     // Of the last time the view came into sight.
     int shownSerial_ = 1;
     int pulseHolders_ = 0;
+    int ambientIntervalMs_ = 0;
     QPointer<QAbstractItemModel> tracks_;
     QPointer<QAbstractItemModel> sources_;
     QPointer<QAbstractItemModel> favorites_;

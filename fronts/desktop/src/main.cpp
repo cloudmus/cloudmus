@@ -15,6 +15,7 @@
 
 #include "AppIdentity.h"
 #include "AppShortcuts.h"
+#include "AudioPulse.h"
 #include "Autostart.h"
 #include "DesktopCore.h"
 #include "Coro.h"
@@ -32,16 +33,19 @@
 #include "NotificationToast.h"
 #include "Paths.h"
 #include "PlaybackController.h"
+#include "PowerSaver.h"
 #include "ProxyRouting.h"
 #include "RpcClient.h"
 #include "SentryConfig.h"
 #include "Settings.h"
 #include "Settings/GeneralPage.h"
+#include "Settings/BatteryPage.h"
 #include "SingleInstance.h"
 #include "SourceManager.h"
 #include "StarPromptFlow.h"
 #include "Style.h"
 #include "StyleSheet.h"
+#include "SystemPowerSaver.h"
 #include "ThemedToolTip.h"
 #include "Tokens.h"
 #include "TrayIcon.h"
@@ -288,6 +292,16 @@ int main(int argc, char** argv)
     // Before glass, whose default depends on it, and the stylesheet.
     Ui::Settings::GeneralPage::applyColorScheme(settings.colorScheme());
     Ui::Settings::GeneralPage::applyTrayPanel(settings.trayPanel());
+    auto& powerSaver = App::PowerSaver::instance();
+    powerSaver.setMode(Ui::Settings::BatteryPage::saverMode(settings.powerSaverMode()));
+    powerSaver.setFps(settings.ambientFps());
+    auto& systemPowerSaver = Integration::SystemPowerSaver::instance();
+    const auto applySystemPower = [&]() { powerSaver.setSystemSaving(systemPowerSaver.saving()); };
+    QObject::connect(&systemPowerSaver, &Integration::SystemPowerSaver::changed, &app, applySystemPower);
+    applySystemPower();
+    const auto applyPulseRate = [&]() { core.audioPulse().setPollInterval(powerSaver.ambientInterval(16)); };
+    QObject::connect(&powerSaver, &App::PowerSaver::changed, &app, applyPulseRate);
+    applyPulseRate();
     Integration::TrayIcon::setClickShowsWindow(settings.trayClickShowsWindow());
 #ifdef Q_OS_MACOS
     Integration::DockTile::setShowsCover(settings.dockShowsCover());

@@ -196,7 +196,19 @@ QPointF ThemedSlider::handleCenter() const
     QStyleOptionSlider opt;
     initStyleOption(&opt);
     const QRect handleRect = style()->subControlRect(QStyle::CC_Slider, &opt, QStyle::SC_SliderHandle, this);
-    return { QRectF(handleRect).center().x(), rect().center().y() + 0.5 };
+    const qreal centerY = rect().center().y() + 0.5;
+    if (orientation() != Qt::Horizontal || maximum() <= minimum())
+        return { QRectF(handleRect).center().x(), centerY };
+    // From the value itself, not the style's handle rect: that one is in
+    // whole pixels, so a long track's seek bar (a few pixels a second) crept
+    // along in visible one-pixel jumps. The same span the style uses: the
+    // groove inset by half the handle at either end.
+    const QRect grooveRect = style()->subControlRect(QStyle::CC_Slider, &opt, QStyle::SC_SliderGroove, this);
+    const qreal inset = handleRect.width() / 2.0;
+    qreal fraction = qBound(0.0, qreal(sliderPosition() - minimum()) / (maximum() - minimum()), 1.0);
+    if (invertedAppearance() != (layoutDirection() == Qt::RightToLeft))
+        fraction = 1.0 - fraction;
+    return { grooveRect.left() + inset + (grooveRect.width() - 2.0 * inset) * fraction, centerY };
 }
 
 void ThemedSlider::showBubble()
@@ -234,12 +246,13 @@ QSize ThemedSlider::sizeHint() const { return { QSlider::sizeHint().width(), kHe
 
 QSize ThemedSlider::minimumSizeHint() const { return { QSlider::minimumSizeHint().width(), kHeight }; }
 
-void ThemedSlider::setBufferedValue(int value)
+void ThemedSlider::setBufferedValue(int value, bool repaint)
 {
     if (bufferedValue_ == value)
         return;
     bufferedValue_ = value;
-    update();
+    if (repaint)
+        update();
 }
 
 void ThemedSlider::paintEvent(QPaintEvent*)

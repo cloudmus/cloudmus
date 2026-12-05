@@ -1,8 +1,10 @@
 #include "DownloadsPanel.h"
 
 #include <QCoreApplication>
+#include <QElapsedTimer>
 #include <QGuiApplication>
 #include <QHBoxLayout>
+#include <QHash>
 #include <QLabel>
 #include <QMouseEvent>
 #include <QPainter>
@@ -12,13 +14,16 @@
 #include <QScreen>
 #include <QScrollArea>
 #include <QVBoxLayout>
-#include <QVariantAnimation>
+
+#include <cmath>
 
 #include "Downloads.h"
+#include "FrameClock.h"
 #include "Icons.h"
 #include "NowPlaying.h"
 #include "OverlayScrollBar.h"
 #include "PopupWindow.h"
+#include "PowerSaver.h"
 #include "Radius.h"
 #include "Shadow.h"
 #include "Spacing.h"
@@ -59,14 +64,10 @@ public:
         , downloads_(downloads)
     {
         setMouseTracking(true);
-        // A sweep for bars with no progress to show yet.
-        sweep_ = new QVariantAnimation(this);
-        sweep_->setStartValue(0.0);
-        sweep_->setEndValue(1.0);
-        sweep_->setDuration(1200);
-        sweep_->setLoopCount(-1);
-        connect(sweep_, &QVariantAnimation::valueChanged, this, qOverload<>(&QWidget::update));
-        sweep_->start();
+        ticker_ = new AmbientTicker(this);
+        clock_.start();
+        sweepClock_.start();
+        connect(ticker_, &AmbientTicker::frame, this, [this]() { animate(); });
     }
 
     // Layout for the jobs as they are now; the height it needs.
@@ -88,10 +89,21 @@ public:
             }
             slots_.append(slot);
         }
+        syncProgress();
         return y;
     }
 
 protected:
+    void showEvent(QShowEvent* event) override
+    {
+        QWidget::showEvent(event);
+        syncProgress();
+    }
+    void hideEvent(QHideEvent* event) override
+    {
+        ticker_->stop();
+        QWidget::hideEvent(event);
+    }
     void paintEvent(QPaintEvent*) override
     {
         QPainter painter(this);
@@ -121,7 +133,7 @@ protected:
                 Qt::AlignLeft | Qt::AlignVCenter, ViewModel::Downloads::statusText(job));
             y += caption.height() + Theme::Spacing::space1;
             if (job.state == ViewModel::Downloads::State::Running)
-                drawBar(painter, QRect(row.left(), y, textRight - row.left(), kBarHeight), job.progress());
+                drawBar(painter, QRect(row.left(), y, textRight - row.left(), kBarHeight), shown_.value(job.id).main);
 
             if (running) {
                 const QRect cancel(
@@ -150,7 +162,7 @@ protected:
                 drawBar(painter,
                     QRect(sub.left(), sub.top() + caption.height() + Theme::Spacing::space1, subRight - sub.left(),
                         kBarHeight),
-                    job.total > 0 ? double(job.received) / double(job.total) : -1);
+                    shown_.value(job.id).sub);
             }
         }
     }
@@ -196,7 +208,7 @@ private:
         } else {
             // No progress to show: a segment sweeping across.
             const int segment = bar.width() / 4;
-            const int x = bar.left() + int((bar.width() + segment) * sweep_->currentValue().toReal()) - segment;
+            const int x = bar.left() + int((bar.width() + segment) * (sweepClock_.elapsed() % 1200 / 1200.0)) - segment;
             const QRect fill = QRect(x, bar.top(), segment, bar.height()).intersected(bar);
             painter.drawRoundedRect(fill, kBarHeight / 2.0, kBarHeight / 2.0);
         }
@@ -209,7 +221,86 @@ private:
     };
 
     ViewModel::Downloads& downloads_;
-    QVariantAnimation* sweep_;
+    struct Progress {
+        double main = -1;
+        double sub = -1;
+    };
+    QHash<int, Progress> shown_;
+    QHash<int, Progress> targets_;
+    AmbientTicker* ticker_;
+    QElapsedTimer clock_;
+    QElapsedTimer sweepClock_;
+
+    bool dirty_ = false;
+
+    void syncProgress()
+    {
+        dirty_ = true;
+        targets_.clear();
+        for (const auto& job : downloads_.jobs()) {
+            if (job.state != ViewModel::Downloads::State::Running)
+                continue;
+            const bool hasSub = job.isPlaylist && !job.currentTitle().isEmpty();
+            const Progress target { job.progress(), hasSub && job.total > 0 ? double(job.received) / job.total : -1 };
+            targets_.insert(job.id, target);
+            if (!shown_.contains(job.id))
+                shown_.insert(job.id, target);
+            auto& value = shown_[job.id];
+            if (target.main < 0 || value.main < 0 || target.main < value.main)
+                value.main = target.main;
+            if (target.sub < 0 || value.sub < 0 || target.sub < value.sub)
+                value.sub = target.sub;
+        }
+        for (auto it = shown_.begin(); it != shown_.end();) {
+            if (!targets_.contains(it.key()))
+                it = shown_.erase(it);
+            else
+                ++it;
+        }
+        if (isVisible() && needsAnimation()) {
+            if (!ticker_->isRunning()) {
+                clock_.restart();
+                ticker_->start();
+            }
+        } else
+            ticker_->stop();
+    }
+    bool needsAnimation() const
+    {
+        if (dirty_)
+            return true;
+        for (auto it = targets_.cbegin(); it != targets_.cend(); ++it) {
+            const auto value = shown_.value(it.key());
+            if (it->main < 0 || std::abs(it->main - value.main) > 0.001)
+                return true;
+            for (const auto& slot : slots_) {
+                if (slot.jobId == it.key() && slot.sub.isValid()
+                    && (it->sub < 0 || std::abs(it->sub - value.sub) > 0.001))
+                    return true;
+            }
+        }
+        return false;
+    }
+    void animate()
+    {
+        dirty_ = false;
+        const double blend = 1 - std::exp(-clock_.restart() / 75.0);
+        const auto ease = [blend](double& value, double target) {
+            if (target < 0)
+                return;
+            value += (target - value) * blend;
+            if (std::abs(target - value) <= 0.001)
+                value = target;
+        };
+        for (auto it = targets_.cbegin(); it != targets_.cend(); ++it) {
+            auto& value = shown_[it.key()];
+            ease(value.main, it->main);
+            ease(value.sub, it->sub);
+        }
+        if (!needsAnimation())
+            ticker_->stop();
+        update();
+    }
     QList<Slot> slots_;
     QPoint hover_ { -1, -1 };
 };
@@ -242,6 +333,11 @@ DownloadsPanel::DownloadsPanel(ViewModel::Downloads& downloads, ViewModel::NowPl
     header->addStretch(1);
     header->addWidget(saveCurrentButton_);
 
+    refreshTicker_ = new AmbientTicker(this);
+    connect(refreshTicker_, &AmbientTicker::frame, this, [this]() {
+        refreshTicker_->stop();
+        applyRefresh();
+    });
     rows_ = new Rows(downloads_, this);
     scroll_ = new QScrollArea(this);
     scroll_->setWidget(rows_);
@@ -265,6 +361,15 @@ DownloadsPanel::DownloadsPanel(ViewModel::Downloads& downloads, ViewModel::NowPl
 
 void DownloadsPanel::refresh()
 {
+    if (App::PowerSaver::instance().active() && isVisible()) {
+        refreshTicker_->start();
+        return;
+    }
+    applyRefresh();
+}
+
+void DownloadsPanel::applyRefresh()
+{
     const ViewModel::NowPlaying::Feedback feedback = nowPlaying_.feedback();
     saveCurrentButton_->setEnabled(feedback.downloadSupported && !feedback.downloadBusy);
     const int contentWidth = kWidth - 2 * shadowMargin();
@@ -272,7 +377,8 @@ void DownloadsPanel::refresh()
     const int height = static_cast<Rows*>(rows_)->relayout();
     rows_->setFixedHeight(height);
     scroll_->setFixedSize(contentWidth, qMin(height, kMaxRowsHeight));
-    rows_->update();
+    if (!App::PowerSaver::instance().active())
+        rows_->update();
     adjustSize();
     setFixedWidth(kWidth);
     if (isVisible())

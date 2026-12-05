@@ -1,6 +1,7 @@
 #include "SpriteAnimation.h"
-
 #include <QPainter>
+
+#include "PowerSaver.h"
 
 namespace Ui {
 
@@ -11,14 +12,36 @@ SpriteAnimation::SpriteAnimation(
     , frameCount_(qMax(1, frameCount))
     , size_(size)
     , pixelArt_(pixelArt)
+    , frameMs_(qMax(1, frameMs))
 {
     // A picture of a set size, not something a layout should stretch.
     setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-    timer_.setInterval(frameMs);
-    connect(&timer_, &QTimer::timeout, this, [this]() {
-        frame_ = (frame_ + 1) % frameCount_;
-        update();
-    });
+    timer_.setInterval(frameMs_);
+    connect(&App::PowerSaver::instance(), &App::PowerSaver::changed, this, &SpriteAnimation::syncClock);
+    connect(&timer_, &QTimer::timeout, this, &SpriteAnimation::tick);
+    connect(&ticker_, &AmbientTicker::frame, this, &SpriteAnimation::tick);
+}
+
+void SpriteAnimation::syncClock()
+{
+    if (!isVisible())
+        return;
+    if (App::PowerSaver::instance().active()) {
+        timer_.stop();
+        ticker_.start();
+    } else {
+        ticker_.stop();
+        timer_.start();
+    }
+}
+
+void SpriteAnimation::tick()
+{
+    const int frame = int((elapsedMs_ + clock_.elapsed()) / frameMs_ % frameCount_);
+    if (frame == frame_)
+        return;
+    frame_ = frame;
+    update();
 }
 
 void SpriteAnimation::paintEvent(QPaintEvent*)
@@ -38,13 +61,16 @@ void SpriteAnimation::paintEvent(QPaintEvent*)
 void SpriteAnimation::showEvent(QShowEvent* event)
 {
     QWidget::showEvent(event);
-    timer_.start();
+    clock_.start();
+    syncClock();
 }
 
 void SpriteAnimation::hideEvent(QHideEvent* event)
 {
     QWidget::hideEvent(event);
+    elapsedMs_ += clock_.elapsed();
     timer_.stop();
+    ticker_.stop();
 }
 
 } // namespace Ui

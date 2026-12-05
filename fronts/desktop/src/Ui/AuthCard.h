@@ -10,7 +10,6 @@ class QHBoxLayout;
 class QLabel;
 class QLineEdit;
 class QPlainTextEdit;
-class QProgressBar;
 class QPushButton;
 class QVBoxLayout;
 
@@ -74,7 +73,7 @@ private:
     QVBoxLayout* multilineFieldsLayout_ = nullptr;
     QPushButton* submitButton_ = nullptr;
     QPushButton* retryButton_ = nullptr;
-    QProgressBar* busyIndicator_ = nullptr;
+    QWidget* busyIndicator_ = nullptr;
     QHash<QString, QLineEdit*> fieldEdits_;
     QHash<QString, QPlainTextEdit*> multilineFieldEdits_;
 };

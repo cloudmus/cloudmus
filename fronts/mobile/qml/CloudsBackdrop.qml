@@ -177,12 +177,14 @@ Item {
         }
     }
 
-    // At the screen's rate: the page is seldom open, and only while it's seen.
-    FrameAnimation {
+    // Only while seen; the same motion at the selected animation rate.
+    AmbientClock {
         running: backdrop.running && backdrop.width > 0
-        onTriggered: {
-            // A long gap (the app was away) isn't flown through at once.
-            const dt = Math.min(frameTime, 0.1)
+        onTick: (dtMs) => {
+            // A long gap isn't flown through at once, but allow two ambient
+            // intervals so the cap doesn't slow normal motion at low FPS.
+            const ambientInterval = Theme.powerSaving ? 1 / Theme.ambientFps : 0
+            const dt = Math.min(dtMs / 1000, Math.max(0.1, 2 * ambientInterval))
             backdrop._tick(dt)
             backdrop.stepped(dt * 1000)
         }

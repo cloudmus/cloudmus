@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QElapsedTimer>
 #include <QVector>
 #include <QWidget>
 
@@ -9,7 +10,7 @@ class Preload;
 
 namespace Ui {
 
-class FrameTicker;
+class AmbientTicker;
 
 // The tracks downloaded ahead, right after the seek bar and drawn like a
 // continuation of it: the bar shows how much of the playing track is
@@ -45,6 +46,8 @@ protected:
 private:
     void reload();
     void onFrame();
+    bool loadTargets();
+    void startTicker();
     // Width of one cell and the gap between two, for the layout in use.
     qreal cellWidth() const;
     qreal cellGap() const;
@@ -57,7 +60,10 @@ private:
     QVector<qreal> shown_;
     QVector<qreal> target_;
     qreal shownOverall_ = 0;
-    FrameTicker* ticker_ = nullptr;
+    qreal targetOverall_ = 0;
+    bool pending_ = false;
+    AmbientTicker* ticker_ = nullptr;
+    QElapsedTimer clock_;
     int hovered_ = -1;
 };
 

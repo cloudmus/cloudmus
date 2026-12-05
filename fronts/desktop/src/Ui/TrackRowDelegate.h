@@ -8,8 +8,6 @@
 #include <QSet>
 #include <QStyledItemDelegate>
 
-class QTimer;
-
 namespace Covers {
 class CoverArtCache;
 }
@@ -17,6 +15,7 @@ class CoverArtCache;
 namespace Ui {
 
 class FrameTicker;
+class AmbientTicker;
 
 // Compact, one-line row: small inline cover thumbnail + title/artist
 // stacked + duration right-aligned — see the plan's UI/UX design (chosen
@@ -37,8 +36,8 @@ public:
     // when the window opened. Does not itself trigger a repaint — callers
     // update the view (see MainWindow's NowPlaying::trackChanged wiring).
     void setCurrentlyPlaying(const QString& sourceId, const QString& trackId, bool animate = false);
-    // Whether the current track plays: its bars move only then, and hold
-    // still while paused. Repaints like setCurrentlyPlaying().
+    // Whether the current track plays: its cover shows the bars only then.
+    // Repaints like setCurrentlyPlaying().
     void setPlaying(bool playing);
     // Horizontal padding inside the view: each row (highlight and content)
     // is inset by this much, e.g. to line up with a header above the list
@@ -84,11 +83,9 @@ private:
     QElapsedTimer clock_;
     FrameTicker* ticker_ = nullptr;
 
-    // The bars keep moving for as long as music plays, so they don't ride
-    // the display-rate ticker: a few frames a second (as often as the seek
-    // bar moves) and only the playing row's cover gets repainted. The row
-    // asks again each time it's painted, so once it's scrolled away,
-    // hidden or paused, the timer stops by itself.
+    // The bars run on ambient ticks while music plays, repainting only
+    // the cover rectangles. Each paint requests another tick, so the
+    // ticker stops once the playing row is hidden, paused or scrolled away.
     void repaintEqualizers();
     void scheduleEqualizer(const QWidget* view, const QRect& rect) const;
     struct EqualizerRect {
@@ -96,7 +93,7 @@ private:
         QRect rect;
     };
     mutable QHash<QWidget*, EqualizerRect> equalizerRects_;
-    QTimer* equalizerTimer_ = nullptr;
+    AmbientTicker* equalizerTicker_ = nullptr;
 
     // The cover's play button fades in and out with the hover rather than
     // snapping (the row's own hover fill stays instant). Keyed by row;
@@ -122,12 +119,7 @@ private:
     qreal playStartProgress(const QWidget* view) const;
     qint64 playStartMs_ = -1;
 
-    // The bars' own clock: it only runs while playing, so a pause freezes
-    // them where they were and resuming carries on from there.
-    qint64 equalizerMs() const;
     bool playing_ = false;
-    qint64 equalizerOffsetMs_ = 0; // clock_ minus bar time, while playing
-    qint64 equalizerFrozenMs_ = 0; // bar time, while paused
 
     Covers::CoverArtCache* coverCache_;
     QString currentSourceId_;

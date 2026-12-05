@@ -1,7 +1,9 @@
 #pragma once
 
+#include <QElapsedTimer>
 #include <QSvgRenderer>
-#include <QVariantAnimation>
+
+#include "FrameClock.h"
 #include <QWidget>
 
 namespace ViewModel {
@@ -29,14 +31,23 @@ public:
 protected:
     void paintEvent(QPaintEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
+    void showEvent(QShowEvent* event) override;
+    void hideEvent(QHideEvent* event) override;
 
 private:
+    void sample();
+    void requestFrame();
     ViewModel::AudioPulse& pulse_;
     ViewModel::LogoSound& sound_;
     QSvgRenderer renderer_;
     int side_;
-    QVariantAnimation swell_; // 0..1 after a beat, settling back to 0
-    QVariantAnimation strike_; // the same after a strike of the logo's sound
+    AmbientTicker ticker_;
+    QElapsedTimer clock_;
+    qint64 beatMs_ = -1000;
+    qint64 strikeMs_ = -1000;
+    qreal beat_ = 0;
+    qreal strike_ = 0;
+    qreal scale_ = 1;
 };
 
 } // namespace Ui

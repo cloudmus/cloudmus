@@ -1,8 +1,11 @@
 #pragma once
 
+#include <QElapsedTimer>
 #include <QPixmap>
 #include <QTimer>
 #include <QWidget>
+
+#include "FrameClock.h"
 
 namespace Ui {
 
@@ -27,12 +30,18 @@ protected:
     void hideEvent(QHideEvent* event) override;
 
 private:
+    void syncClock();
+    void tick();
     QPixmap strip_;
     int frameCount_;
     QSize size_;
     bool pixelArt_;
     int frame_ = 0;
     QTimer timer_;
+    AmbientTicker ticker_;
+    QElapsedTimer clock_;
+    int frameMs_;
+    qint64 elapsedMs_ = 0;
 };
 
 } // namespace Ui

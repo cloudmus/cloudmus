@@ -1,5 +1,7 @@
 #include "PulseScreen.h"
 
+#include <algorithm>
+
 #include "AudioPulse.h"
 #include "LogoSound.h"
 
@@ -54,6 +56,14 @@ void PulseScreen::setWatching(bool watching)
     }
     publishLevel();
     emit watchingChanged(watching_);
+}
+
+void PulseScreen::setAmbientIntervalMs(int ms)
+{
+    pulse_.setPollInterval(std::max(16, ms));
+    const int interval = std::max(kLevelIntervalMs, ms);
+    levelThrottle_.setInterval(interval);
+    logoLevelThrottle_.setInterval(interval);
 }
 
 void PulseScreen::playLogoSound() { logo_.play(); }

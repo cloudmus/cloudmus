@@ -1,8 +1,7 @@
 #include "NowPlayingBar.h"
 
-#include "PreloadCells.h"
-
 #include <QDesktopServices>
+#include <QElapsedTimer>
 #include <QEnterEvent>
 #include <QFontMetrics>
 #include <QFrame>
@@ -17,9 +16,14 @@
 #include <QVBoxLayout>
 #include <QVariantAnimation>
 
+#include <cmath>
+
+#include "FrameClock.h"
 #include "Icons.h"
 #include "Metrics.h"
 #include "NowPlaying.h"
+#include "PowerSaver.h"
+#include "PreloadCells.h"
 #include "Registry.h"
 #include "Spacing.h"
 #include "TabOrder.h"
@@ -79,6 +83,8 @@ public:
     // with.
     void setIconName(const QString& name)
     {
+        if (iconName_ == name)
+            return;
         iconName_ = name;
         refreshIcon();
     }
@@ -141,23 +147,40 @@ public:
     explicit DownloadButton(QWidget* parent)
         : IconHoverButton(QStringLiteral("file_download"), Scheme::Neutral, parent)
     {
-        spin_ = new QVariantAnimation(this);
-        spin_->setStartValue(0.0);
-        spin_->setEndValue(360.0);
-        spin_->setDuration(1100);
-        spin_->setLoopCount(-1);
-        connect(spin_, &QVariantAnimation::valueChanged, this, qOverload<>(&QWidget::update));
+        ticker_ = new AmbientTicker(this);
+        clock_.start();
+        connect(ticker_, &AmbientTicker::frame, this, [this]() {
+            if (pending_)
+                applyReport();
+            const double blend = 1 - std::exp(-clock_.restart() / 75.0);
+            if (progress_ >= 0) {
+                shown_ += (progress_ - shown_) * blend;
+                if (std::abs(progress_ - shown_) < 0.001)
+                    shown_ = progress_;
+            }
+            if (!needsAnimation())
+                ticker_->stop();
+            update();
+        });
+        spinClock_.start();
     }
 
     void setRing(bool active, double progress)
     {
-        active_ = active;
-        progress_ = progress;
-        const bool spinning = active && progress < 0;
-        if (spinning && spin_->state() != QAbstractAnimation::Running)
-            spin_->start();
-        else if (!spinning)
-            spin_->stop();
+        if (wantedActive_ == active && wantedProgress_ == progress)
+            return;
+        wantedActive_ = active;
+        wantedProgress_ = progress;
+        pending_ = true;
+        if (App::PowerSaver::instance().active()) {
+            startTicker();
+            return;
+        }
+        applyReport();
+        if (needsAnimation())
+            startTicker();
+        else
+            ticker_->stop();
         update();
     }
 
@@ -179,15 +202,40 @@ protected:
         painter.setPen(arc);
         // Qt's angles: 1/16 degree, counter-clockwise from 3 o'clock.
         if (progress_ < 0) {
-            const int start = int((90.0 - spin_->currentValue().toReal()) * 16);
+            const int start = int((90.0 - std::fmod(spinClock_.elapsed() * 360.0 / 1100, 360.0)) * 16);
             painter.drawArc(ring, start, -90 * 16);
         } else {
-            painter.drawArc(ring, 90 * 16, -int(qBound(0.0, progress_, 1.0) * 360 * 16));
+            painter.drawArc(ring, 90 * 16, -int(qBound(0.0, shown_, 1.0) * 360 * 16));
         }
     }
 
 private:
-    QVariantAnimation* spin_;
+    void startTicker()
+    {
+        if (!ticker_->isRunning()) {
+            clock_.restart();
+            ticker_->start();
+        }
+    }
+    void applyReport()
+    {
+        pending_ = false;
+        if (!active_ || progress_ < 0 || wantedProgress_ < shown_)
+            shown_ = qMax(0.0, wantedProgress_);
+        active_ = wantedActive_;
+        progress_ = wantedProgress_;
+    }
+    bool needsAnimation() const
+    {
+        return pending_ || (active_ && (progress_ < 0 || std::abs(progress_ - shown_) >= 0.001));
+    }
+    bool pending_ = false;
+    bool wantedActive_ = false;
+    double wantedProgress_ = -1;
+    AmbientTicker* ticker_;
+    QElapsedTimer clock_;
+    QElapsedTimer spinClock_;
+    double shown_ = 0;
     bool active_ = false;
     double progress_ = -1;
 };
@@ -634,6 +682,16 @@ void NowPlayingBar::setPreload(ViewModel::Preload& preload)
     // Between the seek bar and the track's length: where the bar would go
     // on, were the next tracks part of it.
     slidersRow_->insertWidget(slidersRow_->indexOf(durationLabel_), new PreloadCells(preload, this));
+}
+
+void NowPlayingBar::setPlaybackProgress(qint64 positionMs, qint64 durationMs, qint64 bufferedMs)
+{
+    // The buffered fill and position share one repaint on an ambient beat.
+    const int previous = seekSlider_->value();
+    seekSlider_->setBufferedValue(bufferedMs < 0 ? -1 : static_cast<int>(bufferedMs), false);
+    setPosition(positionMs, durationMs);
+    if (seekSlider_->value() == previous)
+        seekSlider_->update();
 }
 
 void NowPlayingBar::setBuffered(qint64 bufferedMs)

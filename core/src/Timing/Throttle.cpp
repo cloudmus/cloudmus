@@ -6,15 +6,17 @@ namespace Timing {
 
 Throttle::Throttle(int intervalMs, std::function<void()> action, QObject* parent)
     : QObject(parent)
+    , intervalMs_(intervalMs)
     , action_(std::move(action))
 {
     timer_.setSingleShot(true);
-    timer_.setInterval(intervalMs);
     connect(&timer_, &QTimer::timeout, this, [this]() {
         if (std::exchange(pending_, false))
             run();
     });
 }
+
+void Throttle::setInterval(int ms) { intervalMs_ = ms; }
 
 void Throttle::trigger()
 {
@@ -33,7 +35,7 @@ void Throttle::cancel()
 void Throttle::run()
 {
     // Before the action: it may well trigger() again.
-    timer_.start();
+    timer_.start(intervalMs_);
     action_();
 }
 

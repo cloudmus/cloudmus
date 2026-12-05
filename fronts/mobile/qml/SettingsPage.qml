@@ -15,6 +15,7 @@ Page {
     property QtObject ui
     // Ui::Localizer: the language of the views.
     property QtObject localizer
+    property bool focusPowerSaver: false
     signal closeRequested()
     signal developerRequested()
     signal downloadsRequested()
@@ -32,7 +33,21 @@ Page {
         onBackRequested: page.closeRequested()
     }
 
+    function revealPowerSaver() {
+        if (!focusPowerSaver || StackView.status !== StackView.Active)
+            return
+        const top = batterySaver.mapToItem(settingsScroll.contentItem, 0, 0).y - Theme.padding
+        settingsScroll.contentY = Math.max(0, Math.min(top,
+            settingsScroll.contentHeight - settingsScroll.height))
+        focusPowerSaver = false
+    }
+    // Wait for the page's layout and opening transition before placing the group.
+    StackView.onStatusChanged: if (StackView.status === StackView.Active) Qt.callLater(revealPowerSaver)
+    Component.onCompleted: Qt.callLater(revealPowerSaver)
+
     ScrollArea {
+        id: settingsScroll
+        objectName: "settingsScroll"
         anchors.fill: parent
         anchors.leftMargin: Theme.padding
         anchors.rightMargin: Theme.padding
@@ -158,6 +173,66 @@ Page {
                             page.ui.scale = value
                             value = Qt.binding(() => Theme.scale)
                         }
+                    }
+                }
+            }
+
+            SettingsGroup {
+                id: batterySaver
+                objectName: "batterySaverGroup"
+                title: qsTr("Battery saver")
+                SettingsCell {
+                    SettingText { title: qsTr("Mode") }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: Theme.spacing
+                        Repeater {
+                            model: [{ t: qsTr("Off"), v: "off" }, { t: qsTr("On"), v: "on" },
+                                    { t: qsTr("Auto"), v: "auto" }]
+                            Chip {
+                                required property var modelData
+                                objectName: "powerSaver_" + modelData.v
+                                text: modelData.t
+                                checked: page.ui.powerSaver === modelData.v
+                                onClicked: {
+                                    page.ui.powerSaver = modelData.v
+                                    checked = Qt.binding(() => page.ui.powerSaver === modelData.v)
+                                }
+                            }
+                        }
+                    }
+                }
+                SettingsCell {
+                    SettingText { title: qsTr("Slowed animations") }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: Theme.spacing
+                        Repeater {
+                            // The usual rates, and whatever else was set.
+                            model: {
+                                const rates = [2, 5, 10, 15, 30, 60]
+                                return rates.includes(page.ui.ambientFps) ? rates
+                                    : rates.concat([page.ui.ambientFps]).sort((a, b) => a - b)
+                            }
+                            Chip {
+                                required property int modelData
+                                objectName: "ambientFps_" + modelData
+                                text: qsTr("%1 FPS").arg(modelData)
+                                checked: page.ui.ambientFps === modelData
+                                onClicked: {
+                                    page.ui.ambientFps = modelData
+                                    checked = Qt.binding(() => page.ui.ambientFps === modelData)
+                                }
+                            }
+                        }
+                    }
+                }
+                SettingsCell {
+                    shown: page.ui.powerSaver === "auto"
+                    SettingText {
+                        title: page.platform && page.platform.systemPowerSave === true
+                            ? qsTr("Your phone is saving battery now, so the saver is on.")
+                            : qsTr("Your phone isn't saving battery now, so the saver is off.")
                     }
                 }
             }

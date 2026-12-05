@@ -54,6 +54,8 @@
 #include "OverlayScrollBar.h"
 #include "PlaybackHistory.h"
 #include "PlaylistSheet.h"
+#include "PositionPacer.h"
+#include "PowerSaver.h"
 #include "RpcMethods.h"
 #include "ScrollEdgeFade.h"
 #include "SettingsDialog.h"
@@ -216,6 +218,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
         quitAction->setIcon(glyph("logout"));
     });
     menuButton->setMenu(menu);
+    nowPlayingBar_->setTrailingWidget(makePowerSaverButton());
     nowPlayingBar_->setTrailingWidget(makeConnectionButton(core.connectionStatus()));
     nowPlayingBar_->setTrailingWidget(menuButton);
     addToolBar(Qt::BottomToolBarArea, toolbar);
@@ -550,6 +553,37 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     bindBrowse();
 }
 
+QWidget* MainWindow::makePowerSaverButton()
+{
+    auto* button = new QToolButton(nowPlayingBar_);
+    button->setObjectName(QStringLiteral("powerSaverButton"));
+    button->setProperty("variant", "icon");
+    // Square like the connection and transport buttons beside it.
+    button->setFixedSize(Theme::Metrics::iconButtonSize, Theme::Metrics::iconButtonSize);
+    button->setIconSize(QSize(Theme::Metrics::iconGlyphSize, Theme::Metrics::iconGlyphSize));
+    auto& saver = App::PowerSaver::instance();
+    const auto refresh = [button, &saver]() {
+        button->setVisible(saver.active());
+        button->setIcon(Theme::icon(
+            QStringLiteral("battery_saver"), Theme::IconColor::InkSecondary, Theme::Metrics::iconGlyphSize));
+        const QString heading = tr("Battery saver is on");
+        const QString detail = tr("Long animations run at %1 FPS.").arg(saver.fps())
+            + (saver.mode() == App::PowerSaver::Mode::Auto ? tr(" Your system is saving power.")
+                                                           : tr(" Turned on in Settings."));
+        const QString color = Theme::palette().inkSecondary.name();
+        button->setToolTip(QStringLiteral("<b>%1</b><br><span style=\"color:%2\">%3</span>"
+                                          "<hr><i><span style=\"color:%2\">%4</span></i>")
+                .arg(heading.toHtmlEscaped(), color, detail.toHtmlEscaped(),
+                    tr("Click to open its settings").toHtmlEscaped()));
+        button->setAccessibleName(heading);
+    };
+    Theme::followTheme(button, refresh);
+    connect(&saver, &App::PowerSaver::changed, button, refresh);
+    connect(button, &QToolButton::clicked, this, [this]() { showSettingsDialog(QStringLiteral("battery")); });
+    refresh();
+    return button;
+}
+
 QWidget* MainWindow::makeConnectionButton(ViewModel::ConnectionStatus& status)
 {
     // Only while not all is online: no network, or a service that can't be
@@ -681,8 +715,14 @@ void MainWindow::bindNowPlaying()
     };
     connect(&nowPlaying_, &NowPlaying::playingChanged, this, showPlaying);
     connect(&nowPlaying_, &NowPlaying::loadingChanged, nowPlayingBar_, &NowPlayingBar::setLoading);
-    connect(&nowPlaying_, &NowPlaying::positionChanged, nowPlayingBar_, &NowPlayingBar::setPosition);
-    connect(&nowPlaying_, &NowPlaying::bufferedChanged, nowPlayingBar_, &NowPlayingBar::setBuffered);
+    auto* positionPacer = new PositionPacer(this);
+    connect(positionPacer, &PositionPacer::positionReady, nowPlayingBar_, &NowPlayingBar::setPlaybackProgress);
+    connect(&nowPlaying_, &NowPlaying::positionChanged, positionPacer, &PositionPacer::setPosition);
+    connect(&nowPlaying_, &NowPlaying::playingChanged, positionPacer, &PositionPacer::setPlaying);
+    connect(&nowPlaying_, &NowPlaying::trackChanged, positionPacer,
+        [this, positionPacer]() { positionPacer->resetTrack(nowPlaying_.durationMs()); });
+    connect(&playback_, &Playback::PlaybackController::seeked, positionPacer, &PositionPacer::seek);
+    connect(&nowPlaying_, &NowPlaying::bufferedChanged, positionPacer, &PositionPacer::setBuffered);
     connect(&nowPlaying_, &NowPlaying::volumeChanged, nowPlayingBar_, &NowPlayingBar::setVolume);
     connect(&nowPlaying_, &NowPlaying::quietChanged, nowPlayingBar_, &NowPlayingBar::setQuiet);
     connect(&nowPlaying_, &NowPlaying::queueAvailabilityChanged, nowPlayingBar_, &NowPlayingBar::setQueueAvailable);
@@ -698,7 +738,8 @@ void MainWindow::bindNowPlaying()
     nowPlayingBar_->setQueueAvailable(nowPlaying_.queueAvailable());
     showTrack(false);
     if (nowPlaying_.hasTrack())
-        nowPlayingBar_->setPosition(nowPlaying_.positionMs(), nowPlaying_.durationMs());
+        positionPacer->setPosition(nowPlaying_.positionMs(), nowPlaying_.durationMs());
+    positionPacer->setPlaying(nowPlaying_.playing());
     showFeedback();
     showPlayModes();
 }

@@ -151,6 +151,7 @@ message(STATUS "Version ${CLOUDMUS_APK_VERSION}, APK code ${CLOUDMUS_APK_VERSION
 # --- The views: QML and what it binds to. A library of their own so the
 # tests drive the same pages the app shows.
 qt_add_library(cloudmus-mobile-ui STATIC
+    src/Ui/AmbientDriver.h
     src/Ui/AuraImageProvider.cpp
     src/Ui/AuraImageProvider.h
     src/Ui/Backend.cpp
@@ -177,11 +178,15 @@ if(NOT ANDROID)
     target_link_libraries(cloudmus-mobile-ui PUBLIC cloudmus-mobile-core)
 endif()
 
+set_source_files_properties(qml/PlaybackPosition.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(cloudmus-mobile-ui
     URI Cloudmus.Mobile
     VERSION 1.0
     QML_FILES
+        qml/AmbientClock.qml
+        qml/AmbientSample.qml
+        qml/PlaybackPosition.qml
         qml/AboutPage.qml
         qml/AppComboBox.qml
         qml/AppSlider.qml
@@ -214,6 +219,7 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/Main.qml
         qml/MarqueeText.qml
         qml/OfflineBadge.qml
+        qml/PowerSaverBadge.qml
         qml/PlaylistPage.qml
         qml/PreloadCells.qml
         qml/PulsingLogo.qml
@@ -270,7 +276,7 @@ qt_add_shaders(cloudmus-mobile-ui "shaders"
     PREFIX "/"
     FILES shaders/ripple.frag shaders/rounded.frag)
 
-set(_icons smartphone folder album arrow_back check chevron_right close cloud_off content_copy delete expand_less expand_more favorite favorite_border file_download heart_off
+set(_icons battery_saver smartphone folder album arrow_back check chevron_right close cloud_off content_copy delete expand_less expand_more favorite favorite_border file_download heart_off
     heart_off_outline history more_horiz more_vert music_note open_in_new pause play_arrow playlist_add playlist_play
     cloudmus person radio refresh repeat repeat_one search shuffle skip_next skip_previous star star_border tune
     visibility visibility_off warning logout volume_down volume_up upgrade info fullscreen)

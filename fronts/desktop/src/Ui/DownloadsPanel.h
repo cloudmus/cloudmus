@@ -17,6 +17,8 @@ class NowPlaying;
 
 namespace Ui {
 
+class AmbientTicker;
+
 // The downloads panel, popped up from the toolbar's download button while
 // downloads are under way (like a browser's): a row per download — its
 // title, progress bar, and a cancel button while it's running — a
@@ -40,9 +42,11 @@ protected:
 
 private:
     void refresh();
+    void applyRefresh();
     // Above anchor_, kept on screen — again whenever it grows or shrinks.
     void place();
 
+    AmbientTicker* refreshTicker_ = nullptr;
     ViewModel::Downloads& downloads_;
     ViewModel::NowPlaying& nowPlaying_;
     QPushButton* saveCurrentButton_ = nullptr;

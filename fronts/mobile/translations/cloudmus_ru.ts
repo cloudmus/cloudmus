@@ -862,6 +862,38 @@
   <context>
     <name>SettingsPage</name>
     <message>
+      <source>Battery saver</source>
+      <translation>Экономия батареи</translation>
+    </message>
+    <message>
+      <source>Mode</source>
+      <translation>Режим</translation>
+    </message>
+    <message>
+      <source>Off</source>
+      <translation>Выкл</translation>
+    </message>
+    <message>
+      <source>On</source>
+      <translation>Вкл</translation>
+    </message>
+    <message>
+      <source>Slowed animations</source>
+      <translation>Замедленные анимации</translation>
+    </message>
+    <message>
+      <source>%1 FPS</source>
+      <translation>%1 FPS</translation>
+    </message>
+    <message>
+      <source>Your phone is saving battery now, so the saver is on.</source>
+      <translation>Телефон сейчас экономит батарею, поэтому режим экономии включён.</translation>
+    </message>
+    <message>
+      <source>Your phone isn't saving battery now, so the saver is off.</source>
+      <translation>Телефон сейчас не экономит батарею, поэтому режим экономии выключен.</translation>
+    </message>
+    <message>
       <source>Saving tracks</source>
       <translation>Сохранение треков</translation>
     </message>

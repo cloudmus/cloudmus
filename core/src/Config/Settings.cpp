@@ -280,6 +280,36 @@ void Settings::setTrayPanel(TrayPanel panel)
         settings_.setValue(key, panel == TrayPanel::Dark ? QStringLiteral("dark") : QStringLiteral("light"));
 }
 
+Settings::PowerSaverMode Settings::powerSaverMode() const
+{
+    const QString value = settings_.value(QStringLiteral("power/saver")).toString();
+    if (value == QLatin1String("off"))
+        return PowerSaverMode::Off;
+    if (value == QLatin1String("on"))
+        return PowerSaverMode::On;
+    return PowerSaverMode::Auto;
+}
+
+void Settings::setPowerSaverMode(PowerSaverMode mode)
+{
+    const QString key = QStringLiteral("power/saver");
+    if (mode == PowerSaverMode::Auto)
+        settings_.remove(key);
+    else
+        settings_.setValue(key, mode == PowerSaverMode::On ? QStringLiteral("on") : QStringLiteral("off"));
+}
+
+int Settings::ambientFps() const { return settings_.value(QStringLiteral("power/ambientFps"), 5).toInt(); }
+
+void Settings::setAmbientFps(int fps)
+{
+    const QString key = QStringLiteral("power/ambientFps");
+    if (fps == 5)
+        settings_.remove(key);
+    else
+        settings_.setValue(key, fps);
+}
+
 bool Settings::trackNotifications() const
 {
 #ifdef Q_OS_WIN

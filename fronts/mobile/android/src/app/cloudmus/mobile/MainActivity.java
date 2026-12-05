@@ -39,6 +39,9 @@ public class MainActivity extends QtActivity {
         ScreenFrame.setUp(this);
         super.onCreate(savedInstanceState);
         Appearance.setUp(this);
+        // For the views' "Auto" mode, while this process draws (Platform).
+        powerSave = new PowerSaveWatcher(this);
+        powerSave.start();
         ScreenFrame.apply(this);
         StartScreen.hold(this);
         preferFastestRefreshRate();
@@ -116,6 +119,10 @@ public class MainActivity extends QtActivity {
     }
 
     private static final int NOTIFICATION_REQUEST = 4;
+
+    // Android's battery saver, for the views' "Auto" mode: alive as long as
+    // this process's screen is.
+    private PowerSaveWatcher powerSave;
 
     // Android 13+ asks; it stops asking by itself once the user has said no
     // twice. The notification is all it's for: the app's own screen shows the
@@ -258,6 +265,7 @@ public class MainActivity extends QtActivity {
     protected void onDestroy() {
         CmLog.i(TAG, "onDestroy, finishing " + isFinishing());
         boolean finishing = isFinishing();
+        powerSave.stop();
         super.onDestroy();
         // The UI is done (swiped away): so is this process, the music has its
         // own. Qt can't start again in a process it ran in, and a new launch that

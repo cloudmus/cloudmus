@@ -8,7 +8,6 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPen>
-#include <QTimer>
 
 #include <cmath>
 
@@ -117,11 +116,6 @@ constexpr qreal kPlayFlashAlpha = 0.28;
 constexpr int kPulseMs = 380;
 // A frame past an animation's end, so its final state gets painted.
 constexpr int kFinalFrameMs = 32;
-// How often the playing row's bars move: the seek bar's own pace
-// (NowPlaying's kPositionIntervalMs) — enough to read as alive, and a
-// steady few repaints a second rather than one per display frame.
-constexpr int kEqualizerFrameMs = 250;
-
 // What to repaint for a view: item views hand the delegate the view itself
 // as option.widget, but rows are painted on (and in the coordinates of)
 // its viewport.
@@ -141,9 +135,8 @@ TrackRowDelegate::TrackRowDelegate(Covers::CoverArtCache* coverCache, QObject* p
     clock_.start();
     ticker_ = new FrameTicker(this);
     connect(ticker_, &FrameTicker::frame, this, &TrackRowDelegate::tick);
-    equalizerTimer_ = new QTimer(this);
-    equalizerTimer_->setInterval(kEqualizerFrameMs);
-    connect(equalizerTimer_, &QTimer::timeout, this, &TrackRowDelegate::repaintEqualizers);
+    equalizerTicker_ = new AmbientTicker(this);
+    connect(equalizerTicker_, &AmbientTicker::frame, this, &TrackRowDelegate::repaintEqualizers);
 }
 
 void TrackRowDelegate::tick()
@@ -197,7 +190,7 @@ void TrackRowDelegate::animateView(const QWidget* view) const
 void TrackRowDelegate::repaintEqualizers()
 {
     if (equalizerRects_.isEmpty()) {
-        equalizerTimer_->stop();
+        equalizerTicker_->stop();
         return;
     }
     for (const EqualizerRect& entry : std::as_const(equalizerRects_)) {
@@ -215,8 +208,8 @@ void TrackRowDelegate::scheduleEqualizer(const QWidget* view, const QRect& rect)
     EqualizerRect& entry = equalizerRects_[widget];
     entry.view = widget;
     entry.rect = entry.rect.isNull() ? rect : entry.rect.united(rect);
-    if (!equalizerTimer_->isActive())
-        equalizerTimer_->start();
+    if (!equalizerTicker_->isRunning())
+        equalizerTicker_->start();
 }
 
 qreal TrackRowDelegate::hoverValue(const HoverFade& fade, qint64 nowMs)
@@ -265,21 +258,7 @@ qreal TrackRowDelegate::pulseProgress(const QModelIndex& index, const QWidget* v
     return qMax(0.0, t);
 }
 
-qint64 TrackRowDelegate::equalizerMs() const
-{
-    return playing_ ? clock_.elapsed() - equalizerOffsetMs_ : equalizerFrozenMs_;
-}
-
-void TrackRowDelegate::setPlaying(bool playing)
-{
-    if (playing == playing_)
-        return;
-    if (playing)
-        equalizerOffsetMs_ = clock_.elapsed() - equalizerFrozenMs_;
-    else
-        equalizerFrozenMs_ = equalizerMs();
-    playing_ = playing;
-}
+void TrackRowDelegate::setPlaying(bool playing) { playing_ = playing; }
 
 void TrackRowDelegate::paintThumb(
     QPainter* painter, const QRect& thumb, const QString& coverUrl, const QString& stableId, const QWidget* view) const
@@ -415,11 +394,14 @@ void TrackRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
     // set at all (see MainWindow.cpp). editorEvent() below hit-tests clicks
     // against the same thumbRect(). On the playing row the bars sit there
     // instead, white over a dark scrim like on mobile, and give way to the
-    // play button while hovered.
+    // play button while hovered. Only while it plays: bars standing still
+    // over a paused or not yet started track read as stuck, so the cover
+    // shows plain, as on mobile.
+    const bool showsBars = isCurrentTrack && playing_;
     const bool pressed = hovered && pressedIndex_.isValid() && pressedIndex_ == index;
     const qreal pulse = pulseProgress(index, option.widget);
     const qreal button = playButtonProgress(index, hovered, option.widget);
-    if (button > 0.0 || isCurrentTrack || pulse >= 0.0) {
+    if (button > 0.0 || showsBars || pulse >= 0.0) {
         painter->save();
         QPainterPath clip;
         clip.addRoundedRect(thumb, Theme::Radius::coverArtSm, Theme::Radius::coverArtSm);
@@ -428,19 +410,18 @@ void TrackRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
         // anyway, under the bars. None for a pulse alone (the pointer has
         // left a row that isn't playing): the flash goes over the cover.
         const int buttonScrim = pressed ? kPressedScrimAlpha : kScrimAlpha;
-        const int baseScrim = isCurrentTrack ? kPlayingScrimAlpha : 0;
+        const int baseScrim = showsBars ? kPlayingScrimAlpha : 0;
         const int scrimAlpha = qRound(baseScrim + (buttonScrim - baseScrim) * button);
         if (scrimAlpha > 0)
             painter->fillRect(thumb, QColor(0, 0, 0, scrimAlpha));
 
         // The bars give way to the button as it fades in, and come back as
         // it fades out.
-        if (isCurrentTrack && button < 1.0) {
+        if (showsBars && button < 1.0) {
             painter->setOpacity(1.0 - button);
-            paintEqualizer(painter, thumb, equalizerMs(), playStart);
+            paintEqualizer(painter, thumb, clock_.elapsed(), playStart);
             painter->setOpacity(1.0);
-            if (playing_)
-                scheduleEqualizer(option.widget, thumb);
+            scheduleEqualizer(option.widget, thumb);
         }
         if (button > 0.0) {
             // Always white: it sits over the fixed dark scrim above, not

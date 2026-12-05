@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Window
+import Cloudmus.Mobile
 
 // The track's title and artist over the generated background, as one block that
 // changes like a wipe in Star Wars: a soft-edged front crosses it and leaves the
@@ -104,30 +105,21 @@ Item {
         interval: 300
         onTriggered: root._startScrolling()
     }
+    property real _scrollStart: 0
     function _startScrolling() {
-        scrolling.stop()
+        _scrollStart = AmbientDriver.nowMs()
         scrollPhase = 0
-        if (_longestWay > 0 && visible)
-            scrolling.start()
     }
-    SequentialAnimation {
+    AmbientClock {
         id: scrolling
-        loops: Animation.Infinite
-        PauseAnimation { duration: root.pauseMs }
-        NumberAnimation {
-            target: root
-            property: "scrollPhase"
-            to: 1
-            duration: root._wayDuration
-            easing.type: Easing.InOutSine
-        }
-        PauseAnimation { duration: root.pauseMs }
-        NumberAnimation {
-            target: root
-            property: "scrollPhase"
-            to: 0
-            duration: root._wayDuration
-            easing.type: Easing.InOutSine
+        running: root.visible && root._longestWay > 0
+        onTick: {
+            const way = root._wayDuration
+            const pause = root.pauseMs
+            const t = (timeMs - root._scrollStart) % (2 * (pause + way))
+            const phase = t < pause ? 0 : t < pause + way ? (t - pause) / way
+                : t < 2 * pause + way ? 1 : 1 - (t - 2 * pause - way) / way
+            root.scrollPhase = (1 - Math.cos(Math.PI * phase)) / 2
         }
     }
 

@@ -14,6 +14,7 @@ Page {
     property QtObject platform
     signal closeRequested()
     signal settingsRequested()
+    signal powerSaverRequested()
     signal sourceSettingsRequested()
     signal playlistRequested()
     signal downloadsRequested()
@@ -342,6 +343,10 @@ Page {
                 OfflineBadge {
                     backend: page.backend
                     iconOnly: !page.wide
+                }
+                PowerSaverBadge {
+                    iconOnly: !page.wide
+                    onClicked: page.powerSaverRequested()
                 }
                 IconButton {
                     id: moreButton

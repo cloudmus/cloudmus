@@ -12,8 +12,10 @@ QObject* makeWindowHostTest();
 QObject* makeThemedToolTipTest();
 QObject* makeFocusTest();
 QObject* makeHotkeysPageTest();
+QObject* makeBatteryPageTest();
 QObject* makeSourcePageTest();
 QObject* makePreloadUiTest();
+QObject* makeAmbientTickerTest();
 QObject* makeAboutDialogTest();
 QObject* makeCoverArtCacheTest();
 QObject* makeDisabledLookTest();
@@ -37,9 +39,10 @@ int main(int argc, char** argv)
     QStandardPaths::setTestModeEnabled(true);
     int failures = 0;
     for (auto make : { Tests::makeWindowHostTest, Tests::makeFocusTest, Tests::makeHotkeysPageTest,
-             Tests::makeSourcePageTest, Tests::makePreloadUiTest, Tests::makeAboutDialogTest,
+             Tests::makeBatteryPageTest, Tests::makeSourcePageTest, Tests::makePreloadUiTest, Tests::makeAboutDialogTest,
              Tests::makeCoverArtCacheTest, Tests::makeDisabledLookTest, Tests::makeAutostartTest,
-             Tests::makeToastNotifierTest, Tests::makeThemedToolTipTest, Tests::makeQrCodeViewTest }) {
+             Tests::makeToastNotifierTest, Tests::makeThemedToolTipTest, Tests::makeQrCodeViewTest,
+             Tests::makeAmbientTickerTest }) {
         std::unique_ptr<QObject> test(make());
         failures += QTest::qExec(test.get(), argc, argv);
     }

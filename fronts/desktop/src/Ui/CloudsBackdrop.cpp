@@ -10,8 +10,9 @@
 #include <cmath>
 
 #include "AudioPulse.h"
-#include "LogoSound.h"
 #include "Icons.h"
+#include "LogoSound.h"
+#include "PowerSaver.h"
 #include "Tokens.h"
 
 namespace Ui {
@@ -19,7 +20,6 @@ namespace Ui {
 namespace {
 
 constexpr int kCloudCount = 14;
-constexpr int kFrameMs = 16;
 constexpr qreal kNearestDepth = 0.15; // past this a cloud has left the frame
 constexpr qreal kDriftPerSecond = 0.12; // of the depth range: ~7 s to fly past
 constexpr qreal kRushBoost = 5.0; // extra speed, in multiples of the drift, at a full beat
@@ -44,7 +44,8 @@ qreal rand01() { return QRandomGenerator::global()->generateDouble(); }
 
 } // namespace
 
-CloudsBackdrop::CloudsBackdrop(ViewModel::AudioPulse& pulse, ViewModel::LogoSound& sound, QWidget* origin, QWidget* parent)
+CloudsBackdrop::CloudsBackdrop(
+    ViewModel::AudioPulse& pulse, ViewModel::LogoSound& sound, QWidget* origin, QWidget* parent)
     : QWidget(parent)
     , pulse_(pulse)
     , sound_(sound)
@@ -59,9 +60,7 @@ CloudsBackdrop::CloudsBackdrop(ViewModel::AudioPulse& pulse, ViewModel::LogoSoun
 
     Theme::followTheme(this, [this]() { rebuildSprite(); });
 
-    timer_.setInterval(kFrameMs);
-    timer_.setTimerType(Qt::PreciseTimer);
-    connect(&timer_, &QTimer::timeout, this, &CloudsBackdrop::tick);
+    connect(&ticker_, &AmbientTicker::frame, this, &CloudsBackdrop::tick);
 
     connect(&pulse_, &ViewModel::AudioPulse::beat, this, [this](float strength) {
         rush_ = std::max(rush_, qreal(strength));
@@ -118,13 +117,13 @@ void CloudsBackdrop::showEvent(QShowEvent* event)
     QWidget::showEvent(event);
     pulse_.acquire();
     clock_.start();
-    timer_.start();
+    ticker_.start();
 }
 
 void CloudsBackdrop::hideEvent(QHideEvent* event)
 {
     QWidget::hideEvent(event);
-    timer_.stop();
+    ticker_.stop();
     pulse_.release();
 }
 

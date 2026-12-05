@@ -108,7 +108,8 @@ protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
-    // The offline indicator beside the menu button.
+    // Status indicators beside the menu button.
+    QWidget* makePowerSaverButton();
     QWidget* makeConnectionButton(ViewModel::ConnectionStatus& status);
     // Hooks the toolbar, the hero panel and the playing-row highlight up
     // to nowPlaying_, and shows its current state right away.

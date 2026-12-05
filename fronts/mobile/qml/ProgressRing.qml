@@ -16,10 +16,26 @@ Item {
     implicitWidth: Theme.dp(28)
     implicitHeight: Theme.dp(28)
 
-    readonly property bool _known: progress >= 0
+    property real _sampledProgress: -1
+    property bool _dirty: true
+    readonly property bool _known: (Theme.powerSaving ? _sampledProgress : progress) >= 0
+    onProgressChanged: _dirty = true
+    Component.onCompleted: _sampledProgress = progress
     // Eased, so that it doesn't jump by a track's share at a time.
-    property real _shown: Math.min(1, Math.max(0, progress))
-    Behavior on _shown { NumberAnimation { duration: Theme.durationFast } }
+    property real _shown: 0
+    AmbientClock {
+        running: ring.visible && ring.running && (ring._dirty || (ring._known
+            && Math.abs(ring._shown - Math.min(1, Math.max(0, ring.progress))) > 0.0001))
+        onTick: (dtMs) => {
+            ring._sampledProgress = ring.progress
+            ring._dirty = false
+            if (ring.progress < 0)
+                return
+            const target = Math.min(1, Math.max(0, ring.progress))
+            const next = ring._shown + (target - ring._shown) * (1 - Math.exp(-dtMs / 60))
+            ring._shown = Math.abs(next - target) < 0.0001 ? target : next
+        }
+    }
 
     Canvas {
         id: canvas

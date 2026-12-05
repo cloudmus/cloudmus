@@ -145,6 +145,16 @@ public:
     TrayPanel trayPanel() const;
     void setTrayPanel(TrayPanel panel);
 
+    enum class PowerSaverMode {
+        Off,
+        On,
+        Auto
+    };
+    PowerSaverMode powerSaverMode() const;
+    void setPowerSaverMode(PowerSaverMode mode);
+    int ambientFps() const;
+    void setAmbientFps(int fps);
+
     // A system notification on every track change. Off by default on
     // Windows, where each one also piles up in the Action Center.
     bool trackNotifications() const;

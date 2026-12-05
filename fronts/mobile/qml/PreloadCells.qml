@@ -14,6 +14,13 @@ Item {
     property color fillColor: Theme.accent
     property int barHeight: Theme.dp(4)
 
+    AmbientSample {
+        id: sampledFractions
+        value: cells.fractions
+        resetWithPlayback: true
+    }
+    readonly property var _fractions: sampledFractions.shown || []
+
     // Less than on the desktop: a phone's progress bar has little width to give.
     readonly property int cellWidth: Theme.dp(8)
     readonly property int cellGap: Theme.dp(2)
@@ -22,7 +29,7 @@ Item {
     readonly property real tickGap: Theme.dp(1)
     readonly property real minTickWidth: Theme.dp(2)
 
-    readonly property int count: fractions ? fractions.length : 0
+    readonly property int count: _fractions.length
     readonly property bool asCells: count <= maxFullCells
     readonly property real tickWidth: count > 0 ? (maxWidth - (count - 1) * tickGap) / count : 0
     readonly property bool asBar: !asCells && tickWidth < minTickWidth
@@ -32,10 +39,10 @@ Item {
 
     function fractionOf(index) {
         if (!asBar)
-            return fractions[index] || 0
+            return _fractions[index] || 0
         let sum = 0
         for (let i = 0; i < count; ++i)
-            sum += fractions[i]
+            sum += _fractions[i]
         return sum / count
     }
 
@@ -60,7 +67,7 @@ Item {
                 height: parent.height
                 radius: height / 2
                 color: cells.fillColor
-                Behavior on width { NumberAnimation { duration: Theme.durationPage } }
+                Behavior on width { enabled: !Theme.powerSaving; NumberAnimation { duration: Theme.durationPage } }
             }
         }
     }

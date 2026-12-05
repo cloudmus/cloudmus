@@ -39,6 +39,8 @@ public:
     void release();
     bool isActive() const { return holders_ > 0; }
 
+    void setPollInterval(int ms);
+
     // 0..1, smooth; falls to 0 while nothing plays.
     float level() const { return level_; }
 

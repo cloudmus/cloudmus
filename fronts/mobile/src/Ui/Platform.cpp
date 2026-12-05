@@ -61,6 +61,7 @@ Platform::Platform(QString logDirectory, QObject* parent)
     instance = this;
     readInsets();
     readVolume();
+    readPowerSave();
     // After the window has loaded, to see it.
     QTimer::singleShot(0, this, &Platform::takeOpenRequests);
     refreshSignInHelper();
@@ -722,6 +723,17 @@ void Platform::readInsets()
 #endif
 }
 
+void Platform::readPowerSave()
+{
+#ifdef Q_OS_ANDROID
+    const bool saving = !bridgeString("powerSaveMode").isEmpty();
+    if (saving == systemPowerSave_)
+        return;
+    systemPowerSave_ = saving;
+    emit systemPowerSaveChanged();
+#endif
+}
+
 void Platform::takeOpenRequests()
 {
 #ifdef Q_OS_ANDROID
@@ -922,6 +934,12 @@ extern "C" JNIEXPORT void JNICALL Java_app_cloudmus_mobile_UiBridge_nativeInsets
 {
     if (Ui::Platform* platform = Ui::instance.load())
         QMetaObject::invokeMethod(platform, &Ui::Platform::readInsets, Qt::QueuedConnection);
+}
+
+extern "C" JNIEXPORT void JNICALL Java_app_cloudmus_mobile_UiBridge_nativePowerSaveChanged(JNIEnv*, jclass)
+{
+    if (Ui::Platform* platform = Ui::instance.load())
+        QMetaObject::invokeMethod(platform, &Ui::Platform::readPowerSave, Qt::QueuedConnection);
 }
 
 extern "C" JNIEXPORT void JNICALL Java_app_cloudmus_mobile_UiBridge_nativeAudioOpened(JNIEnv*, jclass)

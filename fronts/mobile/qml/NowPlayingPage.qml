@@ -77,16 +77,16 @@ Item {
                 color: Qt.rgba(1, 1, 1, 0.25)
                 Rectangle {
                     objectName: "miniBuffered"
-                    visible: page.nowPlaying && page.nowPlaying.bufferedMs > 0 && page.nowPlaying.durationMs > 0
+                    visible: page.nowPlaying && PlaybackPosition.bufferFor(page.nowPlaying) > 0 && PlaybackPosition.durationFor(page.nowPlaying) > 0
                     height: parent.height
-                    width: visible ? parent.width * Math.min(1, page.nowPlaying.bufferedMs / page.nowPlaying.durationMs) : 0
+                    width: visible ? parent.width * Math.min(1, PlaybackPosition.bufferFor(page.nowPlaying) / PlaybackPosition.durationFor(page.nowPlaying)) : 0
                     color: Qt.rgba(1, 1, 1, 0.5)
                 }
                 Rectangle {
                     objectName: "miniProgress"
                     height: parent.height
-                    width: page.nowPlaying && page.nowPlaying.durationMs > 0
-                        ? parent.width * page.nowPlaying.positionMs / page.nowPlaying.durationMs : 0
+                    width: page.nowPlaying && PlaybackPosition.durationFor(page.nowPlaying) > 0
+                        ? parent.width * PlaybackPosition.valueFor(page.nowPlaying) / PlaybackPosition.durationFor(page.nowPlaying) : 0
                     color: Theme.accentOnAura
                 }
             }

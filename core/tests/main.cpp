@@ -22,6 +22,7 @@ QObject* makeParallelDownloadTest();
 QObject* makePathsTest();
 QObject* makePlaybackPreloadTest();
 QObject* makePlaylistEditingTest();
+QObject* makePowerSaverTest();
 QObject* makePreloaderTest();
 QObject* makePreloadTest();
 QObject* makeQrPictureTest();
@@ -67,6 +68,7 @@ int main(int argc, char** argv)
              Tests::makePathsTest,
              Tests::makePlaybackPreloadTest,
              Tests::makePlaylistEditingTest,
+             Tests::makePowerSaverTest,
              Tests::makePreloaderTest,
              Tests::makePreloadTest,
              Tests::makeQrPictureTest,

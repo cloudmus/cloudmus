@@ -2,6 +2,7 @@
 #include <QColor>
 #include <QDir>
 #include <QJsonDocument>
+#include <QMetaProperty>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QGuiApplication>
@@ -4685,6 +4686,309 @@ private slots:
             QTRY_COMPARE(toasts->property("count").toInt(), 0);
         }
     }
+    void pulseUsesAmbientInterval()
+    {
+        int polls = 0;
+        ViewModel::AudioPulse pulse({ [](bool) {}, [&polls]() {
+            ++polls;
+            return QVector<Playback::LevelReading> {};
+        } });
+        ViewModel::LogoSound logo({ []() {}, []() { return -1.0; } });
+        ViewModel::PulseScreen screen(pulse, logo);
+        screen.setAmbientIntervalMs(200);
+        screen.setWatching(true);
+        QTest::qWait(1100);
+        QVERIFY2(polls >= 4 && polls <= 6, qPrintable(QString::number(polls)));
+        polls = 0;
+        screen.setAmbientIntervalMs(0);
+        QTest::qWait(500);
+        QVERIFY2(polls > 15, qPrintable(QString::number(polls)));
+        screen.setWatching(false);
+    }
+
+    void playbackPositionExtrapolatesAndResets()
+    {
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData(R"(
+            import QtQuick
+            import Cloudmus.Mobile
+            Item {
+                property alias reported: now.positionMs
+                property alias playing: now.playing
+                property real shown: PlaybackPosition.positionMs
+                QtObject {
+                    id: now
+                    property real positionMs: 1000
+                    property real durationMs: 10000
+                    property bool playing: true
+                    property bool hasTrack: true
+                    signal trackChanged()
+                }
+                Component.onCompleted: {
+                    Theme.powerSaving = true
+                    Theme.ambientFps = 5
+                    AmbientDriver.saving = true
+                    AmbientDriver.fps = 5
+                    PlaybackPosition.source = now
+                }
+                Component.onDestruction: {
+                    PlaybackPosition.source = null
+                    Theme.powerSaving = false
+                    AmbientDriver.saving = false
+                    Theme.ambientFps = 5
+                    AmbientDriver.fps = 5
+                }
+            }
+        )", QUrl());
+        std::unique_ptr<QObject> object(component.create());
+        QVERIFY2(object, qPrintable(component.errorString()));
+        QQuickWindow window;
+        qobject_cast<QQuickItem*>(object.get())->setParentItem(window.contentItem());
+        window.show();
+        window.requestActivate();
+        QTRY_VERIFY(object->property("shown").toDouble() >= 1200);
+        const double beforeReport = object->property("shown").toDouble();
+        object->setProperty("reported", beforeReport + 50);
+        QCOMPARE(object->property("shown").toDouble(), beforeReport);
+        object->setProperty("reported", 5000);
+        QCOMPARE(object->property("shown").toDouble(), beforeReport);
+        QTRY_VERIFY(object->property("shown").toDouble() >= 5200);
+        object->setProperty("playing", false);
+        QCOMPARE(object->property("shown").toDouble(), 5000.0);
+        QTest::qWait(300);
+        QCOMPARE(object->property("shown").toDouble(), 5000.0);
+        object->setProperty("reported", 2000);
+        QCOMPARE(object->property("shown").toDouble(), 5000.0);
+        QTRY_COMPARE(object->property("shown").toDouble(), 2000.0);
+    }
+
+    void ambientClockUsesSelectedRate()
+    {
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData(R"(
+            import QtQuick
+            import Cloudmus.Mobile
+            Item {
+                property alias timeMs: clock.timeMs
+                property alias running: clock.running
+                signal tick(real dtMs)
+                AmbientClock { id: clock; running: true; onTick: dtMs => parent.tick(dtMs) }
+                Component.onCompleted: { Theme.powerSaving = true; Theme.ambientFps = 5; AmbientDriver.saving = true; AmbientDriver.fps = 5 }
+                function fullRate() { Theme.powerSaving = false; AmbientDriver.saving = false }
+                Component.onDestruction: { Theme.powerSaving = false; Theme.ambientFps = 5; AmbientDriver.saving = false; AmbientDriver.fps = 5 }
+            }
+        )", QUrl());
+        std::unique_ptr<QObject> object(component.create());
+        QVERIFY2(object, qPrintable(component.errorString()));
+        auto* item = qobject_cast<QQuickItem*>(object.get());
+        QQuickWindow window;
+        item->setParentItem(window.contentItem());
+        window.show();
+        QSignalSpy ticks(object.get(), SIGNAL(tick(double)));
+        QTest::qWait(1100);
+        QVERIFY2(ticks.count() >= 4 && ticks.count() <= 6, qPrintable(QString::number(ticks.count())));
+        const double slowTime = object->property("timeMs").toDouble();
+        QVERIFY(slowTime >= 750 && slowTime <= 1200);
+        ticks.clear();
+        QVERIFY(QMetaObject::invokeMethod(object.get(), "fullRate"));
+        QTest::qWait(1100);
+        QVERIFY2(ticks.count() > 15, qPrintable(QString::number(ticks.count())));
+        QVERIFY(object->property("timeMs").toDouble() > slowTime + 900);
+        object->setProperty("running", false);
+        const double stopped = object->property("timeMs").toDouble();
+        ticks.clear();
+        QTest::qWait(250);
+        QCOMPARE(ticks.count(), 0);
+        QCOMPARE(object->property("timeMs").toDouble(), stopped);
+    }
+
+    void powerSaverBadgeFollowsModeAndOpensSettings()
+    {
+        QTemporaryDir dir;
+        App::MobileCore core({ dir.filePath("core.ini") });
+        Ui::Backend backend(core);
+        Ui::Platform platform(dir.path());
+        playFake(core);
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("aura"), new Ui::AuraImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new Ui::CoverImageProvider);
+        engine.setInitialProperties({
+            { "backend", QVariant::fromValue<QObject*>(&backend) },
+            { "platform", QVariant::fromValue<QObject*>(&platform) },
+        });
+        engine.loadFromModule("Cloudmus.Mobile", "Main");
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(startScreenGone(window));
+        auto* theme = engine.singletonInstance<QObject*>("Cloudmus.Mobile", "Theme");
+        auto* playlist = window->findChild<QQuickItem*>("playlist");
+        auto* stack = window->findChild<QQuickItem*>("stack");
+        QVERIFY(theme && playlist && stack);
+        theme->setProperty("powerSaving", false);
+        auto* badge = playlist->findChild<QQuickItem*>("powerSaverBadge");
+        QVERIFY(badge);
+        QVERIFY(!badge->isVisible());
+        theme->setProperty("powerSaving", true);
+        QTRY_VERIFY(badge->isVisible());
+        QCOMPARE(badge->property("iconOnly").toBool(), true);
+        QCOMPARE(badge->property("text").toString(), QStringLiteral("Battery saver"));
+
+        const auto openSettings = [&](QQuickItem* fromBadge) {
+            QSignalSpy clicked(fromBadge, SIGNAL(clicked()));
+            const QPoint at = fromBadge->mapToScene(QPointF(fromBadge->width() / 2, fromBadge->height() / 2)).toPoint();
+            QTest::mouseClick(window, Qt::LeftButton, {}, at);
+            QCOMPARE(clicked.count(), 1);
+            QTRY_COMPARE(stack->property("depth").toInt(), fromBadge == badge ? 2 : 3);
+            auto* settings = window->findChild<QQuickItem*>("settings");
+            QVERIFY(settings);
+            auto* group = settings->findChild<QQuickItem*>("batterySaverGroup");
+            auto* scroll = settings->findChild<QQuickItem*>("settingsScroll");
+            QVERIFY(group && scroll);
+            QTRY_VERIFY(scroll->property("contentY").toReal() > 0);
+            QTRY_VERIFY(group->mapToItem(scroll, QPointF(0, 0)).y() >= -1
+                && group->mapToItem(scroll, QPointF(0, 0)).y() < scroll->height() / 2);
+            QTRY_VERIFY(!stack->property("busy").toBool());
+            QVERIFY(QMetaObject::invokeMethod(settings, "closeRequested"));
+            QTRY_VERIFY(!stack->property("busy").toBool());
+        };
+        openSettings(badge);
+        QTRY_COMPARE(stack->property("depth").toInt(), 1);
+        QVERIFY(QMetaObject::invokeMethod(playlist, "libraryRequested"));
+        QTRY_COMPARE(stack->property("depth").toInt(), 2);
+        QTRY_VERIFY(!stack->property("busy").toBool());
+        auto* library = window->findChild<QQuickItem*>("library");
+        QVERIFY(library);
+        auto* libraryBadge = library->findChild<QQuickItem*>("powerSaverBadge");
+        QVERIFY(libraryBadge);
+        QTRY_VERIFY(libraryBadge->isVisible());
+        QCOMPARE(libraryBadge->property("iconOnly").toBool(), true);
+        window->resize(1920, 1080);
+        QTRY_COMPARE(libraryBadge->property("iconOnly").toBool(), false);
+        QTRY_VERIFY(libraryBadge->width() > libraryBadge->height());
+        openSettings(libraryBadge);
+        theme->setProperty("powerSaving", false);
+        QTRY_VERIFY(!libraryBadge->isVisible());
+    }
+
+    void ambientClocksShareOnePhase()
+    {
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData(R"(
+            import QtQuick
+            import Cloudmus.Mobile
+            Window {
+                width: 200; height: 100; visible: true
+                property alias secondRunning: second.running
+                signal firstTick(real timeMs)
+                signal secondTick(real timeMs)
+                AmbientClock { id: first; running: true; onTick: firstTick(timeMs) }
+                AmbientClock { id: second; running: false; onTick: secondTick(timeMs) }
+                function stopClocks() { first.running = false; second.running = false }
+                Component.onCompleted: { Theme.powerSaving = true; AmbientDriver.saving = true; AmbientDriver.fps = 5 }
+                Component.onDestruction: { Theme.powerSaving = false; AmbientDriver.saving = false }
+            }
+        )", QUrl());
+        std::unique_ptr<QObject> object(component.create());
+        QVERIFY2(object, qPrintable(component.errorString()));
+        QSignalSpy first(object.get(), SIGNAL(firstTick(double)));
+        QSignalSpy second(object.get(), SIGNAL(secondTick(double)));
+        // Join off phase, before the first tick. Joining must not start a new timer.
+        QTest::qWait(70);
+        object->setProperty("secondRunning", true);
+        QTest::qWait(1030);
+        QVERIFY(first.count() >= 4 && first.count() <= 6);
+        QCOMPARE(second.count(), first.count());
+        for (int i = 0; i < first.count(); ++i)
+            QCOMPARE(first.at(i).at(0).toDouble(), second.at(i).at(0).toDouble());
+        auto* driver = engine.singletonInstance<QObject*>("Cloudmus.Mobile", "AmbientDriver");
+        QVERIFY(driver);
+        QSignalSpy idle(driver, SIGNAL(tick(double)));
+        QVERIFY(QMetaObject::invokeMethod(object.get(), "stopClocks"));
+        QTest::qWait(300);
+        QCOMPARE(idle.count(), 0);
+    }
+
+    void playerProgressOnlyChangesOnAmbientTicks()
+    {
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData(R"(
+            import QtQuick
+            import Cloudmus.Mobile
+            Window {
+                id: window
+                width: 420; height: 300; visible: true
+                property alias reported: now.positionMs
+                property alias buffer: now.bufferedMs
+                property alias fractions: seek.preloadFractions
+                QtObject {
+                    id: now
+                    property real positionMs: 1000
+                    property real durationMs: 200000
+                    property real bufferedMs: 2000
+                    property bool playing: true
+                    property bool hasTrack: true
+                    function seek(target) { positionMs = target }
+                }
+                SeekBar {
+                    id: seek
+                    width: parent.width
+                    positionMs: PlaybackPosition.valueFor(now)
+                    durationMs: PlaybackPosition.durationFor(now)
+                    bufferedMs: PlaybackPosition.bufferFor(now)
+                    preloadFractions: []
+                }
+                ProgressRing { objectName: "sampledRing"; y: 150; progress: now.positionMs / now.durationMs }
+                function seekNow() { PlaybackPosition.seek(now, 60000) }
+                Component.onCompleted: {
+                    Theme.powerSaving = true
+                    AmbientDriver.saving = true
+                    AmbientDriver.fps = 5
+                    PlaybackPosition.source = now
+                }
+                Component.onDestruction: {
+                    PlaybackPosition.source = null
+                    Theme.powerSaving = false
+                    AmbientDriver.saving = false
+                }
+            }
+        )", QUrl());
+        std::unique_ptr<QObject> object(component.create());
+        QVERIFY2(object, qPrintable(component.errorString()));
+        QVERIFY(QTest::qWaitForWindowExposed(qobject_cast<QQuickWindow*>(object.get())));
+        auto* slider = object->findChild<QObject*>("positionSlider");
+        auto* buffer = object->findChild<QQuickItem*>("buffered");
+        object->setProperty("fractions", QVariantList { 0.0 });
+        auto* content = qobject_cast<QQuickWindow*>(object.get())->contentItem();
+        QTRY_VERIFY(findItem(content, QStringLiteral("cellFill")) != nullptr);
+        auto* fill = findItem(content, QStringLiteral("cellFill"));
+        auto* ring = object->findChild<QQuickItem*>("sampledRing");
+        QVERIFY(slider && buffer && fill && ring);
+        QSignalSpy preload(fill, SIGNAL(widthChanged()));
+        QSignalSpy ringChanges(ring, ring->metaObject()->property(ring->metaObject()->indexOfProperty("_shown")).notifySignal());
+        QSignalSpy positions(slider, SIGNAL(valueChanged()));
+        QSignalSpy buffers(buffer, SIGNAL(widthChanged()));
+        for (int i = 1; i <= 50; ++i) {
+            // Each report jumps by more than 1 s: discontinuities also wait
+            // for the common tick unless they are an explicit seek.
+            object->setProperty("reported", i * 2000);
+            object->setProperty("buffer", i * 3000);
+            object->setProperty("fractions", QVariantList { i / 50.0 });
+            QTest::qWait(20);
+        }
+        QVERIFY2(positions.count() >= 4 && positions.count() <= 6, qPrintable(QString::number(positions.count())));
+        QVERIFY2(buffers.count() >= 4 && buffers.count() <= 6, qPrintable(QString::number(buffers.count())));
+        QVERIFY2(preload.count() >= 4 && preload.count() <= 6, qPrintable(QString::number(preload.count())));
+        QVERIFY2(ringChanges.count() >= 4 && ringChanges.count() <= 6, qPrintable(QString::number(ringChanges.count())));
+        QVERIFY(QMetaObject::invokeMethod(object.get(), "seekNow"));
+        QCOMPARE(slider->property("value").toDouble(), 60000.0);
+    }
+
 };
 
 int main(int argc, char** argv)

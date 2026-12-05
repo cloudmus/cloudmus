@@ -30,6 +30,7 @@ Page {
     signal nowPlayingDragged(real progress)
     signal nowPlayingDragEnded(real velocity, bool fromOpen)
     signal settingsRequested()
+    signal powerSaverRequested()
     signal libraryRequested()
     signal downloadsRequested()
     // The menu's: check for an update now (Main.qml), the About page.
@@ -480,7 +481,7 @@ Page {
                             font.pixelSize: Theme.fontBody
                         }
                     }
-                    // These three narrow away with their fading, as the filter and
+                    // These indicators narrow away with their fading, as the filter and
                     // the menu do: at full width in the covers' column they'd push
                     // the screen's arrow out past the clip and take its taps.
                     OfflineBadge {
@@ -490,6 +491,13 @@ Page {
                         visible: screen !== null && screen.offline === true && opacity > 0
                         Layout.maximumWidth: implicitWidth * Math.max(0, 1 - page.screenProgress * 2)
                         opacity: Math.max(0, 1 - page.screenProgress * 2)
+                    }
+                    PowerSaverBadge {
+                        iconOnly: true
+                        visible: Theme.powerSaving && opacity > 0
+                        Layout.maximumWidth: implicitWidth * Math.max(0, 1 - page.screenProgress * 2)
+                        opacity: Math.max(0, 1 - page.screenProgress * 2)
+                        onClicked: page.powerSaverRequested()
                     }
                     // A new version is out: its page.
                     IconButton {

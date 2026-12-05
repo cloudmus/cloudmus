@@ -245,6 +245,27 @@ private slots:
 
     // --- AudioPulse
 
+    void changesPollIntervalWhileRunning()
+    {
+        int polls = 0;
+        ViewModel::AudioPulse pulse({ [](bool) { },
+            [&polls]() {
+                ++polls;
+                return QVector<LevelReading> { };
+            } });
+        pulse.setPollInterval(60000);
+        pulse.acquire();
+        QTest::qWait(30);
+        QCOMPARE(polls, 0);
+        pulse.setPollInterval(5);
+        QTRY_VERIFY_WITH_TIMEOUT(polls > 0, 1000);
+        pulse.setPollInterval(60000);
+        const int before = polls;
+        QTest::qWait(30);
+        QCOMPARE(polls, before);
+        pulse.release();
+    }
+
     void switchesTheSourceOnlyWhileHeld()
     {
         QVector<bool> switches;

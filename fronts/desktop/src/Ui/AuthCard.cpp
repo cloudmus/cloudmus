@@ -1,18 +1,21 @@
 #include "AuthCard.h"
 
+#include <QElapsedTimer>
 #include <QFont>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPainter>
 #include <QPlainTextEdit>
-#include <QProgressBar>
 #include <QPushButton>
 #include <QVBoxLayout>
 
 #include <algorithm>
 
 #include "CopyButton.h"
+#include "FrameClock.h"
 #include "Icons.h"
+#include "Metrics.h"
 #include "MiniHtml.h"
 #include "OverlayScrollBar.h"
 #include "PasswordReveal.h"
@@ -24,6 +27,46 @@
 #include "Typography.h"
 
 namespace Ui {
+namespace {
+class BusySpinner : public QWidget {
+public:
+    explicit BusySpinner(QWidget* parent)
+        : QWidget(parent)
+        , ticker_(this)
+    {
+        // A square glyph beside the action button.
+        setFixedSize(Theme::Metrics::iconGlyphSize, Theme::Metrics::iconGlyphSize);
+        connect(&ticker_, &AmbientTicker::frame, this, qOverload<>(&QWidget::update));
+    }
+
+protected:
+    void showEvent(QShowEvent* event) override
+    {
+        QWidget::showEvent(event);
+        clock_.start();
+        ticker_.start();
+    }
+    void hideEvent(QHideEvent* event) override
+    {
+        ticker_.stop();
+        QWidget::hideEvent(event);
+    }
+    void paintEvent(QPaintEvent*) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        QPen pen(Theme::palette().accent, 2);
+        pen.setCapStyle(Qt::RoundCap);
+        painter.setPen(pen);
+        painter.drawArc(
+            QRectF(rect()).adjusted(2, 2, -2, -2), 90 * 16 - int(clock_.elapsed() % 900 * 360 * 16 / 900), -270 * 16);
+    }
+
+private:
+    AmbientTicker ticker_;
+    QElapsedTimer clock_;
+};
+} // namespace
 
 namespace {
 constexpr int kStandaloneIconSize = 32;
@@ -98,11 +141,7 @@ AuthCard::AuthCard(Look look, QWidget* parent)
     connect(retryButton_, &QPushButton::clicked, this, [this]() { emit retryRequested(); });
     retryButton_->hide();
 
-    busyIndicator_ = new QProgressBar(this);
-    busyIndicator_->setProperty("themed", true); // see StyleSheet.cpp's progressBarBlock()
-    busyIndicator_->setRange(0, 0); // indeterminate
-    busyIndicator_->setFixedWidth(80);
-    busyIndicator_->setMaximumHeight(6);
+    busyIndicator_ = new BusySpinner(this);
     busyIndicator_->hide();
 
     auto* buttonRow = new QHBoxLayout;

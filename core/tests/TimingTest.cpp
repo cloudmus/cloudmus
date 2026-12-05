@@ -69,6 +69,29 @@ private slots:
         QCOMPARE(runs, 4);
     }
 
+    void throttleIntervalChangesPreserveThePendingDeadline()
+    {
+        int runs = 0;
+        Timing::Throttle throttle(100, [&runs]() { ++runs; });
+        throttle.trigger();
+        throttle.trigger();
+        throttle.setInterval(500);
+        // The pending run still uses the original 100 ms window.
+        QTRY_COMPARE_WITH_TIMEOUT(runs, 2, 300);
+
+        throttle.trigger();
+        throttle.setInterval(50);
+        // The second run started a 500 ms window; shortening the next one
+        // must neither bring this run forward nor discard it.
+        QTest::qWait(150);
+        QCOMPARE(runs, 2);
+        QTRY_COMPARE_WITH_TIMEOUT(runs, 3, 700);
+        throttle.trigger();
+        QTRY_COMPARE_WITH_TIMEOUT(runs, 4, 200);
+        QTest::qWait(100);
+        QCOMPARE(runs, 4);
+    }
+
     void throttleCancelDropsAWaitingRun()
     {
         int runs = 0;

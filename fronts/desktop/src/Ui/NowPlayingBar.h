@@ -49,6 +49,7 @@ public:
     void setPlaying(bool playing);
     void setLoading(bool loading);
     void setPosition(qint64 positionMs, qint64 durationMs);
+    void setPlaybackProgress(qint64 positionMs, qint64 durationMs, qint64 bufferedMs);
     // Shown on the seek slider behind the played part; -1 hides it.
     void setBuffered(qint64 bufferedMs);
     void setVolume(int volume0To100);

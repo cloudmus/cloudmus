@@ -1,10 +1,10 @@
 #include "PulsingLogo.h"
 
-#include <QEasingCurve>
 #include <QMouseEvent>
 #include <QPainter>
 
 #include <algorithm>
+#include <cmath>
 
 #include "AudioPulse.h"
 #include "LogoSound.h"
@@ -38,23 +38,56 @@ PulsingLogo::PulsingLogo(ViewModel::AudioPulse& pulse, ViewModel::LogoSound& sou
     setFixedSize(side + 2 * room, side + 2 * room);
     setCursor(Qt::PointingHandCursor);
 
-    for (QVariantAnimation* animation : { &swell_, &strike_ }) {
-        animation->setEasingCurve(QEasingCurve::OutCubic);
-        connect(animation, &QVariantAnimation::valueChanged, this, qOverload<>(&QWidget::update));
-    }
-    swell_.setDuration(kSettleMs);
-    strike_.setDuration(kStrikeSettleMs);
+    clock_.start();
+    connect(&ticker_, &AmbientTicker::frame, this, &PulsingLogo::sample);
+    connect(&pulse_, &ViewModel::AudioPulse::beat, this, [this](float strength) {
+        beat_ = strength;
+        beatMs_ = clock_.elapsed();
+        requestFrame();
+    });
+    connect(&sound_, &ViewModel::LogoSound::hit, this, [this](float strength) {
+        strike_ = strength;
+        strikeMs_ = clock_.elapsed();
+        requestFrame();
+    });
+    connect(&pulse_, &ViewModel::AudioPulse::levelChanged, this, &PulsingLogo::requestFrame);
+    connect(&sound_, &ViewModel::LogoSound::levelChanged, this, &PulsingLogo::requestFrame);
+}
 
-    const auto kick = [](QVariantAnimation& animation, float strength) {
-        animation.stop();
-        animation.setStartValue(qreal(strength));
-        animation.setEndValue(0.0);
-        animation.start();
+void PulsingLogo::requestFrame()
+{
+    if (isVisible())
+        ticker_.start();
+}
+
+void PulsingLogo::showEvent(QShowEvent* event)
+{
+    QWidget::showEvent(event);
+    requestFrame();
+}
+
+void PulsingLogo::hideEvent(QHideEvent* event)
+{
+    ticker_.stop();
+    QWidget::hideEvent(event);
+}
+
+void PulsingLogo::sample()
+{
+    const qint64 now = clock_.elapsed();
+    // The former OutCubic decay, evaluated at the common clock's time.
+    const auto envelope = [now](qint64 start, int duration, qreal strength) {
+        const qreal left = qBound(0.0, 1.0 - double(now - start) / duration, 1.0);
+        return strength * left * left * left;
     };
-    connect(&pulse_, &ViewModel::AudioPulse::beat, this, [this, kick](float strength) { kick(swell_, strength); });
-    connect(&pulse_, &ViewModel::AudioPulse::levelChanged, this, qOverload<>(&QWidget::update));
-    connect(&sound_, &ViewModel::LogoSound::hit, this, [this, kick](float strength) { kick(strike_, strength); });
-    connect(&sound_, &ViewModel::LogoSound::levelChanged, this, qOverload<>(&QWidget::update));
+    const qreal scale = 1 + kBeatSwell * envelope(beatMs_, kSettleMs, beat_) + kLevelSwell * pulse_.level()
+        + kStrikeSwell * envelope(strikeMs_, kStrikeSettleMs, strike_) + kSoundLevelSwell * sound_.level();
+    if (!qFuzzyCompare(scale_, scale)) {
+        scale_ = scale;
+        update();
+    }
+    if (now - beatMs_ >= kSettleMs && now - strikeMs_ >= kStrikeSettleMs)
+        ticker_.stop();
 }
 
 void PulsingLogo::mousePressEvent(QMouseEvent* event)
@@ -66,12 +99,7 @@ void PulsingLogo::mousePressEvent(QMouseEvent* event)
 
 void PulsingLogo::paintEvent(QPaintEvent*)
 {
-    const auto now = [](const QVariantAnimation& animation) {
-        return animation.state() == QAbstractAnimation::Running ? animation.currentValue().toReal() : 0.0;
-    };
-    const qreal scale = 1 + kBeatSwell * now(swell_) + kLevelSwell * pulse_.level() + kStrikeSwell * now(strike_)
-        + kSoundLevelSwell * sound_.level();
-    const qreal size = side_ * scale;
+    const qreal size = side_ * scale_;
 
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);

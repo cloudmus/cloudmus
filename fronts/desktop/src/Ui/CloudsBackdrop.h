@@ -1,9 +1,9 @@
 #pragma once
 
+#include "FrameClock.h"
 #include <QElapsedTimer>
 #include <QPixmap>
 #include <QPointer>
-#include <QTimer>
 #include <QVector>
 #include <QWidget>
 
@@ -48,7 +48,7 @@ private:
     QPointer<QWidget> origin_;
     QPixmap sprite_;
     QVector<Cloud> clouds_;
-    QTimer timer_;
+    AmbientTicker ticker_;
     QElapsedTimer clock_;
     qreal time_ = 0;
     qreal rush_ = 0; // 0..1 after a beat, falling

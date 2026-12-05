@@ -25,6 +25,8 @@ ApplicationWindow {
         property real scale: -1
         // "auto": as the system has it; "light"; "dark".
         property string colorScheme: "auto"
+        property string powerSaver: "auto"
+        property int ambientFps: 5
         property real flickMaxVelocity: 20000
         property real flickDeceleration: 1000
         // Read by main() before the window exists (see applyRenderingSettings()).
@@ -48,6 +50,21 @@ ApplicationWindow {
         property: "dark"
         value: uiSettings.colorScheme === "auto" ? Qt.styleHints.colorScheme !== Qt.ColorScheme.Light
                                                  : uiSettings.colorScheme === "dark"
+    }
+    Binding { target: Theme; property: "powerSaving"; value: uiSettings.powerSaver === "on"
+        || (uiSettings.powerSaver === "auto" && window.platform.systemPowerSave === true) }
+    Binding { target: Theme; property: "ambientFps"; value: Math.max(1, Math.round(uiSettings.ambientFps)) }
+    Binding { target: AmbientDriver; property: "saving"; value: Theme.powerSaving }
+    Binding { target: AmbientDriver; property: "fps"; value: Theme.ambientFps }
+    Binding { target: PlaybackPosition; property: "source"; value: window.backend.nowPlaying }
+    function tellAmbientInterval() {
+        if (typeof window.backend.setAmbientIntervalMs === "function")
+            window.backend.setAmbientIntervalMs(Theme.powerSaving ? Math.round(1000 / Theme.ambientFps) : 0)
+    }
+    Connections {
+        target: Theme
+        function onPowerSavingChanged() { window.tellAmbientInterval() }
+        function onAmbientFpsChanged() { window.tellAmbientInterval() }
     }
     // Down, not to the nearest: rounded up it left a line of the window's color
     // between the status bar and the page. The bar's opaque over what's under it.
@@ -256,6 +273,7 @@ ApplicationWindow {
             onNowPlayingDragged: (share) => nowPlayingSheet.follow(share)
             onNowPlayingDragEnded: (velocity, fromOpen) => nowPlayingSheet.settleAfterDrag(velocity, fromOpen)
             onSettingsRequested: stack.open(settingsPage)
+            onPowerSaverRequested: stack.open(settingsPage, { focusPowerSaver: true })
             onDownloadsRequested: window.openDownloads()
             onUpdateRequested: window.openUpdate()
             onCheckForUpdatesRequested: window.checkForUpdates(true)
@@ -277,6 +295,7 @@ ApplicationWindow {
             objectName: "library"
             onCloseRequested: stack.close()
             onSettingsRequested: stack.open(settingsPage)
+            onPowerSaverRequested: stack.open(settingsPage, { focusPowerSaver: true })
             onSourceSettingsRequested: {
                 window.backend.sourceSettings.open(window.backend.library.currentSourceId)
                 stack.open(sourceSettingsPage)
@@ -701,6 +720,7 @@ ApplicationWindow {
     }
 
     Component.onCompleted: {
+        tellAmbientInterval()
         frameMark.enabled = true
         applyAppearance()
     }

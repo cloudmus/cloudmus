@@ -30,6 +30,8 @@ AudioPulse::AudioPulse(Source source, QObject* parent)
     connect(&timer_, &QTimer::timeout, this, [this]() { poll(double(clock_.restart())); });
 }
 
+void AudioPulse::setPollInterval(int ms) { timer_.setInterval(std::max(1, ms)); }
+
 void AudioPulse::acquire()
 {
     if (holders_++ > 0)

@@ -6,6 +6,7 @@
 #include <QListView>
 #include <QPointer>
 #include <QPushButton>
+#include <QScopeGuard>
 #include <QScrollBar>
 #include <QSignalSpy>
 #include <QSlider>
@@ -13,6 +14,7 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QToolButton>
 #include <QTreeView>
 #include <QUrl>
 
@@ -23,6 +25,7 @@
 #include "MainWindow.h"
 #include "NowPlayingBar.h"
 #include "PlaylistSheet.h"
+#include "PowerSaver.h"
 #include "RpcClient.h"
 #include "TestSupport.h"
 #include "Tokens.h"
@@ -44,6 +47,41 @@ private slots:
         installFakeBackendManifest();
         QFile::remove(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
             + QStringLiteral("/cloudmus/fronts/qt/config.ini"));
+    }
+
+    void powerSaverIndicatorFollowsTheActiveMode()
+    {
+        auto& saver = App::PowerSaver::instance();
+        const auto mode = saver.mode();
+        const int fps = saver.fps();
+        const bool systemSaving = saver.systemSaving();
+        const auto restore = qScopeGuard([&]() {
+            saver.setMode(mode);
+            saver.setFps(fps);
+            saver.setSystemSaving(systemSaving);
+        });
+        saver.setMode(App::PowerSaver::Mode::On);
+        saver.setFps(5);
+        App::DesktopCore core;
+        Ui::WindowHost host(core);
+        host.show();
+        auto* button = host.window()->findChild<QToolButton*>(QStringLiteral("powerSaverButton"));
+        QVERIFY(button);
+        QVERIFY(button->isVisible());
+        QVERIFY(!button->icon().isNull());
+        QCOMPARE(button->accessibleName(), QStringLiteral("Battery saver is on"));
+        QVERIFY(button->toolTip().contains(QStringLiteral("Long animations run at 5 FPS.")));
+        QVERIFY(button->toolTip().contains(QStringLiteral("Turned on in Settings.")));
+        saver.setMode(App::PowerSaver::Mode::Off);
+        QVERIFY(button->isHidden());
+        saver.setSystemSaving(false);
+        saver.setMode(App::PowerSaver::Mode::Auto);
+        QVERIFY(button->isHidden());
+        saver.setSystemSaving(true);
+        QVERIFY(button->isVisible());
+        QVERIFY(button->toolTip().contains(QStringLiteral("Your system is saving power.")));
+        saver.setFps(15);
+        QVERIFY(button->toolTip().contains(QStringLiteral("Long animations run at 15 FPS.")));
     }
 
     void aRecreatedWindowShowsWhatTheOldOneDid()

@@ -39,6 +39,7 @@ public slots:
     // same twice changes nothing, so views that come back after the core was
     // away (or the core after the views) can just say it again.
     void setWatching(bool watching);
+    void setAmbientIntervalMs(int ms);
     // The logo's sound, from the start.
     void playLogoSound();
 

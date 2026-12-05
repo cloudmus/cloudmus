@@ -380,7 +380,12 @@ Page {
                                     interpolate: false
                                     smooth: !modelData.pixelArt
                                     loops: AnimatedSprite.Infinite
-                                    running: visible && page.watching && page.tab === 2
+                                    paused: true
+                                    currentFrame: Math.floor(spriteClock.timeMs / frameDuration) % frameCount
+                                    AmbientClock {
+                                        id: spriteClock
+                                        running: parent.visible && page.watching && page.tab === 2
+                                    }
                                 }
                             }
                             BodyText {

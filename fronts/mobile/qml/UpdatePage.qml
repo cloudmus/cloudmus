@@ -183,7 +183,11 @@ Page {
             Rectangle {
                 id: track
                 objectName: "updateProgress"
-                readonly property real fraction: progress.fraction
+                AmbientSample {
+                    id: sampledProgress
+                    value: ({ fraction: progress.fraction, text: page.screen ? page.screen.progressText : "" })
+                }
+                readonly property real fraction: sampledProgress.shown === null ? -1 : sampledProgress.shown.fraction
                 Layout.fillWidth: true
                 implicitHeight: Theme.dp(6)
                 radius: height / 2
@@ -195,20 +199,17 @@ Page {
                     radius: height / 2
                     color: Theme.accent
                     width: track.fraction < 0 ? track.width * 0.3 : track.fraction * track.width
-                    x: 0
-                    SequentialAnimation on x {
-                        running: track.fraction < 0 && track.visible
-                        loops: Animation.Infinite
-                        onRunningChanged: if (!running) fill.x = 0
-                        NumberAnimation { from: 0; to: track.width * 0.7; duration: 900; easing.type: Easing.InOutQuad }
-                        NumberAnimation { from: track.width * 0.7; to: 0; duration: 900; easing.type: Easing.InOutQuad }
-                    }
+                    readonly property real phase: (indicatorClock.timeMs % 1800) / 900
+                    readonly property real triangle: phase < 1 ? phase : 2 - phase
+                    x: track.fraction < 0 ? track.width * 0.7 * (triangle < 0.5
+                        ? 2 * triangle * triangle : 1 - Math.pow(-2 * triangle + 2, 2) / 2) : 0
+                    AmbientClock { id: indicatorClock; running: track.fraction < 0 && track.visible }
                 }
             }
             Text {
                 Layout.fillWidth: true
                 visible: page.step === page.stepDownloading
-                text: page.screen ? page.screen.progressText : ""
+                text: sampledProgress.shown ? sampledProgress.shown.text : ""
                 color: Theme.inkSecondary
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall

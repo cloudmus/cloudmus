@@ -7,6 +7,7 @@
         <file>icons/tray_icon_light.svg</file>
     </qresource>
     <qresource prefix="/icons/symbols">
+        <file alias="battery_saver.svg">../../../core/resources/icons/symbols/battery_saver.svg</file>
         <file alias="play_arrow.svg">../../../core/resources/icons/symbols/play_arrow.svg</file>
         <file alias="cloudmus.svg">../../../core/resources/icons/symbols/cloudmus.svg</file>
         <file alias="fullscreen.svg">../../../core/resources/icons/symbols/fullscreen.svg</file>

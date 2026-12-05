@@ -36,6 +36,7 @@ ColumnLayout {
 
     Slider {
         id: slider
+        objectName: "positionSlider"
         Layout.fillWidth: true
         from: 0
         to: Math.max(1, bar.durationMs)
@@ -60,7 +61,7 @@ ColumnLayout {
                 height: parent.height
                 radius: height / 2
                 color: bar.bufferedColor
-                Behavior on width { NumberAnimation { duration: Theme.durationFast } }
+                Behavior on width { enabled: !Theme.powerSaving; NumberAnimation { duration: Theme.durationFast } }
             }
             Rectangle {
                 width: slider.visualPosition * parent.width

@@ -195,8 +195,12 @@ Page {
                     Layout.fillWidth: true
                     // Indeterminate (a moving stripe) while it counts the
                     // packages: something moves from the first moment.
-                    indeterminate: page.platform.exportFraction < 0
-                    value: Math.max(0, page.platform.exportFraction)
+                    AmbientSample {
+                        id: sampledExport
+                        value: ({ fraction: page.platform.exportFraction, text: page.platform.exportStatus })
+                    }
+                    indeterminate: sampledExport.shown === null || sampledExport.shown.fraction < 0
+                    value: Math.max(0, sampledExport.shown ? sampledExport.shown.fraction : 0)
                     background: Rectangle {
                         implicitHeight: Theme.dp(6)
                         radius: height / 2
@@ -219,18 +223,13 @@ Page {
                             height: parent.height
                             radius: height / 2
                             color: Theme.accent
-                            NumberAnimation on x {
-                                running: stripe.visible
-                                loops: Animation.Infinite
-                                from: -stripe.width
-                                to: stripe.parent.width
-                                duration: 1200
-                            }
+                            x: -width + (parent.width + width) * (exportClock.timeMs % 1200) / 1200
+                            AmbientClock { id: exportClock; running: stripe.visible }
                         }
                     }
                 }
                 BodyText {
-                    text: page.platform.exportStatus
+                    text: sampledExport.shown ? sampledExport.shown.text : ""
                     elide: Text.ElideMiddle
                     wrapMode: Text.NoWrap
                     color: Theme.inkSecondary

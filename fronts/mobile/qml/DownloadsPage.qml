@@ -85,6 +85,10 @@ Page {
                 required property var hasFailed
                 required property var isCancelled
                 required property var isPlaylist
+                AmbientSample {
+                    id: sampledStatus
+                    value: ({ status: job.status, detail: job.detail })
+                }
                 readonly property bool _measured: typeof progress === "number" && progress >= 0
                 width: ListView.view.width
                 height: Math.max(Theme.rowHeight, texts.implicitHeight + Theme.dp(20))
@@ -130,7 +134,7 @@ Page {
                         }
                         Text {
                             Layout.fillWidth: true
-                            text: job.status || ""
+                            text: sampledStatus.shown ? sampledStatus.shown.status || "" : ""
                             color: job.hasFailed === true ? Theme.danger : Theme.inkSecondary
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall
@@ -140,7 +144,7 @@ Page {
                         Text {
                             Layout.fillWidth: true
                             visible: text !== ""
-                            text: job.detail || ""
+                            text: sampledStatus.shown ? sampledStatus.shown.detail || "" : ""
                             color: Theme.inkTertiary
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmall

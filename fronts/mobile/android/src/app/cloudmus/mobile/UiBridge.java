@@ -193,6 +193,24 @@ public final class UiBridge {
         }
     }
 
+    // Non-empty while Android's battery saver is on: the views follow it in
+    // their "Auto" mode (PowerSaveWatcher).
+    public static String powerSaveMode(Context context) {
+        android.os.PowerManager power = context.getSystemService(android.os.PowerManager.class);
+        return power != null && power.isPowerSaveMode() ? "yes" : "";
+    }
+
+    // Android told of a change (PowerSaveWatcher): from its thread.
+    private static native void nativePowerSaveChanged();
+
+    static void powerSaveChanged() {
+        try {
+            nativePowerSaveChanged();
+        } catch (UnsatisfiedLinkError notLoadedYet) {
+            // Qt's still loading: Platform reads it when it comes up.
+        }
+    }
+
     // "<x> <y> <width> <height>" in pixels, in the window: where Android's
     // start screen has its logo; empty without one (StartScreen).
     public static String splashIcon(Context context) {

@@ -51,8 +51,9 @@ public:
 
     // Marks the range up to `value` as available (e.g. how much of a
     // stream is downloaded), painted between the empty groove and the
-    // fill. Negative: nothing marked.
-    void setBufferedValue(int value);
+    // fill. Negative: nothing marked. Suppress repaint when a position
+    // update in the same batch will already repaint the slider.
+    void setBufferedValue(int value, bool repaint = true);
 
     QSize sizeHint() const override;
     QSize minimumSizeHint() const override;

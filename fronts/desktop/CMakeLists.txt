@@ -180,6 +180,7 @@ if(WIN32)
         src/Integration/AutostartWin.cpp
         src/Integration/FirstFrameBackgroundWin.cpp
         src/Integration/NotificationToastWin.cpp
+        src/Integration/SystemPowerSaverWin.cpp
         src/Integration/TrayIconWin.cpp
         src/Integration/SmtcService.cpp
         src/Integration/TaskbarThumbButtons.cpp
@@ -195,6 +196,8 @@ elseif(APPLE)
         src/Integration/TrayIconMac.mm
         src/Integration/DesktopColorScheme.h
         src/Integration/DesktopColorSchemeMac.cpp
+        src/Integration/SystemPowerSaver.h
+        src/Integration/SystemPowerSaverMac.mm
         src/Integration/DockIcon.h
         src/Integration/DockIconMac.mm
         src/Integration/DockTile.h
@@ -210,6 +213,7 @@ else()
         src/Integration/NotificationToast.cpp
         src/Integration/MprisService.cpp
         src/Integration/DesktopColorScheme.cpp
+        src/Integration/SystemPowerSaver.cpp
         src/Integration/QuitSignals.cpp
         src/Integration/GlobalHotkeysKGlobalAccel.cpp
         src/Integration/GlobalHotkeysPortal.cpp)
@@ -253,6 +257,7 @@ add_library(cloudmus-ui STATIC
     src/Ui/TextLayout.cpp
     src/Ui/ScrollEdgeFade.cpp
     src/Ui/FrameClock.cpp
+    src/Ui/PositionPacer.cpp
     src/Ui/MenuCheckRow.cpp
     src/Theme/Shadow.cpp
     src/Ui/AnimatedPresenter.cpp
@@ -263,6 +268,7 @@ add_library(cloudmus-ui STATIC
     src/Ui/PasswordReveal.cpp
     src/Ui/Settings/Page.h
     src/Ui/Settings/PageStack.cpp
+    src/Ui/Settings/BatteryPage.cpp
     src/Ui/Settings/GeneralPage.cpp
     src/Ui/Settings/DownloadsPage.cpp
     src/Ui/Settings/PreloadPage.cpp
@@ -367,6 +373,7 @@ if(APPLE)
     set_source_files_properties(src/Integration/DockIconMac.mm PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
     set_source_files_properties(src/Integration/NowPlayingCenterMac.mm src/Integration/NotificationToastMac.mm
         src/Integration/WindowGlassMac.mm src/Integration/AutostartMac.mm src/Integration/TrayIconMac.mm
+        src/Integration/SystemPowerSaverMac.mm
         PROPERTIES SKIP_PRECOMPILE_HEADERS ON COMPILE_OPTIONS -fobjc-arc)
 endif()
 
@@ -583,7 +590,9 @@ add_executable(cloudmus-qt-ui-tests
     tests/ui/WindowHostTest.cpp
     tests/ui/FocusTest.cpp
     tests/ui/HotkeysPageTest.cpp
+    tests/ui/BatteryPageTest.cpp
     tests/ui/SourcePageTest.cpp
+    tests/ui/AmbientTickerTest.cpp
     tests/ui/PreloadUiTest.cpp
     tests/ui/AboutDialogTest.cpp
     # Covers are QPixmaps, which need a GUI application.

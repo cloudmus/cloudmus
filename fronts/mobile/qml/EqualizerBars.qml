@@ -12,6 +12,8 @@ Item {
     implicitWidth: barWidth * 3 + gap * 2
     implicitHeight: Theme.dp(20)
 
+    AmbientClock { id: clock; running: bars.visible }
+
     component Bar: Rectangle {
         id: bar
 
@@ -24,14 +26,8 @@ Item {
         width: bars.barWidth
         radius: width / 2
         color: bars.color
-        height: bars.height * low
-
-        SequentialAnimation on height {
-            running: bars.visible
-            loops: Animation.Infinite
-            NumberAnimation { from: bars.height * bar.low; to: bars.height * bar.high; duration: bar.period; easing.type: Easing.InOutSine }
-            NumberAnimation { from: bars.height * bar.high; to: bars.height * bar.low; duration: bar.period; easing.type: Easing.InOutSine }
-        }
+        readonly property real triangle: 1 - Math.abs((clock.timeMs / period) % 2 - 1)
+        height: bars.height * (low + (high - low) * (1 - Math.cos(Math.PI * triangle)) / 2)
     }
 
     Bar { objectName: "bar1"; x: 0; period: 430; low: 0.35; high: 0.85 }

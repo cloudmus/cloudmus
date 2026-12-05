@@ -15,6 +15,8 @@ class Throttle : public QObject {
 public:
     Throttle(int intervalMs, std::function<void()> action, QObject* parent = nullptr);
 
+    // Applies to the next window; a pending run keeps its current deadline.
+    void setInterval(int ms);
     void trigger();
     // Forgets a run that is waiting; the next trigger() runs at once.
     void cancel();
@@ -23,6 +25,7 @@ private:
     void run();
 
     QTimer timer_;
+    int intervalMs_;
     bool pending_ = false;
     std::function<void()> action_;
 };

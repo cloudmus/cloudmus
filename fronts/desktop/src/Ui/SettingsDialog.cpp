@@ -17,6 +17,7 @@
 #include "OverlayScrollBar.h"
 #include "ScrollEdgeFade.h"
 #include "Settings.h"
+#include "Settings/BatteryPage.h"
 #include "Settings/DownloadsPage.h"
 #include "Settings/GeneralPage.h"
 #include "Settings/HotkeysPage.h"
@@ -89,6 +90,7 @@ SettingsDialog::SettingsDialog(Config::Settings& settings, App::Analytics& analy
     // Over the settings column, clear of the Ok/Apply/Cancel row.
     toastNotifier_ = new ToastNotifier(pageStack_);
     addPage(new Settings::GeneralPage(settings_, analytics, this));
+    addPage(new Settings::BatteryPage(settings_, this));
     addPage(new Settings::DownloadsPage(settings_, downloads, this));
     addPage(new Settings::PreloadPage(preload, this));
     addPage(new Settings::HotkeysPage(hotkeys, this));

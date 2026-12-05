@@ -608,6 +608,26 @@
 <context>
     <name>Ui::MainWindow</name>
     <message>
+        <source>Battery saver is on</source>
+        <translation>Экономия заряда включена</translation>
+    </message>
+    <message>
+        <source>Long animations run at %1 FPS.</source>
+        <translation>Длительные анимации обновляются с частотой %1 кадр/с.</translation>
+    </message>
+    <message>
+        <source> Your system is saving power.</source>
+        <translation> Система сейчас экономит энергию.</translation>
+    </message>
+    <message>
+        <source> Turned on in Settings.</source>
+        <translation> Включено в настройках.</translation>
+    </message>
+    <message>
+        <source>Click to open its settings</source>
+        <translation>Нажмите, чтобы открыть настройки экономии заряда</translation>
+    </message>
+    <message>
         <source>Cancel</source>
         <translation>Отмена</translation>
     </message>
@@ -1961,6 +1981,49 @@ You can try again later or download the new version yourself.</source>
             <numerusform>осталось около %n мин</numerusform>
             <numerusform>осталось около %n мин</numerusform>
         </translation>
+    </message>
+</context>
+<context>
+    <name>Ui::Settings::BatteryPage</name>
+    <message>
+        <source>Battery saver</source>
+        <translation>Экономия заряда</translation>
+    </message>
+    <message>
+        <source>Mode</source>
+        <translation>Режим</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Выкл</translation>
+    </message>
+    <message>
+        <source>On</source>
+        <translation>Вкл</translation>
+    </message>
+    <message>
+        <source>Auto</source>
+        <translation>Авто</translation>
+    </message>
+    <message>
+        <source>Slowed animations</source>
+        <translation>Замедленные анимации</translation>
+    </message>
+    <message>
+        <source>%1 FPS</source>
+        <translation>%1 кадр/с</translation>
+    </message>
+    <message>
+        <source>This system doesn't report its power saving mode.</source>
+        <translation>Эта система не сообщает о режиме энергосбережения.</translation>
+    </message>
+    <message>
+        <source>Your system is saving power now, so the saver is on.</source>
+        <translation>Система сейчас экономит энергию, поэтому экономия заряда включена.</translation>
+    </message>
+    <message>
+        <source>Your system isn't saving power now, so the saver is off.</source>
+        <translation>Система сейчас не экономит энергию, поэтому экономия заряда выключена.</translation>
     </message>
 </context>
 </TS>

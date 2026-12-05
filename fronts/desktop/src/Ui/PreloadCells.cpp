@@ -8,6 +8,7 @@
 
 #include "FrameClock.h"
 #include "Metrics.h"
+#include "PowerSaver.h"
 #include "Preload.h"
 #include "Spacing.h"
 #include "Tokens.h"
@@ -27,22 +28,22 @@ constexpr qreal kTickGap = 1.0;
 constexpr qreal kMinTickWidth = 3.0;
 // The same room the seek slider takes, so both sit on one line.
 constexpr int kHeight = Theme::Metrics::sliderHandleDiameter + Theme::Spacing::space1;
-// Share of the remaining distance covered per frame at 60 Hz.
-constexpr qreal kEasePerFrame = 0.2;
+// Matches the former easing at 60 Hz, independent of the tick rate.
+constexpr qreal kEaseMs = 75;
 
 } // namespace
 
 PreloadCells::PreloadCells(ViewModel::Preload& preload, QWidget* parent)
     : QWidget(parent)
     , preload_(preload)
-    , ticker_(new FrameTicker(this))
+    , ticker_(new AmbientTicker(this))
 {
     setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     setMouseTracking(true);
-    connect(ticker_, &FrameTicker::frame, this, &PreloadCells::onFrame);
+    connect(ticker_, &AmbientTicker::frame, this, &PreloadCells::onFrame);
     connect(&preload_, &ViewModel::Preload::progressChanged, this, &PreloadCells::reload);
     connect(&preload_, &ViewModel::Preload::progressModeChanged, this, &PreloadCells::reload);
-    reload();
+    loadTargets();
     // Nothing downloaded ahead: no room taken either.
     setVisible(!target_.isEmpty());
 }
@@ -74,7 +75,30 @@ QSize PreloadCells::sizeHint() const
     return { width, kHeight };
 }
 
+void PreloadCells::startTicker()
+{
+    if (!ticker_->isRunning()) {
+        clock_.start();
+        ticker_->start();
+    }
+}
+
 void PreloadCells::reload()
+{
+    pending_ = true;
+    if (App::PowerSaver::instance().active()) {
+        startTicker();
+        return;
+    }
+    pending_ = false;
+    if (loadTargets())
+        startTicker();
+    else
+        ticker_->stop();
+    update();
+}
+
+bool PreloadCells::loadTargets()
 {
     const QAbstractItemModel* model = preload_.upcoming();
     const int count = model->rowCount();
@@ -82,40 +106,41 @@ void PreloadCells::reload()
     target_.resize(count);
     for (int row = 0; row < count; ++row)
         target_[row] = model->data(model->index(row, 0), ViewModel::Preload::FractionRole).toDouble();
-    // Other tracks than before: nothing to ease from.
+    targetOverall_ = preload_.overallFraction();
     const bool smooth = !resized && preload_.progressMode() == ViewModel::Preload::ProgressMode::Smooth && isVisible();
-    if (smooth) {
-        if (ticker_->state() != QAbstractAnimation::Running)
-            ticker_->start();
-    } else {
-        ticker_->stop();
+    if (!smooth) {
         shown_ = target_;
-        shownOverall_ = preload_.overallFraction();
+        shownOverall_ = targetOverall_;
     }
     if (resized) {
         setVisible(count > 0);
         updateGeometry();
     }
     updateToolTip();
-    update();
+    return smooth;
 }
 
 void PreloadCells::onFrame()
 {
+    if (pending_) {
+        pending_ = false;
+        loadTargets();
+    }
     // Eases toward the reported progress, and stops once it's there: no
     // frames are painted while nothing moves.
+    const qreal blend = 1 - std::exp(-clock_.restart() / kEaseMs);
     bool moving = false;
-    const auto ease = [&moving](qreal& value, qreal target) {
+    const auto ease = [&moving, blend](qreal& value, qreal target) {
         if (target < value || std::abs(target - value) < 0.005) {
             value = target; // a restart isn't worth animating backwards
             return;
         }
-        value += (target - value) * kEasePerFrame;
+        value += (target - value) * blend;
         moving = true;
     };
     for (qsizetype i = 0; i < shown_.size(); ++i)
         ease(shown_[i], target_.at(i));
-    ease(shownOverall_, preload_.overallFraction());
+    ease(shownOverall_, targetOverall_);
     if (!moving)
         ticker_->stop();
     update();
