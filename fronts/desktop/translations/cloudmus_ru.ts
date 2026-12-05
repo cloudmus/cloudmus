@@ -606,7 +606,26 @@
     </message>
 </context>
 <context>
+    <name>Ui::HoldToQuit</name>
+    <message>
+        <source>Hold ⌘Q to Quit</source>
+        <translation>Удерживайте ⌘Q для выхода</translation>
+    </message>
+</context>
+<context>
     <name>Ui::MainWindow</name>
+    <message>
+        <source>Quit CloudMus</source>
+        <translation>Завершить CloudMus</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>Файл</translation>
+    </message>
+    <message>
+        <source>Close Window</source>
+        <translation>Закрыть окно</translation>
+    </message>
     <message>
         <source>Battery saver is on</source>
         <translation>Экономия заряда включена</translation>

@@ -606,7 +606,26 @@
     </message>
 </context>
 <context>
+    <name>Ui::HoldToQuit</name>
+    <message>
+        <source>Hold ⌘Q to Quit</source>
+        <translation>Утрымлівайце ⌘Q, каб выйсці</translation>
+    </message>
+</context>
+<context>
     <name>Ui::MainWindow</name>
+    <message>
+        <source>Quit CloudMus</source>
+        <translation>Выйсці з CloudMus</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>Файл</translation>
+    </message>
+    <message>
+        <source>Close Window</source>
+        <translation>Закрыць акно</translation>
+    </message>
     <message>
         <source>Cancel</source>
         <translation>Скасаваць</translation>

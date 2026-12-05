@@ -604,7 +604,26 @@
     </message>
 </context>
 <context>
+    <name>Ui::HoldToQuit</name>
+    <message>
+        <source>Hold ⌘Q to Quit</source>
+        <translation>Zum Beenden ⌘Q gedrückt halten</translation>
+    </message>
+</context>
+<context>
     <name>Ui::MainWindow</name>
+    <message>
+        <source>Quit CloudMus</source>
+        <translation>CloudMus beenden</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>Ablage</translation>
+    </message>
+    <message>
+        <source>Close Window</source>
+        <translation>Fenster schließen</translation>
+    </message>
     <message>
         <source>Cancel</source>
         <translation>Abbrechen</translation>

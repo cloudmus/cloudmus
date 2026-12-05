@@ -13,6 +13,7 @@
 #include <QListView>
 #include <QLoggingCategory>
 #include <QMenu>
+#include <QMenuBar>
 #include <QMouseEvent>
 #include <QPaintEvent>
 #include <QPainter>
@@ -167,9 +168,11 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     // pops up a menu of toggle-visibility checkboxes for every toolbar
     // (createPopupMenu()). With only one toolbar here (the transport bar —
     // play/pause, like/dislike, downloads, the hamburger menu itself) and
-    // no menu bar to bring it back from, an accidental click there would
-    // hide the only way to control playback at all. Disabling it entirely
-    // is Qt's own documented fix (QMainWindow::setContextMenuPolicy docs).
+    // nothing that could bring it back — the menu bar, where there is one,
+    // carries the app actions, not the toolbar's visibility — an
+    // accidental click there would hide the only way to control playback
+    // at all. Disabling it entirely is Qt's own documented fix
+    // (QMainWindow::setContextMenuPolicy docs).
     setContextMenuPolicy(Qt::NoContextMenu);
 
     // --- now-playing controls, merged into the bottom toolbar alongside
@@ -185,31 +188,37 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     toolbar->setFloatable(false);
     toolbar->setAllowedAreas(Qt::BottomToolBarArea);
     toolbar->addWidget(nowPlayingBar_);
-    // Into NowPlayingBar's own transport-button row (top row, right end),
-    // not a separate toolbar item — see setTrailingWidget()'s comment for
-    // why the menu itself is still built here rather than in that class.
-    auto* menuButton = new QToolButton(nowPlayingBar_);
-    // Theme::Metrics::iconButtonSize/iconGlyphSize to match NowPlayingBar's
-    // IconHoverButton transport controls beside it — same Icon Button
-    // treatment (surface-200 circle at rest, surface-300/400 hover/pressed)
-    // via Theme::StyleSheet's QPushButton[variant="icon"] rule, which also
-    // matches QToolButton, so it doesn't stand out as a native square
-    // button next to the round transport row.
-    Theme::followTheme(menuButton, [menuButton]() {
-        menuButton->setIcon(
-            Theme::icon(QStringLiteral("menu"), Theme::IconColor::InkSecondary, Theme::Metrics::iconGlyphSize));
-    });
-    menuButton->setProperty("variant", "icon");
-    menuButton->setFixedSize(Theme::Metrics::iconButtonSize, Theme::Metrics::iconButtonSize);
-    menuButton->setIconSize(QSize(Theme::Metrics::iconGlyphSize, Theme::Metrics::iconGlyphSize));
-    menuButton->setPopupMode(QToolButton::InstantPopup);
-    auto* menu = new QMenu(menuButton);
-    auto* settingsAction = menu->addAction(tr("Settings…"), this, [this]() { showSettingsDialog(); });
-    auto* updatesAction = menu->addAction(tr("Check for Updates…"), this, &MainWindow::checkForUpdatesRequested);
-    auto* aboutAction = menu->addAction(tr("About CloudMus"), this, &MainWindow::showAboutDialog);
-    menu->addSeparator();
-    auto* quitAction = menu->addAction(tr("Quit"), this, &MainWindow::quitForReal);
-    Theme::followTheme(menu, [=]() {
+    // --- the app actions: Settings, Updates, About, Quit. One set, placed
+    // wherever this desktop takes it — the native menu bar when the
+    // platform claims one (macOS always; a Linux desktop with a global
+    // menu), else the hamburger menu button in NowPlayingBar's transport
+    // row. ---
+    auto* settingsAction = new QAction(tr("Settings…"), this);
+    // Cmd+, on macOS, where the role hoists the item into the standard
+    // application menu (the platform moves it there — that's what
+    // menuRole is for).
+    settingsAction->setMenuRole(QAction::PreferencesRole);
+    connect(settingsAction, &QAction::triggered, this, [this]() { showSettingsDialog(); });
+    auto* updatesAction = new QAction(tr("Check for Updates…"), this);
+    updatesAction->setMenuRole(QAction::ApplicationSpecificRole);
+    connect(updatesAction, &QAction::triggered, this, &MainWindow::checkForUpdatesRequested);
+    auto* aboutAction = new QAction(tr("About CloudMus"), this);
+    aboutAction->setMenuRole(QAction::AboutRole);
+    connect(aboutAction, &QAction::triggered, this, &MainWindow::showAboutDialog);
+    // The application menu's Quit item is titled with the app's name
+    // (Apple HIG); the hamburger and Linux menus stop at "Quit".
+#ifdef Q_OS_MACOS
+    auto* quitAction = new QAction(tr("Quit CloudMus"), this);
+    // Shown as ⌘Q in the menu; the key itself is held to quit
+    // (Integration::QuitKeyMac). Not elsewhere: Ctrl+Q was never bound
+    // there, and a hotkey of the user's may use it.
+    quitAction->setShortcut(QKeySequence::Quit);
+#else
+    auto* quitAction = new QAction(tr("Quit"), this);
+#endif
+    quitAction->setMenuRole(QAction::QuitRole);
+    connect(quitAction, &QAction::triggered, this, &MainWindow::quitForReal);
+    Theme::followTheme(this, [=]() {
         const auto glyph
             = [](const char* name) { return Theme::icon(QString::fromLatin1(name), Theme::IconColor::Ink, 16); };
         settingsAction->setIcon(glyph("tune"));
@@ -217,10 +226,78 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
         aboutAction->setIcon(glyph("cloudmus"));
         quitAction->setIcon(glyph("logout"));
     });
-    menuButton->setMenu(menu);
+
+    // Built detached on purpose: QMenuBar decides in its constructor —
+    // before it's attached to anything — whether the platform takes it
+    // over, so isNativeMenuBar() is settled right here. When it is, the
+    // bar is kept; when it isn't (Windows, a Linux desktop without a
+    // global menu), it's dropped at once and the hamburger menu serves
+    // instead — a non-native bar would only duplicate that.
+    auto* nativeBar = new QMenuBar(nullptr);
+    QToolButton* menuButton = nullptr; // the hamburger, when there's no native menu bar
+    if (nativeBar->isNativeMenuBar()) {
+#ifdef Q_OS_MACOS
+        // The role actions above end up in the standard application menu,
+        // leaving this menu's own item the HIG's File-menu close. It
+        // closes exactly as the window's close button does (see
+        // closeEvent()): into the tray, or out of the app.
+        auto* appMenu = nativeBar->addMenu(tr("File"));
+        appMenu->addAction(settingsAction);
+        appMenu->addAction(updatesAction);
+        appMenu->addAction(aboutAction);
+        appMenu->addSeparator();
+        appMenu->addAction(quitAction);
+        appMenu->addSeparator();
+        auto* closeAction = appMenu->addAction(tr("Close Window"));
+        closeAction->setShortcut(QKeySequence::Close);
+        connect(closeAction, &QAction::triggered, this, [this]() { close(); });
+#else
+        // No application menu to hoist into here (the global menu shows
+        // the bar's own menus): the app actions get one of their own,
+        // named for the app the way macOS names its application menu.
+        auto* appMenu = nativeBar->addMenu(QStringLiteral("CloudMus"));
+        appMenu->addAction(settingsAction);
+        appMenu->addAction(updatesAction);
+        appMenu->addAction(aboutAction);
+        appMenu->addSeparator();
+        appMenu->addAction(quitAction);
+#endif
+        setMenuBar(nativeBar);
+    } else {
+        delete nativeBar;
+
+        // Into NowPlayingBar's own transport-button row (top row, right
+        // end), not a separate toolbar item — see setTrailingWidget()'s
+        // comment for why the menu itself is still built here rather than
+        // in that class.
+        menuButton = new QToolButton(nowPlayingBar_);
+        // Theme::Metrics::iconButtonSize/iconGlyphSize to match
+        // NowPlayingBar's IconHoverButton transport controls beside it —
+        // same Icon Button treatment (surface-200 circle at rest,
+        // surface-300/400 hover/pressed) via Theme::StyleSheet's
+        // QPushButton[variant="icon"] rule, which also matches
+        // QToolButton, so it doesn't stand out as a native square button
+        // next to the round transport row.
+        Theme::followTheme(menuButton, [menuButton]() {
+            menuButton->setIcon(
+                Theme::icon(QStringLiteral("menu"), Theme::IconColor::InkSecondary, Theme::Metrics::iconGlyphSize));
+        });
+        menuButton->setProperty("variant", "icon");
+        menuButton->setFixedSize(Theme::Metrics::iconButtonSize, Theme::Metrics::iconButtonSize);
+        menuButton->setIconSize(QSize(Theme::Metrics::iconGlyphSize, Theme::Metrics::iconGlyphSize));
+        menuButton->setPopupMode(QToolButton::InstantPopup);
+        auto* menu = new QMenu(menuButton);
+        menu->addAction(settingsAction);
+        menu->addAction(updatesAction);
+        menu->addAction(aboutAction);
+        menu->addSeparator();
+        menu->addAction(quitAction);
+        menuButton->setMenu(menu);
+    }
     nowPlayingBar_->setTrailingWidget(makePowerSaverButton());
     nowPlayingBar_->setTrailingWidget(makeConnectionButton(core.connectionStatus()));
-    nowPlayingBar_->setTrailingWidget(menuButton);
+    if (menuButton)
+        nowPlayingBar_->setTrailingWidget(menuButton);
     addToolBar(Qt::BottomToolBarArea, toolbar);
 
     // --- sidebar + track list ---
@@ -1574,6 +1651,16 @@ void MainWindow::closeEvent(QCloseEvent* event)
         hideToTray();
         return;
     }
+    if (reallyQuitAnnounced_) {
+        // A second close while the quit it announced is still under way —
+        // Qt's own Quit-event handling closes every window on the way out,
+        // after ours already did, and the Quit item can be picked again
+        // while that runs — must not start the backends going down a
+        // second time.
+        event->accept();
+        return;
+    }
+    reallyQuitAnnounced_ = true;
     emit aboutToReallyQuit();
     event->accept();
 }

@@ -5,6 +5,8 @@
 
 #include <memory>
 
+class QEvent;
+
 namespace App {
 class DesktopCore;
 }
@@ -47,12 +49,21 @@ signals:
     // A new window is up (the first one included).
     void windowCreated(Ui::MainWindow* window);
 
+protected:
+    // The application object's Quit events — the platform asking for
+    // termination; see the .cpp for what becomes of them.
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
 private:
     void create();
 
     App::DesktopCore& core_;
     std::unique_ptr<MainWindow> window_;
     bool recreatePending_ = false;
+    // A graceful quit has been started (quit(), or a Quit event turned
+    // into one): the next Quit event is main()'s own final exit, not a
+    // new request to convert.
+    bool quitting_ = false;
 };
 
 } // namespace Ui

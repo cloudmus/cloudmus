@@ -67,7 +67,8 @@ class EmptyStatePlaceholder;
 class PlaylistSheet;
 
 // Sidebar + track list + persistent now-playing bar + per-source auth status
-// panel + hamburger menu (Settings/About/Quit) — see the plan's UI/UX design.
+// panel + the app menu (Settings/About/Quit) — in the platform's menu bar
+// where it has one (see the plan's UI/UX design), else the hamburger button.
 class MainWindow : public QMainWindow {
     Q_OBJECT
 
@@ -77,7 +78,8 @@ public:
     explicit MainWindow(App::DesktopCore& core, QWidget* parent = nullptr);
     ~MainWindow() override;
 
-    // Called by the tray's Quit action — bypasses close-to-tray.
+    // Called by the tray's and the menu's Quit action — bypasses
+    // close-to-tray.
     void quitForReal();
 
     // --- window visibility (tray, notification clicks, MPRIS Raise)
@@ -316,6 +318,11 @@ private:
     void hideToTray();
 
     bool reallyQuitting_ = false;
+    // aboutToReallyQuit() has been emitted for this window's quit: a close
+    // arriving while that quit is still under way (Qt's own Quit-event
+    // handling closes every window on the way out) must not start it over
+    // again.
+    bool reallyQuitAnnounced_ = false;
     bool restoreTrackPositionPending_ = true;
     // saveGeometry() taken by hideToTray(); empty while the window is shown.
     QByteArray trayHiddenGeometry_;

@@ -1,4 +1,5 @@
 #include <QAbstractButton>
+#include <QApplication>
 #include <QDir>
 #include <QFile>
 #include <QImage>
@@ -493,6 +494,68 @@ private slots:
             await(client->shutdown());
     }
 #endif
+
+    // A termination the platform starts (macOS's Dock Quit, a log-out)
+    // arrives as a QEvent::Quit on the application object: vetoed there
+    // and turned into the same graceful quit as the Quit menu item. The
+    // one the app itself sends last (main.cpp, once the backends are
+    // down) is the same event — that one must pass the filter through to
+    // Qt, whose default handling ends the app; catching it again would
+    // never let the app end. Here it is intercepted just short of that
+    // handling: letting it run would exit() the event loop mid-test, and
+    // quitNow then sticks for the rest of the binary (QEventLoop::exec
+    // refuses to run), breaking every later QSignalSpy::wait.
+    void quitEventStartsAGracefulQuitAndLetsTheFinalOneThrough()
+    {
+        // Installed before the host's filter and so running after it
+        // (event filters run last-installed-first): the host decides on
+        // each Quit event; only one it passed through reaches the sink.
+        struct QuitEventSink : QObject {
+            int seen = 0;
+            bool eventFilter(QObject* watched, QEvent* event) override
+            {
+                if (watched == qApp && event->type() == QEvent::Quit) {
+                    ++seen;
+                    return true; // consumed in Qt default handling's stead
+                }
+                return false;
+            }
+        } sink;
+        qApp->installEventFilter(&sink);
+
+        App::DesktopCore core;
+        Ui::WindowHost host(core);
+        host.show();
+        QSignalSpy quitting(&host, &Ui::WindowHost::aboutToReallyQuit);
+
+        QEvent platformQuit(QEvent::Quit);
+        QVERIFY(QApplication::sendEvent(qApp, &platformQuit));
+        QVERIFY(!platformQuit.isAccepted()); // the termination is vetoed, not run
+        QCOMPARE(sink.seen, 0);
+        QCOMPARE(quitting.count(), 1);
+        QVERIFY(!host.window()->isVisible()); // closed as the Quit menu item closes it
+
+        QEvent ownQuit(QEvent::Quit);
+        QApplication::sendEvent(qApp, &ownQuit);
+        QCOMPARE(sink.seen, 1); // passed the guard, on its way to ending the app
+        QCOMPARE(quitting.count(), 1); // nothing started anew
+    }
+
+    // The Quit item picked again while the quit it started is still
+    // shutting the backends down (the tray's item stays clickable):
+    // aboutToReallyQuit fires once, not once per pick — see
+    // MainWindow::closeEvent.
+    void quittingTwiceAnnouncesOnce()
+    {
+        App::DesktopCore core;
+        Ui::WindowHost host(core);
+        host.show();
+        QSignalSpy quitting(&host, &Ui::WindowHost::aboutToReallyQuit);
+        host.quit();
+        host.quit();
+        QCOMPARE(quitting.count(), 1);
+        QVERIFY(!host.window()->isVisible());
+    }
 };
 
 QObject* makeWindowHostTest() { return new WindowHostTest; }

@@ -206,6 +206,8 @@ elseif(APPLE)
         src/Integration/NowPlayingCenterMac.mm
         src/Integration/WindowGlassMac.mm
         src/Integration/GlobalHotkeysMac.cpp
+        src/Integration/QuitKeyMac.h
+        src/Integration/QuitKeyMac.mm
         src/Integration/QuitSignals.cpp)
 else()
     list(APPEND CLOUDMUS_PLATFORM_SOURCES
@@ -222,6 +224,7 @@ endif()
 add_library(cloudmus-ui STATIC
     src/Ui/MainWindow.cpp
     src/Ui/WindowHost.cpp
+    src/Ui/HoldToQuit.cpp
     src/Ui/DownloadsPanel.cpp
     src/Ui/AboutDialog.cpp
     src/Ui/SpriteAnimation.cpp
@@ -373,7 +376,7 @@ if(APPLE)
     set_source_files_properties(src/Integration/DockIconMac.mm PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
     set_source_files_properties(src/Integration/NowPlayingCenterMac.mm src/Integration/NotificationToastMac.mm
         src/Integration/WindowGlassMac.mm src/Integration/AutostartMac.mm src/Integration/TrayIconMac.mm
-        src/Integration/SystemPowerSaverMac.mm
+        src/Integration/SystemPowerSaverMac.mm src/Integration/QuitKeyMac.mm
         PROPERTIES SKIP_PRECOMPILE_HEADERS ON COMPILE_OPTIONS -fobjc-arc)
 endif()
 
@@ -597,6 +600,7 @@ add_executable(cloudmus-qt-ui-tests
     tests/ui/CoverArtCacheTest.cpp
     tests/ui/DisabledLookTest.cpp
     tests/ui/ThemedToolTipTest.cpp
+    tests/ui/HoldToQuitTest.cpp
     tests/ui/AutostartTest.cpp
     tests/ui/ToastNotifierTest.cpp
     tests/ui/QrCodeViewTest.cpp

@@ -28,6 +28,7 @@
 #include "GA4Config.h"
 #include "GeneratedCoverArt.h"
 #include "GlobalHotkeys.h"
+#include "HoldToQuit.h"
 #include "Logging.h"
 #include "MainWindow.h"
 #include "NotificationToast.h"
@@ -75,6 +76,7 @@
 #include "DockIcon.h"
 #include "DockTile.h"
 #include "NowPlayingCenter.h"
+#include "QuitKeyMac.h"
 #endif
 
 namespace {
@@ -498,6 +500,14 @@ int main(int argc, char** argv)
     // In the tray the app stays in the Dock: a click on its icon brings the
     // window back, as it does for any app with its windows closed.
     Integration::DockIcon::setReopenHandler([&windowHost]() { windowHost.bringToFront(); });
+    // Cmd+Q quits through a hold (Chrome-style), so a stray tap doesn't
+    // stop the music: QuitKeyMac takes the key before AppKit could run
+    // the menu bar's Quit equivalent, and HoldToQuit counts the hold.
+    // Destroyed before holdToQuit (declaration order) and before
+    // windowHost, which it outlives here.
+    Ui::HoldToQuit holdToQuit;
+    QObject::connect(&holdToQuit, &Ui::HoldToQuit::quitRequested, &windowHost, &Ui::WindowHost::quit);
+    Integration::QuitKeyMac quitKey(holdToQuit);
 #endif
     QObject::connect(&hotkeyDispatcher, &Hotkeys::Dispatcher::noticeRequested, &notificationToast,
         [&notificationToast, coverCache, notificationCoverSize](const Hotkeys::Dispatcher::Notice& notice) {
