@@ -112,12 +112,9 @@ pub fn prepare(appdir: &Path, dirs: &Dirs, appimage: Option<&OsString>) -> Prepa
         }
     }
 
-    // libavformat (mpv's network layer) links GnuTLS, built by Debian with
-    // Debian's CA bundle path, which doesn't exist on every distro (openSUSE
-    // has hashed symlinks instead). TLS verification then fails silently:
-    // mpv reports an empty Mime-type and "No format found" for a normal
-    // stream URL. AudioPlayer.cpp hands this file to mpv as --tls-ca-file;
-    // it is the certifi bundle the backends already depend on.
+    // FFmpeg and Qt share OpenSSL 3, but its default CA path is not
+    // portable across distros. AudioPlayer.cpp passes the existing certifi
+    // bundle to mpv as --tls-ca-file for HTTPS streams.
     let certifi = appdir.join("usr/python-runtime/lib/python3.11/site-packages/certifi/cacert.pem");
     if certifi.is_file() {
         env.push(("CLOUDMUS_TLS_CA_FILE", certifi.into_os_string()));

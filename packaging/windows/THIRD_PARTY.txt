@@ -1,10 +1,13 @@
-CloudMus for Windows bundles Qt 6.9.3, libmpv, the Vulkan loader,
+CloudMus for Windows bundles Qt 6.9.3, libmpv 0.41 with its static dependencies,
 CPython 3.13.7, MinGW runtime libraries and Python packages used by its
 three backends.
 
 Qt: https://www.qt.io/licensing/open-source-lgpl-obligations
-libmpv: https://github.com/mpv-player/mpv/blob/master/Copyright
-Vulkan loader (vulkan-1.dll): VulkanRT-License.txt, alongside
+libmpv: https://github.com/mpv-player/mpv/blob/master/Copyright — built
+as libmpv-2.dll with FFmpeg 8.1 (LGPL 2.1), dav1d, zlib, libass, FreeType,
+FriBidi, HarfBuzz and libplacebo linked into it; the versions and sources
+are pinned in packaging/mpv/sources.txt of the CloudMus repository.
+TLS uses Windows schannel and the system certificate store.
 TagLib 2.3.2 (tags and covers of saved tracks), statically linked, used
 under the Mozilla Public License 1.1: https://taglib.org/ — source:
 https://github.com/taglib/taglib/releases/tag/v2.3.2 (with utfcpp,
@@ -22,6 +25,6 @@ Python package licenses and versions are recorded in the accompanying
 python/Lib/site-packages/*.dist-info/ directories.
 
 These components are dynamically linked or packaged as separate files,
-except TagLib and the QR Code generator library (above), which are
-statically linked.
+except the dependencies inside libmpv, TagLib and the QR Code generator
+library (above), which are statically linked.
 Their source code is available from the linked upstream projects.

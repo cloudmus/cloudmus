@@ -19,22 +19,18 @@ set(CORE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../core)
 set(CORE_SRC ${CORE_DIR}/src)
 set(CORE_RES ${CORE_DIR}/resources)
 
-# --- libmpv: the system's on the desktop; on Android the prebuilt one from
-# the dev.jdtech.mpv:libmpv AAR, unpacked by build-android.sh with the
-# mpv/client.h of its version.
+# --- libmpv: the system's on the desktop; pinned sources on Android,
+# built by packaging/mpv/build-deps.sh with headers from the same sources.
 add_library(cloudmus-mobile-mpv INTERFACE)
 if(ANDROID)
-    set(CLOUDMUS_MPV_ANDROID_DIR "" CACHE PATH "Unpacked libmpv AAR (jni/<abi>/*.so) plus include/")
-    if(NOT EXISTS "${CLOUDMUS_MPV_ANDROID_DIR}/jni/${ANDROID_ABI}/libmpv.so")
+    set(CLOUDMUS_MPV_ANDROID_DIR "" CACHE PATH "libmpv prefix for this ABI (lib/ and include/)")
+    if(NOT EXISTS "${CLOUDMUS_MPV_ANDROID_DIR}/lib/libmpv.so")
         message(FATAL_ERROR "No libmpv for ${ANDROID_ABI} in CLOUDMUS_MPV_ANDROID_DIR (run build-android.sh)")
     endif()
-    set(CLOUDMUS_MPV_LIBS_DIR "${CLOUDMUS_MPV_ANDROID_DIR}/jni/${ANDROID_ABI}")
+    set(CLOUDMUS_MPV_LIBS_DIR "${CLOUDMUS_MPV_ANDROID_DIR}/lib")
     target_include_directories(cloudmus-mobile-mpv INTERFACE "${CLOUDMUS_MPV_ANDROID_DIR}/include")
-    # libavcodec: ServiceMain hands FFmpeg the JavaVM (av_jni_set_java_vm).
-    target_link_libraries(cloudmus-mobile-mpv INTERFACE
-        "${CLOUDMUS_MPV_LIBS_DIR}/libmpv.so" "${CLOUDMUS_MPV_LIBS_DIR}/libavcodec.so")
-    # libmpv's own dependencies sit next to it.
-    target_link_options(cloudmus-mobile-mpv INTERFACE "-Wl,-rpath-link,${CLOUDMUS_MPV_LIBS_DIR}")
+    # FFmpeg's JNI entry points are exported from the statically linked libmpv.
+    target_link_libraries(cloudmus-mobile-mpv INTERFACE "${CLOUDMUS_MPV_LIBS_DIR}/libmpv.so")
 else()
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(MPV REQUIRED IMPORTED_TARGET mpv)
@@ -378,10 +374,7 @@ if(ANDROID)
     # Plain names: CorePaths.java loads it with System.loadLibrary().
     set_target_properties(cloudmus-mobile-service PROPERTIES OUTPUT_NAME cloudmus-core)
 
-    set(_mpv_libs)
-    foreach(_lib mpv avcodec avdevice avfilter avformat avutil postproc swresample swscale)
-        list(APPEND _mpv_libs "${CLOUDMUS_MPV_LIBS_DIR}/lib${_lib}.so")
-    endforeach()
+    set(_mpv_libs "${CLOUDMUS_MPV_LIBS_DIR}/libmpv.so")
 
     # The package source: the android/ files, copied (and again whenever one
     # changes) into the build directory.

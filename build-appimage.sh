@@ -70,9 +70,12 @@ docker run --rm \
     sh -ec 'cargo build --release --locked
             cargo build --release --locked --manifest-path /workspace/backends/local-folder/Cargo.toml'
 
+# Another tag for the builder image lets two checkouts (worktrees) with
+# different Dockerfiles build at the same time.
+image="${CLOUDMUS_APPIMAGE_IMAGE:-cloudmus-appimage-builder}"
 docker build \
     "${proxy_build_args[@]}" \
-    -t cloudmus-appimage-builder \
+    -t "${image}" \
     -f packaging/appimage/Dockerfile \
     packaging/appimage
 
@@ -85,5 +88,5 @@ docker run --rm \
     "${asan_run_envs[@]}" \
     -v "$PWD":/workspace:z \
     -w /workspace \
-    cloudmus-appimage-builder \
+    "${image}" \
     bash packaging/appimage/build-in-docker.sh

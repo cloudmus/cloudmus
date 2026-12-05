@@ -93,30 +93,6 @@ if [ -n "$gradle_opts" ]; then
 fi
 export GRADLE_OPTS="${GRADLE_OPTS:-}${gradle_opts}"
 
-# libmpv for Android: the prebuilt one (mpv 0.39, FFmpeg) of the libmpv-android
-# project, a Maven AAR. Its headers aren't in the AAR: mpv's own, of that version.
-mpv_version=0.4.1
-mpv_headers=v0.39.0
-mpv_dir=$work/libmpv-$mpv_version
-if [ ! -f "$mpv_dir/.done" ]; then
-    rm -rf "$mpv_dir" && mkdir -p "$mpv_dir"
-    curl -fL --retry 5 --retry-all-errors --retry-delay 5 -o "$work/libmpv.aar" \
-        "https://repo1.maven.org/maven2/dev/jdtech/mpv/libmpv/$mpv_version/libmpv-$mpv_version.aar"
-    unzip -q "$work/libmpv.aar" -d "$mpv_dir"
-    mkdir -p "$mpv_dir/include/mpv"
-    for header in client.h render.h stream_cb.h; do
-        curl -fL --retry 5 --retry-all-errors --retry-delay 5 -o "$mpv_dir/include/mpv/$header" \
-            "https://raw.githubusercontent.com/mpv-player/mpv/$mpv_headers/libmpv/$header"
-    done
-    touch "$mpv_dir/.done"
-fi
-
-# Existing build directories may predate the stream callback header.
-if [ ! -f "$mpv_dir/include/mpv/stream_cb.h" ]; then
-    curl -fL --retry 5 --retry-all-errors --retry-delay 5 -o "$mpv_dir/include/mpv/stream_cb.h" \
-        "https://raw.githubusercontent.com/mpv-player/mpv/$mpv_headers/libmpv/stream_cb.h"
-fi
-
 # The key an update has to come with: Android turns down another one. A debug
 # key made here otherwise: those APKs are for sideloading from this machine.
 if [ -n "${CLOUDMUS_ANDROID_KEYSTORE:-}" ]; then
@@ -141,7 +117,15 @@ for abi in "${abis[@]}"; do
         x86_64) kit=android_x86_64; rust_target=x86_64-linux-android ;;
         *) echo "unknown ABI $abi" >&2; exit 1 ;;
     esac
+    mpv_dir=$work/mpv-$abi
+    packaging/mpv/build-deps.sh --target "android-$abi" "$mpv_dir"
     build=$work/$abi$suffix
+    # androiddeployqt keeps old libraries, and Gradle caches their merged
+    # copies. Recreate the deployment once when migrating from the AAR.
+    if [ -d "$build/android-build" ] && \
+        [ -n "$(find "$build/android-build" \( -name libavcodec.so -o -name libplayer.so \) -print -quit)" ]; then
+        rm -rf "$build/android-build"
+    fi
     case "$(uname -s)" in
         Linux) ndk_host=linux-x86_64 ;;
         Darwin) ndk_host=darwin-x86_64 ;;

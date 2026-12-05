@@ -7,8 +7,6 @@
 #include <utility>
 
 #include <QByteArray>
-#include <QCoreApplication>
-#include <QFileInfo>
 #include <QLoggingCategory>
 #include <QMetaObject>
 #include <QNetworkProxy>
@@ -39,8 +37,8 @@ Q_LOGGING_CATEGORY(lcAudioPlayer, "cloudmus.playback.audio")
 // full band (channel 1) and the bass below 150 Hz (channel 2), cut into
 // 1024-sample frames (~23 ms) and measured; ametadata prints each frame's
 // timestamp and levels to mpv's log, where LevelFeed picks them up (see
-// takeLevels()). Only options ffmpeg 4.3 already has — what the AppImage's
-// Debian 11 libmpv links. "@cmlevel" labels it for `af remove`.
+// takeLevels()). Uses filters also available in older system FFmpeg builds.
+// "@cmlevel" labels it for `af remove`.
 constexpr char kLevelFilterLabel[] = "@cmlevel";
 constexpr char kLevelFilter[] = "@cmlevel:lavfi=[asplit[play][an];"
                                 "[an]pan=mono|c0=0.5*c0+0.5*c1,asplit[full][low];"
@@ -85,8 +83,7 @@ AudioPlayer::AudioPlayer(QObject* parent, const QByteArray& audioOutput)
     // second. It was dropped once (commit 322cd07): a libpipewire bundled
     // with the app and a system server of another version break locking
     // inside pw_stream_*. A build against the system's libmpv is safe; a
-    // bundle isn't, so the AppImage keeps to pulse/alsa — its libmpv 0.32
-    // has no pipewire output yet, this guards a future base image. A libmpv
+    // bundle isn't, so the AppImage builds libmpv with pulse/alsa only. A libmpv
     // without pipewire skips the unknown entry anyway.
     QByteArray output = audioOutput;
     if (qEnvironmentVariableIsSet("APPIMAGE") && output.startsWith("pipewire,"))
@@ -101,42 +98,12 @@ AudioPlayer::AudioPlayer(QObject* parent, const QByteArray& audioOutput)
     mpv_set_option_string(mpv_, "audio-client-name", "CloudMus");
     mpv_set_option_string(mpv_, "title", "${media-title}");
 
-#ifdef Q_OS_WIN
-    // The packaged helper passes mpv's yt-dlp request to our bundled Python.
-    // Current Windows libmpv supports this hook option directly.
-    const QString ytDlpPath = QCoreApplication::applicationDirPath() + QStringLiteral("/yt-dlp.exe");
-    if (QFileInfo::exists(ytDlpPath)) {
-        const QByteArray option = "ytdl_hook-ytdl_path=" + ytDlpPath.toUtf8();
-        mpv_set_option_string(mpv_, "script-opts", option.constData());
-    }
-#endif
-
-    // libavformat (mpv's network/demuxer layer) links against GnuTLS, not
-    // the OpenSSL bundled above for Qt's own TLS backend — a completely
-    // separate stack, compiled by Debian with Debian's own default CA
-    // trust-store path (/etc/ssl/certs/ca-certificates.crt) baked in.
-    // That path doesn't exist on every distro (e.g. openSUSE uses
-    // per-certificate hashed symlinks under /etc/ssl/certs instead of one
-    // combined bundle file there) — when it's missing, TLS certificate
-    // verification fails silently rather than with a clear error: mpv's
-    // own demuxer probe just reports an empty Mime-type and "No format
-    // found" for what should be a perfectly normal audio stream URL, and
-    // even mpv's ytdl_hook fallback (yt-dlp itself uses Python's own,
-    // unaffected TLS stack, and succeeds) can't work around it, since the
-    // URL yt-dlp hands back still has to go through this same
-    // GnuTLS-backed fetch to actually play. CLOUDMUS_TLS_CA_FILE points
-    // at the certifi CA bundle already bundled as a backend dependency
-    // (requests/urllib3 pull it in) — reusing it here instead of
-    // shipping a second copy of the same certificate list.
+    // The AppImage's libavformat and Qt share OpenSSL 3, but the default
+    // CA path still varies between distros. Reuse the bundled certifi CA
+    // list for mpv's HTTPS streams rather than rely on a host-specific
+    // trust-store path or ship a second certificate list. Windows uses
+    // schannel and its system trust store without a bundled CA file.
     QByteArray tlsCaFile = qgetenv("CLOUDMUS_TLS_CA_FILE");
-#ifdef Q_OS_WIN
-    if (tlsCaFile.isEmpty()) {
-        const QString certifi
-            = QCoreApplication::applicationDirPath() + QStringLiteral("/python/Lib/site-packages/certifi/cacert.pem");
-        if (QFileInfo::exists(certifi))
-            tlsCaFile = certifi.toUtf8();
-    }
-#endif
     if (!tlsCaFile.isEmpty()) {
         mpv_set_option_string(mpv_, "tls-ca-file", tlsCaFile.constData());
     }

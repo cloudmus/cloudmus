@@ -42,6 +42,12 @@ jobs:
           key: ccache-appimage-${{ github.run_id }}
           restore-keys: ccache-appimage-
 
+      - name: Restore libmpv
+        uses: actions/cache@v6
+        with:
+          path: build-appimage-deps
+          key: appimage-deps-${{ hashFiles('packaging/mpv/**') }}
+
       - name: Build AppImage
         env:
           # Test builds send no usage statistics: they would only skew the
@@ -77,6 +83,12 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+
+      - name: Restore libmpv
+        uses: actions/cache@v6
+        with:
+          path: build-windows-deps
+          key: windows-deps-${{ hashFiles('packaging/mpv/**') }}
 
       - name: Build Windows installer
         env:
@@ -124,12 +136,12 @@ jobs:
           python-version: '3.13'
 
       # libmpv and what it's built from take ~20 minutes; rebuilt only when
-      # build-deps.sh (its versions) changes.
+      # packaging/mpv/ (source pins or build options) changes.
       - name: Restore libmpv
         uses: actions/cache@v6
         with:
           path: packaging/macos/deps/${{ matrix.arch }}
-          key: macos-deps-${{ matrix.arch }}-${{ hashFiles('packaging/macos/build-deps.sh') }}
+          key: macos-deps-${{ matrix.arch }}-${{ hashFiles('packaging/mpv/**') }}
 
       - name: Restore Qt
         uses: actions/cache@v6
@@ -196,22 +208,21 @@ jobs:
             ~/.gradle/wrapper
           key: android-gradle-${{ hashFiles('fronts/mobile/android/build.gradle', 'fronts/mobile/signin-helper/build.gradle') }}
 
-      # libmpv (the AAR and mpv's headers, build-android.sh): Maven Central
-      # and GitHub sometimes answer a runner with 429.
+      # Source pins, build options and per-dependency stamps, as on desktop.
       - name: Restore libmpv for Android
         uses: actions/cache@v6
         with:
-          path: build-android/libmpv-*
-          key: android-libmpv-${{ hashFiles('build-android.sh') }}
+          path: build-android/mpv-*
+          key: android-libmpv-${{ hashFiles('packaging/mpv/**') }}
 
       - name: Install the build tools
         run: |
           sudo apt-get update -qq
           # Besides ninja, what Qt's own tools (qmlimportscanner, moc) run on.
-          sudo apt-get install -y -qq ninja-build libglib2.0-0t64 libgl1 libegl1 libdbus-1-3
+          sudo apt-get install -y -qq ninja-build nasm pkg-config libglib2.0-0t64 libgl1 libegl1 libdbus-1-3
           # bundle-python.sh and the protocol's code generation use the repo's .venv.
           python -m venv .venv
-          .venv/bin/pip install --quiet aqtinstall jinja2 pyyaml
+          .venv/bin/pip install --quiet aqtinstall jinja2 pyyaml meson glad2
           if [ ! -d "$HOME/Qt/6.7.3/android_arm64_v8a" ]; then
               .venv/bin/aqt install-qt linux desktop 6.7.3 linux_gcc_64 -O "$HOME/Qt" -m qtremoteobjects qtshadertools
               .venv/bin/aqt install-qt linux android 6.7.3 android_arm64_v8a -O "$HOME/Qt" -m qtremoteobjects qtshadertools

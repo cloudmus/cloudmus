@@ -40,35 +40,36 @@
 # /opt/_internal/openssl-3.5/lib/ instead, built against a much older
 # glibc floor (2.17, confirmed via objdump -T) — comfortably under even
 # Qt6's own requirement (2.28) — for exactly this "modern OpenSSL on an
-# old glibc" use case. Only used to copy two .so files out of; nothing
-# else from this image ends up in the final build environment.
-FROM quay.io/pypa/manylinux2014_x86_64 AS openssl3-source
+# old glibc" use case. Its headers also let FFmpeg use the same TLS stack.
+# Pin the image together with its matching headers: manylinux prunes the
+# development files after building OpenSSL. Generate only those headers,
+# leaving its portable shared libraries intact.
+FROM quay.io/pypa/manylinux2014_x86_64@sha256:e5a06e1a1f3c9a10a9521f5885fda1261e061d41110b74290c35696c1bb83820 AS openssl3-source
+RUN yum install -y perl-core && yum clean all
+RUN curl -fL --retry 3 -o /tmp/openssl.tar.gz \
+        https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz \
+    && echo '809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03  /tmp/openssl.tar.gz' | sha256sum -c - \
+    && mkdir /tmp/openssl-headers \
+    && tar xf /tmp/openssl.tar.gz -C /tmp/openssl-headers --strip-components=1
+
+RUN cd /tmp/openssl-headers \
+    && ./Configure linux-x86_64 --prefix=/opt/_internal/openssl-3.5 \
+    && make build_generated \
+    && cp -R include /opt/_internal/openssl-3.5/ \
+    && rm -rf /tmp/openssl.tar.gz /tmp/openssl-headers
 
 FROM debian:bullseye
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Proxy passthrough: several hosts this build needs (download.qt.io,
-# GitHub releases, PyPI, some Qt mirrors) can be region-blocked or
-# throttled for a given network — see build-appimage.sh, which forwards
-# HTTP_PROXY/HTTPS_PROXY/NO_PROXY (and lowercase) from the invoking
-# shell's own environment as --build-arg automatically, if set. Declared
-# here (not just relied on as Docker's own automatic proxy build-args,
-# which only apply to the daemon's own image-pull/registry traffic) so
-# every RUN below — apt, curl, pip, aqt — actually sees them as env vars.
-# A no-op when unset.
-ARG HTTP_PROXY
-ARG HTTPS_PROXY
-ARG NO_PROXY
-ARG http_proxy
-ARG https_proxy
-ARG no_proxy
-ENV HTTP_PROXY=${HTTP_PROXY} \
-    HTTPS_PROXY=${HTTPS_PROXY} \
-    NO_PROXY=${NO_PROXY} \
-    http_proxy=${http_proxy} \
-    https_proxy=${https_proxy} \
-    no_proxy=${no_proxy}
+# Proxy: several hosts this build needs (download.qt.io, GitHub releases,
+# PyPI, some Qt mirrors) can be region-blocked or throttled for a given
+# network. build-appimage.sh forwards HTTP_PROXY/HTTPS_PROXY/NO_PROXY (and
+# lowercase) from the invoking shell as --build-arg. They are Docker's
+# predefined build arguments, so deliberately not declared here: every RUN
+# still sees them, but they stay out of the image (`docker history`, its
+# environment) and out of the layer cache, so a proxy's credentials don't
+# ship with the image and changing the proxy rebuilds nothing.
 
 # Debian 11 is past its 5-year LTS window as of this writing — its normal
 # mirrors (deb.debian.org) already 404 on bullseye-security. archive.
@@ -218,13 +219,20 @@ RUN curl -fL --retry 3 -o /opt/qjs \
     && echo "${QUICKJS_SHA256}  /opt/qjs" | sha256sum -c - \
     && chmod 755 /opt/qjs
 
-# Only the two .so files actually needed, out of the whole
-# openssl3-source stage above.
+# OpenSSL 3 is used by Qt at runtime and FFmpeg at build/link time.
 RUN mkdir -p /opt/openssl3-bundle
 COPY --from=openssl3-source \
     /opt/_internal/openssl-3.5/lib/libssl.so.3 \
     /opt/_internal/openssl-3.5/lib/libcrypto.so.3 \
     /opt/openssl3-bundle/
+COPY --from=openssl3-source /opt/_internal/openssl-3.5/include/ /opt/openssl3-bundle/include/
+# Keep these ahead of Debian's OpenSSL 1.1 development files (libcurl).
+RUN ln -s libssl.so.3 /opt/openssl3-bundle/libssl.so \
+    && ln -s libcrypto.so.3 /opt/openssl3-bundle/libcrypto.so \
+    && mkdir -p /opt/openssl3-bundle/pkgconfig \
+    && printf '%s\n' 'Name: OpenSSL' 'Description: OpenSSL 3 for FFmpeg and Qt' \
+        'Version: 3.5.10' 'Libs: -L/opt/openssl3-bundle -lssl -lcrypto' \
+        'Cflags: -I/opt/openssl3-bundle/include' > /opt/openssl3-bundle/pkgconfig/openssl.pc
 
 # --- AppImage packaging tools (moderate download, rarely changes), run
 # later via each tool's own extracted squashfs-root/AppRun (Docker
@@ -247,15 +255,23 @@ RUN mkdir -p /opt/appimage-tools && cd /opt/appimage-tools && \
     curl -fL -o linuxdeploy-plugin-qt.AppImage \
         https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage && \
     curl -fL -o appimagetool.AppImage \
-        https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage && \
+        https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage && \
+    curl -fL -o runtime-x86_64 \
+        https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64 && \
     chmod +x linuxdeploy.AppImage linuxdeploy-plugin-qt.AppImage appimagetool.AppImage
+
+# appimagetool is AppImage/appimagetool, not AppImageKit's (retired): its
+# static type2-runtime reads zstd-compressed squashfs, a much smaller image
+# than gzip that also unpacks faster at start, and needs no libfuse2 on the
+# host. The runtime is fetched here, not by appimagetool at build time, so
+# the build itself downloads nothing.
 
 # --- The rest of the build toolchain (also slow — several minutes — but
 # now isolated so future tweaks here don't invalidate the Qt6/tooling
 # layers above). ---
 # The debian:bullseye base image itself was last refreshed against the
 # live mirror before it went fully EOL, so a couple of core packages
-# (libc6, perl-base) are already newer than what archive.debian.org's
+# (libc6, perl-base, libsepol1) are already newer than what archive.debian.org's
 # frozen snapshot pairs them with (dev packages like libc6-dev/perl
 # depend on an *exact* matching version) — apt's solver doesn't reliably
 # work this out on its own even with --allow-downgrades once it's mixed
@@ -263,7 +279,8 @@ RUN mkdir -p /opt/appimage-tools && cd /opt/appimage-tools && \
 # well-defined downgrade first as its own step.
 RUN apt-get install -y --allow-downgrades \
         libc6=2.31-13+deb11u11 \
-        perl-base=5.32.1-4+deb11u3
+        perl-base=5.32.1-4+deb11u3 \
+        libsepol1=3.1-1
 
 # libxkbcommon-x11-0 and the libxcb-* runtime packages below are Qt's
 # xcb platform plugin's own runtime deps — the -dev packages above
@@ -277,7 +294,10 @@ RUN apt-get install -y --no-install-recommends \
         ninja-build \
         pkg-config \
         git \
-        libmpv-dev \
+        nasm \
+        libpulse-dev \
+        libasound2-dev \
+        zlib1g-dev \
         libgl1-mesa-dev \
         libxkbcommon-dev \
         libxcb1-dev \
@@ -308,7 +328,7 @@ RUN apt-get install -y --no-install-recommends \
 # PyPI's cmake wheel ships a recent prebuilt binary (manylinux, so it
 # runs fine against this old glibc) — simpler than adding Kitware's own
 # apt repo just for this.
-RUN python3 -m pip install --no-cache-dir "cmake>=3.21"
+RUN python3 -m pip install --no-cache-dir "cmake>=3.21" "meson==1.11.1" "glad2==2.0.8"
 
 # The compiler for cloudmus-qt: Clang from apt.llvm.org, not bullseye's
 # GCC 10, which miscompiles our coroutines — a braced temporary inside a
@@ -331,9 +351,10 @@ RUN curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key -o /etc/apt/trusted.gp
 
 # sentry-native's HTTP transport (crash reports, see fronts/desktop/CMakeLists.txt).
 # linuxdeploy bundles libcurl and what it needs along with the other
-# libraries cloudmus-qt links.
+# libraries cloudmus-qt links. QtGui also needs fontconfig in the builder
+# for dependency discovery; it stays host-provided in the AppImage.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libcurl4-openssl-dev \
+    && apt-get install -y --no-install-recommends libcurl4-openssl-dev libfontconfig1 \
     && rm -rf /var/lib/apt/lists/*
 
 # Deliberately no COPY of the repo here — it's bind-mounted at `docker

@@ -23,9 +23,21 @@ if [ -n "${CLOUDMUS_SENTRY_DSN:-}" ]; then
     sentry_run_envs+=(-e "CLOUDMUS_SENTRY_DSN")
 fi
 
-docker build "${proxy_build_args[@]}" -t cloudmus-windows-builder \
+# A separate tag lets worktrees with different Dockerfiles build independently.
+image="${CLOUDMUS_WINDOWS_IMAGE:-cloudmus-windows-builder}"
+docker build "${proxy_build_args[@]}" -t "${image}" \
     -f packaging/windows/Dockerfile packaging/windows
+# Only worktrees need this: their .git file points outside the workspace
+# mount, and even git config fails before version detection without it.
+git_mounts=()
+if [ -f .git ]; then
+    read -r _ git_dir < .git
+    git_dir="$(realpath "${git_dir}")"
+    common_dir="$(realpath "${git_dir}/$(cat "${git_dir}/commondir")")"
+    git_mounts=(-v "${common_dir}:${common_dir}:ro")
+fi
+
 mkdir -p dist
-docker run --rm "${proxy_run_envs[@]}" "${ga4_run_envs[@]}" "${sentry_run_envs[@]}" \
-    -v "$PWD":/workspace:z -w /workspace cloudmus-windows-builder \
+docker run --rm "${git_mounts[@]}" "${proxy_run_envs[@]}" "${ga4_run_envs[@]}" "${sentry_run_envs[@]}" \
+    -v "$PWD":/workspace:z -w /workspace "${image}" \
     bash packaging/windows/build-in-docker.sh

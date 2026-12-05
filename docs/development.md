@@ -164,12 +164,23 @@ The Windows builder in `packaging/windows/` installs the official Qt MinGW
 toolchain and runs Windows CMake under Wine. Its first run downloads several
 large archives; subsequent runs reuse Docker layers. It also bundles a
 Windows Python runtime and the three backends. `build-windows/` and
-`dist/windows-stage/` are generated and can be deleted. A release tag supplies
-the installer and About-dialog version. `CLOUDMUS_GA4_MEASUREMENT_ID` is
+`dist/windows-stage/` are generated and can be deleted. libmpv is cross-built
+on Linux from `packaging/mpv/` into the cached `build-windows-deps/` prefix,
+with WASAPI, OpenGL render API and schannel TLS. Set
+`CLOUDMUS_WINDOWS_IMAGE` to isolate the Docker image tag for a worktree.
+A release tag supplies the installer and About-dialog version. `CLOUDMUS_GA4_MEASUREMENT_ID` is
 forwarded to either Docker build when set.
 
 Quick Windows compile checks, running the build under Wine and what that
 can't tell: [`docs/windows.md`](windows.md).
+
+The AppImage builds its own libmpv with
+`packaging/mpv/build-deps.sh --target linux build-appimage-deps` inside the
+Debian 11 builder. The prefix, source cache and build stamps persist between
+runs. Remove `build-appimage-deps` after changing source pins or build options
+(CI keys the cache on `packaging/mpv/**`). FFmpeg uses the bundled OpenSSL 3,
+keeps native codecs and lavfi filters, and links dav1d statically; mpv keeps
+PulseAudio/ALSA and the OpenGL render API. No system libmpv is bundled.
 
 ### macOS
 
@@ -181,7 +192,8 @@ repo's `.venv` (above):
 ```bash
 pip install cmake ninja meson pkgconf aqtinstall
 aqt install-qt mac desktop 6.9.3 clang_64 -O ~/Qt     # the Qt the other builds use
-packaging/macos/build-deps.sh                         # libmpv, once (~20 min)
+packaging/mpv/build-deps.sh --target macos \
+    packaging/macos/deps/$(uname -m)                  # libmpv, once (~20 min)
 PKG_CONFIG_PATH=$PWD/packaging/macos/deps/$(uname -m)/lib/pkgconfig \
     cmake -S fronts/desktop -B fronts/desktop/build -G Ninja -DCMAKE_PREFIX_PATH=$HOME/Qt/6.9.3/macos
 cmake --build fronts/desktop/build
@@ -200,7 +212,8 @@ changing it, `lsregister -f` the bundle (in
 dependencies from tarballs checked against their sha256, for
 `MACOSX_DEPLOYMENT_TARGET` 12.0, into `packaging/macos/deps/<arch>/`. Only
 `libmpv.2.dylib` is shared; the rest is linked into it. A rerun skips what's
-built. To change a version, edit the script and delete that directory.
+built. To change a version, edit `packaging/mpv/sources.txt` and delete that
+directory.
 The TUI's python-mpv finds that libmpv with
 `DYLD_FALLBACK_LIBRARY_PATH=$PWD/packaging/macos/deps/$(uname -m)/lib`.
 
@@ -388,7 +401,7 @@ itself never delivers it to the app.
 
 Stack frames read `module+offset`. To resolve one of the app's own frames,
 pass `addr2line` the offset plus the module's image base, from the build
-that shipped (the Windows exe is not stripped):
+that shipped (build-windows/bin/ keeps the unstripped Windows exe):
 
 ```bash
 base=$(x86_64-w64-mingw32-objdump -p build-windows/bin/cloudmus-qt.exe | awk '/^ImageBase/ {print $2}')

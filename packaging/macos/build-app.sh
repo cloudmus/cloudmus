@@ -8,7 +8,7 @@
 # Needs what docs/development.md's "macOS" section sets up: Xcode's Command
 # Line Tools, the repo's .venv with cmake, ninja, meson, pkgconf, and Qt
 # 6.9.3 from aqt in ~/Qt (or QT_DIR). Builds libmpv first if
-# packaging/macos/deps/<arch>/ has none (build-deps.sh).
+# packaging/macos/deps/<arch>/ has none (packaging/mpv/build-deps.sh).
 #
 # Signed ad hoc: no Developer ID yet, so the first start of a downloaded
 # copy needs "Open Anyway" (System Settings → Privacy & Security). Updates
@@ -69,7 +69,7 @@ bundle_version=${version%%[-+]*}
 deps=$here/deps/$arch
 if [[ ! -f $deps/lib/libmpv.2.dylib || ! -x $deps/bin/qjs ]]; then
     echo '==> Building libmpv'
-    "$here/build-deps.sh" "$deps"
+    "$repo/packaging/mpv/build-deps.sh" --target macos "$deps"
 fi
 
 echo '==> Generating protocol sources'
@@ -129,14 +129,13 @@ python=$resources/python
 mkdir -p "$python"
 tar xzf "$python_archive" -C "$python" --strip-components=1
 pylib=$python/lib/python3.13
-# What no backend uses: Tk (and the Tcl/Tk libraries it loads), the test
-# suite, IDLE, the headers.
-rm -rf "$pylib"/{test,idlelib,tkinter,turtledemo} "$pylib"/lib-dynload/_tkinter*.so \
-    "$python"/lib/{libtcl,libtk}* "$python"/lib/{tcl,tk,itcl,thread}[0-9]* "$python/include" "$python/share"
 # pip's wheels name the macOS they need; one newer than the deployment
 # target is caught below, by the check of every Mach-O file.
 "$python/bin/python3" -m pip install --no-cache-dir --no-compile --disable-pip-version-check --quiet \
     ./backends/py-rpc-common "${backends[@]/#/./backends/}"
+python3 "$repo/packaging/python/prune.py" --stdlib "$pylib" --site-packages "$pylib/site-packages"
+# Tcl/Tk's native libraries and the development files live outside stdlib.
+rm -rf "$python"/lib/{libtcl,libtk}* "$python"/lib/{tcl,tk,itcl,thread}[0-9]* "$python/include" "$python/share"
 # Bytecode now, not on each backend's first start (the bundle is
 # read-only to a user without admin rights). Unchecked-hash: valid
 # whatever mtimes the copy from the DMG gives the sources.

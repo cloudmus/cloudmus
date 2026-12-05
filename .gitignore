@@ -28,8 +28,9 @@ fronts/desktop/.qtcreator/
 # The AppRun crate's own cargo output (the AppImage build uses build-apprun/)
 packaging/appimage/apprun/target/
 
-# packaging/macos/build-deps.sh: the libraries it builds and its downloads
+# packaging/mpv/build-deps.sh: the macOS prefix (including downloads)
 packaging/macos/deps/
+# Legacy source cache from before packaging/mpv/.
 packaging/macos/.cache/
 
 # nix build

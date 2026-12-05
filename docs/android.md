@@ -95,7 +95,10 @@ as the touch ripple) to `.qsb`, for the desktop kit and Android alike.
 
 Plus an Android SDK with `platforms/android-34` and `build-tools/35.0.0`,
 NDK r26b (`ndk/26.1.10909125`), JDK 17 (`CLOUDMUS_JAVA17_HOME`) and Rust.
-Install the Rust target for each ABI you build.
+The libmpv source build also needs CMake, Meson, Ninja, pkg-config and nasm
+(for x86_64); install `meson glad2` in the repo's `.venv` (glad generates
+libplacebo's OpenGL headers). Install the Rust target
+for each ABI you build.
 
 ```bash
 rustup target add aarch64-linux-android x86_64-linux-android
@@ -115,8 +118,23 @@ Beside each APK it builds `dist/CloudMus-<version>-<abi>-signin.apk`,
 CloudMus Sign-in (see Signing in), which also needs `platforms/android-37.2`;
 `CLOUDMUS_ANDROID_HELPER=0` leaves it out.
 
-The script downloads the prebuilt libmpv (`dev.jdtech.mpv:libmpv` AAR,
-mpv 0.39) and signs with a dev key, unless given another (see the script). CI
+The script builds libmpv 0.41 and FFmpeg 8.1 from the shared source pins in
+`packaging/mpv/sources.txt`, using NDK r26b and API 26. Each ABI has its own
+prefix, `build-android/mpv-<abi>`, with downloaded sources and dependency
+stamps; reruns skip completed dependencies. Delete the prefixes after changing
+source pins or build options (CI keys them on `packaging/mpv/**`). Only
+`libmpv.so` is shared: FFmpeg, dav1d, mbedTLS and the subtitle/render dependencies
+are static inside it. It uses Qt's existing `libc++_shared.so`.
+
+FFmpeg keeps native decoders, demuxers and lavfi filters, including the level
+analyzer and equalizers. HTTPS uses mbedTLS 3.6 LTS; this requires
+`--enable-version3` (LGPLv3), without GPL or nonfree code. AudioTrack and
+OpenSL ES remain available; JNI/MediaCodec, Media NDK and EGL/OpenGL support
+are built for future video, without Lua or Vulkan.
+FFmpeg's `android_content` protocol is disabled so `content://` stays with
+the core's stream callbacks, including cancellation of reads from pipes.
+
+The script signs with a dev key, unless given another (see the script). CI
 builds and publishes the arm64 APK with the other platforms (`docs/releasing.md`). Your head unit's ABI:
 `adb shell getprop ro.product.cpu.abilist`.
 
@@ -505,17 +523,17 @@ On Android (phone and head unit alike) a pause, a seek or a track changed by
 hand clicks; the switch at a track's natural end (gapless) is clean. Not heard
 on the desktop.
 
-**Cause** (mpv 0.39 sources, `audio/out/`): `ao_audiotrack` has no pause of
+**Cause** (`audio/out/`, still present in mpv 0.41): `ao_audiotrack` has no pause of
 its own, so a pause, a seek and a `loadfile`/`playlist-next` all reach its
 `stop()`, which calls `AudioTrack.pause()` and at once `flush()`. The flush
 throws the buffer away before Android has ramped the volume down, and the
 wave is cut wherever it is.
 
-**What the prebuilt AAR leaves to work with** (`dev.jdtech.mpv:libmpv`):
-- `libavfilter` is cut down to ~125 KB, with no `afade`, `aeval`, `volume`,
-  `astats`. So no fade in mpv's filter chain, and the level analyzer
-  (`@cmlevel` in `AudioPlayer.cpp`, behind `AudioPulse`) most likely gives
-  nothing on Android either.
+**What the current build leaves to work with:**
+- The whole LGPL `libavfilter`, including `afade`, `aeval`, `volume` and
+  `astats`. The level analyzer (`@cmlevel` in `AudioPlayer.cpp`, behind
+  `AudioPulse`) can run on Android. The former `dev.jdtech.mpv:libmpv` AAR
+  omitted these filters and rejected the analyzer.
 - No `ao-volume`: `ao_audiotrack` never calls `AudioTrack.setVolume`.
 - mpv's own volume (`volume`, `volume-gain`) is applied in `ao.c`
   (`process_plane`) at one gain for a whole chunk the output pulls. That's
@@ -535,9 +553,10 @@ log's `AO: [opensles]` lines and `fading out …` / `silent; running …` would
 show it. Even with ~10 ms chunks a stepped gain may still be audible on loud
 music.
 
-**Next: a libmpv of our own**, with a patch that fixes the click and a whole
-`libavfilter` for the level analyzer (until then `ViewModel::ImitatedMusic`
-makes up the music the views move with on Android):
+**Next:** patch libmpv to fix the click. The source build supplies the level
+analyzer, but `ViewModel::ImitatedMusic` still makes up the music the views
+move with on Android; switching `App::MobileCore` to real levels is a separate
+step after device verification:
 [`plans/mpv.md`](plans/mpv.md).
 
 ## Emulator
