@@ -1,8 +1,8 @@
 # A libmpv of our own (patches planned)
 
-Status: Linux and macOS build pinned sources through `packaging/mpv/`.
-Windows and Android still use prebuilts. A shared set of patches would give
-smooth fades without clicks, the music analyzed on Android, OpenSL ES's audio session, and
+Status: Linux, macOS and Android build pinned sources through `packaging/mpv/`.
+Windows still uses a prebuilt. A shared set of patches would give
+smooth fades without clicks, OpenSL ES's audio session, and
 the ground for an equalizer, effects, visualizations and crossfade.
 
 Anything marked *unverified* hasn't been tried in CloudMus.
@@ -11,13 +11,13 @@ Anything marked *unverified* hasn't been tried in CloudMus.
 
 | Platform | Source | Filters (`libavfilter`) |
 |---|---|---|
-| Android | prebuilt AAR `dev.jdtech.mpv:libmpv`, unpacked by `build-android.sh` (`CLOUDMUS_MPV_ANDROID_DIR` in `fronts/mobile/CMakeLists.txt`) | cut down to ~125 KB: no `afade`, `aeval`, `volume`, `astats` |
+| Android | pinned sources, NDK r26b/API 26 (`packaging/mpv/build-deps.sh --target android-<abi>`, called by `build-android.sh`) | whole, LGPLv3 (mbedTLS) |
 | Linux (AppImage) | pinned sources, LGPL, OpenGL render API (`packaging/mpv/build-deps.sh --target linux`) | whole |
 | Windows | shinchiro's `mpv-dev` archive, mirrored in our `build-deps` release (`packaging/windows/Dockerfile`) | whole |
 | macOS | built from pinned sources, LGPL only (`packaging/mpv/build-deps.sh`) | whole |
 | Dev builds | the system's libmpv | whole, usually |
 
-The AAR also lacks `ao-volume`: `ao_audiotrack` never calls
+Android still lacks `ao-volume`: `ao_audiotrack` never calls
 `AudioTrack.setVolume`. mpv's own volume (`volume`, `volume-gain`) is applied
 in `ao.c` (`process_plane`) at one gain for a whole chunk the output pulls:
 75–150 ms for AudioTrack, 250 ms by default for OpenSL ES.
@@ -56,13 +56,13 @@ every build below. Each one is small and lives in mpv's sources, not ours.
    The readings have to be shifted by the output's delay (`ao_get_delay`), or
    the picture runs ahead of the sound.
 
-On Android the same build needs a whole `libavfilter`, at least `asplit`,
-`anull`, `pan`, `lowpass`, `join`, `asetnsamples`, `astats`, `ametadata` and
-`anullsink`, for the level analyzer (`AudioPlayer::setLevelsEnabled()`). With
-the AAR, `af add` fails ("couldn't add the level analyzer" in the log), and
-the music the views move with (`ViewModel::PulseScreen`: the About page's logo
-and clouds) is made up by `ViewModel::ImitatedMusic`, a kick at a tempo of its
-own. With the analyzer working, drop the imitation in `App::MobileCore` (the
+Android now has the whole `libavfilter`, including `asplit`, `anull`, `pan`,
+`lowpass`, `join`, `asetnsamples`, `astats`, `ametadata` and `anullsink`, for
+the level analyzer (`AudioPlayer::setLevelsEnabled()`). The former AAR
+rejected `af add` ("couldn't add the level analyzer" in the log). The music
+the views move with (`ViewModel::PulseScreen`: the About page's logo and
+clouds) is still made up by `ViewModel::ImitatedMusic`, a kick at a tempo of
+its own. After device verification, drop the imitation in `App::MobileCore` (the
 `Q_OS_ANDROID` block) and the pulse follows the real music, as on the desktop.
 
 ## What it makes possible
@@ -88,7 +88,7 @@ own. With the analyzer working, drop the imitation in `App::MobileCore` (the
   Preloading the next track, choosing when to start, and keeping albums
   gapless are the `PlaybackController`'s to do; no build gives them.
 
-Without a build of our own, Android offers some of this on our AudioTrack
+Android also offers some of this on our AudioTrack
 session: `android.media.audiofx` effects (`Equalizer`, `BassBoost`,
 `DynamicsProcessing` on API 28+ with a multiband EQ, compressor and limiter)
 and `Visualizer` (waveform and FFT, but it needs `RECORD_AUDIO`). Android only,
@@ -96,7 +96,7 @@ and not with OpenSL ES.
 
 ## Builds
 
-Linux and macOS share source pins, static dependencies and the common
+Linux, macOS and Android share source pins, static dependencies and the common
 FFmpeg/mpv options in `packaging/mpv/build-deps.sh`; only libmpv is shared.
 Linux enables dav1d, OpenSSL 3, PulseAudio/ALSA and OpenGL, without mpv's own
 X11/Wayland windows (`-Dplain-gl=enabled`). libass uses
@@ -104,13 +104,16 @@ X11/Wayland windows (`-Dplain-gl=enabled`). libass uses
 subtitle fonts explicitly without pulling in fontconfig. macOS
 keeps Core Audio, Secure Transport, Core Text and its audio-only codec set
 (no dav1d or OpenGL). FFmpeg keeps native decoders, demuxers and lavfi filters.
+Android builds arm64-v8a and x86_64 with NDK r26b at API 26, static mbedTLS
+(FFmpeg LGPLv3), dav1d, AudioTrack/OpenSL ES, JNI/MediaCodec, Media NDK and
+EGL/OpenGL. Only `libmpv.so` is shared, using Qt's `c++_shared` runtime.
 
 Remaining work:
 
 - **macOS**: add the patches to `build_mpv` in `packaging/mpv/build-deps.sh`.
   The easiest start.
-- **Android**: build FFmpeg and mpv with the NDK for each ABI the APK ships,
-  replacing the AAR in `build-android.sh`. The APK grows by a few MB.
+- **Android**: patches 1–4 and switching `App::MobileCore` from imitated
+  music to real analyzer levels after device verification.
 - **Windows**: a cross-build of our own (shinchiro's mpv-winbuild-cmake, or
   MinGW in the existing Docker image) instead of the downloaded archive.
 
@@ -128,6 +131,6 @@ GPL build is *unverified*; a build of our own settles it either way.
 ## Order
 
 1. macOS: patches 1 and 4 where the build already exists.
-2. Android: the whole build, patches 1–4, the level analyzer.
+2. Android: patches 1–4 and connecting the level analyzer to the views.
 3. Linux: the shared patches; Windows: the source build and patches.
 4. Then the features: equalizer and effects, visualizations, crossfade.

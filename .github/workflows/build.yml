@@ -202,22 +202,21 @@ jobs:
             ~/.gradle/wrapper
           key: android-gradle-${{ hashFiles('fronts/mobile/android/build.gradle', 'fronts/mobile/signin-helper/build.gradle') }}
 
-      # libmpv (the AAR and mpv's headers, build-android.sh): Maven Central
-      # and GitHub sometimes answer a runner with 429.
+      # Source pins, build options and per-dependency stamps, as on desktop.
       - name: Restore libmpv for Android
         uses: actions/cache@v6
         with:
-          path: build-android/libmpv-*
-          key: android-libmpv-${{ hashFiles('build-android.sh') }}
+          path: build-android/mpv-*
+          key: android-libmpv-${{ hashFiles('packaging/mpv/**') }}
 
       - name: Install the build tools
         run: |
           sudo apt-get update -qq
           # Besides ninja, what Qt's own tools (qmlimportscanner, moc) run on.
-          sudo apt-get install -y -qq ninja-build libglib2.0-0t64 libgl1 libegl1 libdbus-1-3
+          sudo apt-get install -y -qq ninja-build nasm pkg-config libglib2.0-0t64 libgl1 libegl1 libdbus-1-3
           # bundle-python.sh and the protocol's code generation use the repo's .venv.
           python -m venv .venv
-          .venv/bin/pip install --quiet aqtinstall jinja2 pyyaml
+          .venv/bin/pip install --quiet aqtinstall jinja2 pyyaml meson glad2
           if [ ! -d "$HOME/Qt/6.7.3/android_arm64_v8a" ]; then
               .venv/bin/aqt install-qt linux desktop 6.7.3 linux_gcc_64 -O "$HOME/Qt" -m qtremoteobjects qtshadertools
               .venv/bin/aqt install-qt linux android 6.7.3 android_arm64_v8a -O "$HOME/Qt" -m qtremoteobjects qtshadertools

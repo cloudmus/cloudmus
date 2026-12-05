@@ -2,7 +2,7 @@
 # Builds pinned, static dependencies and one shared libmpv. macOS also
 # builds the QuickJS executable bundled with yt-dlp. Requires cmake, meson,
 # ninja and pkg-config; Linux additionally needs nasm and platform headers.
-# Usage: packaging/mpv/build-deps.sh --target macos|linux PREFIX
+# Usage: packaging/mpv/build-deps.sh --target macos|linux|android-<abi> PREFIX
 # Keep compatible with macOS's bash 3.2, including empty arrays under set -u.
 
 set -euo pipefail
@@ -10,7 +10,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 if [[ $# != 3 || $1 != --target ]]; then
-    echo "usage: $0 --target macos|linux PREFIX" >&2
+    echo "usage: $0 --target macos|linux|android-<abi> PREFIX" >&2
     exit 2
 fi
 target=$2
@@ -32,7 +32,7 @@ case $target in
     macos)
         export MACOSX_DEPLOYMENT_TARGET=${MACOSX_DEPLOYMENT_TARGET:-12.0}
         jobs=$(sysctl -n hw.ncpu)
-        skip_sources=" dav1d "
+        skip_sources=" dav1d mbedtls "
         checksum=(shasum -a 256)
         # Preserve the original audio-only macOS build: no nasm, Objective-C
         # video filters or GPU APIs; TLS uses the system trust store.
@@ -47,7 +47,7 @@ case $target in
         ;;
     linux)
         jobs=$(getconf _NPROCESSORS_ONLN)
-        skip_sources=" quickjs "
+        skip_sources=" quickjs mbedtls "
         checksum=(sha256sum)
         pkg_config_extra=${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}
         # OpenSSL 3 is shared with Qt in the AppImage. No ambient codec,
@@ -59,6 +59,61 @@ case $target in
         # needs plain-gl without an X11/Wayland window backend. libplacebo's
         # .pc omits C++.
         mpv_target=(-Dpulse=enabled -Dalsa=enabled -Dgl=enabled -Dplain-gl=enabled -Dc_link_args=-lstdc++)
+        ;;
+    android-arm64-v8a|android-x86_64)
+        : "${ANDROID_NDK_ROOT:?Set ANDROID_NDK_ROOT to NDK r26b}"
+        android_abi=${target#android-}
+        android_api=26
+        case $android_abi in
+            arm64-v8a) android_triple=aarch64-linux-android; android_cpu=aarch64 ;;
+            x86_64) android_triple=x86_64-linux-android; android_cpu=x86_64 ;;
+        esac
+        case $(uname -s) in
+            Linux) ndk_host=linux-x86_64; jobs=$(getconf _NPROCESSORS_ONLN); checksum=(sha256sum) ;;
+            Darwin) ndk_host=darwin-x86_64; jobs=$(sysctl -n hw.ncpu); checksum=(shasum -a 256) ;;
+            *) echo "build-deps: unsupported Android build host" >&2; exit 2 ;;
+        esac
+        ndk_bin=$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/$ndk_host/bin
+        export CC=$ndk_bin/$android_triple$android_api-clang
+        export CXX=$ndk_bin/$android_triple$android_api-clang++
+        export AR=$ndk_bin/llvm-ar RANLIB=$ndk_bin/llvm-ranlib STRIP=$ndk_bin/llvm-strip
+        export PATH=$repo/.venv/bin:$ndk_bin:$PATH
+        # Host .pc files must never leak into the cross-build.
+        export PKG_CONFIG_LIBDIR=$prefix/lib/pkgconfig
+        skip_sources=" quickjs "
+        mkdir -p "$work"
+        cat > "$work/android.cross" <<EOF
+[binaries]
+c = '$CC'
+cpp = '$CXX'
+ar = '$AR'
+strip = '$STRIP'
+pkg-config = 'pkg-config'
+
+[host_machine]
+system = 'android'
+cpu_family = '$android_cpu'
+cpu = '$android_cpu'
+endian = 'little'
+
+[properties]
+needs_exe_wrapper = true
+EOF
+        meson_target=(--cross-file "$work/android.cross")
+        # Apache-2.0 mbedTLS requires LGPLv3 in FFmpeg, without GPL/nonfree.
+        # CloudMus registers content:// through mpv's stream callback API;
+        # FFmpeg's built-in protocol would reserve the name and reject it.
+        ffmpeg_target=(--disable-autodetect --target-os=android --enable-cross-compile
+            --arch="$android_cpu" --cc="$CC" --cxx="$CXX" --ar="$AR" --ranlib="$RANLIB"
+            --strip="$STRIP" --nm="$ndk_bin/llvm-nm" --pkg-config=pkg-config --pkg-config-flags=--static
+            --extra-cflags="-I$prefix/include" --extra-ldflags="-L$prefix/lib"
+            --enable-libdav1d --enable-mbedtls --enable-version3 --enable-zlib
+            --enable-jni --enable-mediacodec --disable-protocol=android_content)
+        libass_target=(-Dcoretext=disabled -Dasm=enabled -Drequire-system-font-provider=false)
+        placebo_target=(-Dopengl=enabled)
+        # Qt already packages c++_shared; every native library uses that copy.
+        mpv_target=(-Daudiotrack=enabled -Dopensles=enabled -Dandroid-media-ndk=enabled
+            -Dgl=enabled -Degl-android=enabled -Dplain-gl=enabled -Dc_link_args=-lc++_shared)
         ;;
     *) echo "build-deps: unsupported target: $target" >&2; exit 2 ;;
 esac
@@ -114,6 +169,17 @@ build_ffmpeg() {
 
 build_dav1d() {
     meson_build "$1" -Denable_tools=false -Denable_tests=false
+}
+
+build_mbedtls() {
+    cmake -S "$1" -B "$1/_build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX="$prefix" -DCMAKE_INSTALL_LIBDIR=lib \
+        -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" \
+        -DANDROID_ABI="$android_abi" -DANDROID_PLATFORM="android-$android_api" -DANDROID_STL=c++_shared \
+        -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DUSE_SHARED_MBEDTLS_LIBRARY=OFF \
+        -DUSE_STATIC_MBEDTLS_LIBRARY=ON -DENABLE_PROGRAMS=OFF -DENABLE_TESTING=OFF
+    cmake --build "$1/_build" --parallel "$jobs"
+    cmake --install "$1/_build"
 }
 
 build_freetype() {
