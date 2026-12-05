@@ -118,6 +118,7 @@ private:
     TrackListModel tracks_;
     TrackFilterModel filter_;
     RowsModel folders_;
+    PlaylistContext folderContext_;
     PlaylistEntries entries_;
     QString folderNeedle_;
     int shownFolderCount_ = 0;
