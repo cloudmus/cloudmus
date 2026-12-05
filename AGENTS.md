@@ -85,6 +85,36 @@ in Docker, running under Wine, and what only a real Windows can show.
 - Versions come from `x.y.z` git tags; pushing one publishes a release.
   Don't create or push tags unless asked.
 
+## One implementation for both fronts
+
+What both Qt fronts need — a rule, a state, a clock, a sampler, a default
+or a list of values — is written once in `core/` with a test, and each front
+only binds its view to it. Never a second copy in a front, nor a front's
+own variant of a helper the other already has: look in `core/` and in the
+other front before writing one. The mobile front's UI process on Android
+links only `cloudmus-common` (`core/common/CMakeLists.txt`), so what its
+views need goes there.
+
+## Splitting work between agents
+
+Work handed out in parts — to subagents, or to parallel sessions — is planned
+so that the shared part is done first, and reviewed as a whole: each part
+checked only against its own brief misses what goes wrong between parts.
+On review look across all the parts for:
+
+- the same logic, constant or helper written in more than one place;
+- a test that calls the code differently from its real caller (signal order,
+  re-entry), so it passes while the app breaks;
+- churn: lines reformatted or reordered that the change didn't need;
+- defensive checks in place of a contract, and leftovers of an earlier try;
+- a request taken too literally (the presets a setting offers turned into
+  the only values the code accepts);
+- parts that touched the same file, or ran tests against shared state
+  (`~/.qttest/config`, build dirs, Gradle daemons) at the same time;
+- build dirs, symlinks or copied `.env.local` left in a worktree;
+- "verified" for what couldn't be run here (macOS, a real Windows, the
+  device): say so instead.
+
 ## Copying to the clipboard
 
 A button that copies something is always the copy button the About page has —
