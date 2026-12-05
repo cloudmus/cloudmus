@@ -209,6 +209,34 @@ private slots:
         QTRY_COMPARE(failed.size(), 1);
     }
 
+    void asksTheFallbackWhenTheFeedFails()
+    {
+        Config::Settings settings;
+        HttpStub feedServer;
+        feedServer.status = 404;
+        HttpStub fallback;
+        fallback.body = feed({ release(QStringLiteral("0.7.0"), QString()) });
+        Update::UpdateChecker checker(settings);
+        checker.configure(QStringLiteral("0.6.0"), feedServer.url(), Update::platformAssetSuffix(), fallback.url());
+        QSignalSpy available(&checker, &Update::UpdateChecker::updateAvailable);
+        QSignalSpy failed(&checker, &Update::UpdateChecker::checkFailed);
+
+        checker.check(true);
+        QTRY_COMPARE(available.size(), 1);
+        QCOMPARE(failed.size(), 0);
+
+        // Both failing: one report, with the fallback's answer. A check
+        // after it starts afresh.
+        fallback.status = 500;
+        checker.check(true);
+        QTRY_COMPARE(failed.size(), 1);
+        QVERIFY(failed.first().first().toString().contains(QStringLiteral("500")));
+        fallback.status = 429;
+        checker.check(true);
+        QTRY_COMPARE(failed.size(), 2);
+        QVERIFY(failed.last().first().toString().startsWith(QStringLiteral("GitHub is limiting requests")));
+    }
+
     void downloadsWithProgress()
     {
         QTemporaryDir dir;

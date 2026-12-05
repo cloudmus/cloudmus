@@ -3,8 +3,6 @@
 #include <QFile>
 #include <QLoggingCategory>
 #include <QNetworkAccessManager>
-#include <QNetworkReply>
-#include <QNetworkRequest>
 
 #include "ReleaseFeed.h"
 #include "UpdateChecker.h"
@@ -39,29 +37,21 @@ void SignInHelperDownload::download()
         return;
     setProgress(-1);
     setStep(Downloading);
-    QNetworkRequest request(checker_.feedUrl());
-    request.setRawHeader("Accept", "application/vnd.github+json");
-    request.setHeader(
-        QNetworkRequest::UserAgentHeader, QStringLiteral("CloudMus/%1").arg(checker_.currentVersion()));
-    request.setTransferTimeout(20000);
-    qCInfo(lcSignInHelper).noquote() << "looking for" << assetSuffix() << "in" << checker_.feedUrl().toString();
-    reply_ = checker_.network()->get(request);
-    QNetworkReply* reply = reply_;
-    connect(reply, &QNetworkReply::finished, this, [this, reply] { handleFeed(reply); });
+    qCInfo(lcSignInHelper).noquote() << "looking for" << assetSuffix() << "in the releases";
+    feed_ = checker_.fetchFeed(this);
+    connect(feed_, &Update::FeedFetch::finished, this, &SignInHelperDownload::handleFeed);
+    connect(feed_, &Update::FeedFetch::failed, this, [this](const QString& error) {
+        feed_->deleteLater();
+        feed_ = nullptr;
+        fail(error);
+    });
 }
 
-void SignInHelperDownload::handleFeed(QNetworkReply* reply)
+void SignInHelperDownload::handleFeed(const QByteArray& feed)
 {
-    reply->deleteLater();
-    // Cancelled meanwhile.
-    if (reply != reply_)
-        return;
-    reply_ = nullptr;
-    if (reply->error() != QNetworkReply::NoError) {
-        fail(reply->errorString());
-        return;
-    }
-    const auto releases = Update::parseReleases(reply->readAll(), assetSuffix());
+    feed_->deleteLater();
+    feed_ = nullptr;
+    const auto releases = Update::parseReleases(feed, assetSuffix());
     if (!releases || releases->isEmpty()) {
         fail(tr("No release here has CloudMus Sign-in for this device."));
         return;
@@ -89,10 +79,7 @@ void SignInHelperDownload::fetch(const Update::Release& release)
 
 void SignInHelperDownload::cancel()
 {
-    if (QNetworkReply* reply = reply_) {
-        reply_ = nullptr;
-        reply->abort();
-    }
+    delete feed_;
     if (downloader_)
         downloader_->cancel();
     if (!file_.isEmpty()) {

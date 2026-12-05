@@ -1649,6 +1649,14 @@ You can try again later or download the new version yourself.</source>
 <context>
     <name>Update::UpdateChecker</name>
     <message>
+        <source>GitHub is limiting requests from your network address. Try again after %1.</source>
+        <translation>GitHub ограничил запросы с вашего сетевого адреса. Повторите после %1.</translation>
+    </message>
+    <message>
+        <source>GitHub is limiting requests from your network address. Try again later.</source>
+        <translation>GitHub ограничил запросы с вашего сетевого адреса. Повторите позже.</translation>
+    </message>
+    <message>
         <source>The server answered with HTTP %1</source>
         <translation>Сервер ответил HTTP %1</translation>
     </message>

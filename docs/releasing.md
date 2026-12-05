@@ -37,6 +37,12 @@ names (`CloudMus-<v>-x86_64.AppImage`, `CloudMus-<v>-x86_64-Setup.exe`,
 `CloudMus-<v>-x86_64.dmg`, `CloudMus-<v>-arm64.dmg`). Drafts and
 prereleases are never offered.
 
+The check reads the list of releases from `releases.json`, a file the release
+workflow attaches to each release after its builds (GitHub's API, which limits
+requests by address, is only the fallback). Notes edited on GitHub after that
+reach the app with the next release, or by uploading a new `releases.json` to
+the latest one (the command is in `release.yml`).
+
 The DMGs are signed ad hoc, not with a Developer ID: the first start of a
 downloaded copy needs System Settings → Privacy & Security → Open Anyway
 (the release notes may say so). Updates installed by the app itself don't.

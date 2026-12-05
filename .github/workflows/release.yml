@@ -88,3 +88,11 @@ jobs:
               gh release create "$TAG" --verify-tag --title "$TAG" "${notes[@]}"
           fi
           gh release upload "$TAG" "$appimage_asset" "$windows_asset" "${macos_assets[@]}" "$android_asset" "$signin_asset" --clobber
+          # releases.json: what the app's update check reads (see
+          # Update::UpdateChecker), in the shape of GitHub's own list of
+          # releases, cut down to what it reads. After the upload, so it
+          # has this release's files.
+          gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=30" --jq '[.[] | select(.draft | not)
+              | {tag_name, draft, prerelease, published_at, body, html_url,
+                 assets: [.assets[] | select(.name != "releases.json") | {name, browser_download_url, size}]}]' > releases.json
+          gh release upload "$TAG" releases.json --clobber

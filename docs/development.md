@@ -125,7 +125,8 @@ the dialog offers the release page instead.
 To test the Linux install itself, copy an old AppImage somewhere writable and
 run it with that flag: `CloudMus-0.2.0-x86_64.AppImage --update-from=0.0.1`.
 `--update-feed=<url>` takes the releases from another URL, in the format of
-GitHub's `GET /repos/{owner}/{repo}/releases` — a file of one's own served
+GitHub's `GET /repos/{owner}/{repo}/releases` (without it: the latest release's
+`releases.json`, and the API if there's none) — a file of one's own served
 locally offers a package that isn't released yet (on macOS, a DMG from
 `packaging/macos/build-app.sh`).
 

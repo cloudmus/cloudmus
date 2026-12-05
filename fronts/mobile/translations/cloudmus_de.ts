@@ -1447,6 +1447,14 @@
   <context>
     <name>Update::UpdateChecker</name>
     <message>
+        <source>GitHub is limiting requests from your network address. Try again after %1.</source>
+        <translation>GitHub begrenzt Anfragen von Ihrer Netzwerkadresse. Versuchen Sie es nach %1 erneut.</translation>
+    </message>
+    <message>
+        <source>GitHub is limiting requests from your network address. Try again later.</source>
+        <translation>GitHub begrenzt Anfragen von Ihrer Netzwerkadresse. Versuchen Sie es später erneut.</translation>
+    </message>
+    <message>
       <source>The server answered with HTTP %1</source>
       <translation>Der Server antwortete mit HTTP %1</translation>
     </message>

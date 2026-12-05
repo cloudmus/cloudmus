@@ -4,9 +4,8 @@
 #include <QPointer>
 #include <QString>
 
-class QNetworkReply;
-
 namespace Update {
+class FeedFetch;
 class UpdateChecker;
 class UpdateDownloader;
 struct Release;
@@ -71,7 +70,7 @@ signals:
     void errorChanged();
 
 private:
-    void handleFeed(QNetworkReply* reply);
+    void handleFeed(const QByteArray& feed);
     void fetch(const Update::Release& release);
     void fail(const QString& error);
     void setStep(Step step);
@@ -79,7 +78,7 @@ private:
 
     Update::UpdateChecker& checker_;
     Update::UpdateDownloader* downloader_ = nullptr;
-    QPointer<QNetworkReply> reply_;
+    QPointer<Update::FeedFetch> feed_;
     QString directory_;
     Step step_ = Idle;
     double progress_ = -1;
