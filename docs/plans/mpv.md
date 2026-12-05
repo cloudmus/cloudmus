@@ -1,8 +1,8 @@
-# A libmpv of our own (plan, not started)
+# A libmpv of our own (patches planned)
 
-Status: not started. Today every platform takes libmpv as someone else built
-it. A build of our own, from one set of patches, would give smooth fades
-without clicks, the music analyzed on Android, OpenSL ES's audio session, and
+Status: Linux and macOS build pinned sources through `packaging/mpv/`.
+Windows and Android still use prebuilts. A shared set of patches would give
+smooth fades without clicks, the music analyzed on Android, OpenSL ES's audio session, and
 the ground for an equalizer, effects, visualizations and crossfade.
 
 Anything marked *unverified* hasn't been tried in CloudMus.
@@ -12,9 +12,9 @@ Anything marked *unverified* hasn't been tried in CloudMus.
 | Platform | Source | Filters (`libavfilter`) |
 |---|---|---|
 | Android | prebuilt AAR `dev.jdtech.mpv:libmpv`, unpacked by `build-android.sh` (`CLOUDMUS_MPV_ANDROID_DIR` in `fronts/mobile/CMakeLists.txt`) | cut down to ~125 KB: no `afade`, `aeval`, `volume`, `astats` |
-| Linux (AppImage) | Debian 11's `libmpv-dev` (`packaging/appimage/Dockerfile`) | whole |
+| Linux (AppImage) | pinned sources, LGPL, OpenGL render API (`packaging/mpv/build-deps.sh --target linux`) | whole |
 | Windows | shinchiro's `mpv-dev` archive, mirrored in our `build-deps` release (`packaging/windows/Dockerfile`) | whole |
-| macOS | built from pinned sources, LGPL only (`packaging/macos/build-deps.sh`) | whole |
+| macOS | built from pinned sources, LGPL only (`packaging/mpv/build-deps.sh`) | whole |
 | Dev builds | the system's libmpv | whole, usually |
 
 The AAR also lacks `ao-volume`: `ao_audiotrack` never calls
@@ -96,12 +96,21 @@ and not with OpenSL ES.
 
 ## Builds
 
-- **macOS**: add the patches to `build_mpv` in `packaging/macos/build-deps.sh`.
+Linux and macOS share source pins, static dependencies and the common
+FFmpeg/mpv options in `packaging/mpv/build-deps.sh`; only libmpv is shared.
+Linux enables dav1d, OpenSSL 3, PulseAudio/ALSA and OpenGL, without mpv's own
+X11/Wayland windows (`-Dplain-gl=enabled`). libass uses
+`-Drequire-system-font-provider=false` on Linux: applications can supply
+subtitle fonts explicitly without pulling in fontconfig. macOS
+keeps Core Audio, Secure Transport, Core Text and its audio-only codec set
+(no dav1d or OpenGL). FFmpeg keeps native decoders, demuxers and lavfi filters.
+
+Remaining work:
+
+- **macOS**: add the patches to `build_mpv` in `packaging/mpv/build-deps.sh`.
   The easiest start.
 - **Android**: build FFmpeg and mpv with the NDK for each ABI the APK ships,
   replacing the AAR in `build-android.sh`. The APK grows by a few MB.
-- **Linux**: build mpv (and FFmpeg, if Debian 11's is too old for what's
-  wanted) in the AppImage's Docker image instead of `libmpv-dev`.
 - **Windows**: a cross-build of our own (shinchiro's mpv-winbuild-cmake, or
   MinGW in the existing Docker image) instead of the downloaded archive.
 
@@ -112,7 +121,7 @@ today, when it's missing.
 ## License
 
 The app is MIT and bundles LGPL code only (see `build_ffmpeg` in
-`packaging/macos/build-deps.sh`): mpv with `-Dgpl=false`, FFmpeg without
+`packaging/mpv/build-deps.sh`): mpv with `-Dgpl=false`, FFmpeg without
 `--enable-gpl`, on every platform. Whether shinchiro's Windows archive is a
 GPL build is *unverified*; a build of our own settles it either way.
 
@@ -120,5 +129,5 @@ GPL build is *unverified*; a build of our own settles it either way.
 
 1. macOS: patches 1 and 4 where the build already exists.
 2. Android: the whole build, patches 1–4, the level analyzer.
-3. Linux and Windows.
+3. Linux: the shared patches; Windows: the source build and patches.
 4. Then the features: equalizer and effects, visualizations, crossfade.

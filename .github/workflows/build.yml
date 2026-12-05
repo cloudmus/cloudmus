@@ -42,6 +42,12 @@ jobs:
           key: ccache-appimage-${{ github.run_id }}
           restore-keys: ccache-appimage-
 
+      - name: Restore libmpv
+        uses: actions/cache@v6
+        with:
+          path: build-appimage-deps
+          key: appimage-deps-${{ hashFiles('packaging/mpv/**') }}
+
       - name: Build AppImage
         env:
           # Test builds send no usage statistics: they would only skew the
@@ -124,12 +130,12 @@ jobs:
           python-version: '3.13'
 
       # libmpv and what it's built from take ~20 minutes; rebuilt only when
-      # build-deps.sh (its versions) changes.
+      # packaging/mpv/ (source pins or build options) changes.
       - name: Restore libmpv
         uses: actions/cache@v6
         with:
           path: packaging/macos/deps/${{ matrix.arch }}
-          key: macos-deps-${{ matrix.arch }}-${{ hashFiles('packaging/macos/build-deps.sh') }}
+          key: macos-deps-${{ matrix.arch }}-${{ hashFiles('packaging/mpv/**') }}
 
       - name: Restore Qt
         uses: actions/cache@v6

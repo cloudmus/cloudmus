@@ -8,7 +8,7 @@
 # Needs what docs/development.md's "macOS" section sets up: Xcode's Command
 # Line Tools, the repo's .venv with cmake, ninja, meson, pkgconf, and Qt
 # 6.9.3 from aqt in ~/Qt (or QT_DIR). Builds libmpv first if
-# packaging/macos/deps/<arch>/ has none (build-deps.sh).
+# packaging/macos/deps/<arch>/ has none (packaging/mpv/build-deps.sh).
 #
 # Signed ad hoc: no Developer ID yet, so the first start of a downloaded
 # copy needs "Open Anyway" (System Settings → Privacy & Security). Updates
@@ -69,7 +69,7 @@ bundle_version=${version%%[-+]*}
 deps=$here/deps/$arch
 if [[ ! -f $deps/lib/libmpv.2.dylib || ! -x $deps/bin/qjs ]]; then
     echo '==> Building libmpv'
-    "$here/build-deps.sh" "$deps"
+    "$repo/packaging/mpv/build-deps.sh" --target macos "$deps"
 fi
 
 echo '==> Generating protocol sources'

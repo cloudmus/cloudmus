@@ -6,7 +6,7 @@ Qt: https://www.qt.io/licensing/open-source-lgpl-obligations
 libmpv: https://github.com/mpv-player/mpv/blob/master/Copyright — built
 as libmpv.2.dylib with FFmpeg 8.1 (LGPL 2.1), libass, FreeType, FriBidi,
 HarfBuzz and libplacebo linked into it; the versions and sources are
-pinned in packaging/macos/build-deps.sh of the CloudMus repository.
+pinned in packaging/mpv/sources.txt of the CloudMus repository.
 TagLib 2.3.2 (tags and covers of saved tracks), statically linked, used
 under the Mozilla Public License 1.1: https://taglib.org/ — source:
 https://github.com/taglib/taglib/releases/tag/v2.3.2 (with utfcpp,

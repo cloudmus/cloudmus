@@ -171,6 +171,14 @@ forwarded to either Docker build when set.
 Quick Windows compile checks, running the build under Wine and what that
 can't tell: [`docs/windows.md`](windows.md).
 
+The AppImage builds its own libmpv with
+`packaging/mpv/build-deps.sh --target linux build-appimage-deps` inside the
+Debian 11 builder. The prefix, source cache and build stamps persist between
+runs. Remove `build-appimage-deps` after changing source pins or build options
+(CI keys the cache on `packaging/mpv/**`). FFmpeg uses the bundled OpenSSL 3,
+keeps native codecs and lavfi filters, and links dav1d statically; mpv keeps
+PulseAudio/ALSA and the OpenGL render API. No system libmpv is bundled.
+
 ### macOS
 
 No Homebrew or MacPorts: whatever goes into the app bundle has to target an
@@ -181,7 +189,8 @@ repo's `.venv` (above):
 ```bash
 pip install cmake ninja meson pkgconf aqtinstall
 aqt install-qt mac desktop 6.9.3 clang_64 -O ~/Qt     # the Qt the other builds use
-packaging/macos/build-deps.sh                         # libmpv, once (~20 min)
+packaging/mpv/build-deps.sh --target macos \
+    packaging/macos/deps/$(uname -m)                  # libmpv, once (~20 min)
 PKG_CONFIG_PATH=$PWD/packaging/macos/deps/$(uname -m)/lib/pkgconfig \
     cmake -S fronts/desktop -B fronts/desktop/build -G Ninja -DCMAKE_PREFIX_PATH=$HOME/Qt/6.9.3/macos
 cmake --build fronts/desktop/build
@@ -200,7 +209,8 @@ changing it, `lsregister -f` the bundle (in
 dependencies from tarballs checked against their sha256, for
 `MACOSX_DEPLOYMENT_TARGET` 12.0, into `packaging/macos/deps/<arch>/`. Only
 `libmpv.2.dylib` is shared; the rest is linked into it. A rerun skips what's
-built. To change a version, edit the script and delete that directory.
+built. To change a version, edit `packaging/mpv/sources.txt` and delete that
+directory.
 The TUI's python-mpv finds that libmpv with
 `DYLD_FALLBACK_LIBRARY_PATH=$PWD/packaging/macos/deps/$(uname -m)/lib`.
 

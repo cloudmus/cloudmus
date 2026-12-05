@@ -36,6 +36,13 @@ echo "==> Generating Python protocol stubs"
 pip3 install --no-cache-dir --quiet jinja2 pyyaml
 python3 protocol/codegen/generate.py --lang python
 
+# Build libmpv before CMake discovers it. The prefix survives container runs
+# and is cached in CI; FFmpeg uses the same portable OpenSSL 3 as Qt.
+export PKG_CONFIG_PATH="/opt/openssl3-bundle/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+export LD_LIBRARY_PATH="/opt/openssl3-bundle${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+packaging/mpv/build-deps.sh --target linux build-appimage-deps
+export PKG_CONFIG_PATH="${REPO_ROOT}/build-appimage-deps/lib/pkgconfig:${PKG_CONFIG_PATH}"
+
 # --- 2. Build cloudmus-qt ---
 echo "==> Configuring and building cloudmus-qt"
 # -DPYTHON3_EXECUTABLE forces CMakeLists.txt's own .venv-vs-system-python
@@ -235,31 +242,6 @@ export PATH="${APPIMAGE_TOOLS_DIR}/linuxdeploy-plugin-qt/usr/bin:${PATH}"
 # software path that also loses compositor-provided cursor theming
 # (reported as a generic/primitive cursor instead of the desktop's
 # actual theme).
-# librabbitmq (an optional libmpv/ffmpeg AMQP-protocol dependency,
-# cloudmus-qt never actually uses it — all playback is local files or
-# plain HTTP(S) URLs) pulls in Debian 11's OpenSSL *1.1*
-# (libssl.so.1.1/libcrypto.so.1.1) alongside our own bundled OpenSSL
-# *3.x* below, which is the root cause of Qt's TLS backend failing
-# ("Incompatible version of OpenSSL (built with OpenSSL >= 3.x, runtime
-# version is < 3.x)") even with our 3.x files present — some component
-# eagerly loads 1.1 into the process before Qt's own lazy TLS plugin
-# gets a chance to.
-#
-# Cannot simply exclude/remove it, though: libavformat.so.58 (part of
-# libmpv's own dependency chain) has librabbitmq.so.4 as a genuine hard
-# NEEDED entry with an eager (non-lazy) data relocation
-# (`amqp_empty_bytes`) — confirmed by testing `patchelf --remove-needed`
-# on it directly, which produced "undefined symbol: amqp_empty_bytes"
-# immediately on load, not a deferred/harmless failure. Excluding
-# librabbitmq.so.4 from the AppImage (tried first) broke the *whole*
-# AppImage outright instead — linuxdeploy's generated AppRun.real bakes
-# in a hard runtime requirement for every library it saw during these
-# scans, so cloudmus-qt's own launch failed immediately with "error
-# while loading shared libraries: librabbitmq.so.4: cannot open shared
-# object file" — a strictly worse failure than the OpenSSL warning this
-# was meant to fix. So: keep it bundled, accept both OpenSSL versions
-# coexist, and solve the version-selection problem on the Qt/OpenSSL
-# side instead (still being investigated).
 echo "==> Running linuxdeploy (Qt plugin)"
 EXTRA_PLATFORM_PLUGINS="libqwayland-egl.so;libqwayland-generic.so" \
 EXTRA_QT_MODULES="waylandcompositor" \
@@ -273,14 +255,8 @@ echo "==> Running linuxdeploy (generic dependency scan)"
     --executable "${APPDIR}/usr/bin/cloudmus-qt" \
     --executable "${APPDIR}/usr/python-runtime/bin/python3"
 
-# Bundling OpenSSL 3.x by hand: linuxdeploy's dependency scanner only
-# follows actual ELF NEEDED entries, and nothing in the AppImage links
-# against libssl/libcrypto at link time — Qt's TLS backend plugin loads
-# it dynamically at runtime instead, so linuxdeploy never bundles it on
-# its own. See the Dockerfile's openssl3-source stage for where these
-# two files come from and why (a manylinux2014-built OpenSSL 3.5, not a
-# Debian 12 one — the latter needs a newer glibc than even this build
-# environment provides).
+# FFmpeg links OpenSSL 3 directly; also keep explicit copies for Qt's
+# dynamically loaded TLS backend. Both stacks use the same portable build.
 cp /opt/openssl3-bundle/libssl.so.3 /opt/openssl3-bundle/libcrypto.so.3 "${APPDIR}/usr/lib/"
 
 # The unversioned symlinks below are the actual fix for Qt failing to
@@ -303,30 +279,10 @@ cp /opt/openssl3-bundle/libssl.so.3 /opt/openssl3-bundle/libcrypto.so.3 "${APPDI
 ln -s libssl.so.3 "${APPDIR}/usr/lib/libssl.so"
 ln -s libcrypto.so.3 "${APPDIR}/usr/lib/libcrypto.so"
 
-# Bundling the GL dispatch libraries by hand, same reasoning as OpenSSL
-# above: linuxdeploy has a built-in excludelist (not something this repo
-# configures) that treats the whole GL/GLX/EGL family as "always present
-# on any Linux desktop" and deliberately never bundles it, even though
-# libQt6Gui.so.6, libQt6OpenGL.so.6, and the bundled libmpv.so.1 (from
-# bullseye's libmpv-dev) all have real ELF NEEDED entries on it —
-# confirmed via objdump -p, and confirmed *not* our own doing: this
-# project's CMakeLists.txt requests no Qt6::OpenGL* component and no code
-# under fronts/desktop/src/ touches QOpenGL* at all; AudioPlayer.cpp configures
-# mpv with vid=no (audio only), never mpv's GL render API either. That
-# "always present" assumption fails on a minimal/headless install (no
-# desktop Mesa stack pulled in), which is exactly what surfaced this as
-# "libOpenGL.so.0: cannot open shared object file" on a bare Ubuntu VM.
-#
-# Only the thin vendor-neutral dispatch/API libraries below are bundled —
-# never the Mesa vendor/DRI backend itself (libGLX_mesa.so.0,
-# libEGL_mesa.so.0, DRI drivers, libdrm), which these dispatch libs
-# dlopen() at runtime based on the *target* machine's actual GPU/kernel,
-# and which is exactly why linuxdeploy's own excludelist treats this
-# whole family as host-provided in the first place. Bundling only the
-# dispatch shims is safe even on a machine with zero GPU acceleration:
-# nothing in this app ever calls a GL function (see above), so these only
-# need to be *loadable* to satisfy the ELF NEEDED at process startup —
-# never actually invoked.
+# linuxdeploy excludes GL dispatch libraries as host-provided. Bundle the
+# vendor-neutral shims for Qt and libmpv's OpenGL render API so loading the
+# app also works on minimal installs. Concrete Mesa/DRI drivers must match
+# the host's GPU and kernel and stay on the host.
 cp /usr/lib/x86_64-linux-gnu/libOpenGL.so.0 \
     /usr/lib/x86_64-linux-gnu/libGLX.so.0 \
     /usr/lib/x86_64-linux-gnu/libGLdispatch.so.0 \
@@ -336,22 +292,9 @@ cp /usr/lib/x86_64-linux-gnu/libOpenGL.so.0 \
     /usr/lib/x86_64-linux-gnu/libGLESv1_CM.so.1 \
     "${APPDIR}/usr/lib/"
 
-# Closing the rest of the dependency graph by hand, generically: bullseye's
-# libmpv-dev (bundled above) itself directly needs ~40 shared libraries
-# (confirmed via objdump -p on libmpv.so.1 — jack, sndio, the whole cdio
-# family, smbclient, rubberband, SDL2, uchardet, lcms2, bluray, dvdnav,
-# lua5.2, wayland client libs, xkbcommon, jpeg, archive, pulse, asound,
-# the full ffmpeg family, on top of the GL family already handled above),
-# and linuxdeploy's excludelist treats a surprising chunk of that as
-# "presumed present on the host" too — confirmed in practice: after
-# bundling only the GL libraries above, the next real-machine test
-# (a bare Ubuntu VM) failed on "libjack.so.0: cannot open shared object
-# file" next. Enumerating this one crash report at a time doesn't scale
-# against a dependency graph this wide, so instead of a second static
-# list, this closes the *whole* graph: scan every ELF already in the
-# AppDir, bundle whatever it needs that isn't there yet and isn't on the
-# deny-list below, and repeat until a full pass adds nothing new (a
-# freshly-bundled library can itself need something not yet bundled).
+# Close the dependency graph, including dependencies linuxdeploy assumes
+# are present on the host. Repeat until newly bundled libraries need no
+# further additions; keep host-specific libraries on the deny-list below.
 #
 # The deny-list is the same "host-provided" reasoning as the GL block
 # above, generalized to the four kinds of things that must NOT come from

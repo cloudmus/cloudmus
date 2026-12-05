@@ -13,13 +13,14 @@ Anything marked *unverified* hasn't been tried in CloudMus.
   an mpv (`vid=no`: `Playback::AudioPlayer`, `CuePlayer`, `AudioFileProbe`).
 - **libmpv and video, by platform** (see [`mpv.md`](mpv.md) for where each
   comes from):
-  - Debian 11's `libmpv-dev` (Linux) and shinchiro's Windows build have
-    video.
+  - The pinned Linux build (`packaging/mpv/build-deps.sh --target linux`)
+    keeps native video decoders, dav1d and the OpenGL render API, without
+    its own X11/Wayland windows. Shinchiro's Windows build also has video.
   - The Android AAR (`dev.jdtech.mpv:libmpv`) is built for a video player,
     Findroid, so it most likely has video and MediaCodec decoding
     (*unverified*).
   - The macOS build is audio-only on purpose: `-Dgl=disabled`, libplacebo
-    with no GPU API (`packaging/macos/build-deps.sh`). It needs OpenGL back.
+    with no GPU API (`packaging/mpv/build-deps.sh`). It needs OpenGL back.
 - **The protocol** has one stream per track: `stream_descriptor.yaml` is a
   `url` and a `mimeType`, with `kind: [url]` reserved for other kinds.
 - **YouTube Music**: track ids are videoIds, and `playback.py` asks yt-dlp for
