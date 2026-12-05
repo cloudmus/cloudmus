@@ -40,17 +40,18 @@ struct RestartRequests;
 // One backend's settings: what every source has — whether it runs, and
 // (for one that needs it) its account: status, sign in, sign out — then
 // whatever it describes itself (settings.describe, as a SettingsForm). Signing
-// in or out happens right away; only "Enabled" waits for Apply. Stays
-// current while shown: follows the source starting/stopping and its
-// sign-in state (Rpc::AuthStates) changing, from here or anywhere else.
+// in or out happens right away; only "Enabled" waits for the debounced
+// apply. Stays current while shown: follows the source starting/stopping
+// and its sign-in state (Rpc::AuthStates) changing, from here or anywhere
+// else.
 class SourcePage : public Page {
     Q_OBJECT
 
 public:
     // `toasts`: the Settings dialog's own, so what this page reports shows
     // in the window the user is looking at.
-    // `restarts`: where to leave "restart me" for once the whole Apply is
-    // done (a new connection only takes effect in a fresh process).
+    // `restarts`: where to leave "restart me" for once the whole apply
+    // pass is done (a new connection only takes effect in a fresh process).
     SourcePage(Config::Settings& settings, Rpc::SourceManager& sourceManager, ViewModel::SourceSettings& sourceSettings, Rpc::AuthStates& authStates,
         ToastNotifier& toasts, RestartRequests& restarts, Rpc::BackendManifest manifest, QObject* parent = nullptr);
 

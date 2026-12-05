@@ -533,7 +533,7 @@ Rpc::Task<bool> SourcePage::apply()
         co_return true;
 
     // The source's own settings first — while it's still running, should
-    // "Enabled" be switching it off in the same Apply.
+    // "Enabled" be switching it off in the same apply pass.
     Rpc::RpcClient* client = sourceManager_.client(manifest_.id);
     if (settingsForm_ != nullptr && settingsForm_->isDirty() && client != nullptr && client->available()) {
         const QPointer<QWidget> alive = widget_;

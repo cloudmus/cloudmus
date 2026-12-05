@@ -600,6 +600,7 @@ add_executable(cloudmus-qt-ui-tests
     tests/ui/AutostartTest.cpp
     tests/ui/ToastNotifierTest.cpp
     tests/ui/QrCodeViewTest.cpp
+    tests/ui/SettingsDialogTest.cpp
     # Real glyphs, so a test can check what color an icon is tinted.
     resources/icons.qrc
     # The About dialog's license and contributors.

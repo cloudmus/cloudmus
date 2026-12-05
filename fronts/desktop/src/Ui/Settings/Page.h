@@ -17,7 +17,7 @@ namespace Ui::Settings {
 // its settings alone.
 //
 // Actions that take effect right away (logging in or out of a source) are
-// not part of apply() — they don't wait for Ok/Apply.
+// not part of apply() — they aren't held back for the debounced apply.
 class Page : public QObject {
     Q_OBJECT
 
@@ -49,8 +49,8 @@ public:
 
     virtual bool isDirty() const = 0;
     // Saves what's changed. Asynchronous, as a source's own settings are
-    // saved by the source; false when something was refused (the page
-    // shows why) — the dialog then stays open.
+    // saved by the source; false when something was refused: the page
+    // shows why and stays dirty, to be retried by the next change to it.
     virtual Rpc::Task<bool> apply() = 0;
 
 signals:
