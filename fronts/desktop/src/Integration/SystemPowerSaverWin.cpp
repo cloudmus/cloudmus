@@ -132,3 +132,5 @@ void SystemPowerSaver::set(bool saving)
 }
 
 } // namespace Integration
+
+#include "moc_SystemPowerSaver.cpp"
