@@ -21,7 +21,7 @@ venv_python=$root/.venv/bin/python3
 here=$(cd "$(dirname "$0")" && pwd)
 # Of the files as they are, uncommitted ones included: the app unpacks anew
 # only when this changes.
-stamp=$( { echo "$python_version $abi"; sha256sum "$0" "$here/../python/"*;
+stamp=$( { echo "$python_version $abi"; sha256sum "$0" "$root/packaging/python/prune.py" "$here/../python/"*;
     (cd "$root" && git ls-files -z --cached --others --exclude-standard backends protocol |
         while IFS= read -r -d '' file; do [ -f "$file" ] && sha256sum "$file"; done); } | sha256sum | cut -d' ' -f1)
 if [ -f "$out/python.stamp" ] && [ "$(cat "$out/python.stamp")" = "$stamp" ]; then
@@ -48,8 +48,6 @@ tree=$out/tree
 stdlib=lib/python${python_version%.*}
 mkdir -p "$tree/lib"
 mv "$prefix/$stdlib" "$tree/$stdlib"
-(cd "$tree/$stdlib" && rm -rf test idlelib tkinter turtledemo ensurepip pydoc_data __phello__ \
-    lib-dynload/_test* lib-dynload/_ctypes_test* lib-dynload/xx* config-*)
 find "$tree" -name __pycache__ -type d -prune -exec rm -rf {} +
 site=$tree/site-packages
 mkdir "$site"
@@ -64,6 +62,7 @@ for package in backends/py-rpc-common/rpc_common \
     backends/yandex-music/cloudmus_backend_yandex backends/youtube-music/cloudmus_backend_ytmusic; do
     cp -r "$root/$package" "$site/"
 done
+"$venv_python" "$root/packaging/python/prune.py" --stdlib "$tree/$stdlib" --site-packages "$site"
 find "$site" -name __pycache__ -type d -prune -exec rm -rf {} +
 find "$site" -maxdepth 1 -name '*.dist-info' -type d -exec rm -rf {} +
 rm -rf "${site:?}/bin"

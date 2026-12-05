@@ -388,7 +388,7 @@ itself never delivers it to the app.
 
 Stack frames read `module+offset`. To resolve one of the app's own frames,
 pass `addr2line` the offset plus the module's image base, from the build
-that shipped (the Windows exe is not stripped):
+that shipped (build-windows/bin/ keeps the unstripped Windows exe):
 
 ```bash
 base=$(x86_64-w64-mingw32-objdump -p build-windows/bin/cloudmus-qt.exe | awk '/^ImageBase/ {print $2}')

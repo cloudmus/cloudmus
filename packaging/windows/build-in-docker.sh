@@ -42,8 +42,8 @@ xvfb-run -a wine "${cmake_exe}" -S "${repo_win}\\fronts\\desktop" -B "${build_wi
     -DCLOUDMUS_VERSION_OVERRIDE="${version}"
 xvfb-run -a wine "${cmake_exe}" --build "${build_win}" --target cloudmus-qt cloudmus-yt-dlp --parallel "$(nproc)"
 
-# The exe that ships is this one, unstripped; the copy is for CI to upload
-# to Sentry (-g1 DWARF, matched by build id).
+# Preserve the symbols for CI to upload to Sentry (-g1 DWARF, matched by
+# build id) before stripping the staged executable.
 mkdir -p "${repo_dir}/dist/symbols"
 cp "${build_dir}/bin/cloudmus-qt.exe" "${repo_dir}/dist/symbols/cloudmus-qt.exe"
 
@@ -51,6 +51,7 @@ echo '==> Bundling Qt and libmpv'
 rm -rf "${stage_dir}"
 mkdir -p "${stage_dir}" "${stage_dir}/python/Lib/site-packages" "${stage_dir}/backends"
 cp "${build_dir}/bin/cloudmus-qt.exe" "${stage_dir}/"
+x86_64-w64-mingw32-strip --strip-unneeded "${stage_dir}/cloudmus-qt.exe"
 cp "${build_dir}/bin/yt-dlp.exe" "${stage_dir}/"
 cp /opt/mpv/libmpv-2.dll "${stage_dir}/"
 cp /opt/vulkan-rt/vulkan-1.dll "${stage_dir}/"
@@ -58,6 +59,7 @@ cp /opt/vulkan-rt/VulkanRT-License.txt "${stage_dir}/"
 cp LICENSE "${stage_dir}/LICENSE.txt"
 cp packaging/windows/THIRD_PARTY.txt "${stage_dir}/"
 xvfb-run -a wine "${qt_deploy_exe}" --release --translations ru,fr,es,de,it \
+    --no-opengl-sw --no-system-d3d-compiler \
     --compiler-runtime --dir "${stage_win}" "${stage_win}\\cloudmus-qt.exe"
 
 echo '==> Bundling Python and backends'
@@ -75,6 +77,8 @@ pip wheel --no-deps --wheel-dir "${wheel_dir}" \
     ./backends/yandex-music ./backends/youtube-music
 python3 packaging/windows/build-python-env.py \
     "${stage_dir}/python/Lib/site-packages" "${wheel_dir}"
+python3 packaging/python/prune.py --site-packages "${stage_dir}/python/Lib/site-packages"
+find "${stage_dir}/python" -type f -name '*.pyd' -exec x86_64-w64-mingw32-strip --strip-unneeded {} +
 # In the interpreter's scripts folder: where the YouTube backend looks for it.
 mkdir -p "${stage_dir}/python/Scripts"
 cp /opt/qjs.exe "${stage_dir}/python/Scripts/qjs.exe"

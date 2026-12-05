@@ -51,8 +51,8 @@ echo "==> Configuring and building cloudmus-qt"
 # still shows; it only instruments cloudmus-qt itself and keeps symbols.
 build_dir=build-appimage
 # -g1: enough debug info for Sentry to name functions and lines in a crash
-# stack. linuxdeploy strips the copy that ships; the unstripped one goes to
-# dist/symbols/ below, for CI to upload.
+# stack. Keep the unstripped copy in dist/symbols/ for CI to upload, and
+# explicitly strip the executable staged in AppDir below.
 cmake_extra=(-DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS=-g1 -DCMAKE_CXX_FLAGS=-g1)
 if [ "${CLOUDMUS_APPIMAGE_ASAN:-}" = 1 ]; then
     build_dir=build-appimage-asan
@@ -86,6 +86,9 @@ fi
 echo "==> Assembling AppDir"
 mkdir -p "${APPDIR}/usr/bin"
 cp "${build_dir}/bin/cloudmus-qt" "${APPDIR}/usr/bin/cloudmus-qt"
+if [ "${CLOUDMUS_APPIMAGE_ASAN:-}" != 1 ]; then
+    strip --strip-unneeded "${APPDIR}/usr/bin/cloudmus-qt"
+fi
 
 # Bundled Python runtime: built from $BUNDLED_PYTHON3 (a portable
 # CPython 3.11 from python-build-standalone, set up in the Dockerfile),
@@ -119,6 +122,25 @@ cp -a "$(dirname "$(dirname "${BUNDLED_PYTHON3}")")" "${APPDIR}/usr/python-runti
     ./backends/py-rpc-common \
     ./backends/yandex-music \
     ./backends/youtube-music
+python_runtime="${APPDIR}/usr/python-runtime"
+python_stdlib="${python_runtime}/lib/python3.11"
+python3 packaging/python/prune.py --stdlib "${python_stdlib}" \
+    --site-packages "${python_stdlib}/site-packages"
+# This standalone interpreter is statically linked to Python. Refuse to
+# remove libpython if a future runtime or wheel starts linking against it.
+while IFS= read -r -d '' binary; do
+    if objdump -p "${binary}" | grep -E 'NEEDED[[:space:]]+libpython' >/dev/null; then
+        echo "Unexpected libpython dependency: ${binary}" >&2
+        exit 1
+    fi
+done < <(printf '%s\0' "${python_runtime}/bin/python3.11"; \
+    find "${python_stdlib}" -type f -name '*.so' -print0)
+rm -rf "${python_runtime}"/lib/libpython3.11.so* "${python_runtime}"/lib/libpython3.so \
+    "${python_runtime}"/lib/{libtcl*,libtk*,tcl9*,tk9*,itcl*,thread*} \
+    "${python_runtime}/include" "${python_runtime}/share"
+find "${python_runtime}/bin" -mindepth 1 ! -name python3 ! -name python3.11 -delete
+strip --strip-unneeded "${python_runtime}/bin/python3.11"
+find "${python_stdlib}" -type f -name '*.so' -exec strip --strip-unneeded {} +
 ln -s ../python-runtime/bin/python3 "${APPDIR}/usr/bin/python3"
 # Among the interpreter's own scripts: where the YouTube backend looks for it.
 install -m 755 /opt/qjs "${APPDIR}/usr/python-runtime/bin/qjs"
@@ -462,6 +484,7 @@ mv "${APPDIR}/AppRun" "${APPDIR}/AppRun.real"
 cp build-apprun/target/release/cloudmus-apprun "${APPDIR}/AppRun"
 chmod +x "${APPDIR}/AppRun"
 install -m 755 build-apprun/target/release/cloudmus-backend-local-folder "${APPDIR}/usr/bin/"
+strip --strip-unneeded "${APPDIR}/usr/bin/cloudmus-backend-local-folder"
 # What AppRun reads at run time: the version for Sentry's release field, and
 # the DSN when the build has one (a build without it reports nothing).
 mkdir -p "${APPDIR}/usr/share/cloudmus"

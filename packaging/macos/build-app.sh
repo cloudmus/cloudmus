@@ -129,14 +129,13 @@ python=$resources/python
 mkdir -p "$python"
 tar xzf "$python_archive" -C "$python" --strip-components=1
 pylib=$python/lib/python3.13
-# What no backend uses: Tk (and the Tcl/Tk libraries it loads), the test
-# suite, IDLE, the headers.
-rm -rf "$pylib"/{test,idlelib,tkinter,turtledemo} "$pylib"/lib-dynload/_tkinter*.so \
-    "$python"/lib/{libtcl,libtk}* "$python"/lib/{tcl,tk,itcl,thread}[0-9]* "$python/include" "$python/share"
 # pip's wheels name the macOS they need; one newer than the deployment
 # target is caught below, by the check of every Mach-O file.
 "$python/bin/python3" -m pip install --no-cache-dir --no-compile --disable-pip-version-check --quiet \
     ./backends/py-rpc-common "${backends[@]/#/./backends/}"
+python3 "$repo/packaging/python/prune.py" --stdlib "$pylib" --site-packages "$pylib/site-packages"
+# Tcl/Tk's native libraries and the development files live outside stdlib.
+rm -rf "$python"/lib/{libtcl,libtk}* "$python"/lib/{tcl,tk,itcl,thread}[0-9]* "$python/include" "$python/share"
 # Bytecode now, not on each backend's first start (the bundle is
 # read-only to a user without admin rights). Unchecked-hash: valid
 # whatever mtimes the copy from the DMG gives the sources.
