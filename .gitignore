@@ -9,12 +9,7 @@ downloads/
 # The app's own sound logo, not music.
 !core/resources/sounds/cloudmus-logo.mp3
 build/
-build-asan/
-build-appimage/
-build-appimage-asan/
-build-apprun/
-build-windows/
-build-macos-*/
+build-*/
 .ccache/
 dist/
 
