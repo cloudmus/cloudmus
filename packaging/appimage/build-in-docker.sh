@@ -78,7 +78,11 @@ export CCACHE_BASEDIR="${REPO_ROOT}"
 export CCACHE_MAXSIZE=1G
 export CCACHE_COMPILERCHECK=content
 # Clang, not the image's GCC 10: see the Dockerfile.
+# -U: pkg_check_modules caches what it found (and the library file it
+# picked) and never asks pkg-config again, so a build directory from before
+# build-appimage-deps/ kept linking Debian's libmpv. Ask anew every time.
 cmake -S fronts/desktop -B "${build_dir}" -G Ninja "${cmake_extra[@]}" \
+    -U __pkg_config_checked_MPV -U 'pkgcfg_lib_MPV_*' \
     -DCMAKE_C_COMPILER=clang-19 -DCMAKE_CXX_COMPILER=clang++-19 \
     -DBUILD_TESTING=OFF -DPYTHON3_EXECUTABLE="$(command -v python3)"
 ccache --zero-stats >/dev/null
