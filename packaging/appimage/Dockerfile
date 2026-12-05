@@ -62,27 +62,14 @@ FROM debian:bullseye
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Proxy passthrough: several hosts this build needs (download.qt.io,
-# GitHub releases, PyPI, some Qt mirrors) can be region-blocked or
-# throttled for a given network — see build-appimage.sh, which forwards
-# HTTP_PROXY/HTTPS_PROXY/NO_PROXY (and lowercase) from the invoking
-# shell's own environment as --build-arg automatically, if set. Declared
-# here (not just relied on as Docker's own automatic proxy build-args,
-# which only apply to the daemon's own image-pull/registry traffic) so
-# every RUN below — apt, curl, pip, aqt — actually sees them as env vars.
-# A no-op when unset.
-ARG HTTP_PROXY
-ARG HTTPS_PROXY
-ARG NO_PROXY
-ARG http_proxy
-ARG https_proxy
-ARG no_proxy
-ENV HTTP_PROXY=${HTTP_PROXY} \
-    HTTPS_PROXY=${HTTPS_PROXY} \
-    NO_PROXY=${NO_PROXY} \
-    http_proxy=${http_proxy} \
-    https_proxy=${https_proxy} \
-    no_proxy=${no_proxy}
+# Proxy: several hosts this build needs (download.qt.io, GitHub releases,
+# PyPI, some Qt mirrors) can be region-blocked or throttled for a given
+# network. build-appimage.sh forwards HTTP_PROXY/HTTPS_PROXY/NO_PROXY (and
+# lowercase) from the invoking shell as --build-arg. They are Docker's
+# predefined build arguments, so deliberately not declared here: every RUN
+# still sees them, but they stay out of the image (`docker history`, its
+# environment) and out of the layer cache, so a proxy's credentials don't
+# ship with the image and changing the proxy rebuilds nothing.
 
 # Debian 11 is past its 5-year LTS window as of this writing — its normal
 # mirrors (deb.debian.org) already 404 on bullseye-security. archive.

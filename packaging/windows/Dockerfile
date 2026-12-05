@@ -4,12 +4,9 @@ ENV DEBIAN_FRONTEND=noninteractive \
     WINEPREFIX=/opt/cloudmus-wine \
     WINEDEBUG=-all
 
-ARG HTTP_PROXY
-ARG HTTPS_PROXY
-ARG NO_PROXY
-ARG http_proxy
-ARG https_proxy
-ARG no_proxy
+# The proxy (build-windows.sh passes it as --build-arg) is one of Docker's
+# predefined build arguments, deliberately not declared: every RUN sees it,
+# while the image and its layer cache don't (see the AppImage's Dockerfile).
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates curl git python3 python3-venv python3-pip \
