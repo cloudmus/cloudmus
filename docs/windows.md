@@ -1,7 +1,8 @@
 # Developing for Windows
 
 Everything Windows-specific is built and tried out from Linux: a Docker image
-cross-builds with the official Qt MinGW toolchain (Windows CMake under Wine),
+cross-builds the app with the official Qt MinGW toolchain (Windows CMake
+under Wine) and libmpv with Ubuntu MinGW on Linux,
 and the host's Wine runs the result. Neither replaces a real Windows machine
 for how things look (see [What Wine can't tell](#what-wine-cant-tell)).
 
@@ -17,6 +18,26 @@ Python and the backends):
 ```bash
 ./build-windows.sh     # -> dist/CloudMus-<version>-x86_64-Setup.exe, dist/windows-stage/
 ```
+
+Set `CLOUDMUS_WINDOWS_IMAGE` to use a separate builder image tag for a
+worktree (default `cloudmus-windows-builder`). The Qt download layers precede
+the dependency build tools in the Dockerfile and stay cached.
+
+The build calls `packaging/mpv/build-deps.sh --target windows build-windows-deps`
+before CMake. This prefix is cached in CI by `packaging/mpv/**`; delete it to
+force a clean dependency rebuild after changing options locally. It contains
+`bin/libmpv-2.dll`, `lib/libmpv.dll.a` and `include/mpv/`. Static dependencies
+come from `packaging/mpv/sources.txt`: FFmpeg keeps its native decoders and
+whole lavfi, plus dav1d. mpv enables WASAPI and OpenGL's render API
+(`plain-gl`, with the caller supplying the context), without its own GL
+windows, Vulkan, D3D11 or Lua. The YouTube backend resolves stream URLs with
+the bundled `yt_dlp` Python library; no mpv script hook is needed.
+
+FFmpeg uses schannel and Windows' certificate store, so mpv needs no certifi
+CA path. Compiler runtimes are linked into libmpv, independently of Qt's
+MinGW runtime DLLs. Both Ubuntu MinGW and Qt's MinGW 13.1 use `msvcrt.dll`;
+no CRT override is needed. The boundary remains libmpv's C API, with
+`mpv_free` releasing memory allocated by libmpv.
 
 After that, to check that a change compiles and links for Windows, rebuild
 just the exe, incrementally, in the same image:
@@ -79,4 +100,12 @@ Windows 10/11 and say so when handing a change over:
   (whether ClearType is on does show, see above);
 - DWM: glass (acrylic, blur), window cloaking, the dark title bar;
 - tray icons, tray balloons and their sound, the taskbar's color scheme;
-- fractional display scaling (125%, 150%).
+- fractional display scaling (125%, 150%);
+- WASAPI on real audio devices, schannel HTTPS with Windows' certificate
+  store, and startup on systems without a GPU driver.
+
+For a packaged backend check, run `packaging/windows/smoke.py` with the
+bundled `python/python.exe` under Wine, passing the stage directory as a
+Windows path. Use a separate `CLOUDMUS_WINE_DIR` for each review. Local
+format playback and lavfi can also be tested through libmpv's C API with
+`ctypes` in that interpreter and `ao=null`; this does not check WASAPI.

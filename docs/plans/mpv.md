@@ -1,7 +1,7 @@
 # A libmpv of our own (patches planned)
 
-Status: Linux, macOS and Android build pinned sources through `packaging/mpv/`.
-Windows still uses a prebuilt. A shared set of patches would give
+Status: Linux, macOS, Android and Windows build pinned sources through
+`packaging/mpv/`. A shared set of patches would give
 smooth fades without clicks, OpenSL ES's audio session, and
 the ground for an equalizer, effects, visualizations and crossfade.
 
@@ -13,7 +13,7 @@ Anything marked *unverified* hasn't been tried in CloudMus.
 |---|---|---|
 | Android | pinned sources, NDK r26b/API 26 (`packaging/mpv/build-deps.sh --target android-<abi>`, called by `build-android.sh`) | whole, LGPLv3 (mbedTLS) |
 | Linux (AppImage) | pinned sources, LGPL, OpenGL render API (`packaging/mpv/build-deps.sh --target linux`) | whole |
-| Windows | shinchiro's `mpv-dev` archive, mirrored in our `build-deps` release (`packaging/windows/Dockerfile`) | whole |
+| Windows | pinned sources, Ubuntu MinGW, WASAPI and OpenGL render API (`packaging/mpv/build-deps.sh --target windows`) | whole, LGPL (schannel) |
 | macOS | built from pinned sources, LGPL only (`packaging/mpv/build-deps.sh`) | whole |
 | Dev builds | the system's libmpv | whole, usually |
 
@@ -96,8 +96,8 @@ and not with OpenSL ES.
 
 ## Builds
 
-Linux, macOS and Android share source pins, static dependencies and the common
-FFmpeg/mpv options in `packaging/mpv/build-deps.sh`; only libmpv is shared.
+Linux, macOS, Android and Windows share source pins, static dependencies
+and the common FFmpeg/mpv options in `packaging/mpv/build-deps.sh`; only libmpv is shared.
 Linux enables dav1d, OpenSSL 3, PulseAudio/ALSA and OpenGL, without mpv's own
 X11/Wayland windows (`-Dplain-gl=enabled`). libass uses
 `-Drequire-system-font-provider=false` on Linux: applications can supply
@@ -107,6 +107,13 @@ keeps Core Audio, Secure Transport, Core Text and its audio-only codec set
 Android builds arm64-v8a and x86_64 with NDK r26b at API 26, static mbedTLS
 (FFmpeg LGPLv3), dav1d, AudioTrack/OpenSL ES, JNI/MediaCodec, Media NDK and
 EGL/OpenGL. Only `libmpv.so` is shared, using Qt's `c++_shared` runtime.
+Windows cross-builds on Linux with Ubuntu MinGW: schannel uses the system
+certificate store, WASAPI handles audio, and `plain-gl` enables the OpenGL
+render API without mpv's own windows. Vulkan, D3D11 and Lua are disabled;
+the YouTube backend resolves stream URLs without ytdl_hook. zlib and the
+compiler runtimes are static inside `libmpv-2.dll`; no GPU loader is bundled.
+WASAPI, Windows' schannel trust store and driverless startup require checks
+on a real Windows machine.
 
 Remaining work:
 
@@ -114,8 +121,7 @@ Remaining work:
   The easiest start.
 - **Android**: patches 1–4 and switching `App::MobileCore` from imitated
   music to real analyzer levels after device verification.
-- **Windows**: a cross-build of our own (shinchiro's mpv-winbuild-cmake, or
-  MinGW in the existing Docker image) instead of the downloaded archive.
+- **Linux and Windows**: apply the same patches through `build_mpv`.
 
 Dev builds link the system's libmpv, which has none of the patches. `core`
 checks for each patch (by a property it adds, say) and does without, as
@@ -125,12 +131,13 @@ today, when it's missing.
 
 The app is MIT and bundles LGPL code only (see `build_ffmpeg` in
 `packaging/mpv/build-deps.sh`): mpv with `-Dgpl=false`, FFmpeg without
-`--enable-gpl`, on every platform. Whether shinchiro's Windows archive is a
-GPL build is *unverified*; a build of our own settles it either way.
+`--enable-gpl`, on every platform (Android enables LGPLv3 for mbedTLS).
+The Windows archive's uncertain GPL status is no longer relevant: Windows
+also builds the pinned sources with GPL disabled.
 
 ## Order
 
 1. macOS: patches 1 and 4 where the build already exists.
 2. Android: patches 1–4 and connecting the level analyzer to the views.
-3. Linux: the shared patches; Windows: the source build and patches.
+3. Linux and Windows: the shared patches.
 4. Then the features: equalizer and effects, visualizations, crossfade.

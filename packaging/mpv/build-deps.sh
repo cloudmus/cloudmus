@@ -2,7 +2,7 @@
 # Builds pinned, static dependencies and one shared libmpv. macOS also
 # builds the QuickJS executable bundled with yt-dlp. Requires cmake, meson,
 # ninja and pkg-config; Linux additionally needs nasm and platform headers.
-# Usage: packaging/mpv/build-deps.sh --target macos|linux|android-<abi> PREFIX
+# Usage: packaging/mpv/build-deps.sh --target macos|linux|windows|android-<abi> PREFIX
 # Keep compatible with macOS's bash 3.2, including empty arrays under set -u.
 
 set -euo pipefail
@@ -10,7 +10,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 if [[ $# != 3 || $1 != --target ]]; then
-    echo "usage: $0 --target macos|linux|android-<abi> PREFIX" >&2
+    echo "usage: $0 --target macos|linux|windows|android-<abi> PREFIX" >&2
     exit 2
 fi
 target=$2
@@ -32,7 +32,7 @@ case $target in
     macos)
         export MACOSX_DEPLOYMENT_TARGET=${MACOSX_DEPLOYMENT_TARGET:-12.0}
         jobs=$(sysctl -n hw.ncpu)
-        skip_sources=" dav1d mbedtls "
+        skip_sources=" dav1d mbedtls zlib "
         checksum=(shasum -a 256)
         # Preserve the original audio-only macOS build: no nasm, Objective-C
         # video filters or GPU APIs; TLS uses the system trust store.
@@ -47,7 +47,7 @@ case $target in
         ;;
     linux)
         jobs=$(getconf _NPROCESSORS_ONLN)
-        skip_sources=" quickjs mbedtls "
+        skip_sources=" quickjs mbedtls zlib "
         checksum=(sha256sum)
         pkg_config_extra=${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}
         # OpenSSL 3 is shared with Qt in the AppImage. No ambient codec,
@@ -59,6 +59,53 @@ case $target in
         # needs plain-gl without an X11/Wayland window backend. libplacebo's
         # .pc omits C++.
         mpv_target=(-Dpulse=enabled -Dalsa=enabled -Dgl=enabled -Dplain-gl=enabled -Dc_link_args=-lstdc++)
+        ;;
+    windows)
+        jobs=$(getconf _NPROCESSORS_ONLN)
+        checksum=(sha256sum)
+        skip_sources=" quickjs mbedtls "
+        mingw=x86_64-w64-mingw32
+        # The POSIX variant supplies C++ threading for libplacebo. Keep all
+        # compiler runtimes static so Qt's different MinGW cannot supply them.
+        export CC=$mingw-gcc-posix CXX=$mingw-g++-posix
+        export AR=$mingw-ar RANLIB=$mingw-ranlib STRIP=$mingw-strip
+        export PKG_CONFIG_LIBDIR=$prefix/lib/pkgconfig
+        mkdir -p "$work"
+        cat > "$work/windows.cross" <<EOF
+[binaries]
+c = '$CC'
+cpp = '$CXX'
+ar = '$AR'
+strip = '$STRIP'
+windres = '$mingw-windres'
+dlltool = '$mingw-dlltool'
+pkg-config = 'pkg-config'
+
+[host_machine]
+system = 'windows'
+cpu_family = 'x86_64'
+cpu = 'x86_64'
+endian = 'little'
+
+[properties]
+needs_exe_wrapper = true
+
+[built-in options]
+c_link_args = ['-static', '-static-libgcc']
+cpp_link_args = ['-static', '-static-libgcc', '-static-libstdc++']
+EOF
+        meson_target=(--cross-file "$work/windows.cross")
+        ffmpeg_target=(--disable-autodetect --target-os=mingw32 --arch=x86_64
+            --cross-prefix="$mingw-" --enable-cross-compile --cc="$CC" --cxx="$CXX"
+            --pkg-config=pkg-config --pkg-config-flags=--static
+            --extra-cflags="-I$prefix/include" --extra-ldflags="-L$prefix/lib -static -static-libgcc"
+            --enable-libdav1d --enable-schannel --enable-zlib)
+        libass_target=(-Dcoretext=disabled -Dasm=enabled -Drequire-system-font-provider=false)
+        placebo_target=(-Dopengl=enabled)
+        # Qt supplies the GL context: plain-gl enables the render API without
+        # gl-win32's own window. mpv links as C, including libplacebo's C++.
+        mpv_target=(-Dwasapi=enabled -Dwin32-threads=enabled -Dgl=enabled -Dplain-gl=enabled
+            "-Dc_link_args=['-static','-static-libgcc','-static-libstdc++','-lstdc++','-lwinpthread']" -Dstrip=true)
         ;;
     android-arm64-v8a|android-x86_64)
         : "${ANDROID_NDK_ROOT:?Set ANDROID_NDK_ROOT to NDK r26b}"
@@ -80,7 +127,7 @@ case $target in
         export PATH=$repo/.venv/bin:$ndk_bin:$PATH
         # Host .pc files must never leak into the cross-build.
         export PKG_CONFIG_LIBDIR=$prefix/lib/pkgconfig
-        skip_sources=" quickjs "
+        skip_sources=" quickjs zlib "
         mkdir -p "$work"
         cat > "$work/android.cross" <<EOF
 [binaries]
@@ -164,6 +211,12 @@ build_ffmpeg() {
         --disable-encoders --disable-muxers --disable-indevs --disable-outdevs \
         --disable-sdl2 --disable-xlib --disable-libxcb --disable-vulkan \
         "${ffmpeg_target[@]}" \
+        && make -j"$jobs" && make install)
+}
+
+# Windows has no system zlib development package in the cross sysroot.
+build_zlib() {
+    (cd "$1" && ./configure --static --prefix="$prefix" \
         && make -j"$jobs" && make install)
 }
 

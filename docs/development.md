@@ -164,8 +164,11 @@ The Windows builder in `packaging/windows/` installs the official Qt MinGW
 toolchain and runs Windows CMake under Wine. Its first run downloads several
 large archives; subsequent runs reuse Docker layers. It also bundles a
 Windows Python runtime and the three backends. `build-windows/` and
-`dist/windows-stage/` are generated and can be deleted. A release tag supplies
-the installer and About-dialog version. `CLOUDMUS_GA4_MEASUREMENT_ID` is
+`dist/windows-stage/` are generated and can be deleted. libmpv is cross-built
+on Linux from `packaging/mpv/` into the cached `build-windows-deps/` prefix,
+with WASAPI, OpenGL render API and schannel TLS. Set
+`CLOUDMUS_WINDOWS_IMAGE` to isolate the Docker image tag for a worktree.
+A release tag supplies the installer and About-dialog version. `CLOUDMUS_GA4_MEASUREMENT_ID` is
 forwarded to either Docker build when set.
 
 Quick Windows compile checks, running the build under Wine and what that

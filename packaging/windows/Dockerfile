@@ -38,34 +38,6 @@ RUN mkdir -p /opt/windows-ninja && \
     && unzip -q /tmp/ninja.zip -d /opt/windows-ninja \
     && rm /tmp/ninja.zip
 
-# This archive has the headers, MinGW import library and standard x64 DLL.
-# It is the non-v3 Windows build linked from mpv.io/installation/
-# (shinchiro/mpv-winbuild-cmake), mirrored in our own "build-deps" release:
-# that project keeps its nightly builds for about 40 days only, and a pinned
-# one went missing. A newer one goes there too, by hand (gh release upload).
-ARG MPV_ARCHIVE=mpv-dev-x86_64-20261111-git-bcde6b93cc.7z
-ARG MPV_SHA256=273c079b11ea5575822f972756f4c9a71149a5c10130353abeb8586738938452
-RUN curl -fL --retry 3 -o /tmp/mpv.7z \
-        "https://github.com/cloudmus/cloudmus/releases/download/build-deps/${MPV_ARCHIVE}" \
-    && echo "${MPV_SHA256}  /tmp/mpv.7z" | sha256sum -c - \
-    && mkdir -p /opt/mpv/lib \
-    && 7z x -y /tmp/mpv.7z -o/opt/mpv >/dev/null \
-    && mv /opt/mpv/libmpv.dll.a /opt/mpv/lib/ \
-    && rm /tmp/mpv.7z
-
-# libmpv imports vulkan-1.dll directly, and Windows ships it only with a
-# GPU driver — without one (a VM, say) libmpv doesn't load at all. The
-# Khronos loader alone is enough: with no Vulkan driver it just finds no
-# devices, and audio playback never needs one.
-ARG VULKAN_RT_VERSION=1.4.357.0
-ARG VULKAN_RT_SHA256=a14672efed15aafc7f5a16572d35cd3a3416eadf670aeee3cdf50ee32d5fbf83
-RUN curl -fL --retry 3 -o /tmp/vulkan-rt.zip \
-        "https://sdk.lunarg.com/sdk/download/${VULKAN_RT_VERSION}/windows/VulkanRT-X64-${VULKAN_RT_VERSION}-Components.zip" \
-    && echo "${VULKAN_RT_SHA256}  /tmp/vulkan-rt.zip" | sha256sum -c - \
-    && mkdir -p /opt/vulkan-rt \
-    && unzip -j -q /tmp/vulkan-rt.zip '*/x64/vulkan-1.dll' '*/VulkanRT-License.txt' -d /opt/vulkan-rt \
-    && rm /tmp/vulkan-rt.zip
-
 ARG PYTHON_VERSION=3.13.7
 RUN curl -fL --retry 3 -o /opt/python-embed.zip \
     "https://www.python.org/ftp/python/${PYTHON_VERSION}/python-${PYTHON_VERSION}-embed-amd64.zip"
@@ -122,3 +94,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends gcc-mingw-w64-x
 # Cargo's procedural macros link for the Linux host even during a cross-build.
 RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev \
     && rm -rf /var/lib/apt/lists/*
+
+# libmpv is cross-built on Linux, outside Wine. Keep this after Qt so
+# changing the dependency build never downloads the Qt toolchain again.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        g++-mingw-w64-x86-64 make cmake ninja-build pkg-config nasm xz-utils \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir meson glad2

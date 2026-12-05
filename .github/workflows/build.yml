@@ -84,6 +84,12 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Restore libmpv
+        uses: actions/cache@v6
+        with:
+          path: build-windows-deps
+          key: windows-deps-${{ hashFiles('packaging/mpv/**') }}
+
       - name: Build Windows installer
         env:
           CLOUDMUS_GA4_MEASUREMENT_ID: ${{ inputs.release && secrets.CLOUDMUS_GA4_MEASUREMENT_ID || '' }}

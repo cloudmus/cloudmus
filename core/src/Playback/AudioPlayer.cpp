@@ -7,8 +7,6 @@
 #include <utility>
 
 #include <QByteArray>
-#include <QCoreApplication>
-#include <QFileInfo>
 #include <QLoggingCategory>
 #include <QMetaObject>
 #include <QNetworkProxy>
@@ -100,29 +98,12 @@ AudioPlayer::AudioPlayer(QObject* parent, const QByteArray& audioOutput)
     mpv_set_option_string(mpv_, "audio-client-name", "CloudMus");
     mpv_set_option_string(mpv_, "title", "${media-title}");
 
-#ifdef Q_OS_WIN
-    // The packaged helper passes mpv's yt-dlp request to our bundled Python.
-    // Current Windows libmpv supports this hook option directly.
-    const QString ytDlpPath = QCoreApplication::applicationDirPath() + QStringLiteral("/yt-dlp.exe");
-    if (QFileInfo::exists(ytDlpPath)) {
-        const QByteArray option = "ytdl_hook-ytdl_path=" + ytDlpPath.toUtf8();
-        mpv_set_option_string(mpv_, "script-opts", option.constData());
-    }
-#endif
-
     // The AppImage's libavformat and Qt share OpenSSL 3, but the default
     // CA path still varies between distros. Reuse the bundled certifi CA
     // list for mpv's HTTPS streams rather than rely on a host-specific
-    // trust-store path or ship a second certificate list.
+    // trust-store path or ship a second certificate list. Windows uses
+    // schannel and its system trust store without a bundled CA file.
     QByteArray tlsCaFile = qgetenv("CLOUDMUS_TLS_CA_FILE");
-#ifdef Q_OS_WIN
-    if (tlsCaFile.isEmpty()) {
-        const QString certifi
-            = QCoreApplication::applicationDirPath() + QStringLiteral("/python/Lib/site-packages/certifi/cacert.pem");
-        if (QFileInfo::exists(certifi))
-            tlsCaFile = certifi.toUtf8();
-    }
-#endif
     if (!tlsCaFile.isEmpty()) {
         mpv_set_option_string(mpv_, "tls-ca-file", tlsCaFile.constData());
     }
