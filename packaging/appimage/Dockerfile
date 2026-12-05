@@ -255,8 +255,16 @@ RUN mkdir -p /opt/appimage-tools && cd /opt/appimage-tools && \
     curl -fL -o linuxdeploy-plugin-qt.AppImage \
         https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage && \
     curl -fL -o appimagetool.AppImage \
-        https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage && \
+        https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage && \
+    curl -fL -o runtime-x86_64 \
+        https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64 && \
     chmod +x linuxdeploy.AppImage linuxdeploy-plugin-qt.AppImage appimagetool.AppImage
+
+# appimagetool is AppImage/appimagetool, not AppImageKit's (retired): its
+# static type2-runtime reads zstd-compressed squashfs, a much smaller image
+# than gzip that also unpacks faster at start, and needs no libfuse2 on the
+# host. The runtime is fetched here, not by appimagetool at build time, so
+# the build itself downloads nothing.
 
 # --- The rest of the build toolchain (also slow — several minutes — but
 # now isolated so future tweaks here don't invalidate the Qt6/tooling

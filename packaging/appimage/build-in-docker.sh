@@ -447,7 +447,10 @@ fi
 # --- 7. Package the final AppImage ---
 echo "==> Running appimagetool"
 appimage="${DIST_DIR}/CloudMus-${version}-x86_64.AppImage"
+# zstd: see the Dockerfile's appimagetool. The runtime is the one the image
+# downloaded, so packaging needs no network.
 "${APPIMAGE_TOOLS_DIR}/appimagetool/AppRun" \
+    --comp zstd --runtime-file "${APPIMAGE_TOOLS_DIR}/runtime-x86_64" \
     "${APPDIR}" "${appimage}"
 
 echo "==> Built: ${appimage#${REPO_ROOT}/}"

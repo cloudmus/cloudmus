@@ -170,8 +170,8 @@ afterwards it can be started from there. Keep the AppImage where you put
 it — the menu entry points at that file; if you move it, launch it once
 from the new place.
 
-If the AppImage refuses to start with a FUSE error, install `libfuse2`
-(`libfuse2t64` on Ubuntu 24.04+), or run it with
+The AppImage needs no `libfuse2`. If it still refuses to start with a FUSE
+error (no FUSE at all, as in some containers), run it with
 `--appimage-extract-and-run`.
 
 **Updating:** download the new release's AppImage and replace the old file.
