@@ -30,7 +30,9 @@ runs:
         CHECK_FILE: ${{ inputs.check-file }}
       run: |
         test -n "$SENTRY_AUTH_TOKEN" && test -n "$SENTRY_ORG"
-        pip install --quiet sentry-cli
+        # v4 renamed the command to `sentry` and changed its flags; stay on
+        # v3 until this step is moved over.
+        pip install --quiet "sentry-cli<4"
         # The builds run in a container where the checkout is /workspace, and
         # the debug info names the sources by those paths (the Windows one
         # is rewritten to /workspace/... at build time). Make them resolve
