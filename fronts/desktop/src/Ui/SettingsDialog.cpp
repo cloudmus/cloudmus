@@ -1,13 +1,20 @@
 #include "SettingsDialog.h"
 
+#include <algorithm>
+
 #include <QCursor>
+#include <QDialogButtonBox>
 #include <QHBoxLayout>
 #include <QListView>
 #include <QMouseEvent>
+#include <QPushButton>
 #include <QScrollBar>
 #include <QStandardItemModel>
+#include <QVBoxLayout>
 
 #include "Debounce.h"
+#include "DesktopEnvironment.h"
+#include "DialogButtons.h"
 #include "NavItemDelegate.h"
 #include "OverlayScrollBar.h"
 #include "ScrollEdgeFade.h"
@@ -23,6 +30,7 @@
 #include "SidebarModel.h"
 #include "SmoothScroller.h"
 #include "SourceManager.h"
+#include "Spacing.h"
 #include "TabOrder.h"
 #include "ToastNotifier.h"
 #include "Tokens.h"
@@ -43,9 +51,20 @@ constexpr int kApplyDebounceMs = 500;
 constexpr int kPageIndexRole = Qt::UserRole + 100;
 } // namespace
 
+SettingsDialog::ApplyMode SettingsDialog::platformApplyMode()
+{
+#if defined(Q_OS_MACOS)
+    return ApplyMode::Instant;
+#elif defined(Q_OS_WIN)
+    return ApplyMode::Buttons;
+#else
+    return Integration::isGnomeDesktop() ? ApplyMode::Instant : ApplyMode::Buttons;
+#endif
+}
+
 SettingsDialog::SettingsDialog(Config::Settings& settings, App::Analytics& analytics, Rpc::SourceManager& sourceManager,
     Rpc::AuthStates& authStates, ViewModel::Downloads& downloads, ViewModel::Preload& preload,
-    Hotkeys::Registry& hotkeys, QWidget* parent, const QString& openAt)
+    Hotkeys::Registry& hotkeys, QWidget* parent, const QString& openAt, ApplyMode applyMode)
     : QDialog(parent)
     , settings_(settings)
     , sourceManager_(sourceManager)
@@ -91,16 +110,18 @@ SettingsDialog::SettingsDialog(Config::Settings& settings, App::Analytics& analy
     // The pages' changes, applied once they've gone quiet — not on every
     // keystroke (see kApplyDebounceMs). A change that lands while a pass
     // is applying is picked up by that pass's own re-run, not here.
-    applyDebounce_ = new Timing::Debounce(
-        kApplyDebounceMs,
-        [this]() {
-            if (applying_) {
-                applyAgain_ = true;
-                return;
-            }
-            applyAllAsync().detach();
-        },
-        this);
+    if (applyMode == ApplyMode::Instant) {
+        applyDebounce_ = new Timing::Debounce(
+            kApplyDebounceMs,
+            [this]() {
+                if (applying_) {
+                    applyAgain_ = true;
+                    return;
+                }
+                applyAllAsync().detach();
+            },
+            this);
+    }
     addPage(new Settings::GeneralPage(settings_, analytics, this));
     addPage(new Settings::BatteryPage(settings_, this));
     addPage(new Settings::DownloadsPage(settings_, downloads, this));
@@ -134,16 +155,45 @@ SettingsDialog::SettingsDialog(Config::Settings& settings, App::Analytics& analy
         syncingSidebar_ = false;
     });
 
-    auto* body = new QHBoxLayout(this);
+    if (applyMode == ApplyMode::Buttons) {
+        buttons_
+            = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Apply | QDialogButtonBox::Cancel, this);
+        styleDialogButton(buttons_->button(QDialogButtonBox::Ok), "primary");
+        styleDialogButton(buttons_->button(QDialogButtonBox::Apply), "secondary");
+        styleDialogButton(buttons_->button(QDialogButtonBox::Cancel), "secondary");
+        connect(buttons_->button(QDialogButtonBox::Apply), &QPushButton::clicked, this,
+            [this]() { applyAllAsync().detach(); });
+        connect(buttons_, &QDialogButtonBox::accepted, this, [this]() { acceptAsync().detach(); });
+        connect(buttons_, &QDialogButtonBox::rejected, this, &QDialog::reject);
+        updateApplyButton();
+    }
+
+    auto* body = new QHBoxLayout;
     body->setContentsMargins(0, 0, 0, 0);
     body->setSpacing(0);
     body->addWidget(sidebarView_);
     body->addWidget(pageStack_, 1);
 
-    // Pages are built lazily and their forms load later: the chain is
-    // re-run whenever the column's content changes. Sidebar, then the
-    // pages' widgets in order.
-    const auto chainTabs = [this]() { chainTabOrderAfter(sidebarView_, pageStack_); };
+    auto* root = new QVBoxLayout(this);
+    root->setContentsMargins(0, 0, 0, 0);
+    root->setSpacing(0);
+    root->addLayout(body, 1);
+    if (buttons_ != nullptr) {
+        auto* buttonRow = new QHBoxLayout;
+        buttonRow->setContentsMargins(
+            Theme::Spacing::space4, Theme::Spacing::space3, Theme::Spacing::space4, Theme::Spacing::space3);
+        buttonRow->addWidget(buttons_);
+        root->addLayout(buttonRow);
+    }
+
+    // Pages are built lazily and their forms load later, all after the
+    // buttons: the chain is re-run whenever the column's content changes.
+    // Sidebar, the pages' widgets in order, then the buttons.
+    const auto chainTabs = [this]() {
+        QWidget* last = chainTabOrderAfter(sidebarView_, pageStack_);
+        if (buttons_ != nullptr)
+            chainTabOrderAfter(last, buttons_);
+    };
     connect(pageStack_, &Settings::PageStack::contentChanged, this, chainTabs);
     chainTabs();
 
@@ -180,22 +230,28 @@ void SettingsDialog::addPage(Settings::Page* page)
     pages_.push_back(page);
     pageStack_->addPage(page);
 
-    connect(page, &Settings::Page::dirtyChanged, applyDebounce_, &Timing::Debounce::trigger);
+    if (applyDebounce_ != nullptr)
+        connect(page, &Settings::Page::dirtyChanged, applyDebounce_, &Timing::Debounce::trigger);
+    else
+        connect(page, &Settings::Page::dirtyChanged, this, &SettingsDialog::updateApplyButton);
 }
 
-Rpc::Task<void> SettingsDialog::applyAllAsync()
+Rpc::Task<bool> SettingsDialog::applyAllAsync()
 {
     // The pages' widgets, and this coroutine's `this`, stay alive for as
-    // long as this runs: closing waits for it (see done()).
+    // long as this runs: closing waits for it or is refused (see done()).
     applying_ = true;
+    if (buttons_ != nullptr)
+        buttons_->setEnabled(false);
+    bool ok = true;
     // A change that arrived while a pass ran gets a pass of its own —
     // the flag is set by the debounced apply, never a timer of ours.
     while (true) {
         for (Settings::Page* page : pages_) {
-            // Refused: the page stays dirty and shows why; the next change
-            // to it is retried by the next pass.
-            if (page->isDirty())
-                co_await page->apply();
+            // Refused: the page stays dirty and shows why, to be retried
+            // by the next pass.
+            if (page->isDirty() && !co_await page->apply())
+                ok = false;
         }
         // Once, for everything the pages changed about each source.
         for (const QString& sourceId : std::as_const(restarts_.sourceIds))
@@ -206,12 +262,38 @@ Rpc::Task<void> SettingsDialog::applyAllAsync()
         applyAgain_ = false;
     }
     applying_ = false;
+    if (buttons_ != nullptr) {
+        buttons_->setEnabled(true);
+        updateApplyButton();
+    }
     if (closing_)
         finishClose();
+    co_return ok;
+}
+
+Rpc::Task<void> SettingsDialog::acceptAsync()
+{
+    // Refused somewhere: stay open, the page shows what and why.
+    if (co_await applyAllAsync())
+        accept();
+}
+
+void SettingsDialog::updateApplyButton()
+{
+    const bool dirty = std::any_of(pages_.begin(), pages_.end(), [](const Settings::Page* p) { return p->isDirty(); });
+    buttons_->button(QDialogButtonBox::Apply)->setEnabled(dirty);
 }
 
 void SettingsDialog::done(int result)
 {
+    if (buttons_ != nullptr) {
+        // Cancel, Esc and the X drop what wasn't applied.
+        if (!applying_) {
+            closeResult_ = result;
+            finishClose();
+        }
+        return;
+    }
     // Already on its way out: a second Esc (or the X after it) changes
     // nothing, and would re-enter the close path.
     if (closing_)

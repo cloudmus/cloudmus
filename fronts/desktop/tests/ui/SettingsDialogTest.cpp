@@ -1,4 +1,6 @@
 #include <QCheckBox>
+#include <QDialogButtonBox>
+#include <QPushButton>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -19,9 +21,9 @@
 
 namespace Tests {
 
-// The Settings dialog without its Apply button: a change saves itself
-// once the burst of edits has gone quiet, and closing doesn't lose what
-// is still waiting to be saved.
+// The Settings dialog in both ApplyModes: without buttons a change saves
+// itself once the burst of edits has gone quiet and closing doesn't lose
+// what is still waiting; with them nothing is saved until Apply or Ok.
 class SettingsDialogTest : public QObject {
     Q_OBJECT
 
@@ -35,6 +37,21 @@ private:
                 return check;
         }
         return nullptr;
+    }
+
+    // The dialog under test, shown with its first page built.
+    void open(Ui::SettingsDialog::ApplyMode mode)
+    {
+        dialog_ = std::make_unique<Ui::SettingsDialog>(*settings_, *analytics_, *sourceManager_, authStates_,
+            *downloads_, *preload_, *hotkeys_, nullptr, QString(), mode);
+        // The first page is built only once shown (Settings::PageStack).
+        dialog_->show();
+        QTRY_VERIFY(notificationCheck() != nullptr);
+    }
+
+    QPushButton* button(QDialogButtonBox::StandardButton which) const
+    {
+        return dialog_->findChild<QDialogButtonBox*>()->button(which);
     }
 
     QTemporaryDir dir_;
@@ -65,11 +82,6 @@ private slots:
             *sourceManager_, *session_, trackStates_, coverArtCache_, *settings_, messages_);
         preload_ = std::make_unique<ViewModel::Preload>(*playback_, *settings_);
         hotkeys_ = std::make_unique<Hotkeys::Registry>(*settings_);
-        dialog_ = std::make_unique<Ui::SettingsDialog>(
-            *settings_, *analytics_, *sourceManager_, authStates_, *downloads_, *preload_, *hotkeys_);
-        // The first page is built only once shown (Settings::PageStack).
-        dialog_->show();
-        QTRY_VERIFY(notificationCheck() != nullptr);
     }
 
     void cleanup()
@@ -88,6 +100,8 @@ private slots:
 
     void savesAChangeOnceItHasGoneQuiet()
     {
+        open(Ui::SettingsDialog::ApplyMode::Instant);
+        QVERIFY(dialog_->findChild<QDialogButtonBox*>() == nullptr);
         const bool wanted = !settings_->trackNotifications();
         notificationCheck()->setChecked(wanted);
         // Not on the click itself — only once the burst has coalesced and
@@ -98,6 +112,7 @@ private slots:
 
     void closingSavesWhatIsStillPending()
     {
+        open(Ui::SettingsDialog::ApplyMode::Instant);
         const bool wanted = !settings_->trackNotifications();
         notificationCheck()->setChecked(wanted);
         QVERIFY(settings_->trackNotifications() != wanted);
@@ -107,6 +122,61 @@ private slots:
         QVERIFY(!dialog_->isVisible());
         QCOMPARE(settings_->trackNotifications(), wanted);
     }
+
+    void applyButtonSavesWhatChanged()
+    {
+        open(Ui::SettingsDialog::ApplyMode::Buttons);
+        QVERIFY(!button(QDialogButtonBox::Apply)->isEnabled());
+        const bool wanted = !settings_->trackNotifications();
+        notificationCheck()->setChecked(wanted);
+        QVERIFY(button(QDialogButtonBox::Apply)->isEnabled());
+        // Longer than the Instant mode's debounce: nothing saves itself.
+        QTest::qWait(700);
+        QVERIFY(settings_->trackNotifications() != wanted);
+        button(QDialogButtonBox::Apply)->click();
+        QCOMPARE(settings_->trackNotifications(), wanted);
+        QVERIFY(!button(QDialogButtonBox::Apply)->isEnabled());
+        QVERIFY(dialog_->isVisible());
+    }
+
+    void okSavesAndCloses()
+    {
+        open(Ui::SettingsDialog::ApplyMode::Buttons);
+        const bool wanted = !settings_->trackNotifications();
+        notificationCheck()->setChecked(wanted);
+        button(QDialogButtonBox::Ok)->click();
+        QCOMPARE(settings_->trackNotifications(), wanted);
+        QVERIFY(!dialog_->isVisible());
+        QCOMPARE(dialog_->result(), int(QDialog::Accepted));
+    }
+
+    void cancelDropsWhatWasNotApplied()
+    {
+        open(Ui::SettingsDialog::ApplyMode::Buttons);
+        const bool before = settings_->trackNotifications();
+        notificationCheck()->setChecked(!before);
+        button(QDialogButtonBox::Cancel)->click();
+        QVERIFY(!dialog_->isVisible());
+        QCOMPARE(settings_->trackNotifications(), before);
+    }
+
+#ifdef Q_OS_LINUX
+    void linuxModeFollowsTheDesktop()
+    {
+        const bool had = qEnvironmentVariableIsSet("XDG_CURRENT_DESKTOP");
+        const QByteArray old = qgetenv("XDG_CURRENT_DESKTOP");
+        qputenv("XDG_CURRENT_DESKTOP", "ubuntu:GNOME");
+        const auto gnome = Ui::SettingsDialog::platformApplyMode();
+        qputenv("XDG_CURRENT_DESKTOP", "KDE");
+        const auto kde = Ui::SettingsDialog::platformApplyMode();
+        if (had)
+            qputenv("XDG_CURRENT_DESKTOP", old);
+        else
+            qunsetenv("XDG_CURRENT_DESKTOP");
+        QVERIFY(gnome == Ui::SettingsDialog::ApplyMode::Instant);
+        QVERIFY(kde == Ui::SettingsDialog::ApplyMode::Buttons);
+    }
+#endif
 };
 
 QObject* makeSettingsDialogTest() { return new SettingsDialogTest; }

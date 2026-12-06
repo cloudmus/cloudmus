@@ -1,5 +1,7 @@
 #include "TrayIcon.h"
 
+#include "DesktopEnvironment.h"
+
 #include <QAction>
 #include <QApplication>
 #include <QCursor>
@@ -81,22 +83,12 @@ void watchPersonalizeKey(QObject* owner, std::function<void()> changed)
 #else
 namespace {
 
-// GNOME's top bar (Ubuntu's included) is dark whatever the app theme is, so
-// the apps' scheme Qt reports says nothing about it. Other desktops' panels
-// follow the theme.
-bool panelIsAlwaysDark()
-{
-    const QString desktop = qEnvironmentVariable("XDG_CURRENT_DESKTOP");
-    for (const char* name : { "GNOME", "Unity", "ubuntu" }) {
-        if (desktop.contains(QLatin1String(name), Qt::CaseInsensitive))
-            return true;
-    }
-    return false;
-}
-
 bool panelIsDark()
 {
-    if (panelIsAlwaysDark())
+    // GNOME's top bar (Ubuntu's included) is dark whatever the app theme is,
+    // so the apps' scheme Qt reports says nothing about it. Other desktops'
+    // panels follow the theme.
+    if (isGnomeDesktop())
         return true;
     return DesktopColorScheme::resolved() == Qt::ColorScheme::Dark;
 }

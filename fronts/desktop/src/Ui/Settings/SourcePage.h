@@ -40,7 +40,7 @@ struct RestartRequests;
 // One backend's settings: what every source has — whether it runs, and
 // (for one that needs it) its account: status, sign in, sign out — then
 // whatever it describes itself (settings.describe, as a SettingsForm). Signing
-// in or out happens right away; only "Enabled" waits for the debounced
+// in or out happens right away; only "Enabled" waits for the dialog to
 // apply. Stays current while shown: follows the source starting/stopping
 // and its sign-in state (Rpc::AuthStates) changing, from here or anywhere
 // else.

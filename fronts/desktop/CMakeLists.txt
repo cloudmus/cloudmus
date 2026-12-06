@@ -292,6 +292,7 @@ add_library(cloudmus-ui STATIC
     src/Theme/PopupWindow.cpp
 
     src/Integration/TrayIcon.cpp
+    src/Integration/DesktopEnvironment.cpp
     src/Integration/GlobalHotkeys.cpp
     src/Integration/KeyNames.cpp
     ${CLOUDMUS_PLATFORM_SOURCES}
