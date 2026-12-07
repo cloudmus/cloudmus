@@ -176,7 +176,7 @@ endif()
 # unconditionally under -std=c++20. PUBLIC: every user of Rpc::Task needs
 # it too.
 target_compile_options(cloudmus-core PUBLIC
-    $<$<CXX_COMPILER_ID:GNU>:-fcoroutines>
+    $<$<COMPILE_LANG_AND_ID:CXX,GNU>:-fcoroutines>
 )
 
 target_compile_definitions(cloudmus-core PRIVATE

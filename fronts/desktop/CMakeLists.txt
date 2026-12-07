@@ -391,12 +391,14 @@ endif()
 # against (not in the AppImage).
 # Linux only: a Mac may have xcb or wayland-client from Homebrew (GitHub's
 # runners do), and macOS's Qt has no X11 or Wayland interfaces.
-find_package(Qt6 QUIET OPTIONAL_COMPONENTS GuiPrivate)
 if(UNIX AND NOT APPLE)
+    # Qt warns that private headers tie the build to one Qt version: known.
+    set(QT_NO_PRIVATE_MODULE_WARNING ON)
+    find_package(Qt6 QUIET OPTIONAL_COMPONENTS GuiPrivate)
     pkg_check_modules(WAYLAND_CLIENT QUIET IMPORTED_TARGET wayland-client)
     find_program(WAYLAND_SCANNER wayland-scanner)
 endif()
-if(TARGET Qt6::GuiPrivate AND WAYLAND_CLIENT_FOUND AND WAYLAND_SCANNER)
+if(UNIX AND NOT APPLE AND TARGET Qt6::GuiPrivate AND WAYLAND_CLIENT_FOUND AND WAYLAND_SCANNER)
     set(BLUR_GENERATED_DIR ${CMAKE_CURRENT_BINARY_DIR}/generated_wayland)
     # Protocol copies in third_party/: the distro's wayland-protocols is
     # too old for ext-background-effect on the AppImage's Debian 11 base.

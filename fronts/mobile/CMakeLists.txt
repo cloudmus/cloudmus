@@ -468,7 +468,7 @@ if(ANDROID)
             CMAKE_ARGS
                 -DCMAKE_TOOLCHAIN_FILE=${ANDROID_NDK_ROOT}/build/cmake/android.toolchain.cmake
                 -DANDROID_ABI=${ANDROID_ABI} -DANDROID_PLATFORM=${ANDROID_PLATFORM}
-                -DCMAKE_BUILD_TYPE=Release
+                -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=<INSTALL_DIR>
             BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target qjs_exe
             BUILD_BYPRODUCTS ${_qjs_dir}/qjs
             INSTALL_COMMAND "")

@@ -61,7 +61,7 @@ cp "${mpv_dir}/bin/libmpv-2.dll" "${stage_dir}/"
 cp LICENSE "${stage_dir}/LICENSE.txt"
 cp packaging/windows/THIRD_PARTY.txt "${stage_dir}/"
 xvfb-run -a wine "${qt_deploy_exe}" --release --translations ru,fr,es,de,it \
-    --no-opengl-sw --no-system-d3d-compiler \
+    --no-opengl-sw --no-system-d3d-compiler --no-system-dxc-compiler \
     --compiler-runtime --dir "${stage_win}" "${stage_win}\\cloudmus-qt.exe"
 
 echo '==> Bundling Python and backends'
