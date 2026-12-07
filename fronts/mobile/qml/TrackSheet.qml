@@ -547,7 +547,7 @@ Popup {
                     Action {
                         visible: sheet.track && sheet.track.canEditPlaylists === true
                         iconName: "playlist_add"
-                        text: qsTr("Playlists…")
+                        text: qsTr("Playlists")
                         // The playlists come in the actions' place.
                         keepsSheetOpen: true
                         onClicked: {
@@ -597,7 +597,8 @@ Popup {
                         iconName: "delete"
                         tint: Theme.danger
                         text: qsTr("Delete from the device")
-                        onClicked: deleteConfirm.ask(qsTr("Delete \"%1\"?").arg(sheet.track.title), "", qsTr("Delete"))
+                        onClicked: deleteConfirm.ask(qsTr("Delete \"%1\"?").arg(sheet.track.title),
+                            qsTr("Deleted files can't be brought back."), qsTr("Delete"))
                     }
                 }
 

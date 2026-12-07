@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QAbstractListModel>
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QHash>
 #include <QLocale>
@@ -20,11 +21,12 @@ namespace ViewModel {
 
 class Preload;
 
-// "1 track" / "12 tracks" — the app ships no translation files, so
-// tr("%n track(s)") would show its raw "(s)" form.
+// "1 track" / "12 tracks". Not "%n track(s)": English, which has no catalog,
+// would show it raw.
 inline QString trackCountText(int count)
 {
-    return count == 1 ? QStringLiteral("1 track") : QStringLiteral("%1 tracks").arg(count);
+    return count == 1 ? QCoreApplication::translate("ViewModel", "1 track")
+                      : QCoreApplication::translate("ViewModel", "%1 tracks").arg(count);
 }
 
 // How much a playlist's files take, "340 MB" / "1.2 GB"; empty when the

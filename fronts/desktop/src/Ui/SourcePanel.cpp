@@ -211,8 +211,8 @@ protected:
         const bool onStar = row >= 0 && starRect(rowRect(row)).contains(pos);
         if (onStar != starHovered_) {
             starHovered_ = onStar;
-            setToolTip(onStar ? (isFavorite && isFavorite(playlists_[row]) ? QObject::tr("Remove from sidebar")
-                                                                           : QObject::tr("Add to sidebar"))
+            setToolTip(onStar ? (isFavorite && isFavorite(playlists_[row]) ? QObject::tr("Remove from favorites")
+                                                                           : QObject::tr("Add to favorites"))
                               : QString());
             update();
         }
@@ -398,7 +398,7 @@ void SourcePanel::refreshPlaylistsSection()
     playlistRows_->setVisible(showRows);
     QString hint;
     if (!signInPending && playlists_.isEmpty())
-        hint = playlistsLoading_ ? tr("Loading…") : tr("No playlists");
+        hint = playlistsLoading_ ? tr("Loading playlists…") : tr("No playlists");
     static_cast<HintLine*>(playlistsHint_)->setText(hint);
     playlistsHint_->setVisible(!hint.isEmpty());
 }

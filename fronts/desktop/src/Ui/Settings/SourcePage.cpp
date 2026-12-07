@@ -107,7 +107,7 @@ QWidget* SourcePage::createWidget(QWidget* parent)
     auto* repeatGapLayout = new QHBoxLayout(repeatGapRow_);
     repeatGapLayout->setContentsMargins(0, 0, 0, 0);
     repeatGapLayout->setSpacing(Theme::Spacing::space3);
-    auto* repeatGapLabel = new QLabel(tr("Tracks before a repeat:"), repeatGapRow_);
+    auto* repeatGapLabel = new QLabel(tr("Tracks before a repeat"), repeatGapRow_);
     repeatGapLabel->setFont(Theme::font(Theme::TextStyle::Body));
     repeatGapLayout->addWidget(repeatGapLabel);
     repeatGapLayout->addWidget(repeatGapSpin_);
@@ -117,7 +117,7 @@ QWidget* SourcePage::createWidget(QWidget* parent)
     repeatDaysSpin_->setSpecialValueText(tr("Off"));
     repeatDaysSpin_->setValue(settings_.sourceRadioRepeatDays(manifest_.id));
     connect(repeatDaysSpin_, &QSpinBox::valueChanged, this, &Page::dirtyChanged);
-    auto* repeatDaysLabel = new QLabel(tr("or days:"), repeatGapRow_);
+    auto* repeatDaysLabel = new QLabel(tr("Or days"), repeatGapRow_);
     repeatDaysLabel->setFont(Theme::font(Theme::TextStyle::Body));
     repeatGapLayout->addWidget(repeatDaysLabel);
     repeatGapLayout->addWidget(repeatDaysSpin_);
@@ -135,7 +135,7 @@ QWidget* SourcePage::createWidget(QWidget* parent)
     auto* connectionsLayout = new QHBoxLayout(connectionsRow_);
     connectionsLayout->setContentsMargins(0, 0, 0, 0);
     connectionsLayout->setSpacing(Theme::Spacing::space3);
-    auto* connectionsLabel = new QLabel(tr("Connections:"), connectionsRow_);
+    auto* connectionsLabel = new QLabel(tr("Connections"), connectionsRow_);
     connectionsLabel->setFont(Theme::font(Theme::TextStyle::Body));
     connectionsLayout->addWidget(connectionsLabel);
     connectionsLayout->addWidget(connectionsSpin_);
@@ -148,13 +148,13 @@ QWidget* SourcePage::createWidget(QWidget* parent)
     startTimeoutSpin_->setFont(Theme::font(Theme::TextStyle::Body));
     startTimeoutSpin_->setRange(Config::Settings::kMinStartTimeout, Config::Settings::kMaxStartTimeout);
     //: Seconds, after a number: "20 s"
-    startTimeoutSpin_->setSuffix(tr(" s"));
+    startTimeoutSpin_->setSuffix(QLatin1Char(' ') + tr("s"));
     startTimeoutSpin_->setValue(settings_.sourceStartTimeout(manifest_.id));
     connect(startTimeoutSpin_, &QSpinBox::valueChanged, this, &Page::dirtyChanged);
     auto* startTimeoutLayout = new QHBoxLayout(startTimeoutRow_);
     startTimeoutLayout->setContentsMargins(0, 0, 0, 0);
     startTimeoutLayout->setSpacing(Theme::Spacing::space3);
-    auto* startTimeoutLabel = new QLabel(tr("Timeout:"), startTimeoutRow_);
+    auto* startTimeoutLabel = new QLabel(tr("Timeout"), startTimeoutRow_);
     startTimeoutLabel->setFont(Theme::font(Theme::TextStyle::Body));
     startTimeoutLayout->addWidget(startTimeoutLabel);
     startTimeoutLayout->addWidget(startTimeoutSpin_);

@@ -8,18 +8,8 @@
         <translation>È stata compilata il %1 e rilasciata il %2.</translation>
     </message>
     <message>
-        <source> MB</source>
-        <extracomment>Megabytes, after a number: &quot;1024 MB&quot;</extracomment>
-        <translation>MB</translation>
-    </message>
-    <message>
         <source> Released on %1.</source>
         <translation>Rilasciata il %1.</translation>
-    </message>
-    <message>
-        <source> s</source>
-        <extracomment>Seconds, after a number: &quot;20 s&quot;</extracomment>
-        <translation>s</translation>
     </message>
     <message>
         <source> Turned on in Settings.</source>
@@ -245,7 +235,7 @@ Puoi riprovare più tardi o scaricare tu stesso la nuova versione.</translation>
         <translation>Aggiungi proxy</translation>
     </message>
     <message>
-        <source>Add to Favorites</source>
+        <source>Add to favorites</source>
         <translation>Aggiungi ai preferiti</translation>
     </message>
     <message>
@@ -253,16 +243,8 @@ Puoi riprovare più tardi o scaricare tu stesso la nuova versione.</translation>
         <translation>Aggiungi a una playlist</translation>
     </message>
     <message>
-        <source>Add to Queue</source>
-        <translation>Aggiungi alla coda</translation>
-    </message>
-    <message>
         <source>Add to queue</source>
         <translation>Aggiungi alla coda</translation>
-    </message>
-    <message>
-        <source>Add to sidebar</source>
-        <translation>Aggiungi alla barra laterale</translation>
     </message>
     <message>
         <source>Added to &quot;%1&quot;</source>
@@ -321,10 +303,6 @@ Puoi riprovare più tardi o scaricare tu stesso la nuova versione.</translation>
         <translation>Consenti la lettura della musica del dispositivo</translation>
     </message>
     <message>
-        <source>Allow saving tracks to this computer</source>
-        <translation>Consenti il salvataggio dei brani su questo computer</translation>
-    </message>
-    <message>
         <source>Allow saving tracks to this device</source>
         <translation>Consenti il salvataggio dei brani su questo dispositivo</translation>
     </message>
@@ -359,10 +337,6 @@ Puoi riprovare più tardi o scaricare tu stesso la nuova versione.</translation>
     <message>
         <source>Auto</source>
         <translation>Auto</translation>
-    </message>
-    <message>
-        <source>Automatic</source>
-        <translation>Automatico</translation>
     </message>
     <message>
         <source>Back</source>
@@ -437,16 +411,8 @@ Puoi riprovare più tardi o scaricare tu stesso la nuova versione.</translation>
         <translation>Verifica</translation>
     </message>
     <message>
-        <source>Check for Updates</source>
-        <translation>Controlla aggiornamenti</translation>
-    </message>
-    <message>
         <source>Check for updates</source>
         <translation>Cerca aggiornamenti</translation>
-    </message>
-    <message>
-        <source>Check for Updates…</source>
-        <translation>Controlla aggiornamenti…</translation>
     </message>
     <message>
         <source>Check music storage</source>
@@ -541,10 +507,6 @@ Puoi riprovare più tardi o scaricare tu stesso la nuova versione.</translation>
         <translation>Connessioni</translation>
     </message>
     <message>
-        <source>Connections:</source>
-        <translation>Connessioni:</translation>
-    </message>
-    <message>
         <source>Contributors</source>
         <translation>Collaboratori</translation>
     </message>
@@ -557,7 +519,7 @@ Puoi riprovare più tardi o scaricare tu stesso la nuova versione.</translation>
         <translation>Copia comando</translation>
     </message>
     <message>
-        <source>Copy Message</source>
+        <source>Copy message</source>
         <translation>Copia messaggio</translation>
     </message>
     <message>
@@ -620,14 +582,6 @@ Puoi riprovare più tardi o scaricare tu stesso la nuova versione.</translation>
         <source>Delete</source>
         <translation>Elimina</translation>
     </message>
-    <message>
-        <source>Delete &quot;%1&quot; and everything in it?</source>
-        <translation>Eliminare «%1» e tutto il suo contenuto?</translation>
-    </message>
-    <message>
-        <source>Delete &quot;%1&quot; from the disk?</source>
-        <translation>Eliminare «%1» dal disco?</translation>
-    </message>
     <message numerus="yes">
         <source>Delete &quot;%1&quot; with %n track(s)?</source>
         <translation>
@@ -640,20 +594,6 @@ Puoi riprovare più tardi o scaricare tu stesso la nuova versione.</translation>
         <translation>Eliminare «%1»?</translation>
     </message>
     <message numerus="yes">
-        <source>Delete %n Track(s) from Disk…</source>
-        <translation>
-            <numerusform>Elimina %n brano dal disco…</numerusform>
-            <numerusform>Elimina %n brani dal disco…</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>Delete %n track(s) from the disk?</source>
-        <translation>
-            <numerusform>Eliminare %n brano dal disco?</numerusform>
-            <numerusform>Eliminare %n brani dal disco?</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
         <source>Delete %n track(s)?</source>
         <translation>
             <numerusform>Eliminare %n brano?</numerusform>
@@ -661,12 +601,8 @@ Puoi riprovare più tardi o scaricare tu stesso la nuova versione.</translation>
         </translation>
     </message>
     <message>
-        <source>Delete Folder…</source>
-        <translation>Elimina cartella…</translation>
-    </message>
-    <message>
-        <source>Delete from Disk…</source>
-        <translation>Elimina dal disco…</translation>
+        <source>Delete folder</source>
+        <translation>Elimina cartella</translation>
     </message>
     <message>
         <source>Delete from the device</source>
@@ -704,10 +640,6 @@ Puoi riprovare più tardi o scaricare tu stesso la nuova versione.</translation>
         <translation>Spazio su disco per i brani</translation>
     </message>
     <message>
-        <source>Disk space for tracks:</source>
-        <translation>Spazio su disco per i brani:</translation>
-    </message>
-    <message>
         <source>Dislike</source>
         <translation>Non mi piace</translation>
     </message>
@@ -738,10 +670,6 @@ Puoi riprovare più tardi o scaricare tu stesso la nuova versione.</translation>
     <message>
         <source>Download folder</source>
         <translation>Cartella dei download</translation>
-    </message>
-    <message>
-        <source>Download folder:</source>
-        <translation>Cartella dei download:</translation>
     </message>
     <message>
         <source>Download track</source>
@@ -860,10 +788,6 @@ Puoi riprovare più tardi o scaricare tu stesso la nuova versione.</translation>
         <translation>Solo per ascolto personale.</translation>
     </message>
     <message>
-        <source>Force Refresh Playlists</source>
-        <translation>Forza l’aggiornamento delle playlist</translation>
-    </message>
-    <message>
         <source>General</source>
         <translation>Generale</translation>
     </message>
@@ -928,14 +852,6 @@ Puoi riprovare più tardi o scaricare tu stesso la nuova versione.</translation>
         <translation>Host o IP</translation>
     </message>
     <message>
-        <source>host or IP</source>
-        <translation>host o IP</translation>
-    </message>
-    <message>
-        <source>Host:</source>
-        <translation>Host:</translation>
-    </message>
-    <message>
         <source>How long to wait for a track to start.</source>
         <translation>Quanto attendere l’avvio di un brano.</translation>
     </message>
@@ -979,20 +895,9 @@ Puoi riprovare più tardi o scaricare tu stesso la nuova versione.</translation>
         <source>It works</source>
         <translation>Funziona</translation>
     </message>
-    <message numerus="yes">
-        <source>Its %n track(s) are deleted from the disk, and can&apos;t be brought back.</source>
-        <translation>
-            <numerusform>Il suo %n brano verrà eliminato dal disco e non potrà essere recuperato.</numerusform>
-            <numerusform>I suoi %n brani verranno eliminati dal disco e non potranno essere recuperati.</numerusform>
-        </translation>
-    </message>
     <message>
         <source>Keep free on the disk</source>
         <translation>Lascia libero sul disco</translation>
-    </message>
-    <message>
-        <source>Keep free on the disk:</source>
-        <translation>Lascia libero sul disco:</translation>
     </message>
     <message>
         <source>Keyboard shortcuts</source>
@@ -1001,10 +906,6 @@ Puoi riprovare più tardi o scaricare tu stesso la nuova versione.</translation>
     <message>
         <source>Language</source>
         <translation>Lingua</translation>
-    </message>
-    <message>
-        <source>Language:</source>
-        <translation>Lingua:</translation>
     </message>
     <message>
         <source>Last played</source>
@@ -1076,6 +977,7 @@ Puoi riprovare più tardi o scaricare tu stesso la nuova versione.</translation>
     </message>
     <message>
         <source>MB</source>
+        <extracomment>Megabytes, after a number: &quot;1024 MB&quot;</extracomment>
         <translation>MB</translation>
     </message>
     <message>
@@ -1109,10 +1011,6 @@ Puoi riprovare più tardi o scaricare tu stesso la nuova versione.</translation>
     <message>
         <source>Name</source>
         <translation>Nome</translation>
-    </message>
-    <message>
-        <source>Name:</source>
-        <translation>Nome:</translation>
     </message>
     <message>
         <source>Network</source>
@@ -1320,10 +1218,6 @@ Puoi riprovare più tardi o scaricare tu stesso la nuova versione.</translation>
         <translation>Apri la libreria, scegli una fonte e accedi</translation>
     </message>
     <message>
-        <source>Open Track Page</source>
-        <translation>Apri la pagina del brano</translation>
-    </message>
-    <message>
         <source>Open track page</source>
         <translation>Apri la pagina del brano</translation>
     </message>
@@ -1336,24 +1230,12 @@ Puoi riprovare più tardi o scaricare tu stesso la nuova versione.</translation>
         <translation>Facoltativo</translation>
     </message>
     <message>
-        <source>optional</source>
-        <translation>facoltativo</translation>
-    </message>
-    <message>
         <source>Or days</source>
         <translation>Oppure giorni</translation>
     </message>
     <message>
-        <source>or days:</source>
-        <translation>o giorni:</translation>
-    </message>
-    <message>
         <source>Password</source>
         <translation>Password</translation>
-    </message>
-    <message>
-        <source>Password:</source>
-        <translation>Password:</translation>
     </message>
     <message>
         <source>Paste here</source>
@@ -1396,10 +1278,6 @@ Accetti di usare i download solo in questo modo?</translation>
         <translation>Riproduci tutto</translation>
     </message>
     <message>
-        <source>Play Next</source>
-        <translation>Riproduci dopo</translation>
-    </message>
-    <message>
         <source>Play next</source>
         <translation>Riproduci dopo</translation>
     </message>
@@ -1424,10 +1302,6 @@ Accetti di usare i download solo in questo modo?</translation>
         <translation>Playlist</translation>
     </message>
     <message>
-        <source>Playlists…</source>
-        <translation>Playlist…</translation>
-    </message>
-    <message>
         <source>Plays a sound saying what it did</source>
         <translation>Riproduce un suono che indica cosa ha fatto</translation>
     </message>
@@ -1438,10 +1312,6 @@ Accetti di usare i download solo in questo modo?</translation>
     <message>
         <source>Port</source>
         <translation>Porta</translation>
-    </message>
-    <message>
-        <source>Port:</source>
-        <translation>Porta:</translation>
     </message>
     <message>
         <source>Preloading</source>
@@ -1520,20 +1390,12 @@ Accetti di usare i download solo in questo modo?</translation>
         <translation>Rimuovi</translation>
     </message>
     <message>
-        <source>Remove Dislike</source>
-        <translation>Togli «Non mi piace»</translation>
-    </message>
-    <message>
         <source>Remove dislike</source>
         <translation>Togli «Non mi piace»</translation>
     </message>
     <message>
-        <source>Remove from Favorites</source>
+        <source>Remove from favorites</source>
         <translation>Rimuovi dai preferiti</translation>
-    </message>
-    <message>
-        <source>Remove from sidebar</source>
-        <translation>Rimuovi dalla barra laterale</translation>
     </message>
     <message>
         <source>Removed dislike</source>
@@ -1544,7 +1406,7 @@ Accetti di usare i download solo in questo modo?</translation>
         <translation>Rimosso da «%1»</translation>
     </message>
     <message>
-        <source>Removed from Favorites</source>
+        <source>Removed from favorites</source>
         <translation>Rimosso dai preferiti</translation>
     </message>
     <message>
@@ -1585,6 +1447,7 @@ Accetti di usare i download solo in questo modo?</translation>
     </message>
     <message>
         <source>s</source>
+        <extracomment>Seconds, after a number: &quot;20 s&quot;</extracomment>
         <translation>s</translation>
     </message>
     <message>
@@ -1592,7 +1455,7 @@ Accetti di usare i download solo in questo modo?</translation>
         <translation>Salva</translation>
     </message>
     <message>
-        <source>Save Playing Track</source>
+        <source>Save playing track</source>
         <translation>Salva il brano in riproduzione</translation>
     </message>
     <message>
@@ -1600,20 +1463,8 @@ Accetti di usare i download solo in questo modo?</translation>
         <translation>Salva playlist</translation>
     </message>
     <message>
-        <source>Save Playlist to Downloads</source>
-        <translation>Salva la playlist nei download</translation>
-    </message>
-    <message>
-        <source>Save playlist to Downloads</source>
-        <translation>Salva la playlist nei download</translation>
-    </message>
-    <message>
         <source>Save playlists and listen without the internet</source>
         <translation>Salva le playlist e ascolta senza internet</translation>
-    </message>
-    <message>
-        <source>Save to Downloads</source>
-        <translation>Salva nei download</translation>
     </message>
     <message>
         <source>Save to downloads</source>
@@ -1646,10 +1497,6 @@ Accetti di usare i download solo in questo modo?</translation>
     <message>
         <source>Saved to %1. Check shared storage permissions and free space.</source>
         <translation>Salvato in %1. Controlla i permessi dell’archivio condiviso e lo spazio libero.</translation>
-    </message>
-    <message>
-        <source>Saved — type to replace</source>
-        <translation>Salvato — digita per sostituire</translation>
     </message>
     <message>
         <source>Saved: type to replace</source>
@@ -1710,10 +1557,6 @@ Accetti di usare i download solo in questo modo?</translation>
     <message>
         <source>Settings</source>
         <translation>Impostazioni</translation>
-    </message>
-    <message>
-        <source>Settings…</source>
-        <translation>Impostazioni…</translation>
     </message>
     <message>
         <source>Several connections can speed up downloads.</source>
@@ -1828,10 +1671,6 @@ Accetti di usare i download solo in questo modo?</translation>
         <translation>Avvia nascosto nell’area di notifica</translation>
     </message>
     <message>
-        <source>Start Radio from This Track</source>
-        <translation>Avvia la radio da questo brano</translation>
-    </message>
-    <message>
         <source>Start radio from this track</source>
         <translation>Avvia la radio da questo brano</translation>
     </message>
@@ -1858,10 +1697,6 @@ Accetti di usare i download solo in questo modo?</translation>
     <message>
         <source>Subfolders</source>
         <translation>Sottocartelle</translation>
-    </message>
-    <message>
-        <source>Subfolders:</source>
-        <translation>Sottocartelle:</translation>
     </message>
     <message>
         <source>Submit</source>
@@ -1992,10 +1827,6 @@ Accetti di usare i download solo in questo modo?</translation>
         <translation>Tema</translation>
     </message>
     <message>
-        <source>Theme:</source>
-        <translation>Tema:</translation>
-    </message>
-    <message>
         <source>This build can&apos;t install updates by itself</source>
         <translation>Questa build non può installare gli aggiornamenti da sola</translation>
     </message>
@@ -2052,10 +1883,6 @@ Accetti di usare i download solo in questo modo?</translation>
         <translation>Timeout</translation>
     </message>
     <message>
-        <source>Timeout:</source>
-        <translation>Timeout:</translation>
-    </message>
-    <message>
         <source>To sign in in the browser, install WebKitGTK 4.1.</source>
         <translation>Per accedere nel browser, installa WebKitGTK 4.1.</translation>
     </message>
@@ -2076,16 +1903,8 @@ Accetti di usare i download solo in questo modo?</translation>
         <translation>Brani in anticipo in una playlist</translation>
     </message>
     <message>
-        <source>Tracks ahead in a playlist:</source>
-        <translation>Brani in anticipo in una playlist:</translation>
-    </message>
-    <message>
         <source>Tracks ahead in a radio</source>
         <translation>Brani in anticipo in una radio</translation>
-    </message>
-    <message>
-        <source>Tracks ahead in a radio:</source>
-        <translation>Brani in anticipo in una radio:</translation>
     </message>
     <message>
         <source>Tracks are saved to %1/</source>
@@ -2096,20 +1915,12 @@ Accetti di usare i download solo in questo modo?</translation>
         <translation>Brani prima di una ripetizione</translation>
     </message>
     <message>
-        <source>Tracks before a repeat:</source>
-        <translation>Brani prima di una ripetizione:</translation>
-    </message>
-    <message>
         <source>Tracks downloaded in advance play on through a bad connection.</source>
         <translation>I brani scaricati in anticipo suonano anche con una connessione scarsa.</translation>
     </message>
     <message>
-        <source>Tray icon for:</source>
-        <translation>Icona nell’area di notifica per:</translation>
-    </message>
-    <message>
-        <source>Try Again</source>
-        <translation>Riprova</translation>
+        <source>Tray icon for</source>
+        <translation>Icona nell’area di notifica per</translation>
     </message>
     <message>
         <source>Try again</source>
@@ -2120,8 +1931,8 @@ Accetti di usare i download solo in questo modo?</translation>
         <translation>Prova con un altro titolo, artista o album</translation>
     </message>
     <message>
-        <source>Type:</source>
-        <translation>Tipo:</translation>
+        <source>Type</source>
+        <translation>Tipo</translation>
     </message>
     <message>
         <source>Unexpected answer from GitHub</source>
@@ -2158,10 +1969,6 @@ Accetti di usare i download solo in questo modo?</translation>
     <message>
         <source>Username</source>
         <translation>Nome utente</translation>
-    </message>
-    <message>
-        <source>Username:</source>
-        <translation>Nome utente:</translation>
     </message>
     <message>
         <source>Uses the system proxy, if any.</source>

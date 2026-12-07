@@ -52,7 +52,7 @@ QWidget* PreloadPage::createWidget(QWidget* parent)
     cacheSpin_->setRange(0, 1024 * 1024);
     cacheSpin_->setSingleStep(256);
     //: Megabytes, after a number: "1024 MB"
-    cacheSpin_->setSuffix(tr(" MB"));
+    cacheSpin_->setSuffix(QLatin1Char(' ') + tr("MB"));
     cacheSpin_->setValue(preload_.cacheMaxMb());
     connect(cacheSpin_, &QSpinBox::valueChanged, this, &Page::dirtyChanged);
 
@@ -60,7 +60,7 @@ QWidget* PreloadPage::createWidget(QWidget* parent)
     reserveSpin_->setFont(Theme::font(Theme::TextStyle::Body));
     reserveSpin_->setRange(0, ViewModel::Preload::kMaxReserveMb);
     reserveSpin_->setSingleStep(256);
-    reserveSpin_->setSuffix(tr(" MB"));
+    reserveSpin_->setSuffix(QLatin1Char(' ') + tr("MB"));
     reserveSpin_->setValue(preload_.reserveMb());
     connect(reserveSpin_, &QSpinBox::valueChanged, this, &Page::dirtyChanged);
     auto* reserveHint = new QLabel(tr("When space runs low, old tracks and covers are removed."),
@@ -119,10 +119,10 @@ QWidget* PreloadPage::createWidget(QWidget* parent)
     form->setContentsMargins(0, 0, 0, 0);
     form->setHorizontalSpacing(Theme::Spacing::space3);
     form->setVerticalSpacing(Theme::Spacing::space2);
-    form->addRow(tr("Tracks ahead in a playlist:"), playlistSpin_);
-    form->addRow(tr("Tracks ahead in a radio:"), radioSpin_);
-    form->addRow(tr("Disk space for tracks:"), cacheField);
-    form->addRow(tr("Keep free on the disk:"), reserveField);
+    form->addRow(tr("Tracks ahead in a playlist"), playlistSpin_);
+    form->addRow(tr("Tracks ahead in a radio"), radioSpin_);
+    form->addRow(tr("Disk space for tracks"), cacheField);
+    form->addRow(tr("Keep free on the disk"), reserveField);
 
     auto* pageLayout = new QVBoxLayout(page);
     pageLayout->setContentsMargins(0, 0, 0, 0);

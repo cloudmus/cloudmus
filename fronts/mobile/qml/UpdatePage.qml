@@ -264,7 +264,7 @@ Page {
                 readonly property bool _again: page._turnedDown
                 visible: page.step === page.stepOffer || page.step === page.stepFailed || _again
                 text: page.viaPage ? qsTr("Open Release Page")
-                    : page.step === page.stepOffer ? qsTr("Install") : qsTr("Try Again")
+                    : page.step === page.stepOffer ? qsTr("Install") : qsTr("Try again")
                 tint: Theme.accent
                 onClicked: {
                     if (_again) {

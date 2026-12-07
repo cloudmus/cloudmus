@@ -67,15 +67,15 @@ public:
         typeCombo_->addItem(QStringLiteral("SOCKS5"), int(Config::ProxyConfig::Type::Socks5));
         typeCombo_->setCurrentIndex(typeCombo_->findData(int(proxy.type)));
         hostEdit_ = new QLineEdit(proxy.host, this);
-        hostEdit_->setPlaceholderText(tr("host or IP"));
+        hostEdit_->setPlaceholderText(tr("e.g. 192.168.1.10"));
         portSpin_ = new QSpinBox(this);
         portSpin_->setRange(1, 65535);
         portSpin_->setValue(proxy.port > 0 ? proxy.port : 1080);
         userEdit_ = new QLineEdit(proxy.username, this);
-        userEdit_->setPlaceholderText(tr("optional"));
+        userEdit_->setPlaceholderText(tr("Optional"));
         passwordEdit_ = new QLineEdit(proxy.password, this);
         addPasswordReveal(passwordEdit_);
-        passwordEdit_->setPlaceholderText(tr("optional"));
+        passwordEdit_->setPlaceholderText(tr("Optional"));
         for (QWidget* w :
             std::initializer_list<QWidget*> { nameEdit_, typeCombo_, hostEdit_, portSpin_, userEdit_, passwordEdit_ })
             w->setFont(Theme::font(Theme::TextStyle::Body));
@@ -96,17 +96,17 @@ public:
         auto* grid = new QGridLayout;
         grid->setHorizontalSpacing(Theme::Spacing::space3);
         grid->setVerticalSpacing(Theme::Spacing::space2);
-        grid->addWidget(makeFieldLabel(tr("Name:"), this), 0, 0);
+        grid->addWidget(makeFieldLabel(tr("Name"), this), 0, 0);
         grid->addWidget(nameEdit_, 0, 1);
-        grid->addWidget(makeFieldLabel(tr("Type:"), this), 0, 2);
+        grid->addWidget(makeFieldLabel(tr("Type"), this), 0, 2);
         grid->addWidget(typeCombo_, 0, 3);
-        grid->addWidget(makeFieldLabel(tr("Host:"), this), 1, 0);
+        grid->addWidget(makeFieldLabel(tr("Host or IP"), this), 1, 0);
         grid->addWidget(hostEdit_, 1, 1);
-        grid->addWidget(makeFieldLabel(tr("Port:"), this), 1, 2);
+        grid->addWidget(makeFieldLabel(tr("Port"), this), 1, 2);
         grid->addWidget(portSpin_, 1, 3);
-        grid->addWidget(makeFieldLabel(tr("Username:"), this), 2, 0);
+        grid->addWidget(makeFieldLabel(tr("Username"), this), 2, 0);
         grid->addWidget(userEdit_, 2, 1);
-        grid->addWidget(makeFieldLabel(tr("Password:"), this), 2, 2);
+        grid->addWidget(makeFieldLabel(tr("Password"), this), 2, 2);
         grid->addWidget(passwordEdit_, 2, 3);
         grid->setColumnStretch(1, 3);
         grid->setColumnStretch(3, 2);

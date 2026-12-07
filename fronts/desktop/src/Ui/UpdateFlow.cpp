@@ -40,7 +40,7 @@ UpdateFlow::UpdateFlow(
         const QString heading = screen_.checkHeading();
         const QString text = screen_.checkText();
         screen_.clearCheck();
-        InfoDialog(tr("Check for Updates"), heading, text, QString(), windowHost_.window()).exec();
+        InfoDialog(tr("Updates"), heading, text, QString(), windowHost_.window()).exec();
     });
     connect(&screen_, &ViewModel::UpdateScreen::stepTaken, this,
         [this](const QString& step) { analytics_.recordUpdate(step); });

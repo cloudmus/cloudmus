@@ -101,7 +101,7 @@ public:
 
 signals:
     void aboutToReallyQuit();
-    // The menu's "Check for Updates…" (Ui::UpdateFlow answers it).
+    // The menu's "Check for updates" (Ui::UpdateFlow answers it).
     void checkForUpdatesRequested();
 
 protected:

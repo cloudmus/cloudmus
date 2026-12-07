@@ -188,7 +188,7 @@ PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
     downloadAllButton_ = new QToolButton(this);
     downloadAllButton_->setProperty("variant", "icon");
     downloadAllButton_->setProperty("filled", true);
-    downloadAllButton_->setToolTip(tr("Save playlist to Downloads"));
+    downloadAllButton_->setToolTip(tr("Save playlist"));
     downloadAllButton_->setFixedSize(Theme::Metrics::iconButtonSize, Theme::Metrics::iconButtonSize);
     downloadAllButton_->setIconSize(QSize(Theme::Metrics::iconGlyphSize, Theme::Metrics::iconGlyphSize));
     downloadAllButton_->hide();

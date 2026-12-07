@@ -386,7 +386,7 @@ void TrayIcon::refreshFeedbackActions()
     likeAction_->setIcon(feedback.liked ? menuIcon(QStringLiteral("favorite"), Theme::IconColor::Accent, 16)
                                         : menuIcon(QStringLiteral("favorite_border"), Theme::IconColor::Ink, 16));
     dislikeAction_->setVisible(feedback.dislikeSupported);
-    dislikeAction_->setText(feedback.disliked ? tr("Remove Dislike") : tr("Dislike"));
+    dislikeAction_->setText(feedback.disliked ? tr("Remove dislike") : tr("Dislike"));
     dislikeAction_->setIcon(
         menuIcon(feedback.disliked ? QStringLiteral("heart_off") : QStringLiteral("heart_off_outline"),
             feedback.disliked ? Theme::IconColor::Accent : Theme::IconColor::Ink, 16));

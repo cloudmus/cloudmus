@@ -8,18 +8,8 @@
         <translation>Сабрана %1, выпушчана %2.</translation>
     </message>
     <message>
-        <source> MB</source>
-        <extracomment>Megabytes, after a number: &quot;1024 MB&quot;</extracomment>
-        <translation>МБ</translation>
-    </message>
-    <message>
         <source> Released on %1.</source>
         <translation>Выпушчана %1.</translation>
-    </message>
-    <message>
-        <source> s</source>
-        <extracomment>Seconds, after a number: &quot;20 s&quot;</extracomment>
-        <translation>с</translation>
     </message>
     <message>
         <source> Turned on in Settings.</source>
@@ -250,7 +240,7 @@ You can try again later or download the new version yourself.</source>
         <translation>Дадаць проксі</translation>
     </message>
     <message>
-        <source>Add to Favorites</source>
+        <source>Add to favorites</source>
         <translation>Дадаць у абранае</translation>
     </message>
     <message>
@@ -258,16 +248,8 @@ You can try again later or download the new version yourself.</source>
         <translation>Дадаць у плэйліст</translation>
     </message>
     <message>
-        <source>Add to Queue</source>
-        <translation>Дадаць у чаргу</translation>
-    </message>
-    <message>
         <source>Add to queue</source>
         <translation>Дадаць у чаргу</translation>
-    </message>
-    <message>
-        <source>Add to sidebar</source>
-        <translation>Дадаць на бакавую панэль</translation>
     </message>
     <message>
         <source>Added to &quot;%1&quot;</source>
@@ -326,10 +308,6 @@ You can try again later or download the new version yourself.</source>
         <translation>Дазволіць чытанне музыкі на прыладзе</translation>
     </message>
     <message>
-        <source>Allow saving tracks to this computer</source>
-        <translation>Дазволіць захаванне трэкаў на гэты камп’ютар</translation>
-    </message>
-    <message>
         <source>Allow saving tracks to this device</source>
         <translation>Дазволіць захаванне трэкаў на гэтую прыладу</translation>
     </message>
@@ -364,10 +342,6 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Auto</source>
         <translation>Аўта</translation>
-    </message>
-    <message>
-        <source>Automatic</source>
-        <translation>Аўтаматычна</translation>
     </message>
     <message>
         <source>Back</source>
@@ -442,16 +416,8 @@ You can try again later or download the new version yourself.</source>
         <translation>Праверыць</translation>
     </message>
     <message>
-        <source>Check for Updates</source>
-        <translation>Праверка абнаўленняў</translation>
-    </message>
-    <message>
         <source>Check for updates</source>
         <translation>Праверыць абнаўленні</translation>
-    </message>
-    <message>
-        <source>Check for Updates…</source>
-        <translation>Праверыць абнаўленні…</translation>
     </message>
     <message>
         <source>Check music storage</source>
@@ -546,10 +512,6 @@ You can try again later or download the new version yourself.</source>
         <translation>Злучэнні</translation>
     </message>
     <message>
-        <source>Connections:</source>
-        <translation>Злучэнні:</translation>
-    </message>
-    <message>
         <source>Contributors</source>
         <translation>Удзельнікі</translation>
     </message>
@@ -562,7 +524,7 @@ You can try again later or download the new version yourself.</source>
         <translation>Скапіяваць каманду</translation>
     </message>
     <message>
-        <source>Copy Message</source>
+        <source>Copy message</source>
         <translation>Скапіяваць паведамленне</translation>
     </message>
     <message>
@@ -625,14 +587,6 @@ You can try again later or download the new version yourself.</source>
         <source>Delete</source>
         <translation>Выдаліць</translation>
     </message>
-    <message>
-        <source>Delete &quot;%1&quot; and everything in it?</source>
-        <translation>Выдаліць «%1» з усім змесцівам?</translation>
-    </message>
-    <message>
-        <source>Delete &quot;%1&quot; from the disk?</source>
-        <translation>Выдаліць «%1» з дыска?</translation>
-    </message>
     <message numerus="yes">
         <source>Delete &quot;%1&quot; with %n track(s)?</source>
         <translation>
@@ -646,22 +600,6 @@ You can try again later or download the new version yourself.</source>
         <translation>Выдаліць «%1»?</translation>
     </message>
     <message numerus="yes">
-        <source>Delete %n Track(s) from Disk…</source>
-        <translation>
-            <numerusform>Выдаліць %n трэк з дыска…</numerusform>
-            <numerusform>Выдаліць %n трэкі з дыска…</numerusform>
-            <numerusform>Выдаліць %n трэкаў з дыска…</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>Delete %n track(s) from the disk?</source>
-        <translation>
-            <numerusform>Выдаліць %n трэк з дыска?</numerusform>
-            <numerusform>Выдаліць %n трэкі з дыска?</numerusform>
-            <numerusform>Выдаліць %n трэкаў з дыска?</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
         <source>Delete %n track(s)?</source>
         <translation>
             <numerusform>Выдаліць %n трэк?</numerusform>
@@ -670,12 +608,8 @@ You can try again later or download the new version yourself.</source>
         </translation>
     </message>
     <message>
-        <source>Delete Folder…</source>
-        <translation>Выдаліць тэчку…</translation>
-    </message>
-    <message>
-        <source>Delete from Disk…</source>
-        <translation>Выдаліць з дыска…</translation>
+        <source>Delete folder</source>
+        <translation>Выдаліць тэчку</translation>
     </message>
     <message>
         <source>Delete from the device</source>
@@ -714,10 +648,6 @@ You can try again later or download the new version yourself.</source>
         <translation>Месца на дыску для трэкаў</translation>
     </message>
     <message>
-        <source>Disk space for tracks:</source>
-        <translation>Месца на дыску пад трэкі:</translation>
-    </message>
-    <message>
         <source>Dislike</source>
         <translation>Не падабаецца</translation>
     </message>
@@ -748,10 +678,6 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Download folder</source>
         <translation>Тэчка спамповак</translation>
-    </message>
-    <message>
-        <source>Download folder:</source>
-        <translation>Тэчка спамповак:</translation>
     </message>
     <message>
         <source>Download track</source>
@@ -870,10 +796,6 @@ You can try again later or download the new version yourself.</source>
         <translation>Толькі для асабістага праслухоўвання.</translation>
     </message>
     <message>
-        <source>Force Refresh Playlists</source>
-        <translation>Прымусова абнавіць плэйлісты</translation>
-    </message>
-    <message>
         <source>General</source>
         <translation>Агульныя</translation>
     </message>
@@ -938,14 +860,6 @@ You can try again later or download the new version yourself.</source>
         <translation>Хост або IP</translation>
     </message>
     <message>
-        <source>host or IP</source>
-        <translation>хост або IP</translation>
-    </message>
-    <message>
-        <source>Host:</source>
-        <translation>Хост:</translation>
-    </message>
-    <message>
         <source>How long to wait for a track to start.</source>
         <translation>Колькі чакаць пачатку трэка.</translation>
     </message>
@@ -989,21 +903,9 @@ You can try again later or download the new version yourself.</source>
         <source>It works</source>
         <translation>Працуе</translation>
     </message>
-    <message numerus="yes">
-        <source>Its %n track(s) are deleted from the disk, and can&apos;t be brought back.</source>
-        <translation>
-            <numerusform>Яе %n трэк будзе выдалены з дыска без магчымасці аднаўлення.</numerusform>
-            <numerusform>Яе %n трэкі будуць выдалены з дыска без магчымасці аднаўлення.</numerusform>
-            <numerusform>Яе %n трэкаў будуць выдалены з дыска без магчымасці аднаўлення.</numerusform>
-        </translation>
-    </message>
     <message>
         <source>Keep free on the disk</source>
         <translation>Пакідаць вольным на дыску</translation>
-    </message>
-    <message>
-        <source>Keep free on the disk:</source>
-        <translation>Пакідаць вольным на дыску:</translation>
     </message>
     <message>
         <source>Keyboard shortcuts</source>
@@ -1012,10 +914,6 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Language</source>
         <translation>Мова</translation>
-    </message>
-    <message>
-        <source>Language:</source>
-        <translation>Мова:</translation>
     </message>
     <message>
         <source>Last played</source>
@@ -1087,6 +985,7 @@ You can try again later or download the new version yourself.</source>
     </message>
     <message>
         <source>MB</source>
+        <extracomment>Megabytes, after a number: &quot;1024 MB&quot;</extracomment>
         <translation>МБ</translation>
     </message>
     <message>
@@ -1120,10 +1019,6 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Name</source>
         <translation>Назва</translation>
-    </message>
-    <message>
-        <source>Name:</source>
-        <translation>Назва:</translation>
     </message>
     <message>
         <source>Network</source>
@@ -1331,10 +1226,6 @@ You can try again later or download the new version yourself.</source>
         <translation>Адкрыйце бібліятэку, выберыце крыніцу і ўвайдзіце</translation>
     </message>
     <message>
-        <source>Open Track Page</source>
-        <translation>Адкрыць старонку трэка</translation>
-    </message>
-    <message>
         <source>Open track page</source>
         <translation>Адкрыць старонку трэка</translation>
     </message>
@@ -1347,24 +1238,12 @@ You can try again later or download the new version yourself.</source>
         <translation>Неабавязкова</translation>
     </message>
     <message>
-        <source>optional</source>
-        <translation>неабавязкова</translation>
-    </message>
-    <message>
         <source>Or days</source>
         <translation>Або дзён</translation>
     </message>
     <message>
-        <source>or days:</source>
-        <translation>або дзён:</translation>
-    </message>
-    <message>
         <source>Password</source>
         <translation>Пароль</translation>
-    </message>
-    <message>
-        <source>Password:</source>
-        <translation>Пароль:</translation>
     </message>
     <message>
         <source>Paste here</source>
@@ -1407,10 +1286,6 @@ Do you agree to use downloads only this way?</source>
         <translation>Прайграць усё</translation>
     </message>
     <message>
-        <source>Play Next</source>
-        <translation>Прайграць наступным</translation>
-    </message>
-    <message>
         <source>Play next</source>
         <translation>Іграць наступным</translation>
     </message>
@@ -1435,10 +1310,6 @@ Do you agree to use downloads only this way?</source>
         <translation>Плэйлісты</translation>
     </message>
     <message>
-        <source>Playlists…</source>
-        <translation>Плэйлісты…</translation>
-    </message>
-    <message>
         <source>Plays a sound saying what it did</source>
         <translation>Прайгравае гук пра зробленае</translation>
     </message>
@@ -1449,10 +1320,6 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Port</source>
         <translation>Порт</translation>
-    </message>
-    <message>
-        <source>Port:</source>
-        <translation>Порт:</translation>
     </message>
     <message>
         <source>Preloading</source>
@@ -1531,20 +1398,12 @@ Do you agree to use downloads only this way?</source>
         <translation>Выдаліць</translation>
     </message>
     <message>
-        <source>Remove Dislike</source>
-        <translation>Зняць «Не падабаецца»</translation>
-    </message>
-    <message>
         <source>Remove dislike</source>
         <translation>Зняць «Не падабаецца»</translation>
     </message>
     <message>
-        <source>Remove from Favorites</source>
+        <source>Remove from favorites</source>
         <translation>Прыбраць з абранага</translation>
-    </message>
-    <message>
-        <source>Remove from sidebar</source>
-        <translation>Прыбраць з бакавой панэлі</translation>
     </message>
     <message>
         <source>Removed dislike</source>
@@ -1555,7 +1414,7 @@ Do you agree to use downloads only this way?</source>
         <translation>Выдалена з «%1»</translation>
     </message>
     <message>
-        <source>Removed from Favorites</source>
+        <source>Removed from favorites</source>
         <translation>Прыбрана з абранага</translation>
     </message>
     <message>
@@ -1596,6 +1455,7 @@ Do you agree to use downloads only this way?</source>
     </message>
     <message>
         <source>s</source>
+        <extracomment>Seconds, after a number: &quot;20 s&quot;</extracomment>
         <translation>с</translation>
     </message>
     <message>
@@ -1603,7 +1463,7 @@ Do you agree to use downloads only this way?</source>
         <translation>Захаваць</translation>
     </message>
     <message>
-        <source>Save Playing Track</source>
+        <source>Save playing track</source>
         <translation>Захаваць бягучы трэк</translation>
     </message>
     <message>
@@ -1611,20 +1471,8 @@ Do you agree to use downloads only this way?</source>
         <translation>Захаваць плэйліст</translation>
     </message>
     <message>
-        <source>Save Playlist to Downloads</source>
-        <translation>Захаваць плэйліст у спампоўкі</translation>
-    </message>
-    <message>
-        <source>Save playlist to Downloads</source>
-        <translation>Захаваць плэйліст у спампоўкі</translation>
-    </message>
-    <message>
         <source>Save playlists and listen without the internet</source>
         <translation>Захоўвайце плэйлісты і слухайце без інтэрнэту</translation>
-    </message>
-    <message>
-        <source>Save to Downloads</source>
-        <translation>Захаваць у спампоўкі</translation>
     </message>
     <message>
         <source>Save to downloads</source>
@@ -1657,10 +1505,6 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Saved to %1. Check shared storage permissions and free space.</source>
         <translation>Захавана ў %1. Праверце дазволы на агульнае сховішча і вольнае месца.</translation>
-    </message>
-    <message>
-        <source>Saved — type to replace</source>
-        <translation>Захавана — увядзіце, каб замяніць</translation>
     </message>
     <message>
         <source>Saved: type to replace</source>
@@ -1721,10 +1565,6 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Settings</source>
         <translation>Налады</translation>
-    </message>
-    <message>
-        <source>Settings…</source>
-        <translation>Налады…</translation>
     </message>
     <message>
         <source>Several connections can speed up downloads.</source>
@@ -1839,10 +1679,6 @@ Do you agree to use downloads only this way?</source>
         <translation>Запускаць схаваным у трэі</translation>
     </message>
     <message>
-        <source>Start Radio from This Track</source>
-        <translation>Запусціць радыё па гэтым трэку</translation>
-    </message>
-    <message>
         <source>Start radio from this track</source>
         <translation>Запусціць радыё па гэтым трэку</translation>
     </message>
@@ -1869,10 +1705,6 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Subfolders</source>
         <translation>Падтэчкі</translation>
-    </message>
-    <message>
-        <source>Subfolders:</source>
-        <translation>Падтэчкі:</translation>
     </message>
     <message>
         <source>Submit</source>
@@ -2003,10 +1835,6 @@ Do you agree to use downloads only this way?</source>
         <translation>Тэма</translation>
     </message>
     <message>
-        <source>Theme:</source>
-        <translation>Тэма:</translation>
-    </message>
-    <message>
         <source>This build can&apos;t install updates by itself</source>
         <translation>Гэтая зборка не можа ўсталяваць абнаўленне сама</translation>
     </message>
@@ -2063,10 +1891,6 @@ Do you agree to use downloads only this way?</source>
         <translation>Таймаўт</translation>
     </message>
     <message>
-        <source>Timeout:</source>
-        <translation>Таймаўт:</translation>
-    </message>
-    <message>
         <source>To sign in in the browser, install WebKitGTK 4.1.</source>
         <translation>Каб уваходзіць у браўзеры, усталюйце WebKitGTK 4.1.</translation>
     </message>
@@ -2087,16 +1911,8 @@ Do you agree to use downloads only this way?</source>
         <translation>Трэкаў наперад у плэйлісце</translation>
     </message>
     <message>
-        <source>Tracks ahead in a playlist:</source>
-        <translation>Трэкаў наперад у плэйлісце:</translation>
-    </message>
-    <message>
         <source>Tracks ahead in a radio</source>
         <translation>Трэкаў наперад у радыё</translation>
-    </message>
-    <message>
-        <source>Tracks ahead in a radio:</source>
-        <translation>Трэкаў наперад у радыё:</translation>
     </message>
     <message>
         <source>Tracks are saved to %1/</source>
@@ -2107,20 +1923,12 @@ Do you agree to use downloads only this way?</source>
         <translation>Трэкаў да паўтору</translation>
     </message>
     <message>
-        <source>Tracks before a repeat:</source>
-        <translation>Трэкаў да паўтору:</translation>
-    </message>
-    <message>
         <source>Tracks downloaded in advance play on through a bad connection.</source>
         <translation>Спампаваныя загадзя трэкі граюць і пры дрэннай сувязі.</translation>
     </message>
     <message>
-        <source>Tray icon for:</source>
-        <translation>Значок у трэі для:</translation>
-    </message>
-    <message>
-        <source>Try Again</source>
-        <translation>Паўтарыць</translation>
+        <source>Tray icon for</source>
+        <translation>Значок у трэі для</translation>
     </message>
     <message>
         <source>Try again</source>
@@ -2131,8 +1939,8 @@ Do you agree to use downloads only this way?</source>
         <translation>Паспрабуйце іншую назву, выканаўцу ці альбом</translation>
     </message>
     <message>
-        <source>Type:</source>
-        <translation>Тып:</translation>
+        <source>Type</source>
+        <translation>Тып</translation>
     </message>
     <message>
         <source>Unexpected answer from GitHub</source>
@@ -2169,10 +1977,6 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Username</source>
         <translation>Імя карыстальніка</translation>
-    </message>
-    <message>
-        <source>Username:</source>
-        <translation>Імя карыстальніка:</translation>
     </message>
     <message>
         <source>Uses the system proxy, if any.</source>

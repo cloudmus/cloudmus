@@ -253,7 +253,7 @@ protected:
         auto* menu = new QMenu(this);
         menu->setAttribute(Qt::WA_DeleteOnClose);
         menu->addAction(Theme::icon(QStringLiteral("content_copy"), Theme::IconColor::Ink, 16),
-            ToastNotifier::tr("Copy Message"), this, [this]() { QGuiApplication::clipboard()->setText(shownText()); });
+            ToastNotifier::tr("Copy message"), this, [this]() { QGuiApplication::clipboard()->setText(shownText()); });
         menuOpen_ = true;
         connect(menu, &QMenu::aboutToHide, this, [this]() {
             menuOpen_ = false;

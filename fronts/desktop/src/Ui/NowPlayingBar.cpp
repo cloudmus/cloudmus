@@ -645,13 +645,13 @@ void NowPlayingBar::refreshToolTips()
     nextButton_->setToolTip(tip(tr("Next"), Action::Next));
     stopButton_->setToolTip(tip(tr("Stop"), Action::Stop));
     likeButton_->setToolTip(tip(liked_ ? tr("Unlike") : tr("Like"), Action::Like));
-    dislikeButton_->setToolTip(tip(disliked_ ? tr("Remove Dislike") : tr("Dislike"), Action::Dislike));
+    dislikeButton_->setToolTip(tip(disliked_ ? tr("Remove dislike") : tr("Dislike"), Action::Dislike));
     // While downloads run the button opens their panel, not a download.
     // Built after the first refresh in the constructor.
     if (quietButton_ != nullptr) {
         quietButton_->setToolTip(tip(tr("Quiet mode"), Action::ToggleQuiet));
     }
-    downloadButton_->setToolTip(downloadsActive_ ? tr("Downloads") : tip(tr("Save to Downloads"), Action::Download));
+    downloadButton_->setToolTip(downloadsActive_ ? tr("Downloads") : tip(tr("Save to downloads"), Action::Download));
 }
 
 void NowPlayingBar::updatePlayPauseIcon()

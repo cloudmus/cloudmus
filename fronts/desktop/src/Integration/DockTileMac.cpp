@@ -148,7 +148,7 @@ void DockTile::refreshFeedbackActions()
     likeAction_->setVisible(feedback.likeSupported);
     likeAction_->setText(feedback.liked ? tr("Unlike") : tr("Like"));
     dislikeAction_->setVisible(feedback.dislikeSupported);
-    dislikeAction_->setText(feedback.disliked ? tr("Remove Dislike") : tr("Dislike"));
+    dislikeAction_->setText(feedback.disliked ? tr("Remove dislike") : tr("Dislike"));
     feedbackSeparator_->setVisible(feedback.likeSupported || feedback.dislikeSupported);
 }
 

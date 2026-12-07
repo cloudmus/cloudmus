@@ -27,12 +27,12 @@ DownloadsPage::DownloadsPage(Config::Settings& settings, ViewModel::Downloads& d
 {
 }
 
-QString DownloadsPage::title() const { return tr("Downloads"); }
+QString DownloadsPage::title() const { return tr("Saving tracks"); }
 
 QWidget* DownloadsPage::createWidget(QWidget* parent)
 {
     auto* page = new QWidget(parent);
-    enabledCheck_ = new QCheckBox(tr("Allow saving tracks to this computer"), page);
+    enabledCheck_ = new QCheckBox(tr("Allow saving tracks to this device"), page);
     enabledCheck_->setFont(Theme::font(Theme::TextStyle::Body));
     enabledCheck_->setChecked(downloads_.isEnabled());
     connect(enabledCheck_, &QCheckBox::toggled, this, &DownloadsPage::onEnabledToggled);
@@ -96,13 +96,13 @@ QWidget* DownloadsPage::createWidget(QWidget* parent)
     form->setContentsMargins(0, 0, 0, 0);
     form->setHorizontalSpacing(Theme::Spacing::space3);
     form->setVerticalSpacing(Theme::Spacing::space2);
-    form->addRow(tr("Download folder:"), row);
+    form->addRow(tr("Download folder"), row);
     // The example sits right under the choice it illustrates.
     auto* layoutColumn = new QVBoxLayout;
     layoutColumn->setSpacing(Theme::Spacing::space1);
     layoutColumn->addWidget(layoutCombo_);
     layoutColumn->addWidget(exampleLabel_);
-    form->addRow(tr("Subfolders:"), layoutColumn);
+    form->addRow(tr("Subfolders"), layoutColumn);
 
     auto* pageLayout = new QVBoxLayout(page);
     pageLayout->setContentsMargins(0, 0, 0, 0);

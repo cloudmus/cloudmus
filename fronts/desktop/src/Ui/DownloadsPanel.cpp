@@ -322,7 +322,7 @@ DownloadsPanel::DownloadsPanel(ViewModel::Downloads& downloads, ViewModel::NowPl
     auto* heading = new QLabel(tr("Downloads").toUpper(), this);
     heading->setFont(Theme::font(Theme::TextStyle::LabelUpper));
     heading->setObjectName(QStringLiteral("sectionLabel")); // color: see StyleSheet.cpp's panelsBlock()
-    saveCurrentButton_ = new QPushButton(tr("Save Playing Track"), this);
+    saveCurrentButton_ = new QPushButton(tr("Save playing track"), this);
     saveCurrentButton_->setProperty("variant", "secondary");
     saveCurrentButton_->setFont(Theme::font(Theme::TextStyle::Button));
     connect(saveCurrentButton_, &QPushButton::clicked, this, [this]() { nowPlaying_.download(); });

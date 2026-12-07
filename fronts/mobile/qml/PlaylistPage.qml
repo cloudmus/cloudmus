@@ -90,12 +90,12 @@ Page {
     function confirmDeleteRows() {
         const rows = page.selection.slice()
         confirm.onYes = () => { page.screen.deleteRows(rows); page.selection = [] }
-        confirm.ask(qsTr("Delete %n track(s)?", "", rows.length), "", qsTr("Delete"))
+        confirm.ask(qsTr("Delete %n track(s)?", "", rows.length), qsTr("Deleted files can't be brought back."), qsTr("Delete"))
     }
     function confirmDeleteFolder() {
         confirm.onYes = () => page.screen.deletePlaylist()
         confirm.ask(qsTr("Delete \"%1\" with %n track(s)?", "", page.screen.count).arg(page.screen.title),
-            "", qsTr("Delete"))
+            qsTr("Deleted files can't be brought back."), qsTr("Delete"))
     }
 
     readonly property bool loading: page.screen !== null && page.screen.loading === true

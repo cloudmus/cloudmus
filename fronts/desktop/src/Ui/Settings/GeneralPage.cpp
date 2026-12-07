@@ -66,14 +66,14 @@ QWidget* GeneralPage::createWidget(QWidget* parent)
     colorSchemeCombo_->setFont(Theme::font(Theme::TextStyle::Body));
     // See DownloadsPage: only a QStyledItemDelegate honors the ::item QSS.
     colorSchemeCombo_->setItemDelegate(new QStyledItemDelegate(colorSchemeCombo_));
-    colorSchemeCombo_->addItem(tr("System"), int(ColorScheme::System));
+    colorSchemeCombo_->addItem(tr("Auto"), int(ColorScheme::System));
     colorSchemeCombo_->addItem(tr("Light"), int(ColorScheme::Light));
     colorSchemeCombo_->addItem(tr("Dark"), int(ColorScheme::Dark));
     colorSchemeCombo_->setCurrentIndex(colorSchemeCombo_->findData(int(settings_.colorScheme())));
     connect(colorSchemeCombo_, &QComboBox::currentIndexChanged, this, &Page::dirtyChanged);
     auto* colorSchemeRow = new QHBoxLayout;
     colorSchemeRow->setSpacing(Theme::Spacing::space3);
-    auto* colorSchemeLabel = new QLabel(tr("Theme:"), widget);
+    auto* colorSchemeLabel = new QLabel(tr("Theme"), widget);
     colorSchemeLabel->setFont(Theme::font(Theme::TextStyle::Body));
     colorSchemeRow->addWidget(colorSchemeLabel);
     colorSchemeRow->addWidget(colorSchemeCombo_);
@@ -83,7 +83,7 @@ QWidget* GeneralPage::createWidget(QWidget* parent)
     trayPanelCombo_ = new QComboBox(widget);
     trayPanelCombo_->setFont(Theme::font(Theme::TextStyle::Body));
     trayPanelCombo_->setItemDelegate(new QStyledItemDelegate(trayPanelCombo_));
-    trayPanelCombo_->addItem(tr("Automatic"), int(TrayPanel::Auto));
+    trayPanelCombo_->addItem(tr("Auto"), int(TrayPanel::Auto));
     // Named for the panel, not the glyph: that's what the user sees.
     trayPanelCombo_->addItem(tr("Light panel"), int(TrayPanel::Light));
     trayPanelCombo_->addItem(tr("Dark panel"), int(TrayPanel::Dark));
@@ -92,7 +92,7 @@ QWidget* GeneralPage::createWidget(QWidget* parent)
     connect(trayPanelCombo_, &QComboBox::currentIndexChanged, this, &Page::dirtyChanged);
     auto* trayPanelRow = new QHBoxLayout;
     trayPanelRow->setSpacing(Theme::Spacing::space3);
-    auto* trayPanelLabel = new QLabel(tr("Tray icon for:"), widget);
+    auto* trayPanelLabel = new QLabel(tr("Tray icon for"), widget);
     trayPanelLabel->setFont(Theme::font(Theme::TextStyle::Body));
     trayPanelRow->addWidget(trayPanelLabel);
     trayPanelRow->addWidget(trayPanelCombo_);
@@ -101,7 +101,7 @@ QWidget* GeneralPage::createWidget(QWidget* parent)
     languageCombo_ = new QComboBox(widget);
     languageCombo_->setFont(Theme::font(Theme::TextStyle::Body));
     languageCombo_->setItemDelegate(new QStyledItemDelegate(languageCombo_));
-    languageCombo_->addItem(tr("Automatic"), QString());
+    languageCombo_->addItem(tr("Auto"), QString());
     // Each in its own language, so one can be found whatever is shown now.
     for (const I18n::Language& language : I18n::supportedLanguages())
         languageCombo_->addItem(language.nativeName, language.code);
@@ -109,7 +109,7 @@ QWidget* GeneralPage::createWidget(QWidget* parent)
     connect(languageCombo_, &QComboBox::currentIndexChanged, this, &Page::dirtyChanged);
     auto* languageRow = new QHBoxLayout;
     languageRow->setSpacing(Theme::Spacing::space3);
-    auto* languageLabel = new QLabel(tr("Language:"), widget);
+    auto* languageLabel = new QLabel(tr("Language"), widget);
     languageLabel->setFont(Theme::font(Theme::TextStyle::Body));
     languageRow->addWidget(languageLabel);
     languageRow->addWidget(languageCombo_);
