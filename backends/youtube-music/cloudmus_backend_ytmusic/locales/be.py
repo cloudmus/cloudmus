@@ -17,8 +17,8 @@ STRINGS = {'expected true or false': 'чакаецца true або false',
  '(untitled)': '(без назвы)',
  'Playback': 'Прайграванне',
  'Quality': 'Якасць',
- 'Applies from the next track, and to the tracks you save.': 'Прымяняецца з наступнага трэка і да трэкаў, якія вы захоўваеце.',
- 'Best available (up to 130 kbps, 256 with Premium)': 'Найлепшая з даступных (да 130 кбіт/с, 256 з Premium)',
+ 'Also applies to saved tracks.': 'Дзейнічае і для захаваных трэкаў.',
+ 'Best (up to 256 kbps with Premium)': 'Найлепшая (да 256 кбіт/с з Premium)',
  'Up to 70 kbps': 'Да 70 кбіт/с',
  'Up to 50 kbps': 'Да 50 кбіт/с',
  'Not authenticated: call auth.start first': 'Уваход не выкананы: спачатку выклічце auth.start',
@@ -71,5 +71,4 @@ STRINGS = {'expected true or false': 'чакаецца true або false',
  "a secure connection can't be made": 'не ўдаецца ўсталяваць абароненае злучэнне',
  'Get streams with your account':
      'Атрымліваць патокі ад імя ўліковага запісу',
- "Helps when YouTube asks to verify that you're human. YouTube may restrict or ban an account used this way. Applies from the next track.":
-     'Дапамагае, калі YouTube просіць пацвердзіць, што вы чалавек. YouTube можа абмежаваць або заблакіраваць уліковы запіс, які так выкарыстоўваецца. Ужыецца з наступнага трэка.'}
+ "Helps when YouTube asks to verify that you're human. The account may get restricted or banned.": 'Дапамагае, калі YouTube просіць пацвердзіць, што вы не робат. Акаўнт могуць абмежаваць або заблакаваць.'}

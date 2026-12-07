@@ -17,8 +17,8 @@ STRINGS = {'expected true or false': 'true ou false attendu',
  '(untitled)': '(sans titre)',
  'Playback': 'Lecture',
  'Quality': 'Qualité',
- 'Applies from the next track, and to the tracks you save.': 'S’applique à partir de la piste suivante et aux pistes que vous enregistrez.',
- 'Best available (up to 130 kbps, 256 with Premium)': 'Meilleure disponible (jusqu’à 130 kb/s, 256 avec Premium)',
+ 'Also applies to saved tracks.': 'S’applique aussi aux titres enregistrés.',
+ 'Best (up to 256 kbps with Premium)': 'Meilleure (jusqu’à 256 kb/s avec Premium)',
  'Up to 70 kbps': 'Jusqu’à 70 kb/s',
  'Up to 50 kbps': 'Jusqu’à 50 kb/s',
  'Not authenticated: call auth.start first': 'Non authentifié : appelez d’abord auth.start',
@@ -73,5 +73,4 @@ STRINGS = {'expected true or false': 'true ou false attendu',
  "a secure connection can't be made": 'impossible d’établir une connexion sécurisée',
  'Get streams with your account':
      'Obtenir les flux avec votre compte',
- "Helps when YouTube asks to verify that you're human. YouTube may restrict or ban an account used this way. Applies from the next track.":
-     "Utile quand YouTube demande de prouver que vous êtes humain. YouTube peut restreindre ou bannir un compte utilisé ainsi. S'applique à partir du morceau suivant."}
+ "Helps when YouTube asks to verify that you're human. The account may get restricted or banned.": 'Utile si YouTube demande de vérifier que vous êtes humain. Le compte peut être restreint ou banni.'}

@@ -231,8 +231,8 @@ Page {
                     shown: page.ui.powerSaver === "auto"
                     SettingText {
                         title: page.platform && page.platform.systemPowerSave === true
-                            ? qsTr("Your phone is saving battery now, so the saver is on.")
-                            : qsTr("Your phone isn't saving battery now, so the saver is off.")
+                            ? qsTr("On now: the device is saving power.")
+                            : qsTr("Off now: the device isn't saving power.")
                     }
                 }
             }
@@ -249,7 +249,7 @@ Page {
                     objectName: "crashReports"
                     shown: page.platform.crashReportsAvailable
                     title: qsTr("Send crash reports to Sentry")
-                    description: qsTr("Applies the next time the app starts.")
+                    description: qsTr("Applies after the app restarts.")
                     checked: page.platform.crashReports
                     onToggled: (checked) => page.platform.setCrashReports(checked)
                 }
@@ -260,7 +260,7 @@ Page {
                 SettingSwitch {
                     objectName: "enableDownloads"
                     title: qsTr("Allow saving tracks to this device")
-                    description: qsTr("Saved tracks are for your own listening on this device.")
+                    description: qsTr("For your own listening only.")
                     checked: page.saving ? page.saving.enabled : false
                     onToggled: (checked) => page.saving.setEnabled(checked)
                 }
@@ -268,8 +268,7 @@ Page {
                     objectName: "downloadsRow"
                     shown: page.saving !== null && page.saving.enabled === true
                     text: qsTr("Downloads")
-                    subtitle: page.saving !== null && page.saving.summary !== "" ? page.saving.summary
-                        : qsTr("What's being saved, and what has been")
+                    subtitle: page.saving !== null ? page.saving.summary : ""
                     onClicked: page.downloadsRequested()
                 }
                 // As the desktop's Downloads settings.
@@ -321,7 +320,7 @@ Page {
 
             SettingsGroup {
                 title: qsTr("Preloading")
-                description: qsTr("How many tracks after the playing one are downloaded in advance, so they start at once and play through a bad connection.")
+                description: qsTr("Tracks downloaded in advance play on through a bad connection.")
                 SettingStepper {
                     objectName: "preloadPlaylist"
                     title: qsTr("Tracks ahead in a playlist")
@@ -377,7 +376,7 @@ Page {
                 SettingStepper {
                     objectName: "diskReserve"
                     title: qsTr("Keep free on the disk")
-                    description: qsTr("When less than this is left free, old tracks and covers are removed first; then tracks play without being downloaded, and nothing new is saved.")
+                    description: qsTr("When space runs low, old tracks and covers are removed.")
                     value: page.screen ? page.screen.reserveMb : 0
                     to: 65536
                     step: 256
@@ -395,7 +394,7 @@ Page {
 
             SettingsGroup {
                 title: qsTr("Network")
-                description: qsTr("Proxies a source can connect through: choose one on the source's own page. Everything of that source goes through it: the source itself, its streams and its covers.")
+                description: qsTr("Choose a source's proxy in that source's settings.")
                 Repeater {
                     model: page.backend.settingsProxies
                     SettingsRow {
@@ -442,7 +441,7 @@ Page {
                     objectName: "removeSignInHelper"
                     shown: !!page.platform && !!page.platform.signInHelper
                     text: "CloudMus Sign-in"
-                    subtitle: qsTr("Installed for signing in on this device. Tap to remove it: frees about 200 MB. Sign-ins stay.")
+                    subtitle: qsTr("Tap to remove it and free about 200 MB. You stay signed in.")
                     chevron: false
                     onClicked: page.platform.uninstallSignInHelper()
                 }

@@ -500,6 +500,53 @@
     </message>
 </context>
 <context>
+    <name>Ui::CapabilityTags</name>
+    <message>
+        <source>Playlists</source>
+        <translation>Плэйлісты</translation>
+    </message>
+    <message>
+        <source>Liked tracks</source>
+        <translation>Упадабаныя трэкі</translation>
+    </message>
+    <message>
+        <source>Radio</source>
+        <translation>Радыё</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>Пошук</translation>
+    </message>
+    <message>
+        <source>Playlist editing</source>
+        <translation>Рэдагаванне плэйлістаў</translation>
+    </message>
+    <message>
+        <source>Likes</source>
+        <translation>Лайкі</translation>
+    </message>
+    <message>
+        <source>Dislikes</source>
+        <translation>Дызлайкі</translation>
+    </message>
+    <message>
+        <source>Streaming</source>
+        <translation>Струменевае прайграванне</translation>
+    </message>
+    <message>
+        <source>Seeking</source>
+        <translation>Перамотка</translation>
+    </message>
+    <message>
+        <source>Downloads</source>
+        <translation>Спампоўкі</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Налады</translation>
+    </message>
+</context>
+<context>
     <name>Ui::AboutDialog</name>
     <message>
         <source>About CloudMus</source>
@@ -577,16 +624,8 @@
         <translation>Адправіць</translation>
     </message>
     <message>
-        <source>Retry</source>
-        <translation>Паўтарыць</translation>
-    </message>
-    <message>
         <source>Open %1 on any device and enter this code:</source>
         <translation>Адкрыйце %1 на любой прыладзе і ўвядзіце гэты код:</translation>
-    </message>
-    <message>
-        <source>Sign in by pasting what&apos;s asked for below.</source>
-        <translation>Увайдзіце, уставіўшы ніжэй тое, што запытваецца.</translation>
     </message>
     <message>
         <source>Sign in</source>
@@ -597,24 +636,8 @@
         <translation>Устаўце сюды</translation>
     </message>
     <message>
-        <source>Sign-in required</source>
-        <translation>Патрабуецца ўваход</translation>
-    </message>
-    <message>
-        <source>Not signed in</source>
-        <translation>Уваход не выкананы</translation>
-    </message>
-    <message>
         <source>Copy command</source>
         <translation>Скапіяваць каманду</translation>
-    </message>
-    <message>
-        <source>Sign in in a window</source>
-        <translation>Увайсці ў акне</translation>
-    </message>
-    <message>
-        <source>Sign in manually</source>
-        <translation>Увайсці ўручную</translation>
     </message>
     <message>
         <source>Finish signing in in the window that has opened.</source>
@@ -629,12 +652,40 @@
         <translation>Паказаць акно</translation>
     </message>
     <message>
-        <source>To sign in in a window instead, install WebKitGTK 4.1.</source>
-        <translation>Каб уваходзіць у акне, усталюйце WebKitGTK 4.1.</translation>
+        <source>Sign in to see the playlists</source>
+        <translation>Увайдзіце, каб убачыць плэйлісты</translation>
     </message>
     <message>
-        <source>To sign in in a window instead, install WebKitGTK:</source>
-        <translation>Каб уваходзіць у акне, усталюйце WebKitGTK:</translation>
+        <source>★ Recommended for this device</source>
+        <translation>★ Рэкамендуецца для гэтай прылады</translation>
+    </message>
+    <message>
+        <source>In the browser</source>
+        <translation>У браўзеры</translation>
+    </message>
+    <message>
+        <source>With a code</source>
+        <translation>Па кодзе</translation>
+    </message>
+    <message>
+        <source>Manually</source>
+        <translation>Уручную</translation>
+    </message>
+    <message>
+        <source>Getting %1 ready to sign in…</source>
+        <translation>%1 рыхтуецца да ўваходу…</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Паўтарыць</translation>
+    </message>
+    <message>
+        <source>To sign in in the browser, install WebKitGTK 4.1.</source>
+        <translation>Каб уваходзіць у браўзеры, усталюйце WebKitGTK 4.1.</translation>
+    </message>
+    <message>
+        <source>To sign in in the browser, install WebKitGTK:</source>
+        <translation>Каб уваходзіць у браўзеры, усталюйце WebKitGTK:</translation>
     </message>
 </context>
 <context>
@@ -933,6 +984,14 @@
         <source>Filter by title, artist or album</source>
         <translation>Фільтр па назве, выканаўцы або альбоме</translation>
     </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Абнавіць</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>Выйсці</translation>
+    </message>
 </context>
 <context>
     <name>Ui::NowPlayingBar</name>
@@ -1045,6 +1104,10 @@
     <message>
         <source>Filter by title, artist or album</source>
         <translation>Фільтр па назве, выканаўцы або альбоме</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <translation>Яшчэ</translation>
     </message>
 </context>
 <context>
@@ -1207,8 +1270,8 @@ Do you agree to use downloads only this way?</source>
         <translation>Значок у трэі для:</translation>
     </message>
     <message>
-        <source>The color of the panel the tray icon is on, for when the icon doesn&apos;t stand out.</source>
-        <translation>Колер панэлі, на якой знаходзіцца значок у трэі, — на выпадак, калі значок дрэнна бачны.</translation>
+        <source>Pick the panel&apos;s color if the icon is hard to see.</source>
+        <translation>Выберыце колер панэлі, калі значок дрэнна відаць.</translation>
     </message>
     <message>
         <source>Language:</source>
@@ -1219,8 +1282,8 @@ Do you agree to use downloads only this way?</source>
         <translation>Шкляны фон: размываць тое, што за акном</translation>
     </message>
     <message>
-        <source>This desktop doesn&apos;t blur behind windows by itself, so without help the window is just see-through. On GNOME, install the Blur my Shell extension and add &quot;cloudmus-qt&quot; to its application blur list.</source>
-        <translation>Гэты працоўны стол сам не размывае фон за вокнамі, таму без дапамогі акно будзе проста празрыстым. У GNOME усталюйце пашырэнне Blur my Shell і дадайце «cloudmus-qt» у яго спіс праграм для размывання.</translation>
+        <source>For blur on GNOME, add &quot;cloudmus-qt&quot; to the Blur my Shell extension&apos;s applications.</source>
+        <translation>Для размыцця ў GNOME дадайце «cloudmus-qt» у спіс праграм пашырэння Blur my Shell.</translation>
     </message>
     <message>
         <source>Not supported by this desktop.</source>
@@ -1235,8 +1298,8 @@ Do you agree to use downloads only this way?</source>
         <translation>Адпраўляць справаздачы пра збоі ў Sentry</translation>
     </message>
     <message>
-        <source>Takes effect the next time CloudMus starts.</source>
-        <translation>Уступіць у сілу пры наступным запуску CloudMus.</translation>
+        <source>Applies after the app restarts.</source>
+        <translation>Прыменіцца пасля перазапуску праграмы.</translation>
     </message>
 </context>
 <context>
@@ -1298,28 +1361,28 @@ Do you agree to use downloads only this way?</source>
         <translation>Аднавіць значэнні па змоўчванні</translation>
     </message>
     <message>
-        <source>Global shortcuts aren&apos;t available on this desktop: the shortcuts work only while the CloudMus window is in front.</source>
-        <translation>Глабальныя спалучэнні клавіш недаступныя ў гэтым асяроддзі: спалучэнні працуюць, толькі пакуль акно CloudMus на пярэднім плане.</translation>
+        <source>Global shortcuts aren&apos;t available on this desktop.</source>
+        <translation>Глабальныя спалучэнні ў гэтым асяроддзі недаступныя.</translation>
     </message>
     <message>
-        <source>Global shortcuts aren&apos;t available: %1 The shortcuts work only while the CloudMus window is in front.</source>
-        <translation>Глабальныя спалучэнні клавіш недаступныя: %1 Спалучэнні працуюць, толькі пакуль акно CloudMus на пярэднім плане.</translation>
+        <source>Global shortcuts aren&apos;t available: %1</source>
+        <translation>Глабальныя спалучэнні недаступныя: %1</translation>
     </message>
     <message>
-        <source>A global shortcut works even when the CloudMus window isn&apos;t in front.</source>
-        <translation>Глабальнае спалучэнне працуе, нават калі акно CloudMus не на пярэднім плане.</translation>
+        <source>Global shortcuts work in any window.</source>
+        <translation>Глабальныя спалучэнні працуюць у любым акне.</translation>
     </message>
     <message>
-        <source>This desktop decides the keys of global shortcuts: the key here is what CloudMus asks for the first time, and it is what works while the window is in front. To change a global one afterwards, use the desktop&apos;s own settings.</source>
-        <translation>Клавішы глабальных спалучэнняў вызначае працоўны стол: паказанае тут спалучэнне CloudMus запытвае пры першым запуску, і менавіта яно працуе, пакуль акно на пярэднім плане. Каб потым змяніць глабальнае, скарыстайце налады самога працоўнага стала.</translation>
+        <source>Change global shortcuts in the desktop&apos;s settings.</source>
+        <translation>Глабальныя спалучэнні змяняюцца ў наладах працоўнага стала.</translation>
     </message>
     <message>
         <source>The same shortcut as “%1”.</source>
         <translation>Тое ж спалучэнне, што і ў «%1».</translation>
     </message>
     <message>
-        <source>Another program already has this shortcut, so it works only while the window is in front.</source>
-        <translation>Гэтае спалучэнне ўжо занята іншай праграмай, таму яно працуе, толькі пакуль акно на пярэднім плане.</translation>
+        <source>Taken by another program: works only in the CloudMus window.</source>
+        <translation>Занята іншай праграмай: працуе толькі ў акне CloudMus.</translation>
     </message>
     <message>
         <source>The desktop hasn&apos;t set a global shortcut for this yet.</source>
@@ -1337,8 +1400,8 @@ Do you agree to use downloads only this way?</source>
         <translation>Сетка</translation>
     </message>
     <message>
-        <source>Proxies a source can connect through — choose one on the source&apos;s own page, under Sources. Everything of that source goes through it: the source itself, its streams and its covers.</source>
-        <translation>Проксі, праз якія можа падключацца крыніца, — абярыце адзін на старонцы самой крыніцы ў раздзеле «Крыніцы». Праз яго ідзе ўсё, што звязана з крыніцай: сама крыніца, яе струмені і вокладкі.</translation>
+        <source>Choose a source&apos;s proxy in that source&apos;s settings.</source>
+        <translation>Проксі для крыніцы выбіраецца ў яе наладах.</translation>
     </message>
     <message>
         <source>Add proxy</source>
@@ -1356,8 +1419,8 @@ Do you agree to use downloads only this way?</source>
         <translation>Перадзагрузка</translation>
     </message>
     <message>
-        <source>How many tracks after the playing one are downloaded in advance, one at a time, so they start at once and keep playing through a bad connection. With 0 only the playing track is downloaded.</source>
-        <translation>Колькі трэкаў пасля таго, што грае, спампоўваецца загадзя, па адным, каб яны пачыналіся адразу і гралі нават пры дрэннай сувязі. Пры 0 спампоўваецца толькі трэк, які грае.</translation>
+        <source>Tracks downloaded in advance play on through a bad connection.</source>
+        <translation>Спампаваныя загадзя трэкі граюць і пры дрэннай сувязі.</translation>
     </message>
     <message>
         <source> MB</source>
@@ -1365,8 +1428,8 @@ Do you agree to use downloads only this way?</source>
         <translation> МБ</translation>
     </message>
     <message>
-        <source>When less than this is left free, old tracks and covers are removed first; then tracks play without being downloaded, and nothing new is saved.</source>
-        <translation>Калі вольнага месца застаецца менш, спачатку выдаляюцца старыя трэкі і вокладкі; потым трэкі граюць без загрузкі, і нічога новага не захоўваецца.</translation>
+        <source>When space runs low, old tracks and covers are removed.</source>
+        <translation>Калі месца мала, старыя трэкі і вокладкі выдаляюцца.</translation>
     </message>
     <message>
         <source>Clear</source>
@@ -1478,14 +1541,6 @@ Do you agree to use downloads only this way?</source>
         <translation>Уключана</translation>
     </message>
     <message>
-        <source>Connection:</source>
-        <translation>Падключэнне:</translation>
-    </message>
-    <message>
-        <source>Radio: tracks before a repeat:</source>
-        <translation>Радыё: трэкаў да паўтору:</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>Выкл.</translation>
     </message>
@@ -1494,28 +1549,20 @@ Do you agree to use downloads only this way?</source>
         <translation>або дзён:</translation>
     </message>
     <message>
-        <source>The radio leaves out this many of the tracks last played from this source, or all it played in this many days if that is more, as long as it has others to play. 0 and Off: it may repeat any track. Applies to the next station you start.</source>
-        <translation>Радыё не ставіць столькі апошніх прайграных трэкаў гэтай крыніцы — або ўсе прайграныя за столькі дзён, калі іх больш, — пакуль у яго ёсць іншыя. 0 трэкаў і «Выкл.» — можа паўтарыць любы трэк. Ужываецца да наступнай запушчанай станцыі.</translation>
+        <source>Recently played tracks stay out of the radio.</source>
+        <translation>Нядаўна праслуханыя трэкі не трапляюць у радыё.</translation>
     </message>
     <message>
         <source>Auto</source>
         <translation>Аўта</translation>
     </message>
     <message>
-        <source>Download connections:</source>
-        <translation>Злучэнняў для спампоўвання:</translation>
+        <source>Several connections can speed up downloads.</source>
+        <translation>Некалькі злучэнняў могуць паскорыць спампоўванне.</translation>
     </message>
     <message>
-        <source>How many parts of a track are downloaded at once. A service that slows each connection down gives several more in all. Auto: as many as the source suggests. Applies to the next track.</source>
-        <translation>Колькі частак трэка спампоўваецца адначасова. Сэрвіс, які запавольвае кожнае злучэнне, праз некалькі аддае больш. Аўта — колькі прапануе крыніца. Ужываецца да наступнага трэка.</translation>
-    </message>
-    <message>
-        <source>Track start timeout:</source>
-        <translation>Таймаўт старту трэка:</translation>
-    </message>
-    <message>
-        <source>How long a track may take to start playing before it is tried again. Raise it when tracks time out on a slow connection. Applies to the next track.</source>
-        <translation>Колькі трэк можа запускацца, перш чым яго запусцяць нанова. Павялічце, калі на павольным злучэнні трэкі не паспяваюць пачацца. Ужываецца да наступнага трэка.</translation>
+        <source>How long to wait for a track to start.</source>
+        <translation>Колькі чакаць пачатку трэка.</translation>
     </message>
     <message>
         <source> s</source>
@@ -1523,20 +1570,8 @@ Do you agree to use downloads only this way?</source>
         <translation> с</translation>
     </message>
     <message>
-        <source>Account</source>
-        <translation>Акаўнт</translation>
-    </message>
-    <message>
-        <source>Sign out</source>
-        <translation>Выйсці</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Скасаваць</translation>
-    </message>
-    <message>
-        <source>A switched-off source doesn&apos;t start and isn&apos;t shown in the sidebar.</source>
-        <translation>Выключаная крыніца не запускаецца і не паказваецца на бакавой панэлі.</translation>
+        <source>A switched-off source isn&apos;t shown.</source>
+        <translation>Выключаная крыніца не паказваецца.</translation>
     </message>
     <message>
         <source>The source couldn&apos;t be started.</source>
@@ -1545,26 +1580,6 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Starting…</source>
         <translation>Запуск…</translation>
-    </message>
-    <message>
-        <source>Signing in…</source>
-        <translation>Уваход…</translation>
-    </message>
-    <message>
-        <source>Couldn&apos;t sign in</source>
-        <translation>Не атрымалася ўвайсці</translation>
-    </message>
-    <message>
-        <source>Signed in</source>
-        <translation>Уваход выкананы</translation>
-    </message>
-    <message>
-        <source>Sign-in failed</source>
-        <translation>Памылка ўваходу</translation>
-    </message>
-    <message>
-        <source>Couldn&apos;t sign out: %1</source>
-        <translation>Не атрымалася выйсці: %1</translation>
     </message>
     <message>
         <source>Loading settings…</source>
@@ -1583,16 +1598,48 @@ Do you agree to use downloads only this way?</source>
         <translation>Наўпрост</translation>
     </message>
     <message>
-        <source>Its proxy was removed — it uses the system connection.</source>
-        <translation>Яго проксі выдалены — выкарыстоўваецца сістэмнае падключэнне.</translation>
+        <source>The proxy was removed: using the system connection.</source>
+        <translation>Проксі выдалены, выкарыстоўваецца сістэмнае падключэнне.</translation>
     </message>
     <message>
-        <source>Uses the system&apos;s proxy settings, if any.</source>
-        <translation>Выкарыстоўвае сістэмныя налады проксі, калі яны ёсць.</translation>
+        <source>Uses the system proxy, if any.</source>
+        <translation>Праз сістэмны проксі, калі ён ёсць.</translation>
     </message>
     <message>
         <source>%1: %2</source>
         <translation>%1: %2</translation>
+    </message>
+    <message>
+        <source>Capabilities</source>
+        <translation>Магчымасці</translation>
+    </message>
+    <message>
+        <source>Connection</source>
+        <translation>Падключэнне</translation>
+    </message>
+    <message>
+        <source>Radio</source>
+        <translation>Радыё</translation>
+    </message>
+    <message>
+        <source>Downloading</source>
+        <translation>Спампоўванне</translation>
+    </message>
+    <message>
+        <source>Starting</source>
+        <translation>Запуск</translation>
+    </message>
+    <message>
+        <source>Tracks before a repeat:</source>
+        <translation>Трэкаў да паўтору:</translation>
+    </message>
+    <message>
+        <source>Connections:</source>
+        <translation>Злучэнні:</translation>
+    </message>
+    <message>
+        <source>Timeout:</source>
+        <translation>Таймаўт:</translation>
     </message>
 </context>
 <context>
@@ -1605,60 +1652,16 @@ Do you agree to use downloads only this way?</source>
 <context>
     <name>Ui::SourcePanel</name>
     <message>
-        <source>Connected</source>
-        <translation>Падключана</translation>
-    </message>
-    <message>
-        <source>Playlists</source>
-        <translation>Плэйлісты</translation>
-    </message>
-    <message>
-        <source>Refresh playlists</source>
-        <translation>Абнавіць плэйлісты</translation>
-    </message>
-    <message>
-        <source>Status</source>
-        <translation>Стан</translation>
-    </message>
-    <message>
-        <source>Settings…</source>
-        <translation>Налады…</translation>
-    </message>
-    <message>
-        <source>Features</source>
-        <translation>Магчымасці</translation>
-    </message>
-    <message>
-        <source>Liked songs</source>
-        <translation>Падабаныя песні</translation>
-    </message>
-    <message>
-        <source>Radio</source>
-        <translation>Радыё</translation>
-    </message>
-    <message>
-        <source>Search</source>
-        <translation>Пошук</translation>
-    </message>
-    <message>
-        <source>Downloads</source>
-        <translation>Спампоўкі</translation>
-    </message>
-    <message>
-        <source>Sign-in</source>
-        <translation>Уваход</translation>
-    </message>
-    <message>
-        <source>Sign in to see playlists</source>
-        <translation>Увайдзіце, каб убачыць плэйлісты</translation>
-    </message>
-    <message>
         <source>Loading…</source>
         <translation>Загрузка…</translation>
     </message>
     <message>
         <source>No playlists</source>
         <translation>Няма плэйлістаў</translation>
+    </message>
+    <message>
+        <source>Capabilities</source>
+        <translation>Магчымасці</translation>
     </message>
 </context>
 <context>
@@ -2122,6 +2125,17 @@ You can try again later or download the new version yourself.</source>
             <numerusform>засталося каля %n хв</numerusform>
             <numerusform>засталося каля %n хв</numerusform>
         </translation>
+    </message>
+</context>
+<context>
+    <name>Ui::Settings::BatteryPage</name>
+    <message>
+        <source>On now: the device is saving power.</source>
+        <translation>Зараз уключана: прылада эканоміць зарад.</translation>
+    </message>
+    <message>
+        <source>Off now: the device isn&apos;t saving power.</source>
+        <translation>Зараз выключана: прылада не эканоміць зарад.</translation>
     </message>
 </context>
 </TS>

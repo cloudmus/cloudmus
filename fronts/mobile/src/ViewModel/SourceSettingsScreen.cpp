@@ -55,7 +55,7 @@ QString SourceSettingsScreen::status() const
     if (sourceId_.isEmpty() || sourceSettings_.facts(sourceId_).running)
         return { };
     if (!manager.isEnabled(sourceId_))
-        return tr("A switched-off source doesn't start and isn't listed.");
+        return tr("A switched-off source isn't shown.");
     return manager.isUnavailable(sourceId_) ? tr("The source couldn't be started.") : tr("Starting…");
 }
 
@@ -76,8 +76,8 @@ QString SourceSettingsScreen::connectionHint() const
     if (isProxy)
         return { };
     return current == QLatin1String(Config::Settings::kSystemConnection)
-        ? tr("Uses the system's proxy settings, if any.")
-        : tr("Its proxy was removed: it uses the system connection.");
+        ? tr("Uses the system proxy, if any.")
+        : tr("The proxy was removed: using the system connection.");
 }
 
 bool SourceSettingsScreen::hasRadio() const { return sourceSettings_.facts(sourceId_).hasRadio; }

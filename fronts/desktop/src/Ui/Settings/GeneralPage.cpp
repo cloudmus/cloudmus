@@ -88,7 +88,7 @@ QWidget* GeneralPage::createWidget(QWidget* parent)
     trayPanelCombo_->addItem(tr("Light panel"), int(TrayPanel::Light));
     trayPanelCombo_->addItem(tr("Dark panel"), int(TrayPanel::Dark));
     trayPanelCombo_->setCurrentIndex(trayPanelCombo_->findData(int(settings_.trayPanel())));
-    trayPanelCombo_->setToolTip(tr("The color of the panel the tray icon is on, for when the icon doesn't stand out."));
+    trayPanelCombo_->setToolTip(tr("Pick the panel's color if the icon is hard to see."));
     connect(trayPanelCombo_, &QComboBox::currentIndexChanged, this, &Page::dirtyChanged);
     auto* trayPanelRow = new QHBoxLayout;
     trayPanelRow->setSpacing(Theme::Spacing::space3);
@@ -128,9 +128,7 @@ QWidget* GeneralPage::createWidget(QWidget* parent)
     glassHint->setFont(Theme::font(Theme::TextStyle::BodySecondary));
     glassHint->setWordWrap(true);
     if (glassSupport == Support::SeeThrough)
-        glassHint->setText(tr("This desktop doesn't blur behind windows by itself, so without help the window is "
-                              "just see-through. On GNOME, install the Blur my Shell extension and add "
-                              "\"cloudmus-qt\" to its application blur list."));
+        glassHint->setText(tr("For blur on GNOME, add \"cloudmus-qt\" to the Blur my Shell extension's applications."));
     else
         glassHint->setText(tr("Not supported by this desktop."));
     glassHint->setVisible(glassSupport != Support::Blur);
@@ -138,7 +136,7 @@ QWidget* GeneralPage::createWidget(QWidget* parent)
     analyticsCheck_ = makeCheck(tr("Send usage statistics to Google Analytics"), settings_.analyticsEnabled());
     crashReportsCheck_ = makeCheck(tr("Send crash reports to Sentry"), settings_.crashReportsEnabled());
     // Sentry is started once, at launch.
-    crashReportsCheck_->setToolTip(tr("Takes effect the next time CloudMus starts."));
+    crashReportsCheck_->setToolTip(tr("Applies after the app restarts."));
 
     // "Start hidden" only applies to a login launch — indented under it.
     auto* startHiddenRow = new QHBoxLayout;

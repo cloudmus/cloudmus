@@ -195,9 +195,7 @@ QWidget* NetworkPage::createWidget(QWidget* parent)
     auto* widget = new QWidget(parent);
     widget_ = widget;
 
-    auto* intro = new QLabel(tr("Proxies a source can connect through — choose one on the source's own page, "
-                                "under Sources. Everything of that source goes through it: the source itself, "
-                                "its streams and its covers."),
+    auto* intro = new QLabel(tr("Choose a source's proxy in that source's settings."),
         widget);
     intro->setProperty("hint", true);
     intro->setFont(Theme::font(Theme::TextStyle::BodySecondary));

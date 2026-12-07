@@ -48,7 +48,7 @@ def settings_store() -> SettingsStore:
                 default=quality.BEST,
                 options=quality.OPTIONS,
                 group="playback",
-                description="Applies from the next track, and to the tracks you save.",
+                description="Also applies to saved tracks.",
             ),
             # Off by default: it puts the account itself at risk.
             Field.boolean(
@@ -57,7 +57,7 @@ def settings_store() -> SettingsStore:
                 group="playback",
                 description=(
                     "Helps when YouTube asks to verify that you're human. "
-                    "YouTube may restrict or ban an account used this way. Applies from the next track."
+                    "The account may get restricted or banned."
                 ),
             ),
         ],

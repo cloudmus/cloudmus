@@ -876,8 +876,8 @@
       <translation>Permitir guardar pistas en este dispositivo</translation>
     </message>
     <message>
-      <source>Saved tracks are for your own listening on this device.</source>
-      <translation>Las pistas guardadas son solo para tu uso personal en este dispositivo.</translation>
+      <source>For your own listening only.</source>
+      <translation>Solo para tu uso personal.</translation>
     </message>
     <message>
       <source>Subfolders</source>
@@ -920,8 +920,8 @@
       <translation>Precarga</translation>
     </message>
     <message>
-      <source>How many tracks after the playing one are downloaded in advance, so they start at once and play through a bad connection.</source>
-      <translation>Cuántas pistas después de la actual se descargan por adelantado, para que empiecen al instante y suenen aunque la conexión sea mala.</translation>
+      <source>Tracks downloaded in advance play on through a bad connection.</source>
+      <translation>Las pistas descargadas de antemano suenan aunque la conexión sea mala.</translation>
     </message>
     <message>
       <source>Tracks ahead in a playlist</source>
@@ -944,8 +944,8 @@
       <translation>Dejar libre en el disco</translation>
     </message>
     <message>
-      <source>When less than this is left free, old tracks and covers are removed first; then tracks play without being downloaded, and nothing new is saved.</source>
-      <translation>Cuando queda menos espacio libre, primero se eliminan las pistas y portadas antiguas; después las pistas se reproducen sin descargarse y no se guarda nada nuevo.</translation>
+      <source>When space runs low, old tracks and covers are removed.</source>
+      <translation>Si falta espacio, se eliminan pistas y carátulas antiguas.</translation>
     </message>
     <message>
       <source>%1 free now</source>
@@ -968,8 +968,8 @@
       <translation>Red</translation>
     </message>
     <message>
-      <source>Proxies a source can connect through: choose one on the source's own page. Everything of that source goes through it: the source itself, its streams and its covers.</source>
-      <translation>Proxies a través de los que puede conectarse una fuente: elige uno en la página de la propia fuente. Todo lo de esa fuente pasa por él: la fuente, sus streams y sus carátulas.</translation>
+      <source>Choose a source&apos;s proxy in that source&apos;s settings.</source>
+      <translation>El proxy se elige en los ajustes de cada fuente.</translation>
     </message>
     <message>
       <source>Add proxy</source>
@@ -988,8 +988,8 @@
       <translation>Enviar informes de fallos a Sentry</translation>
     </message>
     <message>
-      <source>Applies the next time the app starts.</source>
-      <translation>Se aplica la próxima vez que se inicie la app.</translation>
+      <source>Applies after the app restarts.</source>
+      <translation>Se aplica al reiniciar la aplicación.</translation>
     </message>
     <message>
       <source>Interface</source>
@@ -1048,12 +1048,16 @@
       <translation>Descargas</translation>
     </message>
     <message>
-      <source>What's being saved, and what has been</source>
-      <translation>Lo que se está guardando y lo ya guardado</translation>
+      <source>Tap to remove it and free about 200 MB. You stay signed in.</source>
+      <translation>Toca para eliminarlo y liberar unos 200 MB. La sesión se mantiene.</translation>
     </message>
     <message>
-      <source>Installed for signing in on this device. Tap to remove it: frees about 200 MB. Sign-ins stay.</source>
-      <translation>Instalado para iniciar sesión en este dispositivo. Toca para quitarlo: libera unos 200 MB. Las sesiones se conservan.</translation>
+      <source>On now: the device is saving power.</source>
+      <translation>Activado ahora: el dispositivo ahorra energía.</translation>
+    </message>
+    <message>
+      <source>Off now: the device isn&apos;t saving power.</source>
+      <translation>Desactivado ahora: el dispositivo no ahorra energía.</translation>
     </message>
   </context>
   <context>
@@ -1210,8 +1214,8 @@
       <translation>Radio</translation>
     </message>
     <message>
-      <source>The radio leaves out this many of the tracks last played from this source, or all it played in this many days if that is more, as long as it has others to play. Applies to the next station you start.</source>
-      <translation>La radio omite esta cantidad de las últimas pistas reproducidas de esta fuente, o todas las de esos días si son más, mientras tenga otras que poner. Se aplica a la próxima emisora que inicies.</translation>
+      <source>Recently played tracks stay out of the radio.</source>
+      <translation>Las pistas recientes no suenan en la radio.</translation>
     </message>
     <message>
       <source>Tracks before a repeat</source>
@@ -1234,8 +1238,8 @@
       <translation>Conexiones</translation>
     </message>
     <message>
-      <source>How many parts of a track are downloaded at once. A service that slows each connection down gives several more in all. Applies to the next track.</source>
-      <translation>En cuántas partes se descarga una pista a la vez. Un servicio que ralentiza cada conexión da más en total. Se aplica a la próxima pista.</translation>
+      <source>Several connections can speed up downloads.</source>
+      <translation>Varias conexiones pueden acelerar la descarga.</translation>
     </message>
     <message>
       <source>Starting</source>
@@ -1246,8 +1250,8 @@
       <translation>Tiempo límite</translation>
     </message>
     <message>
-      <source>How long a track may take to start playing before it is tried again. Raise it when tracks time out on a slow connection. Applies to the next track.</source>
-      <translation>Cuánto puede tardar una pista en empezar antes de reintentarla. Auméntalo si las pistas agotan el tiempo en una conexión lenta. Se aplica a la siguiente pista.</translation>
+      <source>How long to wait for a track to start.</source>
+      <translation>Cuánto esperar a que empiece una pista.</translation>
     </message>
     <message>
       <source>s</source>
@@ -1851,8 +1855,8 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
   <context>
     <name>ViewModel::SourceSettingsScreen</name>
     <message>
-      <source>A switched-off source doesn't start and isn't listed.</source>
-      <translation>Una fuente desactivada no se inicia ni aparece en la lista.</translation>
+      <source>A switched-off source isn&apos;t shown.</source>
+      <translation>Una fuente desactivada no se muestra.</translation>
     </message>
     <message>
       <source>The source couldn't be started.</source>
@@ -1863,12 +1867,12 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
       <translation>Iniciando…</translation>
     </message>
     <message>
-      <source>Uses the system's proxy settings, if any.</source>
-      <translation>Usa los ajustes de proxy del sistema, si los hay.</translation>
+      <source>Uses the system proxy, if any.</source>
+      <translation>Usa el proxy del sistema, si lo hay.</translation>
     </message>
     <message>
-      <source>Its proxy was removed: it uses the system connection.</source>
-      <translation>Su proxy se eliminó: usa la conexión del sistema.</translation>
+      <source>The proxy was removed: using the system connection.</source>
+      <translation>El proxy se eliminó: se usa la conexión del sistema.</translation>
     </message>
     <message>
       <source>System</source>

@@ -881,8 +881,8 @@
       <translation>Дазволіць захаванне трэкаў на гэтую прыладу</translation>
     </message>
     <message>
-      <source>Saved tracks are for your own listening on this device.</source>
-      <translation>Захаваныя трэкі — толькі для асабістага праслухоўвання на гэтай прыладзе.</translation>
+      <source>For your own listening only.</source>
+      <translation>Толькі для асабістага праслухоўвання.</translation>
     </message>
     <message>
       <source>Subfolders</source>
@@ -925,8 +925,8 @@
       <translation>Перадзагрузка</translation>
     </message>
     <message>
-      <source>How many tracks after the playing one are downloaded in advance, so they start at once and play through a bad connection.</source>
-      <translation>Колькі трэкаў пасля бягучага спампоўваецца загадзя, каб яны пачыналіся адразу і іграли нават пры дрэннай сувязі.</translation>
+      <source>Tracks downloaded in advance play on through a bad connection.</source>
+      <translation>Спампаваныя загадзя трэкі граюць і пры дрэннай сувязі.</translation>
     </message>
     <message>
       <source>Tracks ahead in a playlist</source>
@@ -949,8 +949,8 @@
       <translation>Пакідаць вольным на дыску</translation>
     </message>
     <message>
-      <source>When less than this is left free, old tracks and covers are removed first; then tracks play without being downloaded, and nothing new is saved.</source>
-      <translation>Калі вольнага месца застаецца менш, спачатку выдаляюцца старыя трэкі і вокладкі; потым трэкі граюць без загрузкі, і нічога новага не захоўваецца.</translation>
+      <source>When space runs low, old tracks and covers are removed.</source>
+      <translation>Калі месца мала, старыя трэкі і вокладкі выдаляюцца.</translation>
     </message>
     <message>
       <source>%1 free now</source>
@@ -973,8 +973,8 @@
       <translation>Сетка</translation>
     </message>
     <message>
-      <source>Proxies a source can connect through: choose one on the source's own page. Everything of that source goes through it: the source itself, its streams and its covers.</source>
-      <translation>Проксі, праз якія можа падключацца крыніца: выберыце патрэбны на старонцы самой крыніцы. Праз яго ідзе ўсё, што адносіцца да крыніцы: яна сама, яе плыні і вокладкі.</translation>
+      <source>Choose a source&apos;s proxy in that source&apos;s settings.</source>
+      <translation>Проксі для крыніцы выбіраецца ў яе наладах.</translation>
     </message>
     <message>
       <source>Add proxy</source>
@@ -993,8 +993,8 @@
       <translation>Адпраўляць справаздачы пра збоі ў Sentry</translation>
     </message>
     <message>
-      <source>Applies the next time the app starts.</source>
-      <translation>Прымяняецца пры наступным запуску праграмы.</translation>
+      <source>Applies after the app restarts.</source>
+      <translation>Прыменіцца пасля перазапуску праграмы.</translation>
     </message>
     <message>
       <source>Interface</source>
@@ -1053,12 +1053,16 @@
       <translation>Спампоўкі</translation>
     </message>
     <message>
-      <source>What's being saved, and what has been</source>
-      <translation>Што захоўваецца і што ўжо захавана</translation>
+      <source>Tap to remove it and free about 200 MB. You stay signed in.</source>
+      <translation>Націсніце, каб выдаліць і вызваліць каля 200 МБ. Уваход захаваецца.</translation>
     </message>
     <message>
-      <source>Installed for signing in on this device. Tap to remove it: frees about 200 MB. Sign-ins stay.</source>
-      <translation>Усталявана для ўваходу на гэтай прыладзе. Націсніце, каб выдаліць: вызваліцца каля 200 МБ. Уваходы ва ўліковыя запісы захаваюцца.</translation>
+      <source>On now: the device is saving power.</source>
+      <translation>Зараз уключана: прылада эканоміць зарад.</translation>
+    </message>
+    <message>
+      <source>Off now: the device isn&apos;t saving power.</source>
+      <translation>Зараз выключана: прылада не эканоміць зарад.</translation>
     </message>
   </context>
   <context>
@@ -1215,8 +1219,8 @@
       <translation>Радыё</translation>
     </message>
     <message>
-      <source>The radio leaves out this many of the tracks last played from this source, or all it played in this many days if that is more, as long as it has others to play. Applies to the next station you start.</source>
-      <translation>Радыё прапускае столькі апошніх прайграных трэкаў гэтай крыніцы або ўсе прайграныя за ўказаную колькасць дзён, калі іх болей, пакуль ёсць што іграць. Дзейнічае з наступнай запушчанай станцыі.</translation>
+      <source>Recently played tracks stay out of the radio.</source>
+      <translation>Нядаўна праслуханыя трэкі не трапляюць у радыё.</translation>
     </message>
     <message>
       <source>Tracks before a repeat</source>
@@ -1239,8 +1243,8 @@
       <translation>Злучэнні</translation>
     </message>
     <message>
-      <source>How many parts of a track are downloaded at once. A service that slows each connection down gives several more in all. Applies to the next track.</source>
-      <translation>На колькі частак спампоўваецца трэк адначасова. Сервіс, які запавольвае кожнае злучэнне, у суме дае болей. Дзейнічае з наступнага трэка.</translation>
+      <source>Several connections can speed up downloads.</source>
+      <translation>Некалькі злучэнняў могуць паскорыць спампоўванне.</translation>
     </message>
     <message>
       <source>Starting</source>
@@ -1251,8 +1255,8 @@
       <translation>Таймаўт</translation>
     </message>
     <message>
-      <source>How long a track may take to start playing before it is tried again. Raise it when tracks time out on a slow connection. Applies to the next track.</source>
-      <translation>Колькі трэк можа запускацца, перш чым яго запусцяць нанова. Павялічце, калі на павольным злучэнні трэкі не паспяваюць пачацца. Ужываецца да наступнага трэка.</translation>
+      <source>How long to wait for a track to start.</source>
+      <translation>Колькі чакаць пачатку трэка.</translation>
     </message>
     <message>
       <source>s</source>
@@ -1857,8 +1861,8 @@ You can try again later or download the new version yourself.</source>
   <context>
     <name>ViewModel::SourceSettingsScreen</name>
     <message>
-      <source>A switched-off source doesn't start and isn't listed.</source>
-      <translation>Выключаная крыніца не запускаецца і не паказваецца ў спісе.</translation>
+      <source>A switched-off source isn&apos;t shown.</source>
+      <translation>Выключаная крыніца не паказваецца.</translation>
     </message>
     <message>
       <source>The source couldn't be started.</source>
@@ -1869,12 +1873,12 @@ You can try again later or download the new version yourself.</source>
       <translation>Запуск…</translation>
     </message>
     <message>
-      <source>Uses the system's proxy settings, if any.</source>
-      <translation>Выкарыстоўвае сістэмныя налады проксі, калі яны ёсць.</translation>
+      <source>Uses the system proxy, if any.</source>
+      <translation>Праз сістэмны проксі, калі ён ёсць.</translation>
     </message>
     <message>
-      <source>Its proxy was removed: it uses the system connection.</source>
-      <translation>Яго проксі выдалены — выкарыстоўваецца сістэмнае падключэнне.</translation>
+      <source>The proxy was removed: using the system connection.</source>
+      <translation>Проксі выдалены, выкарыстоўваецца сістэмнае падключэнне.</translation>
     </message>
     <message>
       <source>System</source>

@@ -498,6 +498,53 @@
     </message>
 </context>
 <context>
+    <name>Ui::CapabilityTags</name>
+    <message>
+        <source>Playlists</source>
+        <translation>Playlist</translation>
+    </message>
+    <message>
+        <source>Liked tracks</source>
+        <translation>Brani preferiti</translation>
+    </message>
+    <message>
+        <source>Radio</source>
+        <translation>Radio</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>Ricerca</translation>
+    </message>
+    <message>
+        <source>Playlist editing</source>
+        <translation>Modifica delle playlist</translation>
+    </message>
+    <message>
+        <source>Likes</source>
+        <translation>Mi piace</translation>
+    </message>
+    <message>
+        <source>Dislikes</source>
+        <translation>Non mi piace</translation>
+    </message>
+    <message>
+        <source>Streaming</source>
+        <translation>Streaming</translation>
+    </message>
+    <message>
+        <source>Seeking</source>
+        <translation>Avanzamento</translation>
+    </message>
+    <message>
+        <source>Downloads</source>
+        <translation>Download</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Impostazioni</translation>
+    </message>
+</context>
+<context>
     <name>Ui::AboutDialog</name>
     <message>
         <source>About CloudMus</source>
@@ -575,16 +622,8 @@
         <translation>Invia</translation>
     </message>
     <message>
-        <source>Retry</source>
-        <translation>Riprova</translation>
-    </message>
-    <message>
         <source>Open %1 on any device and enter this code:</source>
         <translation>Apri %1 su qualsiasi dispositivo e inserisci questo codice:</translation>
-    </message>
-    <message>
-        <source>Sign in by pasting what&apos;s asked for below.</source>
-        <translation>Accedi incollando qui sotto ciò che viene richiesto.</translation>
     </message>
     <message>
         <source>Sign in</source>
@@ -595,24 +634,8 @@
         <translation>Incolla qui</translation>
     </message>
     <message>
-        <source>Sign-in required</source>
-        <translation>Accesso richiesto</translation>
-    </message>
-    <message>
-        <source>Not signed in</source>
-        <translation>Accesso non effettuato</translation>
-    </message>
-    <message>
         <source>Copy command</source>
         <translation>Copia comando</translation>
-    </message>
-    <message>
-        <source>Sign in in a window</source>
-        <translation>Accedi in una finestra</translation>
-    </message>
-    <message>
-        <source>Sign in manually</source>
-        <translation>Accedi manualmente</translation>
     </message>
     <message>
         <source>Finish signing in in the window that has opened.</source>
@@ -627,12 +650,40 @@
         <translation>Mostra la finestra</translation>
     </message>
     <message>
-        <source>To sign in in a window instead, install WebKitGTK 4.1.</source>
-        <translation>Per accedere in una finestra, installa WebKitGTK 4.1.</translation>
+        <source>Sign in to see the playlists</source>
+        <translation>Accedi per vedere le playlist</translation>
     </message>
     <message>
-        <source>To sign in in a window instead, install WebKitGTK:</source>
-        <translation>Per accedere in una finestra, installa WebKitGTK:</translation>
+        <source>★ Recommended for this device</source>
+        <translation>★ Consigliato per questo dispositivo</translation>
+    </message>
+    <message>
+        <source>In the browser</source>
+        <translation>Nel browser</translation>
+    </message>
+    <message>
+        <source>With a code</source>
+        <translation>Con un codice</translation>
+    </message>
+    <message>
+        <source>Manually</source>
+        <translation>Manualmente</translation>
+    </message>
+    <message>
+        <source>Getting %1 ready to sign in…</source>
+        <translation>Preparazione dell’accesso a %1…</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Riprova</translation>
+    </message>
+    <message>
+        <source>To sign in in the browser, install WebKitGTK 4.1.</source>
+        <translation>Per accedere nel browser, installa WebKitGTK 4.1.</translation>
+    </message>
+    <message>
+        <source>To sign in in the browser, install WebKitGTK:</source>
+        <translation>Per accedere nel browser, installa WebKitGTK:</translation>
     </message>
 </context>
 <context>
@@ -928,6 +979,14 @@
         <source>Filter by title, artist or album</source>
         <translation>Filtra per titolo, artista o album</translation>
     </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Aggiorna</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>Esci</translation>
+    </message>
 </context>
 <context>
     <name>Ui::NowPlayingBar</name>
@@ -1040,6 +1099,10 @@
     <message>
         <source>Filter by title, artist or album</source>
         <translation>Filtra per titolo, artista o album</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <translation>Altro</translation>
     </message>
 </context>
 <context>
@@ -1202,8 +1265,8 @@ Accetti di usare i download solo in questo modo?</translation>
         <translation>Icona nell’area di notifica per:</translation>
     </message>
     <message>
-        <source>The color of the panel the tray icon is on, for when the icon doesn&apos;t stand out.</source>
-        <translation>Il colore del pannello in cui si trova l’icona nell’area di notifica, nel caso in cui non risalti.</translation>
+        <source>Pick the panel&apos;s color if the icon is hard to see.</source>
+        <translation>Scegli il colore del pannello se l’icona si vede male.</translation>
     </message>
     <message>
         <source>Language:</source>
@@ -1214,8 +1277,8 @@ Accetti di usare i download solo in questo modo?</translation>
         <translation>Sfondo vetro: sfoca ciò che sta dietro la finestra</translation>
     </message>
     <message>
-        <source>This desktop doesn&apos;t blur behind windows by itself, so without help the window is just see-through. On GNOME, install the Blur my Shell extension and add &quot;cloudmus-qt&quot; to its application blur list.</source>
-        <translation>Questo desktop non sfoca da solo lo sfondo dietro le finestre, quindi senza aiuto la finestra è solo trasparente. In GNOME, installa l’estensione Blur my Shell e aggiungi «cloudmus-qt» al suo elenco di applicazioni sfocate.</translation>
+        <source>For blur on GNOME, add &quot;cloudmus-qt&quot; to the Blur my Shell extension&apos;s applications.</source>
+        <translation>Per la sfocatura su GNOME, aggiungi «cloudmus-qt» alle applicazioni dell’estensione Blur my Shell.</translation>
     </message>
     <message>
         <source>Not supported by this desktop.</source>
@@ -1230,8 +1293,8 @@ Accetti di usare i download solo in questo modo?</translation>
         <translation>Invia i rapporti sugli arresti anomali a Sentry</translation>
     </message>
     <message>
-        <source>Takes effect the next time CloudMus starts.</source>
-        <translation>Ha effetto al prossimo avvio di CloudMus.</translation>
+        <source>Applies after the app restarts.</source>
+        <translation>Si applica al riavvio dell’app.</translation>
     </message>
 </context>
 <context>
@@ -1293,28 +1356,28 @@ Accetti di usare i download solo in questo modo?</translation>
         <translation>Ripristina i valori predefiniti</translation>
     </message>
     <message>
-        <source>Global shortcuts aren&apos;t available on this desktop: the shortcuts work only while the CloudMus window is in front.</source>
-        <translation>Le scorciatoie globali non sono disponibili su questo desktop: le scorciatoie funzionano solo mentre la finestra di CloudMus è in primo piano.</translation>
+        <source>Global shortcuts aren&apos;t available on this desktop.</source>
+        <translation>Le scorciatoie globali non sono disponibili su questo desktop.</translation>
     </message>
     <message>
-        <source>Global shortcuts aren&apos;t available: %1 The shortcuts work only while the CloudMus window is in front.</source>
-        <translation>Le scorciatoie globali non sono disponibili: %1 Le scorciatoie funzionano solo mentre la finestra di CloudMus è in primo piano.</translation>
+        <source>Global shortcuts aren&apos;t available: %1</source>
+        <translation>Le scorciatoie globali non sono disponibili: %1</translation>
     </message>
     <message>
-        <source>A global shortcut works even when the CloudMus window isn&apos;t in front.</source>
-        <translation>Una scorciatoia globale funziona anche quando la finestra di CloudMus non è in primo piano.</translation>
+        <source>Global shortcuts work in any window.</source>
+        <translation>Le scorciatoie globali funzionano in qualsiasi finestra.</translation>
     </message>
     <message>
-        <source>This desktop decides the keys of global shortcuts: the key here is what CloudMus asks for the first time, and it is what works while the window is in front. To change a global one afterwards, use the desktop&apos;s own settings.</source>
-        <translation>Questo desktop decide i tasti delle scorciatoie globali: il tasto indicato qui è quello che CloudMus richiede la prima volta ed è quello che funziona con la finestra in primo piano. Per cambiare poi una scorciatoia globale, usa le impostazioni del desktop.</translation>
+        <source>Change global shortcuts in the desktop&apos;s settings.</source>
+        <translation>Le scorciatoie globali si cambiano nelle impostazioni del desktop.</translation>
     </message>
     <message>
         <source>The same shortcut as “%1”.</source>
         <translation>La stessa scorciatoia di «%1».</translation>
     </message>
     <message>
-        <source>Another program already has this shortcut, so it works only while the window is in front.</source>
-        <translation>Un altro programma ha già questa scorciatoia, quindi funziona solo con la finestra in primo piano.</translation>
+        <source>Taken by another program: works only in the CloudMus window.</source>
+        <translation>Usata da un altro programma: funziona solo nella finestra di CloudMus.</translation>
     </message>
     <message>
         <source>The desktop hasn&apos;t set a global shortcut for this yet.</source>
@@ -1332,8 +1395,8 @@ Accetti di usare i download solo in questo modo?</translation>
         <translation>Rete</translation>
     </message>
     <message>
-        <source>Proxies a source can connect through — choose one on the source&apos;s own page, under Sources. Everything of that source goes through it: the source itself, its streams and its covers.</source>
-        <translation>Proxy, tramite cui una sorgente può connettersi: scegline uno nella pagina della sorgente, sotto Sorgenti. Tutto ciò che riguarda quella sorgente passa da lì: la sorgente stessa, i suoi stream e le sue copertine.</translation>
+        <source>Choose a source&apos;s proxy in that source&apos;s settings.</source>
+        <translation>Il proxy si sceglie nelle impostazioni di ogni sorgente.</translation>
     </message>
     <message>
         <source>Add proxy</source>
@@ -1351,8 +1414,8 @@ Accetti di usare i download solo in questo modo?</translation>
         <translation>Precaricamento</translation>
     </message>
     <message>
-        <source>How many tracks after the playing one are downloaded in advance, one at a time, so they start at once and keep playing through a bad connection. With 0 only the playing track is downloaded.</source>
-        <translation>Quanti brani dopo quello in riproduzione vengono scaricati in anticipo, uno alla volta, così partono subito e continuano anche con una connessione scadente. Con 0 viene scaricato solo il brano in riproduzione.</translation>
+        <source>Tracks downloaded in advance play on through a bad connection.</source>
+        <translation>I brani scaricati in anticipo suonano anche con una connessione scarsa.</translation>
     </message>
     <message>
         <source> MB</source>
@@ -1360,8 +1423,8 @@ Accetti di usare i download solo in questo modo?</translation>
         <translation> MB</translation>
     </message>
     <message>
-        <source>When less than this is left free, old tracks and covers are removed first; then tracks play without being downloaded, and nothing new is saved.</source>
-        <translation>Quando resta meno spazio libero, prima vengono rimossi i brani e le copertine vecchi; poi i brani vengono riprodotti senza essere scaricati e non si salva nulla di nuovo.</translation>
+        <source>When space runs low, old tracks and covers are removed.</source>
+        <translation>Se lo spazio scarseggia, i brani e le copertine vecchi vengono rimossi.</translation>
     </message>
     <message>
         <source>Clear</source>
@@ -1473,14 +1536,6 @@ Accetti di usare i download solo in questo modo?</translation>
         <translation>Attivata</translation>
     </message>
     <message>
-        <source>Connection:</source>
-        <translation>Connessione:</translation>
-    </message>
-    <message>
-        <source>Radio: tracks before a repeat:</source>
-        <translation>Radio: brani prima di una ripetizione:</translation>
-    </message>
-    <message>
         <source>Off</source>
         <translation>Disattivato</translation>
     </message>
@@ -1489,28 +1544,20 @@ Accetti di usare i download solo in questo modo?</translation>
         <translation>o giorni:</translation>
     </message>
     <message>
-        <source>The radio leaves out this many of the tracks last played from this source, or all it played in this many days if that is more, as long as it has others to play. 0 and Off: it may repeat any track. Applies to the next station you start.</source>
-        <translation>La radio esclude questo numero degli ultimi brani riprodotti da questa sorgente — o tutti quelli riprodotti in questi giorni, se sono di più — finché ne ha altri. 0 brani e «Disattivato»: può ripetere qualsiasi brano. Si applica alla prossima stazione avviata.</translation>
+        <source>Recently played tracks stay out of the radio.</source>
+        <translation>I brani ascoltati di recente non passano alla radio.</translation>
     </message>
     <message>
         <source>Auto</source>
         <translation>Auto</translation>
     </message>
     <message>
-        <source>Download connections:</source>
-        <translation>Connessioni di download:</translation>
+        <source>Several connections can speed up downloads.</source>
+        <translation>Più connessioni possono velocizzare il download.</translation>
     </message>
     <message>
-        <source>How many parts of a track are downloaded at once. A service that slows each connection down gives several more in all. Auto: as many as the source suggests. Applies to the next track.</source>
-        <translation>Quante parti di un brano vengono scaricate insieme. Un servizio che rallenta ogni connessione ne dà di più in totale su diverse. Auto: quante ne suggerisce la sorgente. Vale dal brano successivo.</translation>
-    </message>
-    <message>
-        <source>Track start timeout:</source>
-        <translation>Timeout di avvio del brano:</translation>
-    </message>
-    <message>
-        <source>How long a track may take to start playing before it is tried again. Raise it when tracks time out on a slow connection. Applies to the next track.</source>
-        <translation>Quanto può impiegare un brano ad avviarsi prima di essere riprovato. Aumentalo se i brani vanno in timeout su una connessione lenta. Vale dal brano successivo.</translation>
+        <source>How long to wait for a track to start.</source>
+        <translation>Quanto attendere l’avvio di un brano.</translation>
     </message>
     <message>
         <source> s</source>
@@ -1518,20 +1565,8 @@ Accetti di usare i download solo in questo modo?</translation>
         <translation> s</translation>
     </message>
     <message>
-        <source>Account</source>
-        <translation>Account</translation>
-    </message>
-    <message>
-        <source>Sign out</source>
-        <translation>Esci</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Annulla</translation>
-    </message>
-    <message>
-        <source>A switched-off source doesn&apos;t start and isn&apos;t shown in the sidebar.</source>
-        <translation>Una sorgente disattivata non si avvia e non compare nella barra laterale.</translation>
+        <source>A switched-off source isn&apos;t shown.</source>
+        <translation>Una sorgente disattivata non viene mostrata.</translation>
     </message>
     <message>
         <source>The source couldn&apos;t be started.</source>
@@ -1540,26 +1575,6 @@ Accetti di usare i download solo in questo modo?</translation>
     <message>
         <source>Starting…</source>
         <translation>Avvio…</translation>
-    </message>
-    <message>
-        <source>Signing in…</source>
-        <translation>Accesso in corso…</translation>
-    </message>
-    <message>
-        <source>Couldn&apos;t sign in</source>
-        <translation>Impossibile accedere</translation>
-    </message>
-    <message>
-        <source>Signed in</source>
-        <translation>Accesso effettuato</translation>
-    </message>
-    <message>
-        <source>Sign-in failed</source>
-        <translation>Accesso non riuscito</translation>
-    </message>
-    <message>
-        <source>Couldn&apos;t sign out: %1</source>
-        <translation>Impossibile uscire: %1</translation>
     </message>
     <message>
         <source>Loading settings…</source>
@@ -1578,16 +1593,48 @@ Accetti di usare i download solo in questo modo?</translation>
         <translation>Diretta</translation>
     </message>
     <message>
-        <source>Its proxy was removed — it uses the system connection.</source>
-        <translation>Il suo proxy è stato rimosso: usa la connessione di sistema.</translation>
+        <source>The proxy was removed: using the system connection.</source>
+        <translation>Proxy rimosso: si usa la connessione di sistema.</translation>
     </message>
     <message>
-        <source>Uses the system&apos;s proxy settings, if any.</source>
-        <translation>Usa le impostazioni proxy del sistema, se presenti.</translation>
+        <source>Uses the system proxy, if any.</source>
+        <translation>Usa il proxy di sistema, se presente.</translation>
     </message>
     <message>
         <source>%1: %2</source>
         <translation>%1: %2</translation>
+    </message>
+    <message>
+        <source>Capabilities</source>
+        <translation>Funzionalità</translation>
+    </message>
+    <message>
+        <source>Connection</source>
+        <translation>Connessione</translation>
+    </message>
+    <message>
+        <source>Radio</source>
+        <translation>Radio</translation>
+    </message>
+    <message>
+        <source>Downloading</source>
+        <translation>Download</translation>
+    </message>
+    <message>
+        <source>Starting</source>
+        <translation>Avvio</translation>
+    </message>
+    <message>
+        <source>Tracks before a repeat:</source>
+        <translation>Brani prima di una ripetizione:</translation>
+    </message>
+    <message>
+        <source>Connections:</source>
+        <translation>Connessioni:</translation>
+    </message>
+    <message>
+        <source>Timeout:</source>
+        <translation>Timeout:</translation>
     </message>
 </context>
 <context>
@@ -1600,60 +1647,16 @@ Accetti di usare i download solo in questo modo?</translation>
 <context>
     <name>Ui::SourcePanel</name>
     <message>
-        <source>Connected</source>
-        <translation>Connessa</translation>
-    </message>
-    <message>
-        <source>Playlists</source>
-        <translation>Playlist</translation>
-    </message>
-    <message>
-        <source>Refresh playlists</source>
-        <translation>Aggiorna le playlist</translation>
-    </message>
-    <message>
-        <source>Status</source>
-        <translation>Stato</translation>
-    </message>
-    <message>
-        <source>Settings…</source>
-        <translation>Impostazioni…</translation>
-    </message>
-    <message>
-        <source>Features</source>
-        <translation>Funzionalità</translation>
-    </message>
-    <message>
-        <source>Liked songs</source>
-        <translation>Brani che ti piacciono</translation>
-    </message>
-    <message>
-        <source>Radio</source>
-        <translation>Radio</translation>
-    </message>
-    <message>
-        <source>Search</source>
-        <translation>Ricerca</translation>
-    </message>
-    <message>
-        <source>Downloads</source>
-        <translation>Download</translation>
-    </message>
-    <message>
-        <source>Sign-in</source>
-        <translation>Accesso</translation>
-    </message>
-    <message>
-        <source>Sign in to see playlists</source>
-        <translation>Accedi per vedere le playlist</translation>
-    </message>
-    <message>
         <source>Loading…</source>
         <translation>Caricamento…</translation>
     </message>
     <message>
         <source>No playlists</source>
         <translation>Nessuna playlist</translation>
+    </message>
+    <message>
+        <source>Capabilities</source>
+        <translation>Funzionalità</translation>
     </message>
 </context>
 <context>
@@ -2114,6 +2117,17 @@ Puoi riprovare più tardi o scaricare tu stesso la nuova versione.</translation>
             <numerusform>circa %n min rimanenti</numerusform>
             <numerusform>circa %n min rimanenti</numerusform>
         </translation>
+    </message>
+</context>
+<context>
+    <name>Ui::Settings::BatteryPage</name>
+    <message>
+        <source>On now: the device is saving power.</source>
+        <translation>Attivo ora: il dispositivo risparmia energia.</translation>
+    </message>
+    <message>
+        <source>Off now: the device isn&apos;t saving power.</source>
+        <translation>Non attivo ora: il dispositivo non risparmia energia.</translation>
     </message>
 </context>
 </TS>

@@ -876,8 +876,8 @@
       <translation>Speichern von Titeln auf diesem Gerät erlauben</translation>
     </message>
     <message>
-      <source>Saved tracks are for your own listening on this device.</source>
-      <translation>Gespeicherte Titel sind nur zum eigenen Hören auf diesem Gerät gedacht.</translation>
+      <source>For your own listening only.</source>
+      <translation>Nur für den eigenen Gebrauch.</translation>
     </message>
     <message>
       <source>Subfolders</source>
@@ -920,8 +920,8 @@
       <translation>Vorausladen</translation>
     </message>
     <message>
-      <source>How many tracks after the playing one are downloaded in advance, so they start at once and play through a bad connection.</source>
-      <translation>Wie viele Titel nach dem laufenden im Voraus heruntergeladen werden, damit sie sofort starten und auch bei schlechter Verbindung durchlaufen.</translation>
+      <source>Tracks downloaded in advance play on through a bad connection.</source>
+      <translation>Vorab geladene Titel spielen auch bei schlechter Verbindung.</translation>
     </message>
     <message>
       <source>Tracks ahead in a playlist</source>
@@ -944,8 +944,8 @@
       <translation>Auf dem Datenträger frei lassen</translation>
     </message>
     <message>
-      <source>When less than this is left free, old tracks and covers are removed first; then tracks play without being downloaded, and nothing new is saved.</source>
-      <translation>Bleibt weniger frei, werden zuerst alte Titel und Cover entfernt; danach werden Titel ohne Herunterladen abgespielt, und nichts Neues wird gespeichert.</translation>
+      <source>When space runs low, old tracks and covers are removed.</source>
+      <translation>Bei wenig Speicherplatz werden alte Titel und Cover gelöscht.</translation>
     </message>
     <message>
       <source>%1 free now</source>
@@ -968,8 +968,8 @@
       <translation>Netzwerk</translation>
     </message>
     <message>
-      <source>Proxies a source can connect through: choose one on the source's own page. Everything of that source goes through it: the source itself, its streams and its covers.</source>
-      <translation>Proxys, über die sich eine Quelle verbinden kann: Wählen Sie einen auf der Seite der Quelle. Alles dieser Quelle läuft darüber: die Quelle selbst, ihre Streams und ihre Cover.</translation>
+      <source>Choose a source&apos;s proxy in that source&apos;s settings.</source>
+      <translation>Den Proxy wählen Sie in den Einstellungen der Quelle.</translation>
     </message>
     <message>
       <source>Add proxy</source>
@@ -988,8 +988,8 @@
       <translation>Absturzberichte an Sentry senden</translation>
     </message>
     <message>
-      <source>Applies the next time the app starts.</source>
-      <translation>Gilt ab dem nächsten Start der App.</translation>
+      <source>Applies after the app restarts.</source>
+      <translation>Gilt nach dem Neustart der App.</translation>
     </message>
     <message>
       <source>Interface</source>
@@ -1048,12 +1048,16 @@
       <translation>Downloads</translation>
     </message>
     <message>
-      <source>What's being saved, and what has been</source>
-      <translation>Was gespeichert wird und was schon gespeichert ist</translation>
+      <source>Tap to remove it and free about 200 MB. You stay signed in.</source>
+      <translation>Tippen, um es zu entfernen und etwa 200 MB freizugeben. Sie bleiben angemeldet.</translation>
     </message>
     <message>
-      <source>Installed for signing in on this device. Tap to remove it: frees about 200 MB. Sign-ins stay.</source>
-      <translation>Für die Anmeldung auf diesem Gerät installiert. Zum Entfernen antippen: gibt etwa 200 MB frei. Anmeldungen bleiben erhalten.</translation>
+      <source>On now: the device is saving power.</source>
+      <translation>Jetzt an: Das Gerät spart Strom.</translation>
+    </message>
+    <message>
+      <source>Off now: the device isn&apos;t saving power.</source>
+      <translation>Jetzt aus: Das Gerät spart keinen Strom.</translation>
     </message>
   </context>
   <context>
@@ -1210,8 +1214,8 @@
       <translation>Radio</translation>
     </message>
     <message>
-      <source>The radio leaves out this many of the tracks last played from this source, or all it played in this many days if that is more, as long as it has others to play. Applies to the next station you start.</source>
-      <translation>Das Radio lässt so viele der zuletzt gespielten Titel dieser Quelle aus – oder alle der angegebenen Tage, wenn das mehr ist –, solange es noch andere spielen kann. Gilt ab dem nächsten gestarteten Sender.</translation>
+      <source>Recently played tracks stay out of the radio.</source>
+      <translation>Kürzlich gespielte Titel kommen im Radio nicht vor.</translation>
     </message>
     <message>
       <source>Tracks before a repeat</source>
@@ -1234,8 +1238,8 @@
       <translation>Verbindungen</translation>
     </message>
     <message>
-      <source>How many parts of a track are downloaded at once. A service that slows each connection down gives several more in all. Applies to the next track.</source>
-      <translation>In wie vielen Teilen ein Titel gleichzeitig heruntergeladen wird. Ein Dienst, der jede Verbindung bremst, liefert insgesamt mehr. Gilt ab dem nächsten Titel.</translation>
+      <source>Several connections can speed up downloads.</source>
+      <translation>Mehrere Verbindungen können das Herunterladen beschleunigen.</translation>
     </message>
     <message>
       <source>Starting</source>
@@ -1246,8 +1250,8 @@
       <translation>Zeitlimit</translation>
     </message>
     <message>
-      <source>How long a track may take to start playing before it is tried again. Raise it when tracks time out on a slow connection. Applies to the next track.</source>
-      <translation>Wie lange ein Titel zum Starten brauchen darf, bevor es erneut versucht wird. Erhöhen, wenn Titel bei einer langsamen Verbindung ins Zeitlimit laufen. Gilt ab dem nächsten Titel.</translation>
+      <source>How long to wait for a track to start.</source>
+      <translation>Wie lange auf den Start eines Titels gewartet wird.</translation>
     </message>
     <message>
       <source>s</source>
@@ -1851,8 +1855,8 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
   <context>
     <name>ViewModel::SourceSettingsScreen</name>
     <message>
-      <source>A switched-off source doesn't start and isn't listed.</source>
-      <translation>Eine ausgeschaltete Quelle wird nicht gestartet und nicht aufgelistet.</translation>
+      <source>A switched-off source isn&apos;t shown.</source>
+      <translation>Eine ausgeschaltete Quelle wird nicht angezeigt.</translation>
     </message>
     <message>
       <source>The source couldn't be started.</source>
@@ -1863,12 +1867,12 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
       <translation>Wird gestartet …</translation>
     </message>
     <message>
-      <source>Uses the system's proxy settings, if any.</source>
-      <translation>Verwendet die Proxy-Einstellungen des Systems, falls vorhanden.</translation>
+      <source>Uses the system proxy, if any.</source>
+      <translation>Über den System-Proxy, falls vorhanden.</translation>
     </message>
     <message>
-      <source>Its proxy was removed: it uses the system connection.</source>
-      <translation>Der zugehörige Proxy wurde entfernt – es wird die Systemverbindung verwendet.</translation>
+      <source>The proxy was removed: using the system connection.</source>
+      <translation>Proxy entfernt, die Systemverbindung wird verwendet.</translation>
     </message>
     <message>
       <source>System</source>

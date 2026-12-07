@@ -41,8 +41,7 @@ QWidget* PreloadPage::createWidget(QWidget* parent)
     radioSpin_ = tracksSpin(preload_.radioTracks());
 
     auto* hint = new QLabel(
-        tr("How many tracks after the playing one are downloaded in advance, one at a time, so they start at once "
-           "and keep playing through a bad connection. With 0 only the playing track is downloaded."),
+        tr("Tracks downloaded in advance play on through a bad connection."),
         page);
     hint->setProperty("hint", true);
     hint->setFont(Theme::font(Theme::TextStyle::BodySecondary));
@@ -64,8 +63,7 @@ QWidget* PreloadPage::createWidget(QWidget* parent)
     reserveSpin_->setSuffix(tr(" MB"));
     reserveSpin_->setValue(preload_.reserveMb());
     connect(reserveSpin_, &QSpinBox::valueChanged, this, &Page::dirtyChanged);
-    auto* reserveHint = new QLabel(tr("When less than this is left free, old tracks and covers are removed first; then "
-                                      "tracks play without being downloaded, and nothing new is saved."),
+    auto* reserveHint = new QLabel(tr("When space runs low, old tracks and covers are removed."),
         page);
     reserveHint->setProperty("hint", true);
     reserveHint->setFont(Theme::font(Theme::TextStyle::BodySecondary));

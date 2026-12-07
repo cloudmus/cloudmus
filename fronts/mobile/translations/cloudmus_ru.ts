@@ -897,12 +897,12 @@
       <translation>%1 FPS</translation>
     </message>
     <message>
-      <source>Your phone is saving battery now, so the saver is on.</source>
-      <translation>Телефон сейчас экономит батарею, поэтому режим экономии включён.</translation>
+      <source>On now: the device is saving power.</source>
+      <translation>Сейчас включено: устройство экономит заряд.</translation>
     </message>
     <message>
-      <source>Your phone isn't saving battery now, so the saver is off.</source>
-      <translation>Телефон сейчас не экономит батарею, поэтому режим экономии выключен.</translation>
+      <source>Off now: the device isn&apos;t saving power.</source>
+      <translation>Сейчас выключено: устройство не экономит заряд.</translation>
     </message>
     <message>
       <source>Saving tracks</source>
@@ -913,8 +913,8 @@
       <translation>Разрешить сохранение треков на это устройство</translation>
     </message>
     <message>
-      <source>Saved tracks are for your own listening on this device.</source>
-      <translation>Сохранённые треки — только для личного прослушивания на этом устройстве.</translation>
+      <source>For your own listening only.</source>
+      <translation>Только для личного прослушивания.</translation>
     </message>
     <message>
       <source>Subfolders</source>
@@ -957,8 +957,8 @@
       <translation>Предзагрузка</translation>
     </message>
     <message>
-      <source>How many tracks after the playing one are downloaded in advance, so they start at once and play through a bad connection.</source>
-      <translation>Сколько треков после играющего скачивается заранее, чтобы они начинались сразу и играли даже при плохой связи.</translation>
+      <source>Tracks downloaded in advance play on through a bad connection.</source>
+      <translation>Скачанные заранее треки играют и при плохой связи.</translation>
     </message>
     <message>
       <source>Tracks ahead in a playlist</source>
@@ -981,8 +981,8 @@
       <translation>Оставлять свободным на диске</translation>
     </message>
     <message>
-      <source>When less than this is left free, old tracks and covers are removed first; then tracks play without being downloaded, and nothing new is saved.</source>
-      <translation>Когда свободного места остаётся меньше, сначала удаляются старые треки и обложки; затем треки играют без загрузки, и ничего нового не сохраняется.</translation>
+      <source>When space runs low, old tracks and covers are removed.</source>
+      <translation>Если места мало, старые треки и обложки удаляются.</translation>
     </message>
     <message>
       <source>%1 free now</source>
@@ -1005,8 +1005,8 @@
       <translation>Сеть</translation>
     </message>
     <message>
-      <source>Proxies a source can connect through: choose one on the source's own page. Everything of that source goes through it: the source itself, its streams and its covers.</source>
-      <translation>Прокси, через которые может подключаться источник: выберите нужный на странице самого источника. Через него идёт всё, что относится к источнику: он сам, его потоки и обложки.</translation>
+      <source>Choose a source&apos;s proxy in that source&apos;s settings.</source>
+      <translation>Прокси для источника выбирается в его настройках.</translation>
     </message>
     <message>
       <source>Add proxy</source>
@@ -1025,8 +1025,8 @@
       <translation>Отправлять отчёты о сбоях в Sentry</translation>
     </message>
     <message>
-      <source>Applies the next time the app starts.</source>
-      <translation>Применяется при следующем запуске приложения.</translation>
+      <source>Applies after the app restarts.</source>
+      <translation>Применится после перезапуска приложения.</translation>
     </message>
     <message>
       <source>Interface</source>
@@ -1085,12 +1085,8 @@
       <translation>Загрузки</translation>
     </message>
     <message>
-      <source>What's being saved, and what has been</source>
-      <translation>Что сохраняется и что уже сохранено</translation>
-    </message>
-    <message>
-      <source>Installed for signing in on this device. Tap to remove it: frees about 200 MB. Sign-ins stay.</source>
-      <translation>Установлено для входа на этом устройстве. Нажмите, чтобы удалить: освободится около 200 МБ. Входы в аккаунты сохранятся.</translation>
+      <source>Tap to remove it and free about 200 MB. You stay signed in.</source>
+      <translation>Нажмите, чтобы удалить и освободить около 200 МБ. Вход сохранится.</translation>
     </message>
   </context>
   <context>
@@ -1247,8 +1243,8 @@
       <translation>Радио</translation>
     </message>
     <message>
-      <source>The radio leaves out this many of the tracks last played from this source, or all it played in this many days if that is more, as long as it has others to play. Applies to the next station you start.</source>
-      <translation>Радио пропускает столько последних проигранных треков этого источника или все проигранные за указанное число дней, если их больше, пока есть что играть. Действует со следующей запущенной станции.</translation>
+      <source>Recently played tracks stay out of the radio.</source>
+      <translation>Недавно игравшие треки не попадают в радио.</translation>
     </message>
     <message>
       <source>Tracks before a repeat</source>
@@ -1271,8 +1267,8 @@
       <translation>Соединения</translation>
     </message>
     <message>
-      <source>How many parts of a track are downloaded at once. A service that slows each connection down gives several more in all. Applies to the next track.</source>
-      <translation>На сколько частей скачивается трек одновременно. Сервис, замедляющий каждое соединение, в сумме даёт больше. Действует со следующего трека.</translation>
+      <source>Several connections can speed up downloads.</source>
+      <translation>Несколько соединений могут ускорить скачивание.</translation>
     </message>
     <message>
       <source>Starting</source>
@@ -1283,8 +1279,8 @@
       <translation>Таймаут</translation>
     </message>
     <message>
-      <source>How long a track may take to start playing before it is tried again. Raise it when tracks time out on a slow connection. Applies to the next track.</source>
-      <translation>Сколько трек может запускаться, прежде чем его запустят заново. Увеличьте, если на медленном соединении треки не успевают начаться. Применится к следующему треку.</translation>
+      <source>How long to wait for a track to start.</source>
+      <translation>Сколько ждать начала трека.</translation>
     </message>
     <message>
       <source>s</source>
@@ -1889,8 +1885,8 @@ You can try again later or download the new version yourself.</source>
   <context>
     <name>ViewModel::SourceSettingsScreen</name>
     <message>
-      <source>A switched-off source doesn't start and isn't listed.</source>
-      <translation>Выключенный источник не запускается и не показывается в списке.</translation>
+      <source>A switched-off source isn&apos;t shown.</source>
+      <translation>Выключенный источник не показывается.</translation>
     </message>
     <message>
       <source>The source couldn't be started.</source>
@@ -1901,12 +1897,12 @@ You can try again later or download the new version yourself.</source>
       <translation>Запуск…</translation>
     </message>
     <message>
-      <source>Uses the system's proxy settings, if any.</source>
-      <translation>Использует системные настройки прокси, если они есть.</translation>
+      <source>Uses the system proxy, if any.</source>
+      <translation>Через системный прокси, если он есть.</translation>
     </message>
     <message>
-      <source>Its proxy was removed: it uses the system connection.</source>
-      <translation>Его прокси удалён — используется системное подключение.</translation>
+      <source>The proxy was removed: using the system connection.</source>
+      <translation>Прокси удалён, используется системное подключение.</translation>
     </message>
     <message>
       <source>System</source>

@@ -17,8 +17,8 @@ STRINGS = {'expected true or false': 'ожидается true или false',
  '(untitled)': '(без названия)',
  'Playback': 'Воспроизведение',
  'Quality': 'Качество',
- 'Applies from the next track, and to the tracks you save.': 'Применится со следующего трека и к сохраняемым трекам.',
- 'Best available (up to 130 kbps, 256 with Premium)': 'Лучшее из доступных (до 130 кбит/с, 256 с Premium)',
+ 'Also applies to saved tracks.': 'Действует и для сохраняемых треков.',
+ 'Best (up to 256 kbps with Premium)': 'Лучшее (До 256 кбит/с с Premium)',
  'Up to 70 kbps': 'До 70 кбит/с',
  'Up to 50 kbps': 'До 50 кбит/с',
  'Not authenticated: call auth.start first': 'Не выполнен вход: сначала вызовите auth.start',
@@ -70,5 +70,4 @@ STRINGS = {'expected true or false': 'ожидается true или false',
  "a secure connection can't be made": 'не удаётся установить защищённое соединение',
  'Get streams with your account':
      'Получать потоки от имени аккаунта',
- "Helps when YouTube asks to verify that you're human. YouTube may restrict or ban an account used this way. Applies from the next track.":
-     'Помогает, когда YouTube просит подтвердить, что вы человек. YouTube может ограничить или заблокировать используемый так аккаунт. Применится со следующего трека.'}
+ "Helps when YouTube asks to verify that you're human. The account may get restricted or banned.": 'Помогает, если YouTube просит подтвердить, что вы не робот. Аккаунт могут ограничить или заблокировать.'}

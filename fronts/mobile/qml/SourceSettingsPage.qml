@@ -86,7 +86,7 @@ Page {
             SettingsGroup {
                 shown: page.screen.hasRadio
                 title: qsTr("Radio")
-                description: qsTr("The radio leaves out this many of the tracks last played from this source, or all it played in this many days if that is more, as long as it has others to play. Applies to the next station you start.")
+                description: qsTr("Recently played tracks stay out of the radio.")
                 SettingStepper {
                     title: qsTr("Tracks before a repeat")
                     value: page.screen.radioRepeatGap
@@ -108,7 +108,7 @@ Page {
                 title: qsTr("Downloading")
                 SettingStepper {
                     title: qsTr("Connections")
-                    description: qsTr("How many parts of a track are downloaded at once. A service that slows each connection down gives several more in all. Applies to the next track.")
+                    description: qsTr("Several connections can speed up downloads.")
                     value: page.screen.downloadConnections
                     to: 6
                     fromText: qsTr("Auto")
@@ -121,7 +121,7 @@ Page {
                 title: qsTr("Starting")
                 SettingStepper {
                     title: qsTr("Timeout")
-                    description: qsTr("How long a track may take to start playing before it is tried again. Raise it when tracks time out on a slow connection. Applies to the next track.")
+                    description: qsTr("How long to wait for a track to start.")
                     value: page.screen.startTimeout
                     from: 5
                     to: 120

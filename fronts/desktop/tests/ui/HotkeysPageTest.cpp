@@ -44,9 +44,10 @@ private slots:
 
     void aWrappedDescriptionGetsTheHeightItNeeds()
     {
-        // Narrow, as with a long translation: the descriptions wrap.
-        widget_->resize(420, 800);
+        // As narrow as it gets, as with a long translation: the descriptions wrap.
+        auto* body = widget_->findChild<QWidget*>(QString(), Qt::FindDirectChildrenOnly);
         widget_->show();
+        body->resize(body->minimumSizeHint().width(), 800);
         QTest::qWait(50);
         int wrapped = 0;
         for (QLabel* label : widget_->findChildren<QLabel*>()) {
