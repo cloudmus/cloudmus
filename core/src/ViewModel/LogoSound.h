@@ -45,6 +45,9 @@ public:
     bool playing() const { return playing_; }
     // 0..1, how loud it is now; 0 while it doesn't play.
     float level() const { return level_; }
+    // 0..1, the deep boom its last strike starts, the biggest thing in it and
+    // seconds long; 0 before that and while it doesn't play.
+    float boom() const { return boom_; }
 
     // One step, the speakers `position` seconds into the sound (-1: not
     // sounding yet). Driven by the timer; public for a test to step time.
@@ -56,10 +59,12 @@ signals:
     // A strike in it, as it's heard; `strength` 0..1, the strongest 1.
     void hit(float strength);
     void levelChanged(float level);
+    void boomChanged(float boom);
     void playingChanged(bool playing);
 
 private:
     void setLevel(float level);
+    void setBoom(float boom);
     void sound();
 
     std::unique_ptr<Playback::CuePlayer> cues_;
@@ -70,6 +75,7 @@ private:
     QElapsedTimer sincePlay_;
     int nextHit_ = 0;
     float level_ = 0;
+    float boom_ = 0;
     bool playing_ = false;
 };
 

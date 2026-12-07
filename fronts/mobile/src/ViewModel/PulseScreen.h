@@ -25,6 +25,8 @@ class PulseScreen : public QObject {
     Q_PROPERTY(bool watching READ watching NOTIFY watchingChanged)
     // How loud the logo's sound is, 0..1; 0 while it doesn't play.
     Q_PROPERTY(float logoLevel READ logoLevel NOTIFY logoLevelChanged)
+    // The boom its last strike starts, 0..1 (LogoSound::boom()).
+    Q_PROPERTY(float logoBoom READ logoBoom NOTIFY logoBoomChanged)
 
 public:
     PulseScreen(AudioPulse& pulse, LogoSound& logo, QObject* parent = nullptr);
@@ -33,6 +35,7 @@ public:
     float level() const { return level_; }
     bool watching() const { return watching_; }
     float logoLevel() const { return logoLevel_; }
+    float logoBoom() const { return logoBoom_; }
 
 public slots:
     // Whether any view is watching: the analysis runs only then. Saying the
@@ -49,6 +52,7 @@ signals:
     // A kick in the music, as the speakers play it; `strength` 0..1.
     void beat(float strength);
     void logoLevelChanged(float level);
+    void logoBoomChanged(float boom);
     // A strike of the logo's sound, as heard; `strength` 0..1.
     void logoHit(float strength);
 
@@ -64,6 +68,7 @@ private:
     bool watching_ = false;
     Timing::Throttle logoLevelThrottle_;
     float logoLevel_ = 0;
+    float logoBoom_ = 0;
 };
 
 } // namespace ViewModel

@@ -21,15 +21,20 @@ PulseScreen::PulseScreen(AudioPulse& pulse, LogoSound& logo, QObject* parent)
     , logoLevelThrottle_(
           kLevelIntervalMs,
           [this]() {
-              if (logo_.level() == logoLevel_)
-                  return;
-              logoLevel_ = logo_.level();
-              emit logoLevelChanged(logoLevel_);
+              if (logo_.level() != logoLevel_) {
+                  logoLevel_ = logo_.level();
+                  emit logoLevelChanged(logoLevel_);
+              }
+              if (logo_.boom() != logoBoom_) {
+                  logoBoom_ = logo_.boom();
+                  emit logoBoomChanged(logoBoom_);
+              }
           },
           this)
 {
     connect(&logo_, &LogoSound::hit, this, &PulseScreen::logoHit);
     connect(&logo_, &LogoSound::levelChanged, &logoLevelThrottle_, [this]() { logoLevelThrottle_.trigger(); });
+    connect(&logo_, &LogoSound::boomChanged, &logoLevelThrottle_, [this]() { logoLevelThrottle_.trigger(); });
     connect(&pulse_, &AudioPulse::levelChanged, &levelThrottle_, [this]() { levelThrottle_.trigger(); });
     // The music's own moves stop while the logo's sound plays (from the tap,
     // its wait for the music to step back included): two pulses at once read

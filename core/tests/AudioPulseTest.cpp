@@ -327,17 +327,31 @@ private slots:
         QVector<double> heardAt;
         connect(&sound, &ViewModel::LogoSound::hit, this, [&heardAt, &speakers](float) { heardAt.append(speakers); });
         float loudest = 0;
+        double boomFrom = 0;
+        double boomTo = 0;
+        float boomPeak = 0;
         for (speakers = 0; speakers < 6 && sound.playing(); speakers += 0.016) {
             sound.step(speakers);
             loudest = std::max(loudest, sound.level());
+            boomPeak = std::max(boomPeak, sound.boom());
+            if (sound.boom() > 0.4f) {
+                if (boomFrom == 0)
+                    boomFrom = speakers;
+                boomTo = speakers;
+            }
         }
         QCOMPARE(hits.count(), 5);
         QVERIFY(heardAt.first() > 0.2 && heardAt.first() < 0.3);
         QVERIFY(heardAt.last() > 1.45 && heardAt.last() < 1.55);
         QCOMPARE(hits.last().first().toFloat(), 1.0f); // the last, the strongest
         QVERIFY(loudest > 0.9f);
+        // Its boom comes with that last strike, and goes on for seconds.
+        QVERIFY(boomFrom > 1.45 && boomFrom < 1.6);
+        QVERIFY(boomTo > 4.3);
+        QVERIFY(boomPeak > 0.95f);
         QVERIFY(!sound.playing()); // over by its end
         QCOMPARE(sound.level(), 0.0f);
+        QCOMPARE(sound.boom(), 0.0f);
         QCOMPARE(playing.count(), 2);
 
         // Played again: from the start.

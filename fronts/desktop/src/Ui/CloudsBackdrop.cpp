@@ -37,6 +37,9 @@ constexpr int kSpritePixels = 384;
 // A strike of the logo's sound, as a beat of this strength.
 constexpr qreal kStrikeRush = 1.6;
 constexpr qreal kStrikeFlash = 1.4;
+// The boom its last strike starts: more than any strike, for as long as it's heard.
+constexpr qreal kBoomRush = 1.8;
+constexpr qreal kBoomFlash = 1.8;
 // The logo's gradient, lit: its glow behind the logo.
 const QColor kGlowColor(0xff, 0x9a, 0x5c);
 
@@ -132,8 +135,8 @@ void CloudsBackdrop::tick()
     const qreal dtMs = clock_.restart();
     const qreal dt = dtMs / 1000;
     time_ += dt;
-    rush_ *= std::exp(-dtMs / kRushFallMs);
-    flash_ *= std::exp(-dtMs / kFlashFallMs);
+    rush_ = std::max(rush_ * std::exp(-dtMs / kRushFallMs), kBoomRush * sound_.boom());
+    flash_ = std::max(flash_ * std::exp(-dtMs / kFlashFallMs), kBoomFlash * sound_.boom());
 
     const qreal speed = kDriftPerSecond * (1 + kRushBoost * rush_);
     for (Cloud& cloud : clouds_) {

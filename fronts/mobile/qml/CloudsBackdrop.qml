@@ -34,10 +34,10 @@ Item {
     readonly property real _rushBoost: 5.0 // extra speed, in multiples of the drift, at a full beat
     readonly property real _rushFallMs: 400
     readonly property real _flashFallMs: 300
-    // The logo's last strike, its strongest: the handpan rings on for seconds,
-    // and the flash dies away with it.
-    readonly property real _lastStrikeFallMs: 1800
-    property real _flashFall: _flashFallMs
+    // The boom the last strike of the logo's sound starts: more than any
+    // strike, for as long as it's heard.
+    readonly property real _boomRush: 1.8
+    readonly property real _boomFlash: 1.8
     readonly property real _maxOpacity: 0.055 // "barely visible"
     readonly property real _levelOpacity: 0.7 // how much loudness adds on top
     readonly property real _levelSwell: 0.12
@@ -84,14 +84,11 @@ Item {
         function onBeat(strength) {
             backdrop._rush = Math.max(backdrop._rush, strength)
             backdrop._flash = Math.max(backdrop._flash, strength)
-            backdrop._flashFall = backdrop._flashFallMs
         }
         // The logo's own sound: its strikes send the clouds harder than a beat.
         function onLogoHit(strength) {
             backdrop._rush = Math.max(backdrop._rush, strength * 1.6)
             backdrop._flash = Math.max(backdrop._flash, strength * 1.4)
-            // The strongest is the last (LogoSound's table).
-            backdrop._flashFall = strength >= 1 ? backdrop._lastStrikeFallMs : backdrop._flashFallMs
         }
     }
 
@@ -100,8 +97,9 @@ Item {
     function _tick(dt) {
         const dtMs = dt * 1000
         _time += dt
-        _rush *= Math.exp(-dtMs / _rushFallMs)
-        _flash *= Math.exp(-dtMs / _flashFall)
+        const boom = pulse && pulse.logoBoom !== undefined ? pulse.logoBoom : 0
+        _rush = Math.max(_rush * Math.exp(-dtMs / _rushFallMs), _boomRush * boom)
+        _flash = Math.max(_flash * Math.exp(-dtMs / _flashFallMs), _boomFlash * boom)
 
         const speed = _driftPerSecond * (1 + _rushBoost * _rush)
         for (const cloud of _clouds) {
@@ -193,7 +191,7 @@ Item {
     // Its size the largest it gets; scaled down to how large it is now.
     Shape {
         id: glow
-        readonly property real share: 0.52 // of the shorter side, at the most
+        readonly property real share: 0.6 // of the shorter side, at the most
         width: Math.min(backdrop.width, backdrop.height) * share * 2
         height: width
         z: -2

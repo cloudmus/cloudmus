@@ -23,6 +23,8 @@ Item {
     readonly property real _strikeSwell: 0.32
     readonly property real _soundLevelSwell: 0.08
     readonly property real _strikeSettleMs: 480
+    // The boom its last strike starts: the largest of all, for as long as it's heard.
+    readonly property real _boomSwell: 0.5
     // The last beat and the last strike: how strong, and how long ago.
     property real _beat: 0
     property real _beatAgeMs: _settleMs
@@ -32,7 +34,7 @@ Item {
 
     // The room for the largest swell is part of its size: what's around it
     // mustn't move as it grows.
-    implicitWidth: Math.ceil(side * (1 + Math.max(_beatSwell + _levelSwell, _strikeSwell + _soundLevelSwell)))
+    implicitWidth: Math.ceil(side * (1 + Math.max(_beatSwell + _levelSwell, _boomSwell + _soundLevelSwell)))
     implicitHeight: implicitWidth
 
     Connections {
@@ -59,8 +61,10 @@ Item {
         _strikeAgeMs = Math.min(_strikeSettleMs, _strikeAgeMs + dtMs)
         const level = pulse && pulse.level !== undefined ? pulse.level : 0
         const soundLevel = pulse && pulse.logoLevel !== undefined ? pulse.logoLevel : 0
+        const boom = pulse && pulse.logoBoom !== undefined ? pulse.logoBoom : 0
         const scale = 1 + _beatSwell * _settling(_beat, _beatAgeMs, _settleMs) + _levelSwell * level
-            + _strikeSwell * _settling(_strike, _strikeAgeMs, _strikeSettleMs) + _soundLevelSwell * soundLevel
+            + Math.max(_strikeSwell * _settling(_strike, _strikeAgeMs, _strikeSettleMs), _boomSwell * boom)
+            + _soundLevelSwell * soundLevel
         // Unchanged, nothing to draw.
         if (Math.abs(scale - _scale) > 0.0005)
             _scale = scale
@@ -72,8 +76,8 @@ Item {
         width: logo.side
         height: logo.side
         // Sharp at its largest.
-        sourceSize.width: Math.ceil(logo.side * 1.45)
-        sourceSize.height: Math.ceil(logo.side * 1.45)
+        sourceSize.width: Math.ceil(logo.side * 1.6)
+        sourceSize.height: Math.ceil(logo.side * 1.6)
         source: "qrc:/icons/logo.svg"
         smooth: true
         scale: logo._scale
