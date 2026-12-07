@@ -473,6 +473,31 @@
     </message>
 </context>
 <context>
+    <name>SignIn::BrowserSignIn</name>
+    <message>
+        <source>Sign in to %1</source>
+        <translation>Bei %1 anmelden</translation>
+    </message>
+</context>
+<context>
+    <name>SignIn::Engine</name>
+    <message>
+        <source>The sign-in window couldn&apos;t be opened.</source>
+        <translation>Das Anmeldefenster konnte nicht geöffnet werden.</translation>
+    </message>
+</context>
+<context>
+    <name>SignIn::Session</name>
+    <message>
+        <source>The sign-in page&apos;s address isn&apos;t a secure one.</source>
+        <translation>Die Adresse der Anmeldeseite ist nicht sicher.</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t connect the sign-in page through the source&apos;s proxy.</source>
+        <translation>Die Anmeldeseite konnte nicht über den Proxy der Quelle verbunden werden.</translation>
+    </message>
+</context>
+<context>
     <name>Ui::AboutDialog</name>
     <message>
         <source>About CloudMus</source>
@@ -576,6 +601,38 @@
     <message>
         <source>Not signed in</source>
         <translation>Nicht angemeldet</translation>
+    </message>
+    <message>
+        <source>Copy command</source>
+        <translation>Befehl kopieren</translation>
+    </message>
+    <message>
+        <source>Sign in in a window</source>
+        <translation>In einem Fenster anmelden</translation>
+    </message>
+    <message>
+        <source>Sign in manually</source>
+        <translation>Manuell anmelden</translation>
+    </message>
+    <message>
+        <source>Finish signing in in the window that has opened.</source>
+        <translation>Schließen Sie die Anmeldung im geöffneten Fenster ab.</translation>
+    </message>
+    <message>
+        <source>Sign in on the service&apos;s own page, in a window that opens.</source>
+        <translation>Melden Sie sich auf der Seite des Dienstes an, die sich in einem Fenster öffnet.</translation>
+    </message>
+    <message>
+        <source>Show the window</source>
+        <translation>Fenster anzeigen</translation>
+    </message>
+    <message>
+        <source>To sign in in a window instead, install WebKitGTK 4.1.</source>
+        <translation>Um sich stattdessen in einem Fenster anzumelden, installieren Sie WebKitGTK 4.1.</translation>
+    </message>
+    <message>
+        <source>To sign in in a window instead, install WebKitGTK:</source>
+        <translation>Um sich stattdessen in einem Fenster anzumelden, installieren Sie WebKitGTK:</translation>
     </message>
 </context>
 <context>

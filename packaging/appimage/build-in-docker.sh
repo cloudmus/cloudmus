@@ -432,6 +432,11 @@ cp build-apprun/target/release/cloudmus-apprun "${APPDIR}/AppRun"
 chmod +x "${APPDIR}/AppRun"
 install -m 755 build-apprun/target/release/cloudmus-backend-local-folder "${APPDIR}/usr/bin/"
 strip --strip-unneeded "${APPDIR}/usr/bin/cloudmus-backend-local-folder"
+# The sign-in window (fronts/desktop/signin-webkit) runs on the host's GTK and
+# WebKitGTK: put in only now, so linuxdeploy can't point it at the libraries
+# bundled here.
+install -m 755 "${build_dir}/bin/cloudmus-signin-webkit" "${APPDIR}/usr/bin/"
+strip --strip-unneeded "${APPDIR}/usr/bin/cloudmus-signin-webkit"
 # What AppRun reads at run time: the version for Sentry's release field, and
 # the DSN when the build has one (a build without it reports nothing).
 mkdir -p "${APPDIR}/usr/share/cloudmus"

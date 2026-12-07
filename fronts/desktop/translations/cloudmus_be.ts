@@ -475,6 +475,31 @@
     </message>
 </context>
 <context>
+    <name>SignIn::BrowserSignIn</name>
+    <message>
+        <source>Sign in to %1</source>
+        <translation>Уваход у %1</translation>
+    </message>
+</context>
+<context>
+    <name>SignIn::Engine</name>
+    <message>
+        <source>The sign-in window couldn&apos;t be opened.</source>
+        <translation>Не ўдалося адкрыць акно ўваходу.</translation>
+    </message>
+</context>
+<context>
+    <name>SignIn::Session</name>
+    <message>
+        <source>The sign-in page&apos;s address isn&apos;t a secure one.</source>
+        <translation>Адрас старонкі ўваходу небяспечны.</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t connect the sign-in page through the source&apos;s proxy.</source>
+        <translation>Не ўдалося адкрыць старонку ўваходу праз проксі крыніцы.</translation>
+    </message>
+</context>
+<context>
     <name>Ui::AboutDialog</name>
     <message>
         <source>About CloudMus</source>
@@ -578,6 +603,38 @@
     <message>
         <source>Not signed in</source>
         <translation>Уваход не выкананы</translation>
+    </message>
+    <message>
+        <source>Copy command</source>
+        <translation>Скапіяваць каманду</translation>
+    </message>
+    <message>
+        <source>Sign in in a window</source>
+        <translation>Увайсці ў акне</translation>
+    </message>
+    <message>
+        <source>Sign in manually</source>
+        <translation>Увайсці ўручную</translation>
+    </message>
+    <message>
+        <source>Finish signing in in the window that has opened.</source>
+        <translation>Завяршыце ўваход у адкрытым акне.</translation>
+    </message>
+    <message>
+        <source>Sign in on the service&apos;s own page, in a window that opens.</source>
+        <translation>Увайдзіце на старонцы самога сэрвісу: яна адкрыецца ў асобным акне.</translation>
+    </message>
+    <message>
+        <source>Show the window</source>
+        <translation>Паказаць акно</translation>
+    </message>
+    <message>
+        <source>To sign in in a window instead, install WebKitGTK 4.1.</source>
+        <translation>Каб уваходзіць у акне, усталюйце WebKitGTK 4.1.</translation>
+    </message>
+    <message>
+        <source>To sign in in a window instead, install WebKitGTK:</source>
+        <translation>Каб уваходзіць у акне, усталюйце WebKitGTK:</translation>
     </message>
 </context>
 <context>

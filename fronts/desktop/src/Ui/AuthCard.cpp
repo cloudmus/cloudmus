@@ -141,6 +141,45 @@ AuthCard::AuthCard(Look look, QWidget* parent)
     connect(retryButton_, &QPushButton::clicked, this, [this]() { emit retryRequested(); });
     retryButton_->hide();
 
+    browserButton_ = new QPushButton(tr("Sign in"), this);
+    browserButton_->setObjectName(QStringLiteral("browserSignIn"));
+    browserButton_->setProperty("variant", "primary");
+    browserButton_->setFont(Theme::font(Theme::TextStyle::Button));
+    connect(browserButton_, &QPushButton::clicked, this, &AuthCard::browserRequested);
+    browserButton_->hide();
+
+    switchButton_ = new QPushButton(this);
+    switchButton_->setObjectName(QStringLiteral("switchSignIn"));
+    switchButton_->setProperty("variant", "secondary");
+    switchButton_->setFont(Theme::font(Theme::TextStyle::Button));
+    connect(switchButton_, &QPushButton::clicked, this, [this]() {
+        manual_ = !manual_;
+        showPrompt(Rpc::AuthStates::State(state_), SignIn::BrowserSignIn::Offer(browser_));
+    });
+    switchButton_->hide();
+
+    installRow_ = new QWidget(this);
+    installLabel_ = new QLabel(installRow_);
+    installLabel_->setWordWrap(true);
+    installCommand_ = new QLabel(installRow_);
+    installCommand_->setFont(QFont(QStringLiteral("monospace")));
+    installCommand_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    installCopy_ = new CopyButton(installRow_);
+    installCopy_->setToolTip(tr("Copy command"));
+    installCopy_->setAccessibleName(tr("Copy command"));
+    installCopy_->setSource([this]() { return installCommand_->text(); });
+    auto* commandRow = new QHBoxLayout;
+    commandRow->setSpacing(Theme::Spacing::space2);
+    commandRow->addWidget(installCommand_);
+    commandRow->addWidget(installCopy_);
+    commandRow->addStretch(1);
+    auto* installLayout = new QVBoxLayout(installRow_);
+    installLayout->setContentsMargins(0, 0, 0, 0);
+    installLayout->setSpacing(Theme::Spacing::space2);
+    installLayout->addWidget(installLabel_);
+    installLayout->addLayout(commandRow);
+    installRow_->hide();
+
     busyIndicator_ = new BusySpinner(this);
     busyIndicator_->hide();
 
@@ -148,6 +187,8 @@ AuthCard::AuthCard(Look look, QWidget* parent)
     buttonRow->addLayout(formLayout_);
     buttonRow->addWidget(submitButton_);
     buttonRow->addWidget(retryButton_);
+    buttonRow->addWidget(browserButton_);
+    buttonRow->addWidget(switchButton_);
     buttonRow->addWidget(busyIndicator_);
     buttonRow->addStretch(1);
 
@@ -162,6 +203,7 @@ AuthCard::AuthCard(Look look, QWidget* parent)
     cardLayout->addLayout(codeRow);
     cardLayout->addLayout(multilineFieldsLayout_);
     cardLayout->addLayout(buttonRow);
+    cardLayout->addWidget(installRow_);
     cardLayout->addWidget(qrCode_, 0, Qt::AlignLeft);
 }
 
@@ -189,20 +231,42 @@ void AuthCard::reset()
     qrCode_->hide();
     submitButton_->hide();
     retryButton_->hide();
+    browserButton_->hide();
+    switchButton_->hide();
+    installRow_->hide();
     setBusy(false);
 }
 
-void AuthCard::showPrompt(const Rpc::AuthStates::State& state)
+void AuthCard::showPrompt(const Rpc::AuthStates::State& state, const SignIn::BrowserSignIn::Offer& browser)
 {
     reset();
+    state_ = state;
+    browser_ = browser;
 
-    const std::optional<AuthMethod> method = state.method({ QStringLiteral("code"), QStringLiteral("form") });
+    const QString browserKind = QStringLiteral("browser");
+    const QStringList otherKinds { QStringLiteral("code"), QStringLiteral("form") };
+    const std::optional<AuthMethod> other = state.method(otherKinds);
+    const bool useBrowser = browser.available && !(manual_ && other);
+    const std::optional<AuthMethod> method = useBrowser ? state.method(otherKinds + QStringList(browserKind)) : other;
+    // A way back and forth, where the browser is the source's first choice.
+    const std::optional<AuthMethod> preferred = state.method(otherKinds + QStringList(browserKind));
+    if (browser.available && other && preferred && preferred->kind == browserKind) {
+        switchButton_->setText(manual_ ? tr("Sign in in a window") : tr("Sign in manually"));
+        switchButton_->show();
+    }
     if (!method) {
         messageLabel_->setTextFormat(Qt::PlainText);
         messageLabel_->setText(tr("Sign-in required"));
         return;
     }
-    if (method->kind == QStringLiteral("code")) {
+    if (method->kind == browserKind) {
+        messageLabel_->setTextFormat(Qt::PlainText);
+        messageLabel_->setText(browser.open ? tr("Finish signing in in the window that has opened.")
+                                            : tr("Sign in on the service's own page, in a window that opens."));
+        browserButton_->setText(browser.open ? tr("Show the window") : tr("Sign in"));
+        browserButton_->show();
+        busyIndicator_->setVisible(browser.open);
+    } else if (method->kind == QStringLiteral("code")) {
         const QString url = method->url.value_or(QString());
         messageLabel_->setTextFormat(Qt::RichText);
         // Accent-colored inline: a rich-text link otherwise takes the
@@ -252,6 +316,16 @@ void AuthCard::showPrompt(const Rpc::AuthStates::State& state)
             }
         }
         submitButton_->show();
+        if (browser.installable) {
+            // After the form, which works as things are.
+            installLabel_->setText(browser.installCommand.isEmpty()
+                    ? tr("To sign in in a window instead, install WebKitGTK 4.1.")
+                    : tr("To sign in in a window instead, install WebKitGTK:"));
+            installCommand_->setText(browser.installCommand);
+            installCommand_->setVisible(!browser.installCommand.isEmpty());
+            installCopy_->setVisible(!browser.installCommand.isEmpty());
+            installRow_->show();
+        }
         chainTabOrder(this); // the fields were created after the buttons
     }
     // The source's own instructions (docs/protocol.md §10), when it gives

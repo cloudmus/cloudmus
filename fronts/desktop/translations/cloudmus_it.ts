@@ -473,6 +473,31 @@
     </message>
 </context>
 <context>
+    <name>SignIn::BrowserSignIn</name>
+    <message>
+        <source>Sign in to %1</source>
+        <translation>Accedi a %1</translation>
+    </message>
+</context>
+<context>
+    <name>SignIn::Engine</name>
+    <message>
+        <source>The sign-in window couldn&apos;t be opened.</source>
+        <translation>Impossibile aprire la finestra di accesso.</translation>
+    </message>
+</context>
+<context>
+    <name>SignIn::Session</name>
+    <message>
+        <source>The sign-in page&apos;s address isn&apos;t a secure one.</source>
+        <translation>L&apos;indirizzo della pagina di accesso non è sicuro.</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t connect the sign-in page through the source&apos;s proxy.</source>
+        <translation>Impossibile aprire la pagina di accesso tramite il proxy della sorgente.</translation>
+    </message>
+</context>
+<context>
     <name>Ui::AboutDialog</name>
     <message>
         <source>About CloudMus</source>
@@ -576,6 +601,38 @@
     <message>
         <source>Not signed in</source>
         <translation>Accesso non effettuato</translation>
+    </message>
+    <message>
+        <source>Copy command</source>
+        <translation>Copia comando</translation>
+    </message>
+    <message>
+        <source>Sign in in a window</source>
+        <translation>Accedi in una finestra</translation>
+    </message>
+    <message>
+        <source>Sign in manually</source>
+        <translation>Accedi manualmente</translation>
+    </message>
+    <message>
+        <source>Finish signing in in the window that has opened.</source>
+        <translation>Completa l&apos;accesso nella finestra che si è aperta.</translation>
+    </message>
+    <message>
+        <source>Sign in on the service&apos;s own page, in a window that opens.</source>
+        <translation>Accedi alla pagina del servizio, che si apre in una finestra.</translation>
+    </message>
+    <message>
+        <source>Show the window</source>
+        <translation>Mostra la finestra</translation>
+    </message>
+    <message>
+        <source>To sign in in a window instead, install WebKitGTK 4.1.</source>
+        <translation>Per accedere in una finestra, installa WebKitGTK 4.1.</translation>
+    </message>
+    <message>
+        <source>To sign in in a window instead, install WebKitGTK:</source>
+        <translation>Per accedere in una finestra, installa WebKitGTK:</translation>
     </message>
 </context>
 <context>

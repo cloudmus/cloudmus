@@ -25,6 +25,10 @@ namespace App {
 class Analytics;
 }
 
+namespace SignIn {
+class BrowserSignIn;
+}
+
 namespace Rpc {
 class AuthStates;
 class SourceManager;
@@ -71,7 +75,7 @@ public:
     SettingsDialog(Config::Settings& settings, App::Analytics& analytics, Rpc::SourceManager& sourceManager,
         Rpc::AuthStates& authStates, ViewModel::Downloads& downloads, ViewModel::Preload& preload,
         Hotkeys::Registry& hotkeys, QWidget* parent = nullptr, const QString& openAt = { },
-        ApplyMode applyMode = platformApplyMode());
+        ApplyMode applyMode = platformApplyMode(), SignIn::BrowserSignIn* browserSignIn = nullptr);
 
     void done(int result) override;
 

@@ -10,6 +10,7 @@
 #include <optional>
 
 #include "AuthStates.h"
+#include "BrowserSignIn.h"
 #include "Coro.h"
 #include "DesktopCore.h"
 #include "PlaybackController.h"
@@ -233,6 +234,7 @@ private:
     // What to tell the user goes here; posted() shows it as a toast on
     // toastNotifier_ (redirected while the Settings dialog is up).
     ViewModel::Messages& messages_;
+    SignIn::BrowserSignIn& browserSignIn_;
     // What's playing — the toolbar, the hero panel and the playing-row
     // highlight follow it (bindNowPlaying()).
     ViewModel::NowPlaying& nowPlaying_;

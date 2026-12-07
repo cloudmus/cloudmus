@@ -27,6 +27,7 @@ QObject* makePlaylistEditingTest();
 QObject* makePowerSaverTest();
 QObject* makePreloaderTest();
 QObject* makePreloadTest();
+QObject* makeProxyTunnelTest();
 QObject* makeQrPictureTest();
 QObject* makeRemotingTest();
 QObject* makeRpcClientTest();
@@ -75,6 +76,7 @@ int main(int argc, char** argv)
              Tests::makePowerSaverTest,
              Tests::makePreloaderTest,
              Tests::makePreloadTest,
+             Tests::makeProxyTunnelTest,
              Tests::makeQrPictureTest,
              Tests::makeRemotingTest,
              Tests::makeRpcClientTest,

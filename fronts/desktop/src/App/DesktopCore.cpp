@@ -1,6 +1,7 @@
 #include "DesktopCore.h"
 
 #include "Installer.h"
+#include "RpcClient.h"
 
 namespace App {
 
@@ -12,12 +13,17 @@ DesktopCore::DesktopCore(QObject* parent)
     , hotkeyDispatcher_(nowPlaying(), hotkeys_)
     , updates_(settings())
     , updateScreen_(updates_)
+    , browserSignIn_(settings(), authStates(), sourceManager(), sourcePage())
     , starPrompt_(settings(), analytics())
     , introduction_(settings())
 {
     // The offline indicator beside the menu button says it, not a toast for
     // each thing that fails for lack of a network.
     messages().setOfflineShownElsewhere(true);
+    connect(&browserSignIn_, &SignIn::BrowserSignIn::failed, this, [this](const QString& sourceId, const QString& error) {
+        const Rpc::RpcClient* client = sourceManager().client(sourceId);
+        messages().error(QStringLiteral("%1: %2").arg(client != nullptr ? client->sourceName() : sourceId, error));
+    });
     updateScreen_.setDownloadPath(&Update::Installer::downloadPath);
     if (const QString reason = Update::Installer::unavailableReason(); !reason.isEmpty())
         updateScreen_.setInstallUnavailable(reason);

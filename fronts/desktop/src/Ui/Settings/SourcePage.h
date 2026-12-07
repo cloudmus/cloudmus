@@ -21,6 +21,10 @@ namespace ViewModel {
 class SourceSettings;
 }
 
+namespace SignIn {
+class BrowserSignIn;
+}
+
 namespace Rpc {
 class AuthStates;
 class RpcClient;
@@ -54,6 +58,9 @@ public:
     // pass is done (a new connection only takes effect in a fresh process).
     SourcePage(Config::Settings& settings, Rpc::SourceManager& sourceManager, ViewModel::SourceSettings& sourceSettings, Rpc::AuthStates& authStates,
         ToastNotifier& toasts, RestartRequests& restarts, Rpc::BackendManifest manifest, QObject* parent = nullptr);
+
+    // Without it, no signing in in a window.
+    void setBrowserSignIn(SignIn::BrowserSignIn* browserSignIn) { browserSignIn_ = browserSignIn; }
 
     // The proxies Connection offers — NetworkPage's list as edited, saved
     // or not, so a proxy just added can be picked in the same go.
@@ -95,6 +102,7 @@ private:
     Rpc::SourceManager& sourceManager_;
     ViewModel::SourceSettings& sourceSettings_;
     Rpc::AuthStates& authStates_;
+    SignIn::BrowserSignIn* browserSignIn_ = nullptr;
     ToastNotifier& toasts_;
     RestartRequests& restarts_;
     const Rpc::BackendManifest manifest_;

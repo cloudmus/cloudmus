@@ -361,6 +361,7 @@ SourcePanel::SourcePanel(Covers::CoverArtCache* coverCache, QWidget* parent)
     connect(authCard_, &AuthCard::submitRequested, this,
         [this](const QJsonObject& fields) { emit submitRequested(currentSourceId_, fields); });
     connect(authCard_, &AuthCard::retryRequested, this, [this]() { emit retryRequested(currentSourceId_); });
+    connect(authCard_, &AuthCard::browserRequested, this, [this]() { emit browserRequested(currentSourceId_); });
     authCard_->hide();
 
     auto* status = new HintLine(column, QStringLiteral("check"));
@@ -451,6 +452,8 @@ SourcePanel::SourcePanel(Covers::CoverArtCache* coverCache, QWidget* parent)
 
 void SourcePanel::setSource(const QString& sourceId, const QJsonObject& capabilities)
 {
+    if (currentSourceId_ != sourceId)
+        authCard_->forgetManual();
     currentSourceId_ = sourceId;
 
     QLayoutItem* item = nullptr;
@@ -521,9 +524,9 @@ void SourcePanel::showAuthCard()
     refreshPlaylistsSection();
 }
 
-void SourcePanel::showPrompt(const Rpc::AuthStates::State& state)
+void SourcePanel::showPrompt(const Rpc::AuthStates::State& state, const SignIn::BrowserSignIn::Offer& browser)
 {
-    authCard_->showPrompt(state);
+    authCard_->showPrompt(state, browser);
     showAuthCard();
 }
 

@@ -96,6 +96,12 @@ add_library(cloudmus-desktop-core STATIC
     src/Hotkeys/Registry.cpp
     src/Hotkeys/Dispatcher.cpp
 
+    src/SignIn/Engine.h
+    src/SignIn/Session.cpp
+    src/SignIn/BrowserSignIn.cpp
+    src/SignIn/ProcessEngine.cpp
+    src/SignIn/PlatformBrowser.cpp
+
     src/Diagnostics/CrashReporter.cpp
     src/Diagnostics/CrashShortcut.cpp
 )
@@ -110,10 +116,40 @@ target_include_directories(cloudmus-desktop-core PUBLIC
     src/App
     src/ViewModel
     src/Hotkeys
+    src/SignIn
     src/Diagnostics
     src/Update
 )
 target_link_libraries(cloudmus-desktop-core PUBLIC cloudmus-core)
+
+# The sign-in window on Windows and macOS. Windows' needs the WebView2 SDK;
+# without it there's none, and one signs in by hand.
+if(WIN32)
+    set(CLOUDMUS_WEBVIEW2_ROOT "" CACHE PATH "Unpacked Microsoft.Web.WebView2 NuGet package")
+    if(CLOUDMUS_WEBVIEW2_ROOT)
+        target_sources(cloudmus-desktop-core PRIVATE src/SignIn/EngineWin.cpp)
+        target_include_directories(cloudmus-desktop-core PRIVATE "${CLOUDMUS_WEBVIEW2_ROOT}/build/native/include")
+        target_compile_definitions(cloudmus-desktop-core PRIVATE CLOUDMUS_SIGNIN_ENGINE)
+        target_link_libraries(cloudmus-desktop-core PRIVATE ole32)
+    else()
+        message(WARNING "No CLOUDMUS_WEBVIEW2_ROOT: built without the sign-in window")
+    endif()
+elseif(APPLE)
+    target_sources(cloudmus-desktop-core PRIVATE src/SignIn/EngineMac.mm)
+    set_source_files_properties(src/SignIn/EngineMac.mm PROPERTIES
+        SKIP_PRECOMPILE_HEADERS ON COMPILE_OPTIONS -fobjc-arc)
+    target_compile_definitions(cloudmus-desktop-core PRIVATE CLOUDMUS_SIGNIN_ENGINE)
+    target_link_libraries(cloudmus-desktop-core PRIVATE
+        "-framework AppKit" "-framework Network" "-framework WebKit")
+endif()
+
+# The sign-in window on Linux (SignIn::ProcessEngine): no library but the C
+# and C++ ones, it loads the rest itself.
+if(UNIX AND NOT APPLE)
+    add_executable(cloudmus-signin-webkit signin-webkit/main.cpp)
+    set_target_properties(cloudmus-signin-webkit PROPERTIES AUTOMOC OFF AUTORCC OFF)
+    target_link_libraries(cloudmus-signin-webkit PRIVATE ${CMAKE_DL_LIBS})
+endif()
 
 # Version.h (CLOUDMUS_VERSION) — regenerated on every build so a dev
 # build's git commit stays current; see cmake/Version.cmake.
@@ -553,6 +589,9 @@ endif()
 target_include_directories(cloudmus-qt PRIVATE ${VERSION_DIR})
 add_dependencies(cloudmus-qt cloudmus_version)
 target_link_libraries(cloudmus-qt PRIVATE cloudmus-ui)
+if(TARGET cloudmus-signin-webkit)
+    add_dependencies(cloudmus-qt cloudmus-signin-webkit)
+endif()
 if(WIN32)
     # SetCurrentProcessExplicitAppUserModelID(), called from main.cpp itself.
     target_link_libraries(cloudmus-qt PRIVATE shell32)
@@ -580,6 +619,7 @@ if(BUILD_TESTING)
 add_executable(cloudmus-qt-tests
     tests/main.cpp
     tests/BrowseTest.cpp
+    tests/BrowserSignInTest.cpp
     tests/CrashReporterTest.cpp
     tests/HotkeysTest.cpp
     tests/SingleInstanceTest.cpp
@@ -595,6 +635,7 @@ add_test(NAME cloudmus-qt-tests COMMAND cloudmus-qt-tests)
 # The window's own tests — widgets, run without a screen (offscreen).
 add_executable(cloudmus-qt-ui-tests
     tests/ui/main.cpp
+    tests/ui/AuthCardTest.cpp
     tests/ui/WindowHostTest.cpp
     tests/ui/FocusTest.cpp
     tests/ui/HotkeysPageTest.cpp

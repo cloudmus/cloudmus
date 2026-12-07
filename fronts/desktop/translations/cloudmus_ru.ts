@@ -475,6 +475,31 @@
     </message>
 </context>
 <context>
+    <name>SignIn::BrowserSignIn</name>
+    <message>
+        <source>Sign in to %1</source>
+        <translation>Вход в %1</translation>
+    </message>
+</context>
+<context>
+    <name>SignIn::Engine</name>
+    <message>
+        <source>The sign-in window couldn&apos;t be opened.</source>
+        <translation>Не удалось открыть окно входа.</translation>
+    </message>
+</context>
+<context>
+    <name>SignIn::Session</name>
+    <message>
+        <source>The sign-in page&apos;s address isn&apos;t a secure one.</source>
+        <translation>Адрес страницы входа небезопасен.</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t connect the sign-in page through the source&apos;s proxy.</source>
+        <translation>Не удалось открыть страницу входа через прокси источника.</translation>
+    </message>
+</context>
+<context>
     <name>Ui::AboutDialog</name>
     <message>
         <source>About CloudMus</source>
@@ -578,6 +603,38 @@
     <message>
         <source>Not signed in</source>
         <translation>Вход не выполнен</translation>
+    </message>
+    <message>
+        <source>Copy command</source>
+        <translation>Скопировать команду</translation>
+    </message>
+    <message>
+        <source>Sign in in a window</source>
+        <translation>Войти в окне</translation>
+    </message>
+    <message>
+        <source>Sign in manually</source>
+        <translation>Войти вручную</translation>
+    </message>
+    <message>
+        <source>Finish signing in in the window that has opened.</source>
+        <translation>Завершите вход в открывшемся окне.</translation>
+    </message>
+    <message>
+        <source>Sign in on the service&apos;s own page, in a window that opens.</source>
+        <translation>Войдите на странице самого сервиса: она откроется в отдельном окне.</translation>
+    </message>
+    <message>
+        <source>Show the window</source>
+        <translation>Показать окно</translation>
+    </message>
+    <message>
+        <source>To sign in in a window instead, install WebKitGTK 4.1.</source>
+        <translation>Чтобы входить в окне, установите WebKitGTK 4.1.</translation>
+    </message>
+    <message>
+        <source>To sign in in a window instead, install WebKitGTK:</source>
+        <translation>Чтобы входить в окне, установите WebKitGTK:</translation>
     </message>
 </context>
 <context>

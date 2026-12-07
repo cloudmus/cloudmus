@@ -473,6 +473,31 @@
     </message>
 </context>
 <context>
+    <name>SignIn::BrowserSignIn</name>
+    <message>
+        <source>Sign in to %1</source>
+        <translation>Iniciar sesión en %1</translation>
+    </message>
+</context>
+<context>
+    <name>SignIn::Engine</name>
+    <message>
+        <source>The sign-in window couldn&apos;t be opened.</source>
+        <translation>No se pudo abrir la ventana de inicio de sesión.</translation>
+    </message>
+</context>
+<context>
+    <name>SignIn::Session</name>
+    <message>
+        <source>The sign-in page&apos;s address isn&apos;t a secure one.</source>
+        <translation>La dirección de la página de inicio de sesión no es segura.</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t connect the sign-in page through the source&apos;s proxy.</source>
+        <translation>No se pudo conectar la página de inicio de sesión a través del proxy de la fuente.</translation>
+    </message>
+</context>
+<context>
     <name>Ui::AboutDialog</name>
     <message>
         <source>About CloudMus</source>
@@ -576,6 +601,38 @@
     <message>
         <source>Not signed in</source>
         <translation>Sin iniciar sesión</translation>
+    </message>
+    <message>
+        <source>Copy command</source>
+        <translation>Copiar comando</translation>
+    </message>
+    <message>
+        <source>Sign in in a window</source>
+        <translation>Iniciar sesión en una ventana</translation>
+    </message>
+    <message>
+        <source>Sign in manually</source>
+        <translation>Iniciar sesión manualmente</translation>
+    </message>
+    <message>
+        <source>Finish signing in in the window that has opened.</source>
+        <translation>Termina de iniciar sesión en la ventana que se ha abierto.</translation>
+    </message>
+    <message>
+        <source>Sign in on the service&apos;s own page, in a window that opens.</source>
+        <translation>Inicia sesión en la página del propio servicio, que se abrirá en una ventana.</translation>
+    </message>
+    <message>
+        <source>Show the window</source>
+        <translation>Mostrar la ventana</translation>
+    </message>
+    <message>
+        <source>To sign in in a window instead, install WebKitGTK 4.1.</source>
+        <translation>Para iniciar sesión en una ventana, instala WebKitGTK 4.1.</translation>
+    </message>
+    <message>
+        <source>To sign in in a window instead, install WebKitGTK:</source>
+        <translation>Para iniciar sesión en una ventana, instala WebKitGTK:</translation>
     </message>
 </context>
 <context>

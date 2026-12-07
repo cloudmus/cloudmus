@@ -18,6 +18,7 @@
 #include "AudioPulse.h"
 #include "Autostart.h"
 #include "DesktopCore.h"
+#include "PlatformBrowser.h"
 #include "Coro.h"
 #include "CoverArtCache.h"
 #include "CrashReporter.h"
@@ -268,6 +269,7 @@ int main(int argc, char** argv)
 #endif
     QApplication::setFont(appFont);
     App::DesktopCore core;
+    SignIn::setUpBrowser(core.browserSignIn());
     core.analytics().configure(QStringLiteral(CLOUDMUS_GA4_MEASUREMENT_ID), QStringLiteral(CLOUDMUS_VERSION));
     core.analytics().setDebugView(debugLoggingRequested());
     // --update-from=<x.y.z>: check for updates as if that version were

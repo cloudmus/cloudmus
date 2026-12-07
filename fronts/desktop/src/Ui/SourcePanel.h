@@ -8,6 +8,7 @@
 #include <functional>
 
 #include "AuthStates.h"
+#include "BrowserSignIn.h"
 #include "Models.h"
 
 class QLabel;
@@ -61,7 +62,7 @@ public:
     void favoritesChanged();
 
     // Renders the source's last auth/prompt (see AuthCard::showPrompt()).
-    void showPrompt(const Rpc::AuthStates::State& state);
+    void showPrompt(const Rpc::AuthStates::State& state, const SignIn::BrowserSignIn::Offer& browser = { });
     // Renders a plain error message plus a Retry button.
     void showError(const QString& message);
     // Signed out on purpose: a "Sign in" button, no error.
@@ -78,6 +79,7 @@ public:
 signals:
     void submitRequested(QString sourceId, QJsonObject fields);
     void retryRequested(QString sourceId);
+    void browserRequested(QString sourceId);
     void playlistActivated(QString sourceId, Playlist playlist);
     void favoriteToggled(QString sourceId, QString playlistId);
     void refreshRequested(QString sourceId);

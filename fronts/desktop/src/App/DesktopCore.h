@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Browse.h"
+#include "BrowserSignIn.h"
 #include "Core.h"
 #include "CuePlayer.h"
 #include "Dispatcher.h"
@@ -13,7 +14,7 @@
 namespace App {
 
 // App::Core plus what only the desktop has: hotkeys and the sounds that
-// answer them, updates of the app, the prompt for a star, and the
+// answer them, updates of the app, signing in in a browser window, the prompt for a star, and the
 // introduction at the first launch.
 class DesktopCore : public Core {
     Q_OBJECT
@@ -26,6 +27,7 @@ public:
     Hotkeys::Dispatcher& hotkeyDispatcher() { return hotkeyDispatcher_; }
     Update::UpdateChecker& updates() { return updates_; }
     ViewModel::UpdateScreen& updateScreen() { return updateScreen_; }
+    SignIn::BrowserSignIn& browserSignIn() { return browserSignIn_; }
     StarPrompt& starPrompt() { return starPrompt_; }
     Introduction& introduction() { return introduction_; }
 
@@ -36,6 +38,7 @@ private:
     Playback::CuePlayer cuePlayer_;
     Update::UpdateChecker updates_;
     ViewModel::UpdateScreen updateScreen_;
+    SignIn::BrowserSignIn browserSignIn_;
     StarPrompt starPrompt_;
     Introduction introduction_;
 };

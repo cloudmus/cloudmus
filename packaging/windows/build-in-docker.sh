@@ -48,6 +48,7 @@ xvfb-run -a wine "${cmake_exe}" -S "${repo_win}\\fronts\\desktop" -B "${build_wi
     -DCMAKE_MAKE_PROGRAM="${ninja_win}" \
     -DCMAKE_PREFIX_PATH="${qt_win}" \
     -DCLOUDMUS_MPV_ROOT="${mpv_win}" -UMPV_INCLUDE_DIR -UMPV_IMPORT_LIBRARY \
+    -DCLOUDMUS_WEBVIEW2_ROOT="$(winepath -w /opt/webview2)" \
     -DCLOUDMUS_PREGENERATED_PROTOCOL=ON \
     -DCLOUDMUS_VERSION_OVERRIDE="${version}"
 wine /opt/windows-ccache/ccache.exe --zero-stats >/dev/null
@@ -65,6 +66,7 @@ mkdir -p "${stage_dir}" "${stage_dir}/python/Lib/site-packages" "${stage_dir}/ba
 cp "${build_dir}/bin/cloudmus-qt.exe" "${stage_dir}/"
 x86_64-w64-mingw32-strip --strip-unneeded "${stage_dir}/cloudmus-qt.exe"
 cp "${mpv_dir}/bin/libmpv-2.dll" "${stage_dir}/"
+cp /opt/webview2/build/native/x64/WebView2Loader.dll "${stage_dir}/"
 cp LICENSE "${stage_dir}/LICENSE.txt"
 cp packaging/windows/THIRD_PARTY.txt "${stage_dir}/"
 xvfb-run -a wine "${qt_deploy_exe}" --release --translations ru,fr,es,de,it \

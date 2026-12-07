@@ -5,6 +5,7 @@
 #include <QWidget>
 
 #include "AuthStates.h"
+#include "BrowserSignIn.h"
 
 class QHBoxLayout;
 class QLabel;
@@ -19,9 +20,9 @@ class CopyButton;
 class QrCodeView;
 
 // A source's sign-in card: renders an auth/prompt (the first of its methods
-// the desktop can carry out: `code` with its URL — as a QR code too — and
-// code, or `form`'s fields; it has no built-in browser for `browser`), an
-// error with Retry, or a plain "sign in" invitation. Holds no source
+// the desktop can carry out: `browser` where SignIn::BrowserSignIn offers it,
+// with the form to fall back on; `code` with its URL — as a QR code too — and
+// code; or `form`'s fields), an error with Retry, or a plain "sign in" invitation. Holds no source
 // identity: whoever shows it knows which source its signals are about.
 // Used by SourcePanel and by the source's Settings page.
 class AuthCard : public QWidget {
@@ -39,7 +40,9 @@ public:
     // Neither look has padding of its own: it lines up with what's around it.
     explicit AuthCard(Look look, QWidget* parent = nullptr);
 
-    void showPrompt(const Rpc::AuthStates::State& state);
+    void showPrompt(const Rpc::AuthStates::State& state, const SignIn::BrowserSignIn::Offer& browser = { });
+    // Back to the browser after "Sign in manually": another source's turn.
+    void forgetManual() { manual_ = false; }
     // A plain error message plus a Retry button.
     void showError(const QString& message);
     // Not signed in, nothing gone wrong: a "Sign in" button.
@@ -54,6 +57,8 @@ signals:
     void submitRequested(QJsonObject fields);
     // Retry, or Sign in: either way, (re)start the sign-in flow.
     void retryRequested();
+    // Sign in in a browser window, or bring the one there is to the front.
+    void browserRequested();
 
 private:
     void clearFormFields();
@@ -73,7 +78,19 @@ private:
     QVBoxLayout* multilineFieldsLayout_ = nullptr;
     QPushButton* submitButton_ = nullptr;
     QPushButton* retryButton_ = nullptr;
+    QPushButton* browserButton_ = nullptr;
+    // Between the browser and the form, where there are both.
+    QPushButton* switchButton_ = nullptr;
+    QWidget* installRow_ = nullptr; // how to get a browser
+    QLabel* installLabel_ = nullptr;
+    QLabel* installCommand_ = nullptr;
+    CopyButton* installCopy_ = nullptr;
     QWidget* busyIndicator_ = nullptr;
+    // The user chose the form over the browser.
+    bool manual_ = false;
+    // As last shown.
+    Rpc::AuthStates::State state_;
+    SignIn::BrowserSignIn::Offer browser_;
     QHash<QString, QLineEdit*> fieldEdits_;
     QHash<QString, QPlainTextEdit*> multilineFieldEdits_;
 };

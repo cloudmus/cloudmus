@@ -8,6 +8,7 @@
 #include "FakeBackend.h"
 
 namespace Tests {
+QObject* makeAuthCardTest();
 QObject* makeWindowHostTest();
 QObject* makeThemedToolTipTest();
 QObject* makeHoldToQuitTest();
@@ -46,7 +47,7 @@ int main(int argc, char** argv)
              Tests::makeCoverArtCacheTest, Tests::makeDisabledLookTest, Tests::makeAutostartTest,
              Tests::makeToastNotifierTest, Tests::makeThemedToolTipTest, Tests::makeQrCodeViewTest,
              Tests::makeAmbientTickerTest, Tests::makeSettingsDialogTest, Tests::makeHoldToQuitTest,
-             Tests::makeIntroductionOverlayTest }) {
+             Tests::makeIntroductionOverlayTest, Tests::makeAuthCardTest }) {
         std::unique_ptr<QObject> test(make());
         failures += QTest::qExec(test.get(), argc, argv);
     }

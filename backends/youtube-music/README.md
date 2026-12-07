@@ -50,9 +50,10 @@ The session is a browser's cookies. The backend offers two ways to get them
 (`docs/protocol.md` §10), in this order:
 
 1. **`browser`** — Google's sign-in page in the front's built-in browser; the
-   front returns the cookies. The mobile front does this: tap **Sign in**.
+   front returns the cookies. The mobile front does
+   this, and the desktop one (on Linux, with WebKitGTK): press **Sign in**.
 2. **`form`** — pasting request headers copied from a browser, for a front
-   with no built-in browser (desktop, TUI).
+   with no built-in browser (the TUI, a desktop without one).
 
 Device-code OAuth isn't offered: it logs in fine, but every data call made
 with its token fails with `HTTP 400` — a confirmed upstream break,

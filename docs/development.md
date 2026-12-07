@@ -311,6 +311,24 @@ download's speed under `cloudmus.net.download`.
   `protocol/codegen/` — the Python/C++ stub generator. See
   [`protocol/README.md`](../protocol/README.md).
 
+## Signing in in a browser window
+
+The desktop front carries out a source's `browser` sign-in (`protocol.md`
+§10.2) in a window of its own: `SignIn::Session` (`fronts/desktop/src/SignIn/`)
+decides when it's through, a `SignIn::Engine` is the platform's browser. Its
+session is thrown away afterwards, and it connects as the source does, through
+`Net::ProxyTunnel` where that's a proxy.
+
+On Windows the engine is the system's WebView2 (`EngineWin.cpp`; the build
+needs its SDK, `CLOUDMUS_WEBVIEW2_ROOT`), on macOS WKWebView (`EngineMac.mm`).
+Both show a native window, which the app's modal dialogs don't block.
+
+On Linux it is `cloudmus-signin-webkit`
+(`fronts/desktop/signin-webkit/`), a separate process that loads the system's
+WebKitGTK (4.1, 6.0 or 4.0) at run time. Where there's none, the sign-in card
+names the package to install. Not Qt WebEngine: Google refuses to sign in in it
+("This browser or app may not be secure"), whatever its User-Agent.
+
 ## Adding a new backend
 
 1. Create `backends/<service-name>/`.

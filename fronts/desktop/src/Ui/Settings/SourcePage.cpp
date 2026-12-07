@@ -12,6 +12,7 @@
 
 #include "AuthCard.h"
 #include "AuthStates.h"
+#include "BrowserSignIn.h"
 #include "RpcMethods.h"
 #include "Settings.h"
 #include "Settings/RestartRequests.h"
@@ -239,6 +240,11 @@ QWidget* SourcePage::createWidget(QWidget* parent)
     connect(&sourceManager_, &Rpc::SourceManager::sourceUnavailable, widget,
         [refreshIfOurs](const QString& manifestId, const QString&, const QStringList&) { refreshIfOurs(manifestId); });
     connect(&authStates_, &Rpc::AuthStates::changed, widget, refreshIfOurs);
+    if (browserSignIn_ != nullptr) {
+        connect(authCard_, &AuthCard::browserRequested, widget, [this]() { browserSignIn_->start(manifest_.id); });
+        connect(browserSignIn_, &SignIn::BrowserSignIn::openChanged, widget, refreshIfOurs);
+        connect(browserSignIn_, &SignIn::BrowserSignIn::availableChanged, widget, [this]() { refresh(); });
+    }
 
     refresh();
     return widget;
@@ -287,7 +293,8 @@ void SourcePage::refresh()
 
     const Rpc::AuthStates::State state = authStates_.state(manifest_.id);
     if (!state.methods.isEmpty()) {
-        authCard_->showPrompt(state);
+        authCard_->showPrompt(
+            state, browserSignIn_ != nullptr ? browserSignIn_->offer(manifest_.id) : SignIn::BrowserSignIn::Offer());
         authCard_->show();
         showStatus(tr("Signing in…"), cancelButton_);
     } else if (!state.errorMessage.isEmpty()) {

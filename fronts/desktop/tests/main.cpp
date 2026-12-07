@@ -9,6 +9,7 @@
 
 namespace Tests {
 QObject* makeBrowseTest();
+QObject* makeBrowserSignInTest();
 QObject* makeCrashReporterTest();
 QObject* makeHotkeysTest();
 QObject* makeIntroductionTest();
@@ -36,6 +37,7 @@ int main(int argc, char** argv)
     QStandardPaths::setTestModeEnabled(true);
     int failures = 0;
     for (auto make : { Tests::makeBrowseTest,
+             Tests::makeBrowserSignInTest,
              Tests::makeCrashReporterTest,
              Tests::makeHotkeysTest,
              Tests::makeIntroductionTest,

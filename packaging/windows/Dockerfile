@@ -113,3 +113,13 @@ RUN curl -fL --retry 3 -o /tmp/ccache.zip \
     && mkdir -p /opt/windows-ccache \
     && find /tmp/ccache -name '*.exe' -exec mv {} /opt/windows-ccache/ \; \
     && rm -rf /tmp/ccache /tmp/ccache.zip
+
+# WebView2's SDK, for the sign-in window: its header and the loader that ships
+# with the app. The browser itself is the system's.
+ARG WEBVIEW2_VERSION=1.0.4370.26
+ARG WEBVIEW2_SHA256=1c0dacac84b70109b3fd42f90c53a0ba942abc3a87590d7a4e0ccd86e4a06cf4
+RUN curl -fL --retry 3 -o /tmp/webview2.zip \
+        "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/${WEBVIEW2_VERSION}/microsoft.web.webview2.${WEBVIEW2_VERSION}.nupkg" \
+    && echo "${WEBVIEW2_SHA256}  /tmp/webview2.zip" | sha256sum -c - \
+    && unzip -q /tmp/webview2.zip -d /opt/webview2 \
+    && rm /tmp/webview2.zip

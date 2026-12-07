@@ -141,6 +141,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     , translator_(core.translator())
     , sourceSession_(core.sourceSession())
     , messages_(core.messages())
+    , browserSignIn_(core.browserSignIn())
     , nowPlaying_(core.nowPlaying())
     , downloads_(core.downloads())
     , preload_(core.preload())
@@ -519,6 +520,12 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     sourcePanel_ = sheet_->sourcePanel();
     connect(sourcePanel_, &SourcePanel::submitRequested, &sourcePage_, &ViewModel::SourcePage::submit);
     connect(sourcePanel_, &SourcePanel::retryRequested, &sourcePage_, &ViewModel::SourcePage::signIn);
+    connect(sourcePanel_, &SourcePanel::browserRequested, &browserSignIn_, &SignIn::BrowserSignIn::start);
+    connect(&browserSignIn_, &SignIn::BrowserSignIn::openChanged, this, &MainWindow::updateSourceAuthIndicator);
+    connect(&browserSignIn_, &SignIn::BrowserSignIn::availableChanged, this, [this]() {
+        if (browse_.page() == ViewModel::Browse::Page::Source)
+            updateSourceAuthIndicator(browse_.sourceId());
+    });
     connect(sourcePanel_, &SourcePanel::playlistActivated, &browse_, &ViewModel::Browse::openPlaylist);
     connect(sourcePanel_, &SourcePanel::favoriteToggled, this, &MainWindow::toggleFavorite);
     sourcePanel_->setFavoriteCheck([this](const QString& sourceId, const QString& playlistId) {
@@ -999,9 +1006,11 @@ void MainWindow::showSourcePage(const QString& sourceId)
 
 void MainWindow::refreshAuthSection(const QString& sourceId, const Rpc::AuthStates::State& state)
 {
-    Q_UNUSED(sourceId);
     if (!state.methods.isEmpty()) {
-        sourcePanel_->showPrompt(state);
+        sourcePanel_->showPrompt(state, browserSignIn_.offer(sourceId));
+        // Showing it clears that.
+        if (sourcePage_.isBusy(sourceId))
+            sourcePanel_->setAuthActionBusy(true);
     } else if (!state.errorMessage.isEmpty()) {
         sourcePanel_->showError(state.errorMessage);
     } else if (state.hasProblem) {
@@ -1587,7 +1596,8 @@ void MainWindow::showAboutDialog() { Ui::AboutDialog(audioPulse_, logoSound_, th
 void MainWindow::showSettingsDialog(const QString& openAt)
 {
     SettingsDialog dialog(
-        settings_, analytics_, sourceManager_, *authStates_, downloads_, preload_, hotkeys_, this, openAt);
+        settings_, analytics_, sourceManager_, *authStates_, downloads_, preload_, hotkeys_, this, openAt,
+        SettingsDialog::platformApplyMode(), &browserSignIn_);
     // While it's up, this window's toasts (an auth error from App::SourceSession,
     // a download finishing) go to the dialog instead: this window is
     // behind it, where they'd go unseen. Restored before the dialog, and
