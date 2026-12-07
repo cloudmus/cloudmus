@@ -324,7 +324,7 @@ download's speed under `cloudmus.net.download`.
 4. Make it pass the conformance suite.
 5. Translate what it sends to the front (docs/protocol.md §7.8). Each
    backend has its own dictionaries, `<package>/locales/<lang>.py`
-   (`STRINGS = {english text: translation}`, for ru, fr, es, de, it, be),
+   (`STRINGS = {english text: translation}`, for ru, fr, es, de, it, be, pt),
    collected into a `Translator` (`<package>/i18n.py`) that is passed to
    `BackendServer`. Wrap user-visible text in `tr("English text")`; settings
    labels, groups and option labels are looked up in the dictionary by the
@@ -336,7 +336,7 @@ download's speed under `cloudmus.net.download`.
 
 ## Translations
 
-The languages are ru, fr, es, de, it and be, besides English (the source
+The languages are ru, fr, es, de, it, pt and be, besides English (the source
 language). The language follows the system or the Language setting, and
 reaches the backends too (docs/protocol.md §7.8).
 

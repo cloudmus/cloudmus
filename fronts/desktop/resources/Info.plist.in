@@ -18,6 +18,7 @@
         <string>es</string>
         <string>fr</string>
         <string>it</string>
+        <string>pt</string>
         <string>ru</string>
     </array>
     <key>CFBundleExecutable</key>

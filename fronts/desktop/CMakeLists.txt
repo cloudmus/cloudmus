@@ -513,6 +513,7 @@ qt_add_translations(cloudmus-qt
         translations/cloudmus_es.ts
         translations/cloudmus_fr.ts
         translations/cloudmus_it.ts
+        translations/cloudmus_pt.ts
         translations/cloudmus_ru.ts
     SOURCE_TARGETS cloudmus-common cloudmus-core cloudmus-desktop-core cloudmus-ui cloudmus-qt
     SOURCES ${_tr_sources}
