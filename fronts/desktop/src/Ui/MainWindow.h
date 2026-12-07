@@ -65,6 +65,7 @@ class ToastNotifier;
 class HeroPanel;
 class EmptyStatePlaceholder;
 class PlaylistSheet;
+class PlaylistBar;
 
 // Sidebar + track list + persistent now-playing bar + per-source auth status
 // panel + the app menu (Settings/About/Quit) — in the platform's menu bar
@@ -279,7 +280,8 @@ private:
     // trackListView_ shows these, so a view row isn't a playlist row:
     // trackListRow() / trackListIndex() map between them.
     ViewModel::TrackFilterModel* trackListFilter_ = nullptr;
-    QLineEdit* trackListFilterEdit_ = nullptr;
+    PlaylistBar* playlistBar_ = nullptr;
+    QLineEdit* trackListFilterEdit_ = nullptr; // playlistBar_'s
     // The playlist the filter was typed for: another one empties it.
     ActiveContext trackListFilterContext_;
     int trackListRow(const QModelIndex& viewIndex) const;

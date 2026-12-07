@@ -1,11 +1,20 @@
 #pragma once
 
 #include <QObject>
+#include <QString>
+#include <QTextDocument>
 #include <QTimer>
 
 class QWidget;
 
 namespace Ui {
+
+// `text` as a tooltip showing it as it is: a title that looks like markup
+// ("<intro>") would otherwise be read as rich text.
+inline QString plainToolTip(const QString& text)
+{
+    return Qt::mightBeRichText(text) ? QStringLiteral("<qt>%1</qt>").arg(text.toHtmlEscaped()) : text;
+}
 
 // Replaces Qt's native QToolTip entirely: QSS border-radius doesn't
 // actually round QToolTip's corners (a real Qt limitation confirmed in

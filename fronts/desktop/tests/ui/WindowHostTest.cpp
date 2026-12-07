@@ -28,6 +28,7 @@
 #include "PlaylistSheet.h"
 #include "PowerSaver.h"
 #include "RpcClient.h"
+#include "Spacing.h"
 #include "TestSupport.h"
 #include "Tokens.h"
 #include "TrackListModel.h"
@@ -381,11 +382,50 @@ private slots:
         QTest::keyClick(list, Qt::Key_Return);
         QTRY_COMPARE(core.playback().currentIndex(), 30);
 
-        // Escape empties it.
+        // Escape empties it; another closes it, back to the list.
         filter->setFocus();
         QTest::keyClick(filter, Qt::Key_Escape);
         QVERIFY(filter->text().isEmpty());
         QCOMPARE(list->model()->rowCount(), 40);
+        QTest::keyClick(filter, Qt::Key_Escape);
+        QVERIFY(list->hasFocus());
+        QTRY_VERIFY(!filter->isVisible());
+
+        // The search button opens and closes it, closing empties it.
+        auto* search = host.window()->findChild<QToolButton*>(QStringLiteral("trackListSearch"));
+        QVERIFY(search != nullptr);
+        search->click();
+        QVERIFY(filter->isVisible());
+        QVERIFY(filter->hasFocus());
+        filter->setText(QStringLiteral("track 3"));
+        search->click();
+        QVERIFY(filter->text().isEmpty());
+        QTRY_VERIFY(!filter->isVisible());
+        // Reopened while still on its way out, it stays.
+        search->click();
+        search->click();
+        search->click();
+        QTest::qWait(400);
+        QVERIFY(filter->isVisible());
+        QCOMPARE(filter->x(), Theme::Spacing::space3);
+        QVERIFY(filter->geometry().right() < search->mapTo(search->parentWidget(), QPoint()).x());
+
+        // A name too long for the bar is in its tooltip, a station's too.
+        Playlist station = playlist;
+        station.id = QStringLiteral("t1");
+        station.kind = QStringLiteral("radioStation");
+        station.title = QStringLiteral("Radio: ") + QStringLiteral("a very long track name ").repeated(20);
+        core.activePlaylist().setContext({ QStringLiteral("fake"), station });
+        QTRY_VERIFY(!filter->isVisible());
+        QTRY_COMPARE(filter->parentWidget()->toolTip(), station.title);
+        if (!snapshots.isEmpty())
+            host.window()->grab().save(QDir(snapshots).filePath(QStringLiteral("active-playlist-title.png")));
+        search->click();
+        QVERIFY(filter->parentWidget()->toolTip().isEmpty());
+        if (!snapshots.isEmpty()) {
+            QTest::qWait(60);
+            host.window()->grab().save(QDir(snapshots).filePath(QStringLiteral("active-playlist-moving.png")));
+        }
 
         // Another playlist doesn't keep what was typed for this one.
         filter->setText(QStringLiteral("track 3"));
@@ -394,6 +434,17 @@ private slots:
         core.activePlaylist().activate({ QStringLiteral("fake"), other }, entries, 0);
         QVERIFY(filter->text().isEmpty());
         QTRY_COMPARE(list->model()->rowCount(), 40);
+
+        // The hero's title, cut off after its two lines, is in a tooltip too.
+        auto* heroHint = host.window()->findChild<QWidget*>(QStringLiteral("heroTitleHint"));
+        QVERIFY(heroHint != nullptr);
+        QVERIFY(heroHint->isHidden());
+        Track longTrack;
+        longTrack.id = QStringLiteral("long");
+        longTrack.title = QStringLiteral("An endless track name ").repeated(30);
+        core.playback().loadQueue(QStringLiteral("fake"), { longTrack }, 0);
+        QTRY_VERIFY(!heroHint->isHidden());
+        QCOMPARE(heroHint->toolTip(), longTrack.title);
 
         for (Rpc::RpcClient* client : core.sourceManager().clients())
             await(client->shutdown());

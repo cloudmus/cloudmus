@@ -54,6 +54,7 @@
 #include "NowPlayingBar.h"
 #include "OverlayScrollBar.h"
 #include "PlaybackHistory.h"
+#include "PlaylistBar.h"
 #include "PlaylistSheet.h"
 #include "PositionPacer.h"
 #include "PowerSaver.h"
@@ -431,8 +432,11 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     trackListPaneLayout->setContentsMargins(0, 0, 0, 0);
     trackListPaneLayout->setSpacing(0);
 
-    // The same filter as the sheet's, over the active playlist's rows.
-    trackListFilterEdit_ = new QLineEdit(trackListPane_);
+    // The playlist's name, and behind the search button the same filter as
+    // the sheet's, over its rows.
+    playlistBar_ = new PlaylistBar(trackListPane_);
+    trackListFilterEdit_ = playlistBar_->filterEdit();
+    connect(playlistBar_, &PlaylistBar::focusReleased, this, [this]() { trackListView_->setFocus(); });
     trackListFilterEdit_->setObjectName(QStringLiteral("trackListFilter"));
     trackListFilterEdit_->setProperty("variant", "filter"); // see StyleSheet.cpp's inputsBlock()
     trackListFilterEdit_->setPlaceholderText(tr("Filter by title, artist or album"));
@@ -445,12 +449,12 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     connect(trackListFilterEdit_, &QLineEdit::textChanged, trackListFilter_, &ViewModel::TrackFilterModel::setNeedle);
     // What was found starts at the top, not wherever the whole list was scrolled.
     connect(trackListFilterEdit_, &QLineEdit::textChanged, trackListView_, &QAbstractItemView::scrollToTop);
-    // Escape empties the filter; on an empty one it goes back to the list.
+    // Escape empties the filter; an empty one it closes, going back to the list.
     auto* filterEscape = new QShortcut(QKeySequence(Qt::Key_Escape), trackListFilterEdit_);
     filterEscape->setContext(Qt::WidgetShortcut);
     connect(filterEscape, &QShortcut::activated, this, [this]() {
         if (trackListFilterEdit_->text().isEmpty())
-            trackListView_->setFocus();
+            playlistBar_->closeFilter();
         else
             trackListFilterEdit_->clear();
     });
@@ -462,11 +466,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
         if (!trackListView_->currentIndex().isValid() && trackListFilter_->rowCount() > 0)
             trackListView_->setCurrentIndex(trackListFilter_->index(0, 0));
     });
-    auto* filterBlock = new QVBoxLayout;
-    filterBlock->setContentsMargins(
-        Theme::Spacing::space3, Theme::Spacing::space3, Theme::Spacing::space3, Theme::Spacing::space3);
-    filterBlock->addWidget(trackListFilterEdit_);
-    trackListPaneLayout->addLayout(filterBlock);
+    trackListPaneLayout->addWidget(playlistBar_);
     trackListPaneLayout->addWidget(trackListView_, 1);
 
     contentSplitter_ = new QSplitter(Qt::Horizontal, trackListContainer);
@@ -601,6 +601,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     connect(sheet_, &PlaylistSheet::presentedChanged, this, [this](bool presented) {
         trackListView_->setFocusPolicy(presented ? Qt::NoFocus : Qt::StrongFocus);
         trackListFilterEdit_->setFocusPolicy(presented ? Qt::NoFocus : Qt::StrongFocus);
+        playlistBar_->searchButton()->setFocusPolicy(presented ? Qt::NoFocus : Qt::TabFocus);
     });
     // Ctrl+F: to the active playlist's filter (the sheet, while open, has
     // its own field focused already).
@@ -608,8 +609,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     connect(findShortcut, &QShortcut::activated, this, [this]() {
         if (sheet_->isPresented() || !trackListPane_->isVisible())
             return;
-        trackListFilterEdit_->setFocus(Qt::ShortcutFocusReason);
-        trackListFilterEdit_->selectAll();
+        playlistBar_->openFilter();
     });
 
     // Sidebar, hero, list, sheet, then the transport bar at the bottom — the
@@ -620,7 +620,8 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
         setTabOrder(last, heroPlay);
         last = heroPlay;
     }
-    setTabOrder(last, trackListFilterEdit_);
+    setTabOrder(last, playlistBar_->searchButton());
+    setTabOrder(playlistBar_->searchButton(), trackListFilterEdit_);
     setTabOrder(trackListFilterEdit_, trackListView_);
     last = chainTabOrderAfter(trackListView_, sheet_);
     chainTabOrderAfter(last, nowPlayingBar_);
@@ -828,11 +829,15 @@ void MainWindow::bindActivePlaylist()
         // Another playlist: what was typed was for the last one.
         if (!activePlaylist_.context().sameAs(trackListFilterContext_)) {
             trackListFilterContext_ = activePlaylist_.context();
-            trackListFilterEdit_->clear();
+            playlistBar_->closeFilter();
         }
         refreshHero();
         syncSidebarSelection();
     });
+    const auto showTitle = [this]() { playlistBar_->setTitle(activePlaylist_.title(), activePlaylist_.count()); };
+    connect(&activePlaylist_, &ActivePlaylist::titleChanged, this, showTitle);
+    connect(&activePlaylist_, &ActivePlaylist::countChanged, this, showTitle);
+    showTitle();
     connect(&activePlaylist_, &ActivePlaylist::entriesChanged, this, &MainWindow::refreshMainList);
     connect(&activePlaylist_, &ActivePlaylist::entriesChanged, this, &MainWindow::refreshHero);
     connect(&activePlaylist_, &ActivePlaylist::entriesChanged, this,

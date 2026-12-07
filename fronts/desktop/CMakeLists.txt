@@ -240,6 +240,7 @@ add_library(cloudmus-ui STATIC
     src/Ui/TrackRowDelegate.cpp
     src/Ui/NowPlayingBar.cpp
     src/Ui/HeroPanel.cpp
+    src/Ui/PlaylistBar.cpp
     src/Ui/EmptyStatePlaceholder.cpp
     src/Ui/GeneratedCoverArt.cpp
     src/Ui/SourcePanel.cpp

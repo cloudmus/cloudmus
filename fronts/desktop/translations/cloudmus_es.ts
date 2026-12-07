@@ -882,6 +882,17 @@
     </message>
 </context>
 <context>
+    <name>Ui::PlaylistBar</name>
+    <message>
+        <source>Close the filter</source>
+        <translation>Cerrar el filtro</translation>
+    </message>
+    <message>
+        <source>Filter the playlist</source>
+        <translation>Filtrar la lista</translation>
+    </message>
+</context>
+<context>
     <name>Ui::PlaylistSheet</name>
     <message>
         <source>Play all</source>

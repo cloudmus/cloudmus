@@ -137,7 +137,9 @@ private:
 
     Covers::CoverArtCache* coverCache_;
 
-    QPushButton* playButton_ = nullptr; // the only real child widget — see the class doc
+    QPushButton* playButton_ = nullptr; // needs real clicks — see the class doc
+    // Nothing to see: lies over a title that's cut off, for its tooltip.
+    QWidget* titleHint_ = nullptr;
 
     Timing::Debounce* regenerate_ = nullptr;
     // Fires when the current cover has been loading for a while: only then

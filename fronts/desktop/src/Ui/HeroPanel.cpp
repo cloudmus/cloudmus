@@ -21,6 +21,7 @@
 #include "Radius.h"
 #include "Spacing.h"
 #include "TextLayout.h"
+#include "ThemedToolTip.h"
 #include "Typography.h"
 
 namespace Ui {
@@ -104,6 +105,10 @@ HeroPanel::HeroPanel(Covers::CoverArtCache* coverCache, QWidget* parent)
     // Disabled only while busy — see setPlayBusy().
     Theme::followTheme(playButton_, [this]() { setPlayBusy(!playButton_->isEnabled()); });
 
+    titleHint_ = new QWidget(this);
+    titleHint_->setObjectName(QStringLiteral("heroTitleHint"));
+    titleHint_->hide();
+
     // The background (always) and the cover overlay (when present) depend
     // on size() — debounced rather than regenerated on every single
     // resizeEvent, since a live window/splitter drag fires a lot of these
@@ -163,6 +168,7 @@ void HeroPanel::clearNowPlaying()
     currentCoverUrl_.clear();
     titleText_.clear();
     subtitleText_.clear();
+    titleHint_->hide();
     setAccessibleName(QString());
     coverLayer_.hide();
     titleLayer_.hide();
@@ -411,6 +417,12 @@ void HeroPanel::relayout()
     subtitleRect_ = subtitleHeight > 0 ? QRect(avail.left(), y, avail.width(), subtitleHeight) : QRect();
     if (subtitleHeight > 0)
         y += subtitleHeight + kItemSpacing;
+
+    const bool titleCut
+        = TextLayout::wrapLines(titleFont_, titleText_, avail.width(), kTitleMaxLines + 1).size() > kTitleMaxLines;
+    titleHint_->setGeometry(titleRect_);
+    titleHint_->setToolTip(titleCut ? plainToolTip(titleText_) : QString());
+    titleHint_->setVisible(titleCut);
 
     // Only the current layers follow the new layout; leaving ones finish
     // their exit where they were.
