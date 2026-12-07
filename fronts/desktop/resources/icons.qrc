@@ -24,6 +24,7 @@
         <file alias="volume_up.svg">../../../core/resources/icons/symbols/volume_up.svg</file>
         <file alias="menu.svg">../../../core/resources/icons/symbols/menu.svg</file>
         <file alias="more_vert.svg">../../../core/resources/icons/symbols/more_vert.svg</file>
+        <file alias="upgrade.svg">../../../core/resources/icons/symbols/upgrade.svg</file>
         <file alias="warning.svg">../../../core/resources/icons/symbols/warning.svg</file>
         <file alias="open_in_new.svg">../../../core/resources/icons/symbols/open_in_new.svg</file>
         <file alias="refresh.svg">../../../core/resources/icons/symbols/refresh.svg</file>

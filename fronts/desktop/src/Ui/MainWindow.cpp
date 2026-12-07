@@ -228,7 +228,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
         const auto glyph
             = [](const char* name) { return Theme::icon(QString::fromLatin1(name), Theme::IconColor::Ink, 16); };
         settingsAction->setIcon(glyph("tune"));
-        updatesAction->setIcon(glyph("refresh"));
+        updatesAction->setIcon(glyph("upgrade"));
         introductionAction->setIcon(glyph("info"));
         aboutAction->setIcon(glyph("cloudmus"));
         quitAction->setIcon(glyph("logout"));
