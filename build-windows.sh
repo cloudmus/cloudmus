@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 # The keys and IDs of a production build, from .env.local if it exists.
 . packaging/load-env.sh
+. packaging/builder-image.sh
 
 proxy_build_args=()
 proxy_run_envs=()
@@ -25,8 +26,7 @@ fi
 
 # A separate tag lets worktrees with different Dockerfiles build independently.
 image="${CLOUDMUS_WINDOWS_IMAGE:-cloudmus-windows-builder}"
-docker build "${proxy_build_args[@]}" -t "${image}" \
-    -f packaging/windows/Dockerfile packaging/windows
+builder_image "${image}" windows "${proxy_build_args[@]}"
 # Only worktrees need this: their .git file points outside the workspace
 # mount, and even git config fails before version detection without it.
 git_mounts=()

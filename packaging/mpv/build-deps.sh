@@ -345,6 +345,10 @@ while read -r name version url sha <&3; do
     echo "build-deps: building $name $version for $target/$arch"
     src=$(fetch "$name" "$version" "$url" "$sha")
     "build_$name" "$src"
+    # Everything needed is in $prefix now. CI caches the whole prefix: the
+    # trees would make up most of it, and FFmpeg's has files only their owner
+    # reads (root, in the Docker builds), which fails saving the cache.
+    rm -rf "$src"
     touch "$(stamp "$name" "$version")"
 done 3< "$here/sources.txt"
 echo "build-deps: done, PKG_CONFIG_PATH=$prefix/lib/pkgconfig"

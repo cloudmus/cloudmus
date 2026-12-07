@@ -347,7 +347,7 @@ if(CLOUDMUS_PCH)
     target_precompile_headers(cloudmus-core PRIVATE ${_pch_core})
     target_precompile_headers(cloudmus-desktop-core PRIVATE ${_pch_core})
     target_precompile_headers(cloudmus-ui PRIVATE ${_pch_core} ${_pch_ui})
-    if(CLOUDMUS_CCACHE_PROGRAM AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    if(CLOUDMUS_CCACHE_PROGRAM AND CMAKE_CXX_COMPILER_ID MATCHES "^(Apple)?Clang$")
         # Keeps the PCH's bytes independent of when it was written.
         target_compile_options(cloudmus-core PRIVATE "SHELL:-Xclang -fno-pch-timestamp")
         target_compile_options(cloudmus-desktop-core PRIVATE "SHELL:-Xclang -fno-pch-timestamp")

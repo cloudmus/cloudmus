@@ -177,12 +177,28 @@ for backend_id in sys.argv[2:]:
 PY
 
 echo '==> Checking the bundle'
+# By the magic numbers (thin and universal), all in one process: running
+# `file` on each of the bundle's thousands of files takes a minute in CI.
+python3 - "$app" > "$stage/machos" <<'PY'
+import os
+import sys
+
+magics = {b'\xcf\xfa\xed\xfe', b'\xce\xfa\xed\xfe', b'\xca\xfe\xba\xbe', b'\xca\xfe\xba\xbf'}
+for folder, _, names in os.walk(sys.argv[1]):
+    for name in names:
+        path = os.path.join(folder, name)
+        if os.path.islink(path):
+            continue
+        with open(path, 'rb') as f:
+            if f.read(4) in magics:
+                sys.stdout.buffer.write(os.fsencode(path) + b'\0')
+PY
 machos=()
 while IFS= read -r -d '' file; do
-    if file -b "$file" | grep -q '^Mach-O'; then
-        machos+=("$file")
-    fi
-done < <(find "$app" -type f -print0)
+    machos+=("$file")
+done < "$stage/machos"
+# None found would pass every check below.
+[[ ${#machos[@]} -gt 0 ]]
 failed=
 for file in "${machos[@]}"; do
     # Everything outside the system comes from the bundle itself.

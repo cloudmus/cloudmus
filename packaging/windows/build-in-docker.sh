@@ -25,14 +25,19 @@ mpv_dir="${repo_dir}/build-windows-deps"
 packaging/mpv/build-deps.sh --target windows "${mpv_dir}"
 
 echo '==> Building Windows executable'
-export WINEPATH="$(winepath -w "${mingw_dir}/bin");$(winepath -w "${qt_dir}/bin");$(winepath -w /opt/windows-ninja)"
+export WINEPATH="$(winepath -w "${mingw_dir}/bin");$(winepath -w "${qt_dir}/bin");$(winepath -w /opt/windows-ninja);$(winepath -w /opt/windows-ccache)"
 repo_win="$(winepath -w "${repo_dir}")"
 build_win="$(winepath -w "${build_dir}")"
 stage_win="$(winepath -w "${stage_dir}")"
 qt_win="$(winepath -w "${qt_dir}")"
 mpv_win="$(winepath -w "${mpv_dir}")"
 ninja_win="$(winepath -w /opt/windows-ninja/ninja.exe)"
-mkdir -p "${build_dir}"
+mkdir -p "${build_dir}" "${repo_dir}/.ccache/windows"
+# In the workspace, so it outlives the container and CI can cache it, as the
+# AppImage's does. The sloppiness is what precompiled headers need; set here,
+# it spares a `cmake -E env` process under Wine for every file.
+export CCACHE_DIR="$(winepath -w "${repo_dir}/.ccache/windows")"
+export CCACHE_MAXSIZE=500M CCACHE_COMPILERCHECK=content CCACHE_SLOPPINESS=pch_defines,time_macros
 # Replace cached include/import paths from the former /opt/mpv archive too.
 xvfb-run -a wine "${cmake_exe}" -S "${repo_win}\\fronts\\desktop" -B "${build_win}" \
     -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
@@ -45,7 +50,9 @@ xvfb-run -a wine "${cmake_exe}" -S "${repo_win}\\fronts\\desktop" -B "${build_wi
     -DCLOUDMUS_MPV_ROOT="${mpv_win}" -UMPV_INCLUDE_DIR -UMPV_IMPORT_LIBRARY \
     -DCLOUDMUS_PREGENERATED_PROTOCOL=ON \
     -DCLOUDMUS_VERSION_OVERRIDE="${version}"
+wine /opt/windows-ccache/ccache.exe --zero-stats >/dev/null
 xvfb-run -a wine "${cmake_exe}" --build "${build_win}" --target cloudmus-qt --parallel "$(nproc)"
+wine /opt/windows-ccache/ccache.exe --show-stats
 
 # Preserve the symbols for CI to upload to Sentry (-g1 DWARF, matched by
 # build id) before stripping the staged executable.

@@ -15,6 +15,7 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 # The keys and IDs of a production build, from .env.local if it exists.
 . packaging/load-env.sh
+. packaging/builder-image.sh
 
 asan_run_envs=()
 for arg in "$@"; do
@@ -73,11 +74,7 @@ docker run --rm \
 # Another tag for the builder image lets two checkouts (worktrees) with
 # different Dockerfiles build at the same time.
 image="${CLOUDMUS_APPIMAGE_IMAGE:-cloudmus-appimage-builder}"
-docker build \
-    "${proxy_build_args[@]}" \
-    -t "${image}" \
-    -f packaging/appimage/Dockerfile \
-    packaging/appimage
+builder_image "${image}" appimage "${proxy_build_args[@]}"
 
 mkdir -p dist
 

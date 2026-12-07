@@ -113,9 +113,12 @@ precompiled either way. Each can be switched off with
 ccache keys on the build directory's path, so a clean rebuild in the same
 directory is almost free, while a new directory starts cold (set
 `CCACHE_BASEDIR` to the checkout's parent to share between directories).
-`./build-appimage.sh` keeps its cache in `.ccache/` (gitignored) and CI
-restores it between runs; the Windows build runs under Wine, where ccache
-can't be used, and gets only the precompiled headers.
+`./build-appimage.sh` and `./build-windows.sh` (a Windows ccache, under Wine)
+keep their caches in `.ccache/` (gitignored). CI restores a compiler cache
+between runs on every platform but Nix.
+The Docker images the AppImage and Windows builds run in are kept in GHCR,
+tagged by their Dockerfile's hash (`packaging/builder-image.sh`): a changed
+Dockerfile is built anew, and saved by the next develop build.
 
 To try the updater, run with `--update-from=0.0.1`: it then checks (at startup
 too) as if that version were running, and offers the latest GitHub release.

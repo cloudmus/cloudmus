@@ -101,3 +101,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         g++-mingw-w64-x86-64 make cmake ninja-build pkg-config nasm xz-utils \
     && rm -rf /var/lib/apt/lists/* \
     && pip install --no-cache-dir meson glad2
+
+# ccache for the Windows compiler, run under Wine like the rest of the
+# toolchain: build-in-docker.sh puts it on the PATH, fronts/desktop's CMake finds it there.
+ARG CCACHE_VERSION=4.14.4
+ARG CCACHE_SHA256=e3084bd3660319dd27d561edb95e33a926b11ca1617985ea50ed8a2ec24fe80e
+RUN curl -fL --retry 3 -o /tmp/ccache.zip \
+        "https://github.com/ccache/ccache/releases/download/v${CCACHE_VERSION}/ccache-${CCACHE_VERSION}-windows-x86_64.zip" \
+    && echo "${CCACHE_SHA256}  /tmp/ccache.zip" | sha256sum -c - \
+    && unzip -q /tmp/ccache.zip -d /tmp/ccache \
+    && mkdir -p /opt/windows-ccache \
+    && find /tmp/ccache -name '*.exe' -exec mv {} /opt/windows-ccache/ \; \
+    && rm -rf /tmp/ccache /tmp/ccache.zip

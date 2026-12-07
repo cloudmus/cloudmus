@@ -16,6 +16,11 @@ concurrency:
   group: pull-request-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
+# packages: only pulls the Docker images that develop's builds saved.
+permissions:
+  contents: read
+  packages: read
+
 jobs:
   build:
     uses: ./.github/workflows/build.yml
