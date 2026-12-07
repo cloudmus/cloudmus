@@ -558,20 +558,7 @@ private slots:
     // refuses to run), breaking every later QSignalSpy::wait.
     void quitEventStartsAGracefulQuitAndLetsTheFinalOneThrough()
     {
-        // Installed before the host's filter and so running after it
-        // (event filters run last-installed-first): the host decides on
-        // each Quit event; only one it passed through reaches the sink.
-        struct QuitEventSink : QObject {
-            int seen = 0;
-            bool eventFilter(QObject* watched, QEvent* event) override
-            {
-                if (watched == qApp && event->type() == QEvent::Quit) {
-                    ++seen;
-                    return true; // consumed in Qt default handling's stead
-                }
-                return false;
-            }
-        } sink;
+        QuitEventSink sink;
         qApp->installEventFilter(&sink);
 
         App::DesktopCore core;
@@ -592,6 +579,28 @@ private slots:
         QCOMPARE(quitting.count(), 1); // nothing started anew
     }
 
+    // The window quitting on its own, not through WindowHost::quit() — its
+    // menu's Quit item, or its close button with closing to the tray off:
+    // the final Quit event must pass the filter all the same.
+    void quitFromTheWindowLetsTheFinalQuitThrough()
+    {
+        QuitEventSink sink;
+        qApp->installEventFilter(&sink);
+
+        App::DesktopCore core;
+        Ui::WindowHost host(core);
+        host.show();
+        QSignalSpy quitting(&host, &Ui::WindowHost::aboutToReallyQuit);
+
+        host.window()->quitForReal();
+        QCOMPARE(quitting.count(), 1);
+
+        QEvent ownQuit(QEvent::Quit);
+        QApplication::sendEvent(qApp, &ownQuit);
+        QCOMPARE(sink.seen, 1);
+        QCOMPARE(quitting.count(), 1);
+    }
+
     // The Quit item picked again while the quit it started is still
     // shutting the backends down (the tray's item stays clickable):
     // aboutToReallyQuit fires once, not once per pick — see
@@ -607,6 +616,22 @@ private slots:
         QCOMPARE(quitting.count(), 1);
         QVERIFY(!host.window()->isVisible());
     }
+
+private:
+    // Install before the host, so that it runs after the host's filter
+    // (event filters run last-installed-first): the host decides on
+    // each Quit event; only one it passed through reaches the sink.
+    struct QuitEventSink : QObject {
+        int seen = 0;
+        bool eventFilter(QObject* watched, QEvent* event) override
+        {
+            if (watched == qApp && event->type() == QEvent::Quit) {
+                ++seen;
+                return true; // consumed in Qt default handling's stead
+            }
+            return false;
+        }
+    };
 };
 
 QObject* makeWindowHostTest() { return new WindowHostTest; }

@@ -32,7 +32,12 @@ WindowHost::~WindowHost() = default;
 void WindowHost::create()
 {
     window_ = std::make_unique<MainWindow>(core_);
-    connect(window_.get(), &MainWindow::aboutToReallyQuit, this, &WindowHost::aboutToReallyQuit);
+    connect(window_.get(), &MainWindow::aboutToReallyQuit, this, [this]() {
+        // The window also quits on its own (its Quit item, its close button
+        // when that doesn't go to the tray), not only through quit().
+        quitting_ = true;
+        emit aboutToReallyQuit();
+    });
     connect(window_.get(), &MainWindow::checkForUpdatesRequested, this, &WindowHost::checkForUpdatesRequested);
     emit windowCreated(window_.get());
 }
@@ -45,11 +50,7 @@ void WindowHost::toggleShown() { window_->toggleShown(); }
 
 void WindowHost::bringToFront(const QString& activationToken) { window_->bringToFront(activationToken); }
 
-void WindowHost::quit()
-{
-    quitting_ = true;
-    window_->quitForReal();
-}
+void WindowHost::quit() { window_->quitForReal(); }
 
 bool WindowHost::eventFilter(QObject* watched, QEvent* event)
 {

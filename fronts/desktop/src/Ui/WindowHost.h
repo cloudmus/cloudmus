@@ -60,8 +60,8 @@ private:
     App::DesktopCore& core_;
     std::unique_ptr<MainWindow> window_;
     bool recreatePending_ = false;
-    // A graceful quit has been started (quit(), or a Quit event turned
-    // into one): the next Quit event is main()'s own final exit, not a
+    // A graceful quit has been started (the window announced it, whatever
+    // asked for it): the next Quit event is main()'s own final exit, not a
     // new request to convert.
     bool quitting_ = false;
 };
