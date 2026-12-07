@@ -27,6 +27,8 @@ class CoverArtCache;
 namespace Ui {
 
 class AuthCard;
+class CapabilityTags;
+class Card;
 
 // A backend's page, shown in PlaylistSheet (which supplies the header:
 // back button, icon, name, description — see PlaylistSheet::showSource()).
@@ -48,11 +50,10 @@ class SourcePanel : public QWidget {
 public:
     explicit SourcePanel(Covers::CoverArtCache* coverCache, QWidget* parent = nullptr);
 
-    // Call once per source selection: renders the capability chips. Does
-    // not touch the auth section — call showPrompt()/showError()/
-    // clearAuthSection() separately (MainWindow does so right after, from
-    // cached state), nor the playlists — see setPlaylists().
-    void setSource(const QString& sourceId, const QJsonObject& capabilities);
+    // Call once per source selection. Does not touch the sign-in — call
+    // showSignIn()/hideSignIn() separately (MainWindow does so right after) —
+    // nor the playlists, see setPlaylists().
+    void setSource(const QString& sourceId, const QString& sourceName, const QJsonObject& capabilities);
     // `loading`: a fetch is in flight — shown instead of "No playlists"
     // while the list is still empty.
     void setPlaylists(const QList<Playlist>& playlists, bool loading);
@@ -61,19 +62,11 @@ public:
     void setFavoriteCheck(std::function<bool(const QString& sourceId, const QString& playlistId)> check);
     void favoritesChanged();
 
-    // Renders the source's last auth/prompt (see AuthCard::showPrompt()).
-    void showPrompt(const Rpc::AuthStates::State& state, const SignIn::BrowserSignIn::Offer& browser = { });
-    // Renders a plain error message plus a Retry button.
-    void showError(const QString& message);
-    // Signed out on purpose: a "Sign in" button, no error.
-    void showSignInNeeded();
-    // Hides the auth section entirely — nothing to act on (authenticated,
-    // or auth not required at all).
-    void clearAuthSection();
-    // Disables whichever action button is currently relevant (Submit or
-    // Retry — only one is ever visible at a time) and shows the shared
-    // indeterminate progress indicator, so a click can't be repeated while
-    // its RPC round-trip is in flight and the user sees something started.
+    // The source isn't signed in to: how to, and what it will have to use, in
+    // place of the playlists.
+    void showSignIn(const Rpc::AuthStates::State& state, const SignIn::BrowserSignIn::Offer& browser = { });
+    void hideSignIn();
+    // A sign-in request is in flight (AuthCard::setBusy()).
     void setAuthActionBusy(bool busy);
 
 signals:
@@ -82,22 +75,16 @@ signals:
     void browserRequested(QString sourceId);
     void playlistActivated(QString sourceId, Playlist playlist);
     void favoriteToggled(QString sourceId, QString playlistId);
-    void refreshRequested(QString sourceId);
-    // "Settings…": the source's page in the Settings dialog.
-    void settingsRequested(QString sourceId);
 
 private:
-    // Shows authCard_ in place of the "Connected" line.
-    void showAuthCard();
     void refreshPlaylistsSection();
 
     QString currentSourceId_;
 
-    QWidget* statusRow_ = nullptr; // "✓ Connected"
-    QHBoxLayout* chipsLayout_ = nullptr;
+    Card* capabilitiesCard_ = nullptr;
+    CapabilityTags* capabilityTags_ = nullptr;
     QWidget* playlistRows_ = nullptr;
     QWidget* playlistsHint_ = nullptr;
-    QToolButton* refreshButton_ = nullptr;
     QList<Playlist> playlists_;
     bool playlistsLoading_ = false;
     std::function<bool(const QString&, const QString&)> favoriteCheck_;

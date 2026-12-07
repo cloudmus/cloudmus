@@ -13,6 +13,7 @@
 #include "ProxyRouting.h"
 #include "RpcMethods.h"
 #include "SourceManager.h"
+#include "SourcePage.h"
 
 namespace ViewModel {
 
@@ -45,6 +46,7 @@ SourceSettings::Facts SourceSettings::facts(const QString& sourceId) const
     facts.hasRadio = capabilities.value(QStringLiteral("browse")).toObject().value(QStringLiteral("radio")).toBool();
     facts.downloadsStreams = facts.usesNetwork
         && capabilities.value(QStringLiteral("playback")).toObject().value(QStringLiteral("providesStream")).toBool();
+    facts.capabilities = SourcePage::capabilityIds(capabilities);
     facts.hasSettings = capabilities.value(QStringLiteral("settings")).toBool();
     facts.needsAuth = capabilities.value(QStringLiteral("auth")).toObject().value(QStringLiteral("required")).toBool();
     return facts;

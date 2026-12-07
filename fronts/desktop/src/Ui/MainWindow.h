@@ -221,6 +221,8 @@ private:
     // error+Retry / hidden) from the given state — never touches the
     // hero/capabilities, which setSource() already established once and
     // don't change afterward.
+    // The menu in the header of a source's page.
+    void showSourceMenu(const QPoint& topRight);
     void refreshAuthSection(const QString& sourceId, const Rpc::AuthStates::State& state);
 
     Rpc::SourceManager& sourceManager_;
@@ -235,6 +237,8 @@ private:
     // toastNotifier_ (redirected while the Settings dialog is up).
     ViewModel::Messages& messages_;
     SignIn::BrowserSignIn& browserSignIn_;
+    // The signed-out sources whose ways to sign in have been asked for.
+    QSet<QString> askedForSignIn_;
     // What's playing — the toolbar, the hero panel and the playing-row
     // highlight follow it (bindNowPlaying()).
     ViewModel::NowPlaying& nowPlaying_;

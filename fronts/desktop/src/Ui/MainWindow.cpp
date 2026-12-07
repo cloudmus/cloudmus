@@ -531,9 +531,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     sourcePanel_->setFavoriteCheck([this](const QString& sourceId, const QString& playlistId) {
         return sources_.isFavorite(sourceId, playlistId);
     });
-    connect(sourcePanel_, &SourcePanel::settingsRequested, this,
-        [this](const QString& sourceId) { showSettingsDialog(QStringLiteral("source:") + sourceId); });
-    connect(sourcePanel_, &SourcePanel::refreshRequested, &sources_, &ViewModel::Sources::refresh);
+    connect(sheet_, &PlaylistSheet::sourceMenuRequested, this, &MainWindow::showSourceMenu);
     connect(sheet_, &PlaylistSheet::trackActivated, &browse_, &ViewModel::Browse::playRow);
     connect(sheet_, &PlaylistSheet::playAllClicked, &browse_, &ViewModel::Browse::playAll);
     connect(sheet_, &PlaylistSheet::downloadAllClicked, this, [this]() {
@@ -910,11 +908,6 @@ void MainWindow::bindBrowse()
         if (browse_.page() == Browse::Page::Source && browse_.sourceId() == sourceId)
             sourcePanel_->setAuthActionBusy(busy);
     });
-    connect(&sourcePage_, &ViewModel::SourcePage::submitFailed, this,
-        [this](const QString& sourceId, const QString& error) {
-            if (browse_.page() == Browse::Page::Source && browse_.sourceId() == sourceId)
-                sourcePanel_->showError(error);
-        });
     // Whatever is open already — e.g. History, restored at startup.
     showBrowsePage();
 }
@@ -995,7 +988,7 @@ void MainWindow::showSourcePage(const QString& sourceId)
     const QString description = client != nullptr ? client->sourceDescription() : QString();
     const QJsonObject capabilities = client != nullptr ? client->capabilities() : QJsonObject();
     sheet_->showSource(sourceName, description, sources_.iconPath(sourceId), sources_.logoPath(sourceId));
-    sourcePanel_->setSource(sourceId, capabilities);
+    sourcePanel_->setSource(sourceId, sourceName, capabilities);
     sourcePanel_->setPlaylists(sources_.playlists(sourceId), sources_.isLoading(sourceId));
 
     refreshAuthSection(sourceId, authStates_->state(sourceId));
@@ -1006,21 +999,40 @@ void MainWindow::showSourcePage(const QString& sourceId)
 
 void MainWindow::refreshAuthSection(const QString& sourceId, const Rpc::AuthStates::State& state)
 {
-    if (!state.methods.isEmpty()) {
-        sourcePanel_->showPrompt(state, browserSignIn_.offer(sourceId));
-        // Showing it clears that.
-        if (sourcePage_.isBusy(sourceId))
-            sourcePanel_->setAuthActionBusy(true);
-    } else if (!state.errorMessage.isEmpty()) {
-        sourcePanel_->showError(state.errorMessage);
-    } else if (state.hasProblem) {
-        // Signed out on purpose: nothing's gone wrong, it just waits for a
-        // sign-in to be asked for.
-        sourcePanel_->showSignInNeeded();
-    } else {
+    if (!state.hasProblem) {
         // Authenticated, or auth not required at all — nothing to act on.
-        sourcePanel_->clearAuthSection();
+        askedForSignIn_.remove(sourceId);
+        sourcePanel_->hideSignIn();
+        return;
     }
+    sourcePanel_->showSignIn(state, browserSignIn_.offer(sourceId));
+    sourcePanel_->setAuthActionBusy(sourcePage_.isBusy(sourceId));
+    if (!state.methods.isEmpty()) {
+        askedForSignIn_.remove(sourceId);
+    } else if (state.errorMessage.isEmpty() && !askedForSignIn_.contains(sourceId)) {
+        // Signed out: the ways back in are asked for by themselves, once.
+        askedForSignIn_.insert(sourceId);
+        sourcePage_.signIn(sourceId);
+    }
+}
+
+void MainWindow::showSourceMenu(const QPoint& topRight)
+{
+    if (browse_.page() != ViewModel::Browse::Page::Source)
+        return;
+    const QString sourceId = browse_.sourceId();
+    auto* menu = new QMenu(this);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    QAction* refresh = menu->addAction(Theme::icon(QStringLiteral("refresh"), Theme::IconColor::Ink, 16), tr("Refresh"),
+        this, [this, sourceId]() { sources_.refresh(sourceId); });
+    refresh->setEnabled(!sources_.isLoading(sourceId));
+    menu->addAction(Theme::icon(QStringLiteral("tune"), Theme::IconColor::Ink, 16), tr("Settings…"), this,
+        [this, sourceId]() { showSettingsDialog(QStringLiteral("source:") + sourceId); });
+    if (sourcePage_.canSignOut(sourceId)) {
+        menu->addAction(Theme::icon(QStringLiteral("logout"), Theme::IconColor::Ink, 16), tr("Sign out"), this,
+            [this, sourceId]() { sourcePage_.signOut(sourceId); });
+    }
+    Theme::popupMenu(menu, topRight - QPoint(menu->sizeHint().width(), 0));
 }
 
 void MainWindow::onSourceChanged(const QString& sourceId)
@@ -1596,8 +1608,7 @@ void MainWindow::showAboutDialog() { Ui::AboutDialog(audioPulse_, logoSound_, th
 void MainWindow::showSettingsDialog(const QString& openAt)
 {
     SettingsDialog dialog(
-        settings_, analytics_, sourceManager_, *authStates_, downloads_, preload_, hotkeys_, this, openAt,
-        SettingsDialog::platformApplyMode(), &browserSignIn_);
+        settings_, analytics_, sourceManager_, downloads_, preload_, hotkeys_, this, openAt);
     // While it's up, this window's toasts (an auth error from App::SourceSession,
     // a download finishing) go to the dialog instead: this window is
     // behind it, where they'd go unseen. Restored before the dialog, and

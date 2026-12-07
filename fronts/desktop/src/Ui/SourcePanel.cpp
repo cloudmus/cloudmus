@@ -1,27 +1,15 @@
 #include "SourcePanel.h"
-#include "Downloads.h"
 
-#include <QClipboard>
-#include <QDesktopServices>
-#include <QFont>
-#include <QGuiApplication>
 #include <QHBoxLayout>
-#include <QIcon>
-#include <QJsonArray>
-#include <QLabel>
-#include <QLineEdit>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
-#include <QPlainTextEdit>
-#include <QProgressBar>
-#include <QPushButton>
 #include <QScrollArea>
-#include <QToolButton>
-#include <QUrl>
 #include <QVBoxLayout>
 
 #include "AuthCard.h"
+#include "CapabilityTags.h"
+#include "Card.h"
 #include "CoverArtCache.h"
 #include "GeneratedCoverArt.h"
 #include "Icons.h"
@@ -30,6 +18,7 @@
 #include "Radius.h"
 #include "ScrollEdgeFade.h"
 #include "SmoothScroller.h"
+#include "SourcePage.h"
 #include "Spacing.h"
 #include "TabOrder.h"
 #include "Tokens.h"
@@ -42,8 +31,6 @@ using ViewModel::playlistCountText;
 using ViewModel::TrackListModel;
 
 namespace {
-constexpr int kIconSize = 32;
-constexpr int kCardMaxWidth = 520;
 constexpr int kColumnMaxWidth = 640;
 constexpr int kPlaylistRowHeight = 44;
 constexpr int kPlaylistThumb = 32;
@@ -116,42 +103,6 @@ protected:
 
 private:
     QString glyph_;
-    QString text_;
-};
-
-// A capability pill.
-class Chip : public QWidget {
-public:
-    Chip(const QString& text, QWidget* parent)
-        : QWidget(parent)
-        , text_(text)
-    {
-        setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-    }
-
-    QSize sizeHint() const override
-    {
-        const QFontMetrics metrics(Theme::font(Theme::TextStyle::Caption));
-        return { metrics.horizontalAdvance(text_) + 2 * Theme::Spacing::space3,
-            metrics.height() + 2 * Theme::Spacing::space1 };
-    }
-
-protected:
-    void paintEvent(QPaintEvent*) override
-    {
-        QPainter painter(this);
-        painter.setRenderHint(QPainter::Antialiasing);
-        const Theme::Palette& pal = Theme::palette();
-        painter.setPen(QPen(pal.border, 1));
-        painter.setBrush(pal.surface200);
-        const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-        painter.drawRoundedRect(r, r.height() / 2, r.height() / 2);
-        painter.setFont(Theme::font(Theme::TextStyle::Caption));
-        painter.setPen(pal.inkSecondary);
-        painter.drawText(rect(), Qt::AlignCenter, text_);
-    }
-
-private:
     QString text_;
 };
 
@@ -356,45 +307,23 @@ SourcePanel::SourcePanel(Covers::CoverArtCache* coverCache, QWidget* parent)
     ScrollEdgeFade::attach(scroll, [] { return Theme::palette().surface0; });
     OverlayScrollBar::attach(scroll);
 
-    authCard_ = new AuthCard(AuthCard::Look::Standalone, column);
-    authCard_->setMaximumWidth(kCardMaxWidth);
+    authCard_ = new AuthCard(column);
     connect(authCard_, &AuthCard::submitRequested, this,
         [this](const QJsonObject& fields) { emit submitRequested(currentSourceId_, fields); });
     connect(authCard_, &AuthCard::retryRequested, this, [this]() { emit retryRequested(currentSourceId_); });
     connect(authCard_, &AuthCard::browserRequested, this, [this]() { emit browserRequested(currentSourceId_); });
     authCard_->hide();
 
-    auto* status = new HintLine(column, QStringLiteral("check"));
-    status->setText(tr("Connected"));
-    statusRow_ = status;
-
-    auto* chipsRow = new QWidget(column);
-    chipsLayout_ = new QHBoxLayout(chipsRow);
-    chipsLayout_->setContentsMargins(0, 0, 0, 0);
-    chipsLayout_->setSpacing(Theme::Spacing::space2);
-
-    // A small round refresh button right beside the "PLAYLISTS" heading,
-    // sized to the heading's own line so it reads as part of it.
-    auto* playlistsTitle = new SectionTitle(tr("Playlists"), column);
-    // 20px: the heading's own line height, and exactly twice the
-    // [compact="true"] QSS radius, so it's a true circle.
-    constexpr int compactSide = 20;
-    refreshButton_ = new QToolButton(column);
-    refreshButton_->setProperty("variant", "icon");
-    refreshButton_->setProperty("filled", true);
-    refreshButton_->setProperty("compact", true); // radius from StyleSheet.cpp's buttonsBlock()
-    refreshButton_->setToolTip(tr("Refresh playlists"));
-    Theme::followTheme(refreshButton_, [this]() {
-        refreshButton_->setIcon(Theme::icon(QStringLiteral("refresh"), Theme::IconColor::InkSecondary, 14));
-    });
-    refreshButton_->setIconSize(QSize(14, 14));
-    refreshButton_->setFixedSize(compactSide, compactSide);
-    connect(refreshButton_, &QToolButton::clicked, this, [this]() { emit refreshRequested(currentSourceId_); });
-    auto* playlistsHeader = new QHBoxLayout;
-    playlistsHeader->setSpacing(Theme::Spacing::space2);
-    playlistsHeader->addWidget(playlistsTitle, 0, Qt::AlignVCenter);
-    playlistsHeader->addWidget(refreshButton_, 0, Qt::AlignVCenter);
-    playlistsHeader->addStretch(1);
+    // Not signed in yet: what there'll be to use.
+    capabilitiesCard_ = new Card(column);
+    capabilityTags_ = new CapabilityTags(capabilitiesCard_);
+    auto* capabilitiesLayout = new QVBoxLayout(capabilitiesCard_);
+    capabilitiesLayout->setContentsMargins(
+        Theme::Spacing::space4, Theme::Spacing::space4, Theme::Spacing::space4, Theme::Spacing::space4);
+    capabilitiesLayout->setSpacing(Theme::Spacing::space3);
+    capabilitiesLayout->addWidget(new SectionTitle(tr("Capabilities"), capabilitiesCard_));
+    capabilitiesLayout->addWidget(capabilityTags_);
+    capabilitiesCard_->hide();
 
     auto* rows = new PlaylistRows(coverCache, column);
     rows->onActivated = [this](const Playlist& p) { emit playlistActivated(currentSourceId_, p); };
@@ -405,23 +334,9 @@ SourcePanel::SourcePanel(Covers::CoverArtCache* coverCache, QWidget* parent)
 
     auto* content = new QVBoxLayout;
     content->setContentsMargins(0, 0, 0, 0);
-    content->setSpacing(Theme::Spacing::space2);
-    content->addWidget(new SectionTitle(tr("Status"), column));
-    content->addWidget(statusRow_);
+    content->setSpacing(Theme::Spacing::space3);
     content->addWidget(authCard_);
-    // Sign-in/out and the source's own options live in Settings; this is
-    // the way there from the source itself.
-    auto* settingsButton = new QPushButton(tr("Settings…"), column);
-    settingsButton->setProperty("variant", "secondary");
-    settingsButton->setFont(Theme::font(Theme::TextStyle::Button));
-    connect(settingsButton, &QPushButton::clicked, this, [this]() { emit settingsRequested(currentSourceId_); });
-    content->addSpacing(Theme::Spacing::space2);
-    content->addWidget(settingsButton, 0, Qt::AlignLeft);
-    content->addSpacing(Theme::Spacing::space4);
-    content->addWidget(new SectionTitle(tr("Features"), column));
-    content->addWidget(chipsRow);
-    content->addSpacing(Theme::Spacing::space4);
-    content->addLayout(playlistsHeader);
+    content->addWidget(capabilitiesCard_);
     content->addWidget(playlistRows_);
     content->addWidget(playlistsHint_);
 
@@ -450,36 +365,11 @@ SourcePanel::SourcePanel(Covers::CoverArtCache* coverCache, QWidget* parent)
     hide();
 }
 
-void SourcePanel::setSource(const QString& sourceId, const QJsonObject& capabilities)
+void SourcePanel::setSource(const QString& sourceId, const QString& sourceName, const QJsonObject& capabilities)
 {
-    if (currentSourceId_ != sourceId)
-        authCard_->forgetManual();
     currentSourceId_ = sourceId;
-
-    QLayoutItem* item = nullptr;
-    while ((item = chipsLayout_->takeAt(0)) != nullptr) {
-        delete item->widget();
-        delete item;
-    }
-    const QJsonObject auth = capabilities.value(QStringLiteral("auth")).toObject();
-    const QJsonObject browse = capabilities.value(QStringLiteral("browse")).toObject();
-    QStringList chips;
-    if (browse.value(QStringLiteral("playlists")).toBool())
-        chips.append(tr("Playlists"));
-    if (browse.value(QStringLiteral("likedTracks")).toBool())
-        chips.append(tr("Liked songs"));
-    if (browse.value(QStringLiteral("radio")).toBool())
-        chips.append(tr("Radio"));
-    if (browse.value(QStringLiteral("search")).toBool())
-        chips.append(tr("Search"));
-    if (ViewModel::Downloads::canSave(capabilities))
-        chips.append(tr("Downloads"));
-    if (auth.value(QStringLiteral("required")).toBool())
-        chips.append(tr("Sign-in"));
-    for (const QString& chip : chips)
-        chipsLayout_->addWidget(new Chip(chip, chipsLayout_->parentWidget()));
-    chipsLayout_->addStretch(1);
-    chipsLayout_->parentWidget()->setVisible(!chips.isEmpty());
+    authCard_->setSource(sourceId, sourceName);
+    capabilityTags_->setCapabilities(ViewModel::SourcePage::capabilityIds(capabilities));
     show();
 }
 
@@ -500,53 +390,28 @@ void SourcePanel::favoritesChanged() { playlistRows_->update(); }
 
 void SourcePanel::refreshPlaylistsSection()
 {
-    // Until the source is signed in there's nothing to list — say so
-    // instead of an empty/"loading" section under the auth card.
+    // Until the source is signed in there's nothing to list.
     const bool signInPending = !authCard_->isHidden();
+    capabilitiesCard_->setVisible(signInPending && !capabilityTags_->isEmpty());
     const bool showRows = !signInPending && !playlists_.isEmpty();
     static_cast<PlaylistRows*>(playlistRows_)->setPlaylists(showRows ? playlists_ : QList<Playlist>());
     playlistRows_->setVisible(showRows);
     QString hint;
-    if (signInPending)
-        hint = tr("Sign in to see playlists");
-    else if (playlists_.isEmpty())
+    if (!signInPending && playlists_.isEmpty())
         hint = playlistsLoading_ ? tr("Loading…") : tr("No playlists");
     static_cast<HintLine*>(playlistsHint_)->setText(hint);
     playlistsHint_->setVisible(!hint.isEmpty());
-    refreshButton_->setEnabled(!playlistsLoading_);
-    refreshButton_->setVisible(!signInPending);
 }
 
-void SourcePanel::showAuthCard()
+void SourcePanel::showSignIn(const Rpc::AuthStates::State& state, const SignIn::BrowserSignIn::Offer& browser)
 {
-    authCard_->show();
-    statusRow_->hide();
+    authCard_->showState(state, browser);
     refreshPlaylistsSection();
 }
 
-void SourcePanel::showPrompt(const Rpc::AuthStates::State& state, const SignIn::BrowserSignIn::Offer& browser)
+void SourcePanel::hideSignIn()
 {
-    authCard_->showPrompt(state, browser);
-    showAuthCard();
-}
-
-void SourcePanel::showError(const QString& message)
-{
-    authCard_->showError(message);
-    showAuthCard();
-}
-
-void SourcePanel::showSignInNeeded()
-{
-    authCard_->showSignInNeeded();
-    showAuthCard();
-}
-
-void SourcePanel::clearAuthSection()
-{
-    authCard_->setBusy(false);
     authCard_->hide();
-    statusRow_->show();
     refreshPlaylistsSection();
 }
 

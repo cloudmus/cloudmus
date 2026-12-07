@@ -84,6 +84,8 @@ signals:
     void trackContextMenuRequested(int row, const QPoint& globalPos);
     void playAllClicked();
     void downloadAllClicked();
+    // A backend's page: its menu is wanted, its top right corner here.
+    void sourceMenuRequested(const QPoint& globalPos);
     void closeRequested();
     // The slide-out animation finished (not emitted by a no-op dismiss()).
     void dismissed();
@@ -106,6 +108,7 @@ private:
     QPushButton* playAllButton_ = nullptr;
     QToolButton* downloadAllButton_ = nullptr;
     QToolButton* backButton_ = nullptr;
+    QToolButton* sourceMenuButton_ = nullptr;
     QLineEdit* filterEdit_ = nullptr;
     QStackedWidget* pages_ = nullptr;
     QListView* trackView_ = nullptr;
