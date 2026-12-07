@@ -79,9 +79,10 @@ IntroductionOverlay::IntroductionOverlay(
     , introduction_(introduction)
     , sourceIcons_(std::move(sourceIcons))
     , slides_(Intro::slides(Intro::Device::Computer))
-    , presenter_(new AnimatedPresenter(this, kEnter, kExit))
     , background_(this, kBackgroundEnter, kBackgroundExit)
 {
+    // Here, with every member made: it hides this widget, and hideEvent() uses them.
+    presenter_ = new AnimatedPresenter(this, kEnter, kExit);
     setObjectName(QStringLiteral("introduction"));
     setGeometry(window->rect());
     setAttribute(Qt::WA_OpaquePaintEvent);
