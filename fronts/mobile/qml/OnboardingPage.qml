@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Controls.impl
+import Cloudmus.Mobile
 
 // The first launch's slides: what CloudMus does and how to start, over the
 // generated background (AuraBackground), its colors flowing from slide to
@@ -25,20 +26,8 @@ Item {
     property int current: 0
     readonly property bool onLast: current === slides.length - 1
 
-    // Each slide's art, its words, and the background's seed: a different one
-    // for each, for the colors to change as they go by.
-    readonly property var slides: [
-        { art: "logo", seed: "CloudMus · Welcome",
-          title: qsTr("Welcome to CloudMus"), text: qsTr("All your music in one player") },
-        { art: "sources", seed: "CloudMus · Sources",
-          title: qsTr("Every source in one place"), text: qsTr("Music services and the files on your phone") },
-        { art: "wave", seed: "CloudMus · Waves",
-          title: qsTr("Endless waves"), text: qsTr("Music picked for you that never runs out") },
-        { art: "offline", seed: "CloudMus · Offline",
-          title: qsTr("Offline too"), text: qsTr("Save playlists and listen without the internet") },
-        { art: "start", seed: "CloudMus · Start",
-          title: qsTr("Getting started"), text: qsTr("Open the Library, pick a source and sign in") },
-    ]
+    // Each slide's art, its words, and the background's seed.
+    readonly property var slides: IntroSlides.slides
 
     function next() {
         if (onLast)

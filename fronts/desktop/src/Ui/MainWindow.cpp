@@ -47,6 +47,7 @@
 #include "HeroPanel.h"
 #include "Icons.h"
 #include "InfoDialog.h"
+#include "IntroductionOverlay.h"
 #include "KeyActivation.h"
 #include "MenuCheckRow.h"
 #include "Metrics.h"
@@ -203,6 +204,9 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     auto* updatesAction = new QAction(tr("Check for Updates…"), this);
     updatesAction->setMenuRole(QAction::ApplicationSpecificRole);
     connect(updatesAction, &QAction::triggered, this, &MainWindow::checkForUpdatesRequested);
+    auto* introductionAction = new QAction(tr("Introduction"), this);
+    introductionAction->setMenuRole(QAction::ApplicationSpecificRole);
+    connect(introductionAction, &QAction::triggered, &core.introduction(), &App::Introduction::open);
     auto* aboutAction = new QAction(tr("About CloudMus"), this);
     aboutAction->setMenuRole(QAction::AboutRole);
     connect(aboutAction, &QAction::triggered, this, &MainWindow::showAboutDialog);
@@ -224,6 +228,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
             = [](const char* name) { return Theme::icon(QString::fromLatin1(name), Theme::IconColor::Ink, 16); };
         settingsAction->setIcon(glyph("tune"));
         updatesAction->setIcon(glyph("refresh"));
+        introductionAction->setIcon(glyph("info"));
         aboutAction->setIcon(glyph("cloudmus"));
         quitAction->setIcon(glyph("logout"));
     });
@@ -245,6 +250,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
         auto* appMenu = nativeBar->addMenu(tr("File"));
         appMenu->addAction(settingsAction);
         appMenu->addAction(updatesAction);
+        appMenu->addAction(introductionAction);
         appMenu->addAction(aboutAction);
         appMenu->addSeparator();
         appMenu->addAction(quitAction);
@@ -259,6 +265,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
         auto* appMenu = nativeBar->addMenu(QStringLiteral("CloudMus"));
         appMenu->addAction(settingsAction);
         appMenu->addAction(updatesAction);
+        appMenu->addAction(introductionAction);
         appMenu->addAction(aboutAction);
         appMenu->addSeparator();
         appMenu->addAction(quitAction);
@@ -290,6 +297,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
         auto* menu = new QMenu(menuButton);
         menu->addAction(settingsAction);
         menu->addAction(updatesAction);
+        menu->addAction(introductionAction);
         menu->addAction(aboutAction);
         menu->addSeparator();
         menu->addAction(quitAction);
@@ -607,7 +615,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     // its own field focused already).
     auto* findShortcut = new QShortcut(QKeySequence::Find, this);
     connect(findShortcut, &QShortcut::activated, this, [this]() {
-        if (sheet_->isPresented() || !trackListPane_->isVisible())
+        if (introductionOverlay_->isPresented() || sheet_->isPresented() || !trackListPane_->isVisible())
             return;
         playlistBar_->openFilter();
     });
@@ -629,6 +637,21 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     bindNowPlaying();
     bindActivePlaylist();
     bindBrowse();
+
+    introductionOverlay_ = new IntroductionOverlay(
+        core.introduction(),
+        [this]() {
+            QStringList paths;
+            for (const Rpc::RpcClient* client : sourceManager_.clients()) {
+                if (const QString path = sources_.iconPath(client->sourceId()); !path.isEmpty())
+                    paths.append(path);
+            }
+            return paths;
+        },
+        this);
+    // On to the sources: the sidebar, with nothing of an open page over the rest.
+    connect(introductionOverlay_, &IntroductionOverlay::started, &browse_, &ViewModel::Browse::close);
+    connect(introductionOverlay_, &IntroductionOverlay::dismissed, sidebarView_, qOverload<>(&QWidget::setFocus));
 }
 
 QWidget* MainWindow::makePowerSaverButton()
@@ -1615,6 +1638,8 @@ void MainWindow::showEvent(QShowEvent* event)
 void MainWindow::resizeEvent(QResizeEvent* event)
 {
     QMainWindow::resizeEvent(event);
+    if (introductionOverlay_ != nullptr)
+        introductionOverlay_->setGeometry(rect());
     constexpr Qt::WindowStates kNotNormal = Qt::WindowMaximized | Qt::WindowFullScreen | Qt::WindowMinimized;
     if (applyingNormalSize_ || (windowState() & kNotNormal) || event->size() == normalSize_)
         return;

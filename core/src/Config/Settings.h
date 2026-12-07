@@ -264,6 +264,11 @@ public:
     bool starPromptDone() const;
     void setStarPromptDone();
 
+    // Whether the introduction's slides were seen (App::Introduction);
+    // nullopt until a launch that knows of them.
+    std::optional<bool> introductionSeen() const;
+    void setIntroductionSeen(bool seen);
+
     // Subfolders of the download folder a track is saved into — see
     // Library::downloadDirectoryFor().
     enum class DownloadLayout {

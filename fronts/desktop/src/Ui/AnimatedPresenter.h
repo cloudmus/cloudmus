@@ -34,7 +34,8 @@ public:
     AnimatedPresenter(QWidget* target, TransitionEffect enter, TransitionEffect exit);
     ~AnimatedPresenter() override;
 
-    void present();
+    // Without `animate`, it's just there — under a window not shown yet.
+    void present(bool animate = true);
     void dismiss();
     // The logical state: true from present() on, even while still animating in.
     bool isPresented() const { return presented_; }

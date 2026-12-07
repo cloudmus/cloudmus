@@ -277,6 +277,8 @@ if(BUILD_TESTING AND NOT ANDROID)
             tests/CoverArtCacheTest.cpp
             tests/DownloadsTest.cpp
             tests/I18nTest.cpp
+            tests/IntroArtTest.cpp
+            tests/IntroSlidesTest.cpp
             tests/NowPlayingTest.cpp
             tests/OutboxTest.cpp
             tests/ParallelDownloadTest.cpp

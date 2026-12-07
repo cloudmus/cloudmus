@@ -154,6 +154,7 @@ qt_add_library(cloudmus-mobile-ui STATIC
     src/Ui/Backend.h
     src/Ui/CoverImageProvider.cpp
     src/Ui/CoverImageProvider.h
+    src/Ui/IntroSlides.h
     src/Ui/Localizer.cpp
     src/Ui/Localizer.h
     src/Ui/Platform.cpp
@@ -316,7 +317,7 @@ set(_ts_files)
 foreach(_lang be de es fr it ru)
     list(APPEND _ts_files ${CMAKE_CURRENT_SOURCE_DIR}/translations/cloudmus_${_lang}.ts)
 endforeach()
-set(_tr_targets cloudmus-mobile-ui cloudmus-mobile-core cloudmus-core)
+set(_tr_targets cloudmus-mobile-ui cloudmus-mobile-core cloudmus-core cloudmus-common)
 qt_add_lupdate(TARGET update_translations
     TS_FILES ${_ts_files}
     SOURCE_TARGETS ${_tr_targets}

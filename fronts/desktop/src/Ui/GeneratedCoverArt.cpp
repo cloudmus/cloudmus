@@ -38,9 +38,9 @@ QImage blurImage(const QImage& src, qreal radius)
 
 } // namespace
 
-QPixmap generateMeshAuraGradientCover(const QString& title, const QSize& size)
+QPixmap generateMeshAuraGradientCover(const QString& title, const QSize& size, qreal renderScale)
 {
-    return QPixmap::fromImage(Covers::meshAuraImage(title, size, &blurImage));
+    return QPixmap::fromImage(Covers::meshAuraImage(title, size, &blurImage, renderScale));
 }
 
 QPixmap generateMeshAuraEdgeFade(const QSize& size, const QColor& color)

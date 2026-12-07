@@ -11,6 +11,7 @@ namespace Tests {
 QObject* makeBrowseTest();
 QObject* makeCrashReporterTest();
 QObject* makeHotkeysTest();
+QObject* makeIntroductionTest();
 QObject* makeSingleInstanceTest();
 QObject* makeStarPromptTest();
 QObject* makeUpdateTest();
@@ -37,6 +38,7 @@ int main(int argc, char** argv)
     for (auto make : { Tests::makeBrowseTest,
              Tests::makeCrashReporterTest,
              Tests::makeHotkeysTest,
+             Tests::makeIntroductionTest,
              Tests::makeSingleInstanceTest,
              Tests::makeStarPromptTest,
              Tests::makeUpdateTest }) {

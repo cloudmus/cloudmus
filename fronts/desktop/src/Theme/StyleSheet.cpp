@@ -117,6 +117,30 @@ QPushButton[variant="play"]:disabled { background: %3; }
         .arg(QString::number(Metrics::focusRingWidth), hex(p.accent));
 }
 
+// The buttons over the introduction's generated background
+// (Ui::IntroductionOverlay): white on it in either scheme.
+QString introductionBlock()
+{
+    const Palette& p = palette(Mode::Dark);
+    return QStringLiteral(R"(QPushButton[variant="aura"], QPushButton[variant="auraQuiet"] {
+    background: rgba(255, 255, 255, 56);
+    color: white;
+    border: 0px solid transparent;
+    border-radius: %1px;
+    padding: %2px %3px;
+}
+QPushButton[variant="aura"]:hover { background: rgba(255, 255, 255, 82); }
+QPushButton[variant="aura"]:pressed { background: rgba(255, 255, 255, 107); }
+QPushButton[variant="aura"][accent="true"] { background: %4; color: %7; }
+QPushButton[variant="aura"][accent="true"]:hover { background: %5; }
+QPushButton[variant="aura"][accent="true"]:pressed { background: %6; }
+QPushButton[variant="auraQuiet"] { background: transparent; }
+QPushButton[variant="auraQuiet"]:hover { background: rgba(255, 255, 255, 36); }
+QPushButton[variant="auraQuiet"]:pressed { background: rgba(255, 255, 255, 56); })")
+        .arg(QString::number(Radius::md), QString::number(Spacing::space3), QString::number(Spacing::space4),
+            hex(p.accent), hex(p.accentHover), hex(p.accentPressed), hex(p.onAccent));
+}
+
 QString textButtonsBlock(const Palette& p)
 {
     // "border: 0px solid transparent", not "border: none": see the comment in
@@ -496,8 +520,9 @@ QString buildStyleSheet(Mode mode)
     // (sidebarView_, trackListView_) both use Ui::OverlayScrollBar, which
     // hides the real QScrollBar entirely and paints its own floating
     // handle — a QSS rule for QScrollBar would never be reached.
-    return buttonsBlock(p) + textButtonsBlock(p) + toolBarBlock(p) + panelsBlock(p) + progressBarBlock(p)
-        + sidebarTreeBlock(p) + trackListBlock(p) + dialogsBlock(p) + settingsBlock(p) + comboBoxBlock(p);
+    return buttonsBlock(p) + textButtonsBlock(p) + introductionBlock() + toolBarBlock(p) + panelsBlock(p)
+        + progressBarBlock(p) + sidebarTreeBlock(p) + trackListBlock(p) + dialogsBlock(p) + settingsBlock(p)
+        + comboBoxBlock(p);
 }
 
 // For whatever the stylesheet leaves to QPalette (text selection,

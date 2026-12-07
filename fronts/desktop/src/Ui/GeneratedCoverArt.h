@@ -25,7 +25,8 @@ namespace Ui {
 // Opaque edge to edge (see the .cpp) — the soft edge falloff lives in
 // generateMeshAuraEdgeFade() instead, so a caller crossfading between
 // two of these covers can keep that falloff static on top.
-QPixmap generateMeshAuraGradientCover(const QString& title, const QSize& size);
+// `renderScale`: as Covers::meshAuraImage()'s.
+QPixmap generateMeshAuraGradientCover(const QString& title, const QSize& size, qreal renderScale = 1.0);
 
 // `color` fading in toward the edges of a `size` rect with the same
 // Gaussian falloff the cover's blur has: exactly what blurring the cover

@@ -64,6 +64,7 @@ class SourcePanel;
 class ToastNotifier;
 class HeroPanel;
 class EmptyStatePlaceholder;
+class IntroductionOverlay;
 class PlaylistSheet;
 class PlaylistBar;
 
@@ -312,6 +313,8 @@ private:
     QWidget* trackListContainer_ = nullptr;
     PlaylistSheet* sheet_ = nullptr;
     ToastNotifier* toastNotifier_ = nullptr;
+    // The introduction's slides, over the whole window.
+    IntroductionOverlay* introductionOverlay_ = nullptr;
     History::PlaybackHistory* playbackHistory_ = nullptr;
     // Like/dislike/last-played per track, shared by every view — see
     // Library::TrackStates.

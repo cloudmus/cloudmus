@@ -584,6 +584,14 @@ bool Settings::starPromptDone() const { return settings_.value(QStringLiteral("s
 
 void Settings::setStarPromptDone() { settings_.setValue(QStringLiteral("starPrompt/done"), true); }
 
+std::optional<bool> Settings::introductionSeen() const
+{
+    const QVariant seen = settings_.value(QStringLiteral("introduction/seen"));
+    return seen.isValid() ? std::optional(seen.toBool()) : std::nullopt;
+}
+
+void Settings::setIntroductionSeen(bool seen) { settings_.setValue(QStringLiteral("introduction/seen"), seen); }
+
 QList<ProxyConfig> Settings::proxies() const
 {
     QList<ProxyConfig> result;

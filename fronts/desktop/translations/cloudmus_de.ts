@@ -313,6 +313,57 @@
     </message>
 </context>
 <context>
+    <name>Intro</name>
+    <message>
+        <source>Welcome to CloudMus</source>
+        <translation>Willkommen bei CloudMus</translation>
+    </message>
+    <message>
+        <source>All your music in one player</source>
+        <translation>All deine Musik in einem Player</translation>
+    </message>
+    <message>
+        <source>Every source in one place</source>
+        <translation>Alle Quellen an einem Ort</translation>
+    </message>
+    <message>
+        <source>Music services and the files on your phone</source>
+        <translation>Musikdienste und die Dateien auf deinem Handy</translation>
+    </message>
+    <message>
+        <source>Music services and the files on your computer</source>
+        <translation>Musikdienste und die Dateien auf deinem Computer</translation>
+    </message>
+    <message>
+        <source>Endless waves</source>
+        <translation>Endlose Wellen</translation>
+    </message>
+    <message>
+        <source>Music picked for you that never runs out</source>
+        <translation>Für dich ausgewählte Musik, die nie ausgeht</translation>
+    </message>
+    <message>
+        <source>Offline too</source>
+        <translation>Auch offline</translation>
+    </message>
+    <message>
+        <source>Save playlists and listen without the internet</source>
+        <translation>Speichere Playlists und höre ohne Internet</translation>
+    </message>
+    <message>
+        <source>Getting started</source>
+        <translation>Los geht’s</translation>
+    </message>
+    <message>
+        <source>Open the Library, pick a source and sign in</source>
+        <translation>Öffne die Bibliothek, wähle eine Quelle und melde dich an</translation>
+    </message>
+    <message>
+        <source>Pick a source on the left and sign in</source>
+        <translation>Wähle links eine Quelle und melde dich an</translation>
+    </message>
+</context>
+<context>
     <name>Playback::PlaybackController</name>
     <message>
         <source>Can&apos;t open the audio output</source>
@@ -611,6 +662,25 @@
     </message>
 </context>
 <context>
+    <name>Ui::IntroductionOverlay</name>
+    <message>
+        <source>Skip</source>
+        <translation>Überspringen</translation>
+    </message>
+    <message>
+        <source>Not now</source>
+        <translation>Nicht jetzt</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Weiter</translation>
+    </message>
+    <message>
+        <source>Get started</source>
+        <translation>Loslegen</translation>
+    </message>
+</context>
+<context>
     <name>Ui::MainWindow</name>
     <message>
         <source>Quit CloudMus</source>
@@ -684,6 +754,10 @@
     <message>
         <source>Check for Updates…</source>
         <translation>Nach Updates suchen …</translation>
+    </message>
+    <message>
+        <source>Introduction</source>
+        <translation>Einführung</translation>
     </message>
     <message>
         <source>About CloudMus</source>

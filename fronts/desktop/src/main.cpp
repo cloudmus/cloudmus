@@ -347,6 +347,12 @@ int main(int argc, char** argv)
     // Non-square covers fitted over their own blur (needs Qt Widgets,
     // which the core library doesn't link).
     core.coverArtCache().setFitter(&Ui::fitCover);
+    // --introduction: show the first launch's slides, to try them. Before the
+    // window, which opens with them.
+    if (app.arguments().contains(QLatin1String("--introduction")))
+        core.introduction().open();
+    else
+        core.introduction().openIfNew();
     Ui::WindowHost windowHost(core);
     // A later launch brings this window up; a duplicate start at login
     // mustn't. Its arguments (a track file to queue, say) are not acted on

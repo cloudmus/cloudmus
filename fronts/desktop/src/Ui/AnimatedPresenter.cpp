@@ -75,11 +75,15 @@ QPixmap AnimatedPresenter::snapshot() const
     return target_->grab();
 }
 
-void AnimatedPresenter::present()
+void AnimatedPresenter::present(bool animate)
 {
     if (presented_)
         return;
     presented_ = true;
+    if (!animate) {
+        settle();
+        return;
+    }
     const QPixmap shot = snapshot();
     canvas_->setGeometry(target_->geometry());
     canvas_->show();

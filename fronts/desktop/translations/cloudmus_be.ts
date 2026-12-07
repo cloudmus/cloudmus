@@ -315,6 +315,57 @@
     </message>
 </context>
 <context>
+    <name>Intro</name>
+    <message>
+        <source>Welcome to CloudMus</source>
+        <translation>Вітаем у CloudMus</translation>
+    </message>
+    <message>
+        <source>All your music in one player</source>
+        <translation>Уся ваша музыка ў адным плэеры</translation>
+    </message>
+    <message>
+        <source>Every source in one place</source>
+        <translation>Усе крыніцы ў адным месцы</translation>
+    </message>
+    <message>
+        <source>Music services and the files on your phone</source>
+        <translation>Музычныя сэрвісы і файлы на тэлефоне</translation>
+    </message>
+    <message>
+        <source>Music services and the files on your computer</source>
+        <translation>Музычныя сэрвісы і файлы на камп&apos;ютары</translation>
+    </message>
+    <message>
+        <source>Endless waves</source>
+        <translation>Бясконцыя хвалі</translation>
+    </message>
+    <message>
+        <source>Music picked for you that never runs out</source>
+        <translation>Музыка, падабраная для вас, якая не сканчаецца</translation>
+    </message>
+    <message>
+        <source>Offline too</source>
+        <translation>І без сеткі</translation>
+    </message>
+    <message>
+        <source>Save playlists and listen without the internet</source>
+        <translation>Захоўвайце плэйлісты і слухайце без інтэрнэту</translation>
+    </message>
+    <message>
+        <source>Getting started</source>
+        <translation>З чаго пачаць</translation>
+    </message>
+    <message>
+        <source>Open the Library, pick a source and sign in</source>
+        <translation>Адкрыйце бібліятэку, выберыце крыніцу і ўвайдзіце</translation>
+    </message>
+    <message>
+        <source>Pick a source on the left and sign in</source>
+        <translation>Выберыце крыніцу злева і ўвайдзіце</translation>
+    </message>
+</context>
+<context>
     <name>Playback::PlaybackController</name>
     <message>
         <source>Can&apos;t open the audio output</source>
@@ -613,6 +664,25 @@
     </message>
 </context>
 <context>
+    <name>Ui::IntroductionOverlay</name>
+    <message>
+        <source>Skip</source>
+        <translation>Прапусціць</translation>
+    </message>
+    <message>
+        <source>Not now</source>
+        <translation>Не цяпер</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Далей</translation>
+    </message>
+    <message>
+        <source>Get started</source>
+        <translation>Пачаць</translation>
+    </message>
+</context>
+<context>
     <name>Ui::MainWindow</name>
     <message>
         <source>Quit CloudMus</source>
@@ -689,6 +759,10 @@
     <message>
         <source>Check for Updates…</source>
         <translation>Праверыць абнаўленні…</translation>
+    </message>
+    <message>
+        <source>Introduction</source>
+        <translation>Знаёмства</translation>
     </message>
     <message>
         <source>About CloudMus</source>

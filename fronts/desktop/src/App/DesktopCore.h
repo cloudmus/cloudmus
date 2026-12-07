@@ -4,6 +4,7 @@
 #include "Core.h"
 #include "CuePlayer.h"
 #include "Dispatcher.h"
+#include "Introduction.h"
 #include "Registry.h"
 #include "StarPrompt.h"
 #include "UpdateChecker.h"
@@ -12,7 +13,8 @@
 namespace App {
 
 // App::Core plus what only the desktop has: hotkeys and the sounds that
-// answer them, updates of the app, and the prompt for a star.
+// answer them, updates of the app, the prompt for a star, and the
+// introduction at the first launch.
 class DesktopCore : public Core {
     Q_OBJECT
 
@@ -25,6 +27,7 @@ public:
     Update::UpdateChecker& updates() { return updates_; }
     ViewModel::UpdateScreen& updateScreen() { return updateScreen_; }
     StarPrompt& starPrompt() { return starPrompt_; }
+    Introduction& introduction() { return introduction_; }
 
 private:
     ViewModel::Browse browse_;
@@ -34,6 +37,7 @@ private:
     Update::UpdateChecker updates_;
     ViewModel::UpdateScreen updateScreen_;
     StarPrompt starPrompt_;
+    Introduction introduction_;
 };
 
 } // namespace App

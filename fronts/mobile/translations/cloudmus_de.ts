@@ -580,7 +580,7 @@
     </message>
   </context>
   <context>
-    <name>OnboardingPage</name>
+    <name>Intro</name>
     <message>
       <source>Welcome to CloudMus</source>
       <translation>Willkommen bei CloudMus</translation>
@@ -596,6 +596,10 @@
     <message>
       <source>Music services and the files on your phone</source>
       <translation>Musikdienste und die Dateien auf deinem Handy</translation>
+    </message>
+    <message>
+      <source>Music services and the files on your computer</source>
+      <translation>Musikdienste und die Dateien auf deinem Computer</translation>
     </message>
     <message>
       <source>Endless waves</source>
@@ -621,6 +625,13 @@
       <source>Open the Library, pick a source and sign in</source>
       <translation>Öffne die Bibliothek, wähle eine Quelle und melde dich an</translation>
     </message>
+    <message>
+      <source>Pick a source on the left and sign in</source>
+      <translation>Wähle links eine Quelle und melde dich an</translation>
+    </message>
+  </context>
+  <context>
+    <name>OnboardingPage</name>
     <message>
       <source>Not now</source>
       <translation>Nicht jetzt</translation>

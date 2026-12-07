@@ -13,6 +13,7 @@ DesktopCore::DesktopCore(QObject* parent)
     , updates_(settings())
     , updateScreen_(updates_)
     , starPrompt_(settings(), analytics())
+    , introduction_(settings())
 {
     // The offline indicator beside the menu button says it, not a toast for
     // each thing that fails for lack of a network.

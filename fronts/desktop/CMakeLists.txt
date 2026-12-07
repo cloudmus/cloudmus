@@ -90,6 +90,7 @@ add_library(cloudmus-desktop-core STATIC
     src/ViewModel/Browse.cpp
     src/App/SingleInstance.cpp
     src/App/StarPrompt.cpp
+    src/App/Introduction.cpp
 
     src/Hotkeys/Actions.cpp
     src/Hotkeys/Registry.cpp
@@ -232,6 +233,7 @@ add_library(cloudmus-ui STATIC
     src/Ui/CloudsBackdrop.cpp
     src/Ui/PulsingLogo.cpp
     src/Ui/InfoDialog.cpp
+    src/Ui/IntroductionOverlay.cpp
     src/Ui/UpdateDialog.cpp
     src/Ui/UpdateFlow.cpp
     src/Ui/StarPromptFlow.cpp
@@ -582,6 +584,7 @@ add_executable(cloudmus-qt-tests
     tests/HotkeysTest.cpp
     tests/SingleInstanceTest.cpp
     tests/StarPromptTest.cpp
+    tests/IntroductionTest.cpp
     tests/UpdateTest.cpp
 )
 target_link_libraries(cloudmus-qt-tests PRIVATE cloudmus-desktop-core cloudmus-core-test-support Qt6::Test)
@@ -609,6 +612,7 @@ add_executable(cloudmus-qt-ui-tests
     tests/ui/ToastNotifierTest.cpp
     tests/ui/QrCodeViewTest.cpp
     tests/ui/SettingsDialogTest.cpp
+    tests/ui/IntroductionOverlayTest.cpp
     # Real glyphs, so a test can check what color an icon is tinted.
     resources/icons.qrc
     # The About dialog's license and contributors.
