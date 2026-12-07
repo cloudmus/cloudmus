@@ -15,9 +15,9 @@ namespace Integration {
 // Whether the operating system is in its own power saving mode, which the
 // battery saver's "Auto" mode follows. Every desktop platform has its own
 // source: power-profiles-daemon or tuned-ppd over D-Bus on Linux, Windows'
-// power setting notification for "battery saver", and macOS' Low Power Mode.
-// The mode is the OS's, not this app's: a front only reads it and decides
-// what to slow down.
+// power setting notifications for "battery saver" and "energy saver", and
+// macOS' Low Power Mode. The mode is the OS's, not this app's: a front only
+// reads it and decides what to slow down.
 // clang-format off
 class SystemPowerSaver : public QObject
 #ifdef Q_OS_WIN
@@ -70,7 +70,11 @@ private:
 
 #ifdef Q_OS_WIN
     void* window_ = nullptr; // the message-only HWND
-    void* notification_ = nullptr; // the HPOWERNOTIFY registration
+    void* batteryNotification_ = nullptr; // the HPOWERNOTIFY registrations
+    void* energyNotification_ = nullptr;
+    // Either one on means the system is saving power.
+    bool batterySaver_ = false;
+    bool energySaver_ = false;
 #endif
 };
 

@@ -14,38 +14,39 @@ namespace Integration {
 namespace {
 
 constexpr wchar_t kWindowClass[] = L"CloudMusSystemPowerSaver";
-constexpr UINT kPowerSavingChanged = WM_APP + 1;
+constexpr UINT kPowerSettingChanged = WM_APP + 1;
 
-// GUID_POWER_SAVING_STATUS, the power setting Windows calls "battery saver"
-// on 10 and "energy saver" on 11. MinGW doesn't always declare it, and only
-// the value matters, so the constant is spelled out here.
+// Windows has two settings, each blind to the other: "battery saver", which
+// needs a battery (Windows 10 and early 11), and "energy saver" (Windows 11
+// 24H2 on), which also runs on mains and leaves the older one off. MinGW
+// doesn't declare them all, and only the values matter, so they are spelled
+// out here.
 const GUID kPowerSavingStatus = { 0xe00958c0, 0xc213, 0x4ace, { 0xac, 0x77, 0xfe, 0xcc, 0xed, 0x2e, 0xee, 0xa5 } };
+// GUID_ENERGY_SAVER_STATUS. It looks like a documentation placeholder, but
+// it is the value Microsoft publishes.
+const GUID kEnergySaverStatus = { 0x550e8400, 0xe29b, 0x41d4, { 0xa7, 0x16, 0x44, 0x66, 0x55, 0x44, 0x00, 0x00 } };
 
-// Reads the battery saver state out of a PBT_POWERSETTINGCHANGE message.
-bool powerSavingState(UINT message, WPARAM wParam, LPARAM lParam, bool* saving)
-{
-    if (message != WM_POWERBROADCAST || wParam != PBT_POWERSETTINGCHANGE)
-        return false;
-    const auto* setting = reinterpret_cast<const POWERBROADCAST_SETTING*>(lParam);
-    if (setting == nullptr || !IsEqualGUID(setting->PowerSetting, kPowerSavingStatus))
-        return false;
-    // The setting's data is a DWORD: 1 while the battery saver is on.
-    DWORD enabled = 0;
-    if (setting->DataLength >= sizeof(enabled))
-        std::memcpy(&enabled, setting->Data, sizeof(enabled));
-    *saving = enabled != 0;
-    return true;
-}
+enum Source : WPARAM {
+    BatterySaver,
+    EnergySaver
+};
 
 LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
 {
-    bool saving = false;
-    if (powerSavingState(message, wParam, lParam, &saving)) {
-        // Power broadcasts can be sent rather than posted, and messages sent
-        // to the window bypass the event dispatcher's filters: re-post the
-        // state as one the filter does see.
-        PostMessageW(hwnd, kPowerSavingChanged, saving ? 1 : 0, 0);
-        return 0;
+    if (message == WM_POWERBROADCAST && wParam == PBT_POWERSETTINGCHANGE && lParam != 0) {
+        const auto* setting = reinterpret_cast<const POWERBROADCAST_SETTING*>(lParam);
+        const bool energy = IsEqualGUID(setting->PowerSetting, kEnergySaverStatus);
+        if (energy || IsEqualGUID(setting->PowerSetting, kPowerSavingStatus)) {
+            // A DWORD for both: 0 is off. Energy saver has two "on" levels.
+            DWORD value = 0;
+            if (setting->DataLength >= sizeof(value))
+                std::memcpy(&value, setting->Data, sizeof(value));
+            // Power broadcasts can be sent rather than posted, and messages
+            // sent to the window bypass the event dispatcher's filters:
+            // re-post the value as one the filter does see.
+            PostMessageW(hwnd, kPowerSettingChanged, energy ? EnergySaver : BatterySaver, value);
+            return TRUE;
+        }
     }
     return DefWindowProcW(hwnd, message, wParam, lParam);
 }
@@ -55,11 +56,12 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
 SystemPowerSaver::SystemPowerSaver(QObject* parent)
     : QObject(parent)
 {
-    // The start-up value has no notification; the change below is the only
-    // event.
+    // Windows also sends each setting's current value on registration, but
+    // that only arrives once the event loop runs.
     SYSTEM_POWER_STATUS status { };
     if (GetSystemPowerStatus(&status))
-        saving_ = status.SystemStatusFlag == 1;
+        batterySaver_ = status.SystemStatusFlag == 1;
+    saving_ = batterySaver_;
 
     // A message-only window: it's never shown and only exists to receive
     // WM_POWERBROADCAST from RegisterPowerSettingNotification.
@@ -75,9 +77,11 @@ SystemPowerSaver::SystemPowerSaver(QObject* parent)
     if (window_ == nullptr)
         return;
 
-    notification_ = RegisterPowerSettingNotification(
+    batteryNotification_ = RegisterPowerSettingNotification(
         static_cast<HWND>(window_), &kPowerSavingStatus, DEVICE_NOTIFY_WINDOW_HANDLE);
-    if (notification_ == nullptr)
+    energyNotification_ = RegisterPowerSettingNotification(
+        static_cast<HWND>(window_), &kEnergySaverStatus, DEVICE_NOTIFY_WINDOW_HANDLE);
+    if (batteryNotification_ == nullptr && energyNotification_ == nullptr)
         return;
 
     supported_ = true;
@@ -89,8 +93,10 @@ SystemPowerSaver::~SystemPowerSaver()
 {
     if (QCoreApplication::instance() != nullptr)
         QCoreApplication::instance()->removeNativeEventFilter(this);
-    if (notification_ != nullptr)
-        UnregisterPowerSettingNotification(static_cast<HPOWERNOTIFY>(notification_));
+    for (void* notification : { batteryNotification_, energyNotification_ }) {
+        if (notification != nullptr)
+            UnregisterPowerSettingNotification(static_cast<HPOWERNOTIFY>(notification));
+    }
     if (window_ != nullptr)
         DestroyWindow(static_cast<HWND>(window_));
 }
@@ -108,17 +114,12 @@ bool SystemPowerSaver::nativeEventFilter(const QByteArray& eventType, void* mess
     if (eventType != "windows_generic_MSG" && eventType != "windows_dispatcher_MSG")
         return false;
     const MSG* msg = static_cast<const MSG*>(message);
-    if (msg->hwnd != static_cast<HWND>(window_))
+    if (msg->hwnd != static_cast<HWND>(window_) || msg->message != kPowerSettingChanged)
         return false;
-    // windowProc() turns a sent PBT_POWERSETTINGCHANGE into this posted one.
-    if (msg->message == kPowerSavingChanged) {
-        set(msg->wParam != 0);
-        return true;
-    }
-    bool saving = false;
-    if (!powerSavingState(msg->message, msg->wParam, msg->lParam, &saving))
-        return false;
-    set(saving);
+    const bool on = msg->lParam != 0;
+    qCDebug(lcSystemPowerSaver) << (msg->wParam == EnergySaver ? "Energy saver:" : "Battery saver:") << msg->lParam;
+    (msg->wParam == EnergySaver ? energySaver_ : batterySaver_) = on;
+    set(batterySaver_ || energySaver_);
     return true;
 }
 
