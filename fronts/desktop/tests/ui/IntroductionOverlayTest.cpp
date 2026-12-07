@@ -114,6 +114,29 @@ private slots:
         QTest::newRow("narrow") << QSize(640, 760);
         QTest::newRow("large") << QSize(1920, 1080);
         QTest::newRow("low") << QSize(700, 400);
+        // No smaller than fits.
+        QTest::newRow("least") << QSize(1, 1);
+        QTest::newRow("least, narrow") << QSize(1, 800);
+    }
+
+    // Up, they hold the window to a size they fit in; gone, it's free again.
+    void holdsTheWindowToASize()
+    {
+        App::DesktopCore core;
+        Ui::WindowHost host(core);
+        host.window()->resize(1, 1);
+        host.show();
+        QVERIFY(QTest::qWaitForWindowExposed(host.window()));
+        const QSize least = host.window()->size();
+        core.introduction().open();
+        QTRY_VERIFY(overlayOf(host)->isVisible());
+        QVERIFY(host.window()->height() > least.height());
+        QCOMPARE(overlayOf(host)->size(), host.window()->size());
+        QVERIFY(overlayOf(host)->wordsFit());
+        core.introduction().close();
+        QTRY_VERIFY(!overlayOf(host)->isVisible());
+        host.window()->resize(1, 1);
+        QTRY_COMPARE(host.window()->size(), least);
     }
 
     // Every word over the dots, the buttons whole. (English alone: the tests

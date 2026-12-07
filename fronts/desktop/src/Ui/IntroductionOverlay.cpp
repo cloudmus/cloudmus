@@ -33,9 +33,15 @@ const TransitionEffect kBackgroundEnter { 500, QEasingCurve::InOutQuad, { 0.0, 1
 const TransitionEffect kBackgroundExit { 500, QEasingCurve::Linear, { 1.0, 1.0 } };
 
 constexpr int kMargin = Theme::Spacing::space6;
-// In a window of the usual size; a larger one has it all larger, up to kMaxZoom.
+// In a window of the usual size; a larger one has it all larger, up to
+// kMaxZoom, a smaller one smaller. Below kMinZoom the words would no longer
+// fit, or read: the window isn't let any smaller while the slides are up.
+// Painted, they have no layout to tell that size.
 constexpr QSizeF kUsualWindow(960, 640);
 constexpr qreal kMaxZoom = 1.6;
+constexpr qreal kMinZoom = 0.62;
+// No smaller than this, zoomed out.
+constexpr int kMinTextPixelSize = 14;
 constexpr int kMaxArtSide = 460;
 constexpr int kMaxWordsWidth = 460;
 constexpr int kMaxButtonWidth = 320;
@@ -123,8 +129,13 @@ void IntroductionOverlay::syncOpen(bool animate)
 {
     if (!introduction_.isOpen()) {
         presenter_->dismiss();
+        // Back to what the window's own layout needs.
+        parentWidget()->setMinimumSize(0, 0);
         return;
     }
+    // Before they're presented, at the size the window has then.
+    parentWidget()->setMinimumSize((kUsualWindow * kMinZoom).toSize().expandedTo(parentWidget()->minimumSizeHint()));
+    setGeometry(parentWidget()->rect());
     showCurrent(/*animate=*/false);
     refreshBackground(/*animate=*/false);
     presenter_->present(animate);
@@ -203,9 +214,9 @@ void IntroductionOverlay::relayout()
     const int w = width();
     const int h = height();
     wide_ = w > h * 1.1;
-    const qreal zoom = std::clamp(std::min(w / kUsualWindow.width(), h / kUsualWindow.height()), 1.0, kMaxZoom);
+    const qreal zoom = std::clamp(std::min(w / kUsualWindow.width(), h / kUsualWindow.height()), kMinZoom, kMaxZoom);
     titleFont_.setPixelSize(qRound(kTitlePixelSize * zoom));
-    textFont_.setPixelSize(qRound(kTextPixelSize * zoom));
+    textFont_.setPixelSize(std::max(kMinTextPixelSize, qRound(kTextPixelSize * zoom)));
 
     const QSize skipSize = skip_->sizeHint();
     skip_->setGeometry(QRect(QPoint(w - skipSize.width() - Theme::Spacing::space4, Theme::Spacing::space4), skipSize));
@@ -311,8 +322,9 @@ void IntroductionOverlay::paintEvent(QPaintEvent*)
         const int titleHeight = TextLayout::wrappedHeight(titleFont_, slide.title, words_.width(), kMaxLines);
         const int textHeight = TextLayout::wrappedHeight(textFont_, slide.text, words_.width(), kMaxLines);
         const int block = titleHeight + kWordsSpacing + textHeight;
-        // Beside the picture, they sit low, just over the dots.
-        const int top = wide_ ? words_.top() + std::max(0, qRound((words_.height() - block) * 0.65)) : words_.top();
+        // Beside the picture, level with its middle, as far as the dots let them.
+        const int lowest = std::max(words_.top(), words_.bottom() + 1 - block);
+        const int top = wide_ ? std::clamp(qRound(artCenter_.y() - block / 2.0), words_.top(), lowest) : words_.top();
         const QRect titleRect(words_.left(), top, words_.width(), titleHeight);
         const QRect textRect(words_.left(), top + titleHeight + kWordsSpacing, words_.width(), textHeight);
         for (const bool shadow : { true, false }) {
