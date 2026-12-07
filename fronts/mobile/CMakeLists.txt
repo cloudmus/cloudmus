@@ -154,6 +154,8 @@ qt_add_library(cloudmus-mobile-ui STATIC
     src/Ui/Backend.h
     src/Ui/CoverImageProvider.cpp
     src/Ui/CoverImageProvider.h
+    src/Ui/IntroArt.cpp
+    src/Ui/IntroArt.h
     src/Ui/IntroSlides.h
     src/Ui/Localizer.cpp
     src/Ui/Localizer.h

@@ -12,6 +12,9 @@ Item {
     id: page
 
     property QtObject backend
+    // The pictures drawn by the core, as on the desktop (IntroArt), instead of
+    // the items below: an experiment, on the Developer page.
+    property bool painted: false
     // Gone for good, the fade out done: Main.qml remembers it and drops the page.
     signal finished()
     signal libraryRequested()
@@ -584,6 +587,48 @@ Item {
         }
     }
 
+    Component {
+        id: paintedArt
+        Item {
+            id: art
+            property real side
+            property bool running
+            property string name
+            IntroArt {
+                id: picture
+                anchors.centerIn: parent
+                width: Math.ceil(art.side * reach * 2)
+                height: width
+                art: art.name
+                side: art.side
+                accent: Theme.accentOnAura
+                function collectIcons() {
+                    const urls = []
+                    for (let i = 0; i < icons.count; ++i) {
+                        const item = icons.itemAt(i)
+                        if (item)
+                            urls.push(item.iconUrl ? String(item.iconUrl) : "")
+                    }
+                    sourceIcons = urls
+                }
+                // Only for what the sources' rows say.
+                Repeater {
+                    id: icons
+                    model: page.backend ? page.backend.sources : null
+                    onCountChanged: picture.collectIcons()
+                    delegate: Item {
+                        required property var iconUrl
+                        onIconUrlChanged: picture.collectIcons()
+                    }
+                }
+                AmbientClock {
+                    running: art.running
+                    onTick: (dtMs) => picture.time += dtMs
+                }
+            }
+        }
+    }
+
     readonly property var _arts: ({ logo: logoArt, sources: sourcesArt, wave: waveArt, offline: offlineArt, start: startArt })
 
     // Over to slide `index`, gliding: the list's own flick, made for long
@@ -696,8 +741,10 @@ Item {
                                  : area.y + (area.height * 0.62 - height) / 2
                     opacity: Math.max(0, 1 - Math.abs(slide.offset) * 1.4)
                     scale: 1 - Math.abs(slide.offset) * 0.15
-                    sourceComponent: page._arts[slide.modelData.art]
+                    sourceComponent: page.painted ? paintedArt : page._arts[slide.modelData.art]
                     onLoaded: {
+                        if (page.painted)
+                            item.name = slide.modelData.art
                         item.side = Qt.binding(() => slide.artSide)
                         item.running = Qt.binding(() => slide.index === page.current && page.visible
                                                          && Qt.application.state === Qt.ApplicationActive)

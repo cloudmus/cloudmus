@@ -16,6 +16,7 @@ Page {
     signal closeRequested()
     signal logRequested()
     signal stopRequested()
+    signal introRequested()
     // Main.qml checks with the update server set here.
     signal checkForUpdatesRequested()
     // Hidden from Settings again (until the version is tapped five times).
@@ -448,6 +449,37 @@ Page {
                     title: qsTr("Show frames per second")
                     checked: page.ui.showFps
                     onToggled: (checked) => page.ui.showFps = checked
+                }
+            }
+
+            // To compare: the same pictures out of QML items, and drawn whole
+            // by the core as on the desktop (IntroArt).
+            SettingsGroup {
+                title: qsTr("Introduction")
+                SettingsCell {
+                    SettingText {
+                        title: qsTr("How its pictures are drawn")
+                        description: qsTr("QML: by the GPU, an item at a time. C++: by the CPU, as on the desktop.")
+                    }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: Theme.spacing
+                        Repeater {
+                            model: [{ t: "QML", v: false }, { t: "C++", v: true }]
+                            Chip {
+                                required property var modelData
+                                objectName: "paintedIntroduction" + modelData.v
+                                text: modelData.t
+                                checked: page.ui.paintedIntroduction === modelData.v
+                                onClicked: page.ui.paintedIntroduction = modelData.v
+                            }
+                        }
+                    }
+                }
+                SettingsRow {
+                    objectName: "showIntroduction"
+                    text: qsTr("Show the introduction")
+                    onClicked: page.introRequested()
                 }
             }
 

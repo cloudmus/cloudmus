@@ -43,6 +43,8 @@ ApplicationWindow {
         property bool developerTools: false
         // The first launch's slides (OnboardingPage) have been through.
         property bool onboardingSeen: false
+        // Its pictures drawn by the core: the Developer page's experiment.
+        property bool paintedIntroduction: false
     }
 
     Binding {
@@ -637,6 +639,7 @@ ApplicationWindow {
             onCloseRequested: stack.close()
             onLogRequested: stack.open(logPage)
             onStopRequested: window.stopAndQuit()
+            onIntroRequested: window.onboardingOpen = true
             onCheckForUpdatesRequested: window.checkForUpdates(true)
             onHideRequested: {
                 uiSettings.developerTools = false
@@ -681,6 +684,7 @@ ApplicationWindow {
         sourceComponent: OnboardingPage {
             objectName: "onboarding"
             backend: window.backend
+            painted: uiSettings.paintedIntroduction
             fadeIn: !window._onboardingAtLaunch
             onLibraryRequested: {
                 trackSheet.close()

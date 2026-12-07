@@ -3939,9 +3939,12 @@ private slots:
     void onboardingOnTheFirstLaunch_data()
     {
         QTest::addColumn<QSize>("size");
-        QTest::newRow("phone") << QSize(420, 860);
-        QTest::newRow("sideways") << QSize(915, 412);
-        QTest::newRow("headunit") << QSize(1920, 1080);
+        QTest::addColumn<bool>("painted");
+        QTest::newRow("phone") << QSize(420, 860) << false;
+        QTest::newRow("sideways") << QSize(915, 412) << false;
+        QTest::newRow("headunit") << QSize(1920, 1080) << false;
+        QTest::newRow("phone-painted") << QSize(420, 860) << true;
+        QTest::newRow("headunit-painted") << QSize(1920, 1080) << true;
     }
 
     // The first launch shows the slides once the start screen has gone; their
@@ -3949,8 +3952,13 @@ private slots:
     void onboardingOnTheFirstLaunch()
     {
         QFETCH(QSize, size);
+        QFETCH(bool, painted);
         QSettings().remove(QStringLiteral("ui/onboardingSeen"));
-        const auto restore = qScopeGuard([] { QSettings().setValue(QStringLiteral("ui/onboardingSeen"), true); });
+        QSettings().setValue(QStringLiteral("ui/paintedIntroduction"), painted);
+        const auto restore = qScopeGuard([] {
+            QSettings().setValue(QStringLiteral("ui/onboardingSeen"), true);
+            QSettings().remove(QStringLiteral("ui/paintedIntroduction"));
+        });
         QTemporaryDir dir;
         App::MobileCore core({ dir.filePath("core.ini") });
         Ui::Backend backend(core);
