@@ -15,6 +15,12 @@ Q_LOGGING_CATEGORY(lcI18n, "cloudmus.i18n")
 
 } // namespace
 
+QString Catalog::translate(const char* /*context*/, const char* text, const char* disambiguation, int n) const
+{
+    // The name core/tools/update-translations.py gives them all.
+    return QTranslator::translate("CloudMus", text, disambiguation, n);
+}
+
 Translator::Translator(QString resourcePrefix, QObject* parent)
     : QObject(parent)
     , resourcePrefix_(std::move(resourcePrefix))

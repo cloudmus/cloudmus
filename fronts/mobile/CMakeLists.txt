@@ -309,26 +309,6 @@ foreach(_weight Regular Medium SemiBold Bold)
 endforeach()
 qt_add_resources(cloudmus-mobile-ui "fonts" PREFIX "/fonts" FILES ${_fonts})
 
-# The texts: one translations/cloudmus_<code>.ts per language (English is the
-# source language), the views' own and the core's — the desktop's texts the
-# shared core carries come along. .qm files embedded under :/i18n, where
-# I18n::Translator looks; in the service's library too, which is another
-# process on Android. After changing a text:
-# `cmake --build build --target update_translations`.
-set(_ts_files)
-foreach(_lang be de es fr it ru)
-    list(APPEND _ts_files ${CMAKE_CURRENT_SOURCE_DIR}/translations/cloudmus_${_lang}.ts)
-endforeach()
-set(_tr_targets cloudmus-mobile-ui cloudmus-mobile-core cloudmus-core cloudmus-common)
-qt_add_lupdate(TARGET update_translations
-    TS_FILES ${_ts_files}
-    SOURCE_TARGETS ${_tr_targets}
-    OPTIONS -no-obsolete -locations none -source-language en)
-qt_add_lrelease(TARGET cloudmus-mobile-ui
-    TS_FILES ${_ts_files}
-    QM_FILES_OUTPUT_VARIABLE _qm_files)
-qt_add_resources(cloudmus-mobile-ui "i18n" PREFIX "/i18n" BASE ${CMAKE_CURRENT_BINARY_DIR} FILES ${_qm_files})
-
 qt_add_executable(cloudmus-mobile src/Ui/main.cpp)
 target_link_libraries(cloudmus-mobile PRIVATE cloudmus-mobile-ui cloudmus-mobile-uiplugin)
 
@@ -373,7 +353,6 @@ if(ANDROID)
     configure_file(cmake/GA4Config.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/GA4Config.h @ONLY)
     target_include_directories(cloudmus-mobile-service PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
     target_compile_definitions(cloudmus-mobile-service PRIVATE CLOUDMUS_MOBILE_VERSION="${CLOUDMUS_APK_VERSION}")
-    qt_add_resources(cloudmus-mobile-service "i18n" PREFIX "/i18n" BASE ${CMAKE_CURRENT_BINARY_DIR} FILES ${_qm_files})
     # Plain names: CorePaths.java loads it with System.loadLibrary().
     set_target_properties(cloudmus-mobile-service PROPERTIES OUTPUT_NAME cloudmus-core)
 

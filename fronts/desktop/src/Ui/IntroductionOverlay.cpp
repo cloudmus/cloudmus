@@ -155,7 +155,7 @@ void IntroductionOverlay::advance()
 void IntroductionOverlay::showCurrent(bool animate)
 {
     const bool last = introduction_.onLast();
-    next_->setText(last ? tr("Get started") : tr("Next"));
+    next_->setText(last ? tr("Get started") : tr("Next", "introduction"));
     skip_->setText(last ? tr("Not now") : tr("Skip"));
     if (next_->property("accent").toBool() != last) {
         next_->setProperty("accent", last);

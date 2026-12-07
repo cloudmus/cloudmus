@@ -166,7 +166,7 @@ QWidget* SourcePage::createWidget(QWidget* parent)
     capabilitiesTitle_ = makeTitle(tr("Capabilities"), widget);
     connectionTitle_ = makeTitle(tr("Connection"), widget);
     radioTitle_ = makeTitle(tr("Radio"), widget);
-    downloadingTitle_ = makeTitle(tr("Downloading"), widget);
+    downloadingTitle_ = makeTitle(tr("Downloads"), widget);
     startingTitle_ = makeTitle(tr("Starting"), widget);
 
     settingsSection_ = new QWidget(widget);

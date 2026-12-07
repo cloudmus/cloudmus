@@ -527,42 +527,8 @@ elseif(APPLE)
         DEPENDS cloudmus-qt
         VERBATIM)
 endif()
-# The app's own texts, one translations/cloudmus_<code>.ts per language
-# (English is the source language), compiled to .qm and embedded under
-# :/i18n — where I18n::Translator looks. After changing a text:
-# `cmake --build build --target update_translations`.
-# lupdate also reads the sources this platform doesn't build: with
-# -no-obsolete it would drop their texts (InstallerWin.cpp on Linux,
-# InstallerLinux.cpp on Windows, InstallerMac.cpp and the *.mm on both) along
-# with the translations. Only those — a file given twice confuses lupdate's
-# namespaces.
-file(GLOB_RECURSE _tr_sources CONFIGURE_DEPENDS src/*.cpp src/*.h src/*.mm)
-foreach(_target cloudmus-common cloudmus-core cloudmus-desktop-core cloudmus-ui cloudmus-qt)
-    get_target_property(_target_sources ${_target} SOURCES)
-    foreach(_source IN LISTS _target_sources)
-        cmake_path(ABSOLUTE_PATH _source BASE_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
-        list(REMOVE_ITEM _tr_sources "${_source}")
-    endforeach()
-endforeach()
-# Qt would list the languages in CFBundleLocalizations from the .ts files,
-# but reads them with an xmllint that prints to stderr on newer macOS and
-# takes that for a failure; resources/Info.plist.in lists them instead.
-set(QT_SKIP_STORE_LANGUAGES_FROM_TS_FILES ON)
-qt_add_translations(cloudmus-qt
-    TS_FILES
-        translations/cloudmus_be.ts
-        translations/cloudmus_de.ts
-        translations/cloudmus_es.ts
-        translations/cloudmus_fr.ts
-        translations/cloudmus_it.ts
-        translations/cloudmus_ru.ts
-    SOURCE_TARGETS cloudmus-common cloudmus-core cloudmus-desktop-core cloudmus-ui cloudmus-qt
-    SOURCES ${_tr_sources}
-    RESOURCE_PREFIX /i18n
-    LUPDATE_OPTIONS -no-obsolete -locations none -source-language en
-)
 # Qt's own catalogs (the Ok/Cancel/Yes/No of its stock dialogs) are embedded
-# next to ours: a bundled Qt (AppImage) may ship none, and
+# next to ours (core/common): a bundled Qt (AppImage) may ship none, and
 # I18n::Translator falls back to :/i18n. Belarusian has no Qt catalog.
 # The path is relative to the prefix, except where a distro (nixpkgs) ships
 # the catalogs as a separate package and gives it absolute.

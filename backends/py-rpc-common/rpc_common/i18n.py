@@ -5,10 +5,9 @@ Each backend owns its dictionaries: a Translator is built from
 {language: {english text: translated text}} and handed to the
 BackendServer (and the SettingsStore). The English text itself is the
 key, so a missing entry — or an unsupported language — falls back to
-English rather than failing. rpc_common ships no translations of its
-own; the few strings it generates (settings validation messages) go
-through the backend's Translator, so the backend's dictionaries cover
-them.
+English rather than failing. What more than one backend says, and the few
+strings rpc_common generates itself (settings validation messages), is in
+rpc_common.locales, under every backend's own dictionaries.
 
 The front's language arrives in initialize (`locale`) and later through
 localization.setLanguage.
@@ -16,6 +15,8 @@ localization.setLanguage.
 from __future__ import annotations
 
 from typing import Mapping
+
+from .locales import CATALOGS as COMMON
 
 DEFAULT_LOCALE = "en"
 
@@ -31,7 +32,10 @@ def normalize_locale(locale: str) -> str:
 
 class Translator:
     def __init__(self, catalogs: Mapping[str, Mapping[str, str]] | None = None):
-        self._catalogs = {normalize_locale(lang): dict(c) for lang, c in (catalogs or {}).items()}
+        self._catalogs = {
+            normalize_locale(lang): {**COMMON.get(normalize_locale(lang).split("-", 1)[0], {}), **c}
+            for lang, c in (catalogs or {}).items()
+        }
         self._locale = DEFAULT_LOCALE
         self._catalog: Mapping[str, str] = {}
 

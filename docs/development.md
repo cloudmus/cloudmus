@@ -349,11 +349,9 @@ names the package to install. Not Qt WebEngine: Google refuses to sign in in it
    collected into a `Translator` (`<package>/i18n.py`) that is passed to
    `BackendServer`. Wrap user-visible text in `tr("English text")`; settings
    labels, groups and option labels are looked up in the dictionary by the
-   settings store. The dictionary must also hold the strings `rpc_common`
-   produces itself: the settings validation messages (`expected a whole
-   number`, `must be at most {n}`, …), `unknown setting`, and `Download
-   cancelled` — copy them from an existing backend. A missing entry shows
-   English.
+   settings store. What more than one backend says, and `rpc_common`'s own
+   messages, are in `backends/py-rpc-common/rpc_common/locales/` already. A
+   missing entry shows English.
 
 ## Translations
 
@@ -361,14 +359,19 @@ The languages are ru, fr, es, de, it and be, besides English (the source
 language). The language follows the system or the Language setting, and
 reaches the backends too (docs/protocol.md §7.8).
 
-- **Qt front**: texts are `tr("…")` in the code; the catalogs are
-  `fronts/desktop/translations/cloudmus_<lang>.ts`, compiled into the app by the
-  build. After adding or changing a text, run
-  `cmake --build fronts/desktop/build --target update_translations` and translate
-  the new entries (`linguist`, or edit the `.ts`). Text built once in a
-  constructor is fine: a language change replaces the main window; but never
+- **Qt fronts and the core**: texts are `tr("…")` in the code, `qsTr("…")` in
+  QML; both fronts share one catalog per language,
+  `core/translations/cloudmus_<lang>.ts`, compiled into the apps by the build. A
+  text is in it once: an English text has one translation wherever it's shown.
+  A word that needs two is told apart in the code, the same way in both fronts:
+  `tr("Next", "introduction")`. After adding or changing a text, run
+  `python3 core/tools/update-translations.py` (needs Qt's `lupdate`; or
+  `cmake --build fronts/desktop/build --target update_translations`) and
+  translate the entries it names (`linguist`, or edit the `.ts`). Text built
+  once in a constructor is fine: a language change replaces the main window; but never
   cache a translated string in a `static`.
-- **Backends**: each has its own dictionaries, see *Adding a new backend*.
+- **Backends**: each has its own dictionaries over the common ones
+  (`rpc_common/locales/`), see *Adding a new backend*.
 
 ## Environment variables
 

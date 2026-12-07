@@ -33,3 +33,21 @@ target_include_directories(cloudmus-common PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/.
 target_link_libraries(cloudmus-common PUBLIC Qt6::Core Qt6::Gui)
 set_target_properties(cloudmus-common PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+
+# The texts of both fronts and the core: ../translations/cloudmus_<code>.ts, one
+# per language (English is the source language), compiled to .qm and embedded
+# under :/i18n, where I18n::Translator looks. After changing a text:
+# `cmake --build build --target update_translations`. Expects Qt6 LinguistTools.
+set(_ts_files)
+foreach(_lang be de es fr it ru)
+    list(APPEND _ts_files ${CMAKE_CURRENT_SOURCE_DIR}/../translations/cloudmus_${_lang}.ts)
+endforeach()
+qt_add_lrelease(LRELEASE_TARGET cloudmus-common-lrelease TS_FILES ${_ts_files}
+    NO_GLOBAL_TARGET QM_FILES_OUTPUT_VARIABLE _qm_files)
+qt_add_resources(cloudmus-common "cloudmus_i18n" PREFIX "/i18n" BASE ${CMAKE_CURRENT_BINARY_DIR} FILES ${_qm_files})
+
+find_program(CLOUDMUS_PYTHON3 NAMES python3 python)
+add_custom_target(update_translations
+    COMMAND ${CLOUDMUS_PYTHON3} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/update-translations.py
+            --lupdate $<TARGET_FILE:Qt6::lupdate>
+    VERBATIM)

@@ -72,7 +72,7 @@ private slots:
             }
             return false;
         };
-        QVERIFY(visible(QStringLiteral("CAPABILITIES")) && visible(QStringLiteral("DOWNLOADING")));
+        QVERIFY(visible(QStringLiteral("CAPABILITIES")) && visible(QStringLiteral("DOWNLOADS")));
         QVERIFY(!visible(QStringLiteral("RADIO")));
         if (const QString dir = qEnvironmentVariable("CLOUDMUS_AUTH_SHOTS"); !dir.isEmpty()) {
             QTest::qWait(500);

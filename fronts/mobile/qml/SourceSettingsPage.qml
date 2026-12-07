@@ -105,7 +105,7 @@ Page {
 
             SettingsGroup {
                 shown: page.screen.downloadsStreams
-                title: qsTr("Downloading")
+                title: qsTr("Downloads")
                 SettingStepper {
                     title: qsTr("Connections")
                     description: qsTr("Several connections can speed up downloads.")
