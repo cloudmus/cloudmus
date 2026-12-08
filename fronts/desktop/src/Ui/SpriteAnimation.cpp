@@ -1,8 +1,6 @@
 #include "SpriteAnimation.h"
 #include <QPainter>
 
-#include "PowerSaver.h"
-
 namespace Ui {
 
 SpriteAnimation::SpriteAnimation(
@@ -17,22 +15,7 @@ SpriteAnimation::SpriteAnimation(
     // A picture of a set size, not something a layout should stretch.
     setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     timer_.setInterval(frameMs_);
-    connect(&App::PowerSaver::instance(), &App::PowerSaver::changed, this, &SpriteAnimation::syncClock);
     connect(&timer_, &QTimer::timeout, this, &SpriteAnimation::tick);
-    connect(&ticker_, &AmbientTicker::frame, this, &SpriteAnimation::tick);
-}
-
-void SpriteAnimation::syncClock()
-{
-    if (!isVisible())
-        return;
-    if (App::PowerSaver::instance().active()) {
-        timer_.stop();
-        ticker_.start();
-    } else {
-        ticker_.stop();
-        timer_.start();
-    }
 }
 
 void SpriteAnimation::tick()
@@ -62,7 +45,7 @@ void SpriteAnimation::showEvent(QShowEvent* event)
 {
     QWidget::showEvent(event);
     clock_.start();
-    syncClock();
+    timer_.start();
 }
 
 void SpriteAnimation::hideEvent(QHideEvent* event)
@@ -70,7 +53,6 @@ void SpriteAnimation::hideEvent(QHideEvent* event)
     QWidget::hideEvent(event);
     elapsedMs_ += clock_.elapsed();
     timer_.stop();
-    ticker_.stop();
 }
 
 } // namespace Ui

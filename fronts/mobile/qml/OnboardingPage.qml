@@ -621,9 +621,9 @@ Item {
                         onIconUrlChanged: picture.collectIcons()
                     }
                 }
-                AmbientClock {
+                FrameAnimation {
                     running: art.running
-                    onTick: (dtMs) => picture.time += dtMs
+                    onTriggered: picture.time += frameTime * 1000
                 }
             }
         }

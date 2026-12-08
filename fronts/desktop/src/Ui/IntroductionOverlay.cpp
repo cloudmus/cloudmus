@@ -110,7 +110,7 @@ IntroductionOverlay::IntroductionOverlay(
         position_ = value.toReal();
         update();
     });
-    connect(&ticker_, &AmbientTicker::frame, this, [this]() {
+    connect(&ticker_, &FrameTicker::frame, this, [this]() {
         time_ += clock_.restart();
         update(artRect());
     });
@@ -201,7 +201,7 @@ void IntroductionOverlay::refreshBackground(bool animate)
 void IntroductionOverlay::syncTicker()
 {
     if (isVisible() && isActiveWindow()) {
-        if (!ticker_.isRunning()) {
+        if (!isMoving()) {
             clock_.start();
             ticker_.start();
         }

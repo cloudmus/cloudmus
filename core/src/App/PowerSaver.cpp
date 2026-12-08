@@ -49,9 +49,4 @@ void PowerSaver::setSystemSaving(bool saving)
 
 int PowerSaver::ambientIntervalMs() const { return active() ? qRound(1000.0 / fps_) : 0; }
 
-int PowerSaver::ambientInterval(int normalMs) const
-{
-    return active() ? std::max(normalMs, ambientIntervalMs()) : normalMs;
-}
-
 } // namespace App

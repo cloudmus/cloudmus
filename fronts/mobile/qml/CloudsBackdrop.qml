@@ -175,14 +175,12 @@ Item {
         }
     }
 
-    // Only while seen; the same motion at the selected animation rate.
-    AmbientClock {
+    // Only while seen; every frame, even while saving power: no one stays here long.
+    FrameAnimation {
         running: backdrop.running && backdrop.width > 0
-        onTick: (dtMs) => {
-            // A long gap isn't flown through at once, but allow two ambient
-            // intervals so the cap doesn't slow normal motion at low FPS.
-            const ambientInterval = Theme.powerSaving ? 1 / Theme.ambientFps : 0
-            const dt = Math.min(dtMs / 1000, Math.max(0.1, 2 * ambientInterval))
+        onTriggered: {
+            // A long gap isn't flown through at once.
+            const dt = Math.min(frameTime, 0.1)
             backdrop._tick(dt)
             backdrop.stepped(dt * 1000)
         }

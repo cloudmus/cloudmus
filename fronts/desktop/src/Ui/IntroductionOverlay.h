@@ -43,7 +43,7 @@ public:
     // Up, or on the way; the owner keeps it filling the window.
     bool isPresented() const;
     // The pictures are in motion.
-    bool isMoving() const { return ticker_.isRunning(); }
+    bool isMoving() const { return ticker_.state() == QAbstractAnimation::Running; }
     // Every slide's words have room, whole, over the dots.
     bool wordsFit() const;
 
@@ -93,7 +93,7 @@ private:
     QVariantAnimation glide_;
     qreal position_ = 0;
 
-    AmbientTicker ticker_;
+    FrameTicker ticker_;
     QElapsedTimer clock_;
     qint64 time_ = 0; // the pictures', running only while they move
 

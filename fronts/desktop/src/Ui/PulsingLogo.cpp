@@ -41,7 +41,7 @@ PulsingLogo::PulsingLogo(ViewModel::AudioPulse& pulse, ViewModel::LogoSound& sou
     setCursor(Qt::PointingHandCursor);
 
     clock_.start();
-    connect(&ticker_, &AmbientTicker::frame, this, &PulsingLogo::sample);
+    connect(&ticker_, &FrameTicker::frame, this, &PulsingLogo::sample);
     connect(&pulse_, &ViewModel::AudioPulse::beat, this, [this](float strength) {
         beat_ = strength;
         beatMs_ = clock_.elapsed();

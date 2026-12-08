@@ -6,7 +6,8 @@
 namespace App {
 
 // Only long-running animations use the ambient rate: short transitions
-// stay at full frame rate so interactions still feel immediate.
+// stay at full frame rate so interactions still feel immediate, and so do
+// About, the welcome and the introduction, which are never left on for long.
 class PowerSaver : public QObject {
     Q_OBJECT
     Q_PROPERTY(Mode mode READ mode WRITE setMode NOTIFY changed)
@@ -39,7 +40,6 @@ public:
     bool active() const { return mode_ == Mode::On || (mode_ == Mode::Auto && systemSaving_); }
     // Zero lets the view follow the display's full frame rate.
     int ambientIntervalMs() const;
-    int ambientInterval(int normalMs) const;
 
 signals:
     void changed();

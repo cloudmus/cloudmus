@@ -4765,26 +4765,6 @@ private slots:
             QTRY_COMPARE(toasts->property("count").toInt(), 0);
         }
     }
-    void pulseUsesAmbientInterval()
-    {
-        int polls = 0;
-        ViewModel::AudioPulse pulse({ [](bool) {}, [&polls]() {
-            ++polls;
-            return QVector<Playback::LevelReading> {};
-        } });
-        ViewModel::LogoSound logo({ []() {}, []() { return -1.0; } });
-        ViewModel::PulseScreen screen(pulse, logo);
-        screen.setAmbientIntervalMs(200);
-        screen.setWatching(true);
-        QTest::qWait(1100);
-        QVERIFY2(polls >= 4 && polls <= 6, qPrintable(QString::number(polls)));
-        polls = 0;
-        screen.setAmbientIntervalMs(0);
-        QTest::qWait(500);
-        QVERIFY2(polls > 15, qPrintable(QString::number(polls)));
-        screen.setWatching(false);
-    }
-
     void playbackPositionExtrapolatesAndResets()
     {
         QQmlEngine engine;

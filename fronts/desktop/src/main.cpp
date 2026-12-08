@@ -303,9 +303,6 @@ int main(int argc, char** argv)
     const auto applySystemPower = [&]() { powerSaver.setSystemSaving(systemPowerSaver.saving()); };
     QObject::connect(&systemPowerSaver, &Integration::SystemPowerSaver::changed, &app, applySystemPower);
     applySystemPower();
-    const auto applyPulseRate = [&]() { core.audioPulse().setPollInterval(powerSaver.ambientInterval(16)); };
-    QObject::connect(&powerSaver, &App::PowerSaver::changed, &app, applyPulseRate);
-    applyPulseRate();
     Integration::TrayIcon::setClickShowsWindow(settings.trayClickShowsWindow());
 #ifdef Q_OS_MACOS
     Integration::DockTile::setShowsCover(settings.dockShowsCover());

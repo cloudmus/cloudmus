@@ -5,8 +5,6 @@
 #include <QTimer>
 #include <QWidget>
 
-#include "FrameClock.h"
-
 namespace Ui {
 
 // A loop of frames from one strip of them side by side (a sprite sheet's
@@ -30,7 +28,6 @@ protected:
     void hideEvent(QHideEvent* event) override;
 
 private:
-    void syncClock();
     void tick();
     QPixmap strip_;
     int frameCount_;
@@ -38,7 +35,6 @@ private:
     bool pixelArt_;
     int frame_ = 0;
     QTimer timer_;
-    AmbientTicker ticker_;
     QElapsedTimer clock_;
     int frameMs_;
     qint64 elapsedMs_ = 0;

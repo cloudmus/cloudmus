@@ -63,7 +63,7 @@ CloudsBackdrop::CloudsBackdrop(
 
     Theme::followTheme(this, [this]() { rebuildSprite(); });
 
-    connect(&ticker_, &AmbientTicker::frame, this, &CloudsBackdrop::tick);
+    connect(&ticker_, &FrameTicker::frame, this, &CloudsBackdrop::tick);
 
     connect(&pulse_, &ViewModel::AudioPulse::beat, this, [this](float strength) {
         rush_ = std::max(rush_, qreal(strength));

@@ -72,14 +72,10 @@ private slots:
         PowerSaver saver;
         saver.setFps(fps);
         QCOMPARE(saver.ambientIntervalMs(), 0);
-        QCOMPARE(saver.ambientInterval(16), 16);
         saver.setMode(PowerSaver::Mode::On);
         QCOMPARE(saver.ambientIntervalMs(), interval);
-        QCOMPARE(saver.ambientInterval(16), interval);
-        QCOMPARE(saver.ambientInterval(1000), 1000);
         saver.setMode(PowerSaver::Mode::Off);
         QCOMPARE(saver.ambientIntervalMs(), 0);
-        QCOMPARE(saver.ambientInterval(16), 16);
     }
 
     void clampsFps_data()
