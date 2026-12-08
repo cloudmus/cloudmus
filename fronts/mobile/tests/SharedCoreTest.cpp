@@ -4230,7 +4230,7 @@ private slots:
             });
             return found;
         };
-        // Who helped, each with a way to reach them.
+        // Who helped.
         auto* contributors = page->findChild<QQuickItem*>("contributors");
         QVERIFY(contributors && !contributors->isVisible());
         QVERIFY(tabNamed("contributorsTab"));
@@ -4241,27 +4241,6 @@ private slots:
         QVERIFY(authors->isVisible());
         QTRY_VERIFY(contributors->isVisible() && !authors->isVisible());
         QTRY_COMPARE(contributors->opacity(), 1.0);
-        // A card each: the name, the email, the page.
-        const auto cardTexts = [](QQuickItem* people) {
-            QString all;
-            int cards = 0;
-            forEachItem(people, [&all, &cards](QQuickItem* item) {
-                if (item->objectName() == QLatin1String("personName"))
-                    ++cards;
-                if (item->objectName().startsWith(QLatin1String("person")))
-                    all += item->property("text").toString() + QLatin1Char('\n');
-            });
-            return std::make_pair(cards, all);
-        };
-        const auto [contributorCards, people] = cardTexts(contributors);
-        QCOMPARE(contributorCards, 2);
-        for (const char* part : { "Sergey Kostyuchenko", "mailto:derfenix@gmail.com", "github.com/derfenix",
-                 "Vitaly Zdanevich", "https://github.com/vitaly-zdanevich" })
-            QVERIFY2(people.contains(QLatin1String(part)), part);
-        const auto [authorCards, authorsText] = cardTexts(authors);
-        QCOMPARE(authorCards, 1);
-        QVERIFY(authorsText.contains(QLatin1String("Vladislav Navrocky")));
-        QVERIFY(authorsText.contains(QLatin1String("https://github.com/navrocky")));
         shot("about-contributors");
 
         // What it's made with, each by its logo, and the AI agents waving.

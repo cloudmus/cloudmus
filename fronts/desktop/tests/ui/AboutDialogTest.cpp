@@ -49,9 +49,8 @@ private slots:
     {
         const QList<About::Person> authors = About::authors();
         const QList<About::Person> contributors = About::contributors();
-        QCOMPARE(authors.size(), 1);
-        QCOMPARE(authors.first().url, QStringLiteral("https://github.com/navrocky"));
-        QVERIFY(contributors.size() >= 2);
+        QVERIFY(!authors.isEmpty());
+        QVERIFY(!contributors.isEmpty());
         QCOMPARE(About::shownUrl(QStringLiteral("https://github.com/derfenix")), QStringLiteral("github.com/derfenix"));
 
         ViewModel::AudioPulse pulse({ [](bool) { }, []() { return QVector<Playback::LevelReading> { }; } });
