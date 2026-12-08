@@ -28,6 +28,8 @@ public:
     void setPhoto(bool photo) { photo_ = photo; }
 
     bool isOpen() const { return open_; }
+    // How much larger than fits the window it is.
+    qreal zoom() const { return zoom_; }
     // Out of `from` (in the window); `picture` until setPicture() has a better one.
     void present(const QRect& from, const QPixmap& picture);
     // The same picture, sharper. Nothing once it's on its way back.
@@ -55,8 +57,10 @@ protected:
 private:
     void requestClose();
     void goTo(qreal progress);
-    // To `zoom`, what's at `at` staying there.
+    // To `zoom`, smoothly, what's at `at` staying there.
     void zoomTo(qreal zoom, const QPointF& at);
+    // `progress` of the way from where the zooming set out to where it goes.
+    void zoomStep(qreal progress);
     // No further than the picture's edges.
     void panTo(const QPointF& pan);
 
@@ -69,7 +73,13 @@ private:
     // 0 in its place, 1 over the window.
     qreal progress_ = 0;
     QVariantAnimation* motion_;
+    QVariantAnimation* zooming_;
     qreal zoom_ = 1;
+    qreal fromZoom_ = 1;
+    qreal targetZoom_ = 1;
+    QPointF fromPan_;
+    // Where the wheel is, from the middle.
+    QPointF anchor_;
     QPointF pan_;
     QPointF pressedAt_;
     QPointF pressedPan_;

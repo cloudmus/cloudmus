@@ -1,12 +1,15 @@
+#include <QApplication>
 #include <QClipboard>
 #include <QGuiApplication>
 #include <QJsonObject>
 #include <QTest>
 #include <QThreadPool>
 #include <QVBoxLayout>
+#include <QWheelEvent>
 
 #include "AuthCard.h"
 #include "CopyButton.h"
+#include "PictureOverlay.h"
 #include "QrCodeView.h"
 
 namespace Tests {
@@ -31,6 +34,30 @@ private slots:
     }
 
     void cleanup() { window_.reset(); }
+
+    // A photo over the window goes larger by the wheel, smoothly.
+    void theWheelZoomsAPhotoSmoothly()
+    {
+        auto* photo = new Ui::PictureOverlay(window_.get(), nullptr);
+        photo->setPhoto(true);
+        QPixmap picture(400, 200);
+        picture.fill(Qt::red);
+        photo->present(QRect(10, 10, 56, 56), picture);
+        const auto turn = [photo](int notches) {
+            const QPointF at(200, 300);
+            QWheelEvent event(at, photo->mapToGlobal(at), { }, QPoint(0, 120 * notches), Qt::NoButton, Qt::NoModifier,
+                Qt::NoScrollPhase, false);
+            QApplication::sendEvent(photo, &event);
+        };
+        // Two notches before it has moved: both count.
+        turn(1);
+        turn(1);
+        QCOMPARE(photo->zoom(), 1.0);
+        QTRY_VERIFY(photo->zoom() > 1.0 && photo->zoom() < 1.5);
+        QTRY_COMPARE(photo->zoom(), 1.5625);
+        turn(-10);
+        QTRY_COMPARE(photo->zoom(), 1.0);
+    }
 
     void aDeviceCodeComesWithItsAddressAsAQrCode()
     {

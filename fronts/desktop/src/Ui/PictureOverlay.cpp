@@ -19,6 +19,8 @@ namespace {
 constexpr int kGrowMs = 320;
 constexpr qreal kBackdropAlpha = 0.94;
 constexpr qreal kMaxZoom = 8;
+// A notch of the wheel eased into, and short enough to keep up with the next.
+constexpr int kZoomMs = 180;
 // Of the way, the last part by its place, where a photo melts into it.
 constexpr qreal kMelting = 0.35;
 } // namespace
@@ -27,7 +29,14 @@ PictureOverlay::PictureOverlay(QWidget* window, QWidget* returnFocus)
     : QWidget(window)
     , returnFocus_(returnFocus)
     , motion_(new QVariantAnimation(this))
+    , zooming_(new QVariantAnimation(this))
 {
+    zooming_->setDuration(kZoomMs);
+    zooming_->setEasingCurve(QEasingCurve::OutCubic);
+    zooming_->setStartValue(0.0);
+    zooming_->setEndValue(1.0);
+    connect(zooming_, &QVariantAnimation::valueChanged, this,
+        [this](const QVariant& value) { zoomStep(value.toReal()); });
     setObjectName(QStringLiteral("pictureOverlay"));
     setFocusPolicy(Qt::StrongFocus);
     window->installEventFilter(this);
@@ -76,6 +85,7 @@ void PictureOverlay::dismiss(const QRect& from)
     if (!open_)
         return;
     open_ = false;
+    zooming_->stop();
     if (from.isValid())
         from_ = from;
     // What's under it can be used again at once.
@@ -166,12 +176,23 @@ void PictureOverlay::requestClose()
 void PictureOverlay::zoomTo(qreal zoom, const QPointF& at)
 {
     zoom = std::clamp(zoom, 1.0, kMaxZoom);
-    if (!photo_ || qFuzzyCompare(zoom, zoom_))
+    if (!photo_ || !open_ || qFuzzyCompare(zoom, targetZoom_))
         return;
-    const QPointF fromMiddle = at - QRectF(rect()).center();
-    const QPointF pan = fromMiddle - (fromMiddle - pan_) * (zoom / zoom_);
-    zoom_ = zoom;
-    panTo(pan);
+    // On from wherever it has got to.
+    zooming_->stop();
+    fromZoom_ = zoom_;
+    fromPan_ = pan_;
+    targetZoom_ = zoom;
+    anchor_ = at - QRectF(rect()).center();
+    zooming_->start();
+}
+
+void PictureOverlay::zoomStep(qreal progress)
+{
+    // The place follows the size in a straight line, for what's under the
+    // mouse to stay there all the way.
+    zoom_ = fromZoom_ + (targetZoom_ - fromZoom_) * progress;
+    panTo(anchor_ - (anchor_ - fromPan_) * (zoom_ / fromZoom_));
     setCursor(zoom_ > 1 ? Qt::OpenHandCursor : Qt::ArrowCursor);
 }
 
@@ -205,6 +226,9 @@ void PictureOverlay::mousePressEvent(QMouseEvent* event)
     event->accept();
     if (event->button() != Qt::LeftButton)
         return;
+    // A hand on it stops it where it is.
+    zooming_->stop();
+    targetZoom_ = zoom_;
     pressed_ = true;
     dragged_ = false;
     pressedAt_ = event->position();
@@ -242,7 +266,8 @@ void PictureOverlay::wheelEvent(QWheelEvent* event)
 {
     event->accept();
     // By what it turned, a touchpad's small steps included: a notch is 120.
-    zoomTo(zoom_ * std::pow(1.25, event->angleDelta().y() / 120.0), event->position());
+    // From where it's heading: quick notches add up.
+    zoomTo(targetZoom_ * std::pow(1.25, event->angleDelta().y() / 120.0), event->position());
 }
 
 } // namespace Ui
