@@ -3609,7 +3609,7 @@ private slots:
         const QPoint onQr = qr->mapToScene(QPointF(qr->width() / 2, qr->height() / 2)).toPoint();
         QTest::mouseClick(window, Qt::LeftButton, { }, onQr);
         QTRY_VERIFY(full->property("opened").toBool());
-        auto* large = full->findChild<QQuickItem*>("qrFullScreenImage");
+        auto* large = full->findChild<QQuickItem*>("fullScreenImage");
         QVERIFY(large);
         QTRY_COMPARE(large->width(), window->width() - 32.0);
         QVERIFY(large->width() > qr->width());
@@ -3835,6 +3835,26 @@ private slots:
         QTRY_VERIFY(tracks->property("headerItem").value<QQuickItem*>()->height() > 100);
         QTest::qWait(600);
         QVERIFY(tracks->property("atYBeginning").toBool());
+
+        // What's typed is for all of the page.
+        auto* filter = findItem(page, QStringLiteral("artistFilter"));
+        auto* artist0 = page->property("artist").value<QObject*>();
+        filter->setProperty("text", QStringLiteral("album"));
+        QTRY_COMPARE(artist0->property("similarCount").toInt(), 0);
+        QCOMPARE(artist0->property("albumCount").toInt(), 1);
+        filter->setProperty("text", QStringLiteral("nothing like it"));
+        auto* nothing = findItem(page, QStringLiteral("artistNothingFound"));
+        QTRY_VERIFY(nothing->isVisible());
+        filter->setProperty("text", QString());
+        QTRY_COMPARE(artist0->property("similarCount").toInt(), 1);
+        // Its star saves it, for the Library to list.
+        auto* star = findItem(page, QStringLiteral("artistStar"));
+        QVERIFY(star->isVisible());
+        const bool saved = artist0->property("isSaved").toBool();
+        QMetaObject::invokeMethod(star, "clicked");
+        QTRY_COMPARE(artist0->property("isSaved").toBool(), !saved);
+        QMetaObject::invokeMethod(star, "clicked");
+        QTRY_COMPARE(artist0->property("isSaved").toBool(), saved);
 
         // To the album, its track's sheet, and from there the artist again.
         // By its tile: a replica's row has only what the view has read of it.

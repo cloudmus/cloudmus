@@ -43,6 +43,7 @@ Page {
     signal trackMenuRequested()
     // The playing track's artist tapped.
     signal artistRequested()
+    signal copyRequested(string text)
 
     readonly property QtObject nowPlaying: backend.nowPlaying
     readonly property QtObject playlist: backend.playlist
@@ -386,6 +387,7 @@ Page {
                 glassBehind: [heroAura, hero]
                 swipeSurface: hero
                 onArtistRequested: page.artistRequested()
+                onCopyRequested: (text) => page.copyRequested(text)
                 neighbors: page.backend.mainScreen
                 playlistTitle: page.playlist && page.playlist.title ? page.playlist.title : ""
                 preloadFractions: page.backend.mainScreen ? page.backend.mainScreen.preloadFractions : []

@@ -27,6 +27,9 @@ Item {
     // The artist can be tapped.
     property bool artistLink: false
     signal artistTapped()
+    // Held: the track is to be copied.
+    property bool copyable: false
+    signal held()
 
     readonly property bool wiping: wipe.running
     readonly property string currentTitle: incomingTitle.text
@@ -180,6 +183,12 @@ Item {
         }
     }
 
+    Item {
+        objectName: "trackTitleHold"
+        anchors.fill: parent
+        visible: root.copyable
+        TapHandler { onLongPressed: root.held() }
+    }
     // Over the artist's line, a little taller than it for a finger.
     Item {
         objectName: "artistLink"
@@ -192,6 +201,7 @@ Item {
         TapHandler {
             id: artistTap
             onTapped: root.artistTapped()
+            onLongPressed: root.held()
         }
         Ripple {
             pressed: artistTap.pressed

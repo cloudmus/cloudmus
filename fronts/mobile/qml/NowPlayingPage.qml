@@ -22,6 +22,7 @@ Item {
     signal closeRequested()
     signal trackMenuRequested()
     signal artistRequested()
+    signal copyRequested(string text)
     // A finger moving it: where it'd be now (0 .. 1); let go, at what speed
     // upwards, and whether it had been open when it was taken.
     signal dragged(real progress)
@@ -237,6 +238,7 @@ Item {
                 neighbors: page.backend.mainScreen
                 swipeSurface: surface
                 onArtistRequested: page.artistRequested()
+                onCopyRequested: (text) => page.copyRequested(text)
                 preloadFractions: page.backend.mainScreen ? page.backend.mainScreen.preloadFractions : []
                 // In the header; shuffle and repeat are right of the title.
                 showMenu: false

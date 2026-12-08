@@ -223,6 +223,9 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/OfflineBadge.qml
         qml/PowerSaverBadge.qml
         qml/ArtistPage.qml
+        qml/FullScreenPicture.qml
+        qml/PictureShelf.qml
+        qml/PictureTile.qml
         qml/PlaylistPage.qml
         qml/PreloadCells.qml
         qml/PulsingLogo.qml

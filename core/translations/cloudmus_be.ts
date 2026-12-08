@@ -284,6 +284,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Альбом</translation>
     </message>
     <message>
+        <source>Albums</source>
+        <translation>Альбомы</translation>
+    </message>
+    <message>
         <source>Albums and singles</source>
         <translation>Альбомы і сінглы</translation>
     </message>
@@ -346,6 +350,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Artist page</source>
         <translation>Старонка выканаўцы</translation>
+    </message>
+    <message>
+        <source>Artists</source>
+        <translation>Выканаўцы</translation>
     </message>
     <message>
         <source>Authors</source>
@@ -528,6 +536,14 @@ You can try again later or download the new version yourself.</source>
         <translation>Удзельнікі</translation>
     </message>
     <message>
+        <source>Copied: %1</source>
+        <translation>Скапіявана: %1</translation>
+    </message>
+    <message>
+        <source>Copy artist</source>
+        <translation>Капіяваць выканаўцу</translation>
+    </message>
+    <message>
         <source>Copy code</source>
         <translation>Скапіяваць код</translation>
     </message>
@@ -538,6 +554,14 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Copy message</source>
         <translation>Скапіяваць паведамленне</translation>
+    </message>
+    <message>
+        <source>Copy title</source>
+        <translation>Капіяваць назву</translation>
+    </message>
+    <message>
+        <source>Copy track title</source>
+        <translation>Капіяваць назву трэка</translation>
     </message>
     <message>
         <source>Copy version</source>

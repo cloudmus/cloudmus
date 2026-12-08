@@ -248,6 +248,7 @@ ApplicationWindow {
             onCloseRequested: nowPlayingSheet.close()
             onTrackMenuRequested: trackSheet.open()
             onArtistRequested: window.openPlayingArtist()
+            onCopyRequested: (text) => window.copy(text)
             onDragged: (share) => nowPlayingSheet.follow(share)
             onDragEnded: (velocity, fromOpen) => nowPlayingSheet.settleAfterDrag(velocity, fromOpen)
         }
@@ -275,6 +276,7 @@ ApplicationWindow {
             onLibraryRequested: window.openLibrary()
             onTrackMenuRequested: trackSheet.open()
             onArtistRequested: window.openPlayingArtist()
+            onCopyRequested: (text) => window.copy(text)
             Component.onCompleted: window.mainPageItem = this
         }
     }
@@ -295,6 +297,14 @@ ApplicationWindow {
                 stack.open(sourceSettingsPage)
             }
             onPlaylistRequested: stack.open(playlistPage)
+            onSavedArtistRequested: (artistId) => {
+                window.backend.library.openSavedArtist(artistId)
+                stack.open(artistPage, { depth: 0 })
+            }
+            onSavedAlbumRequested: (playlistId) => {
+                window.backend.library.openSavedAlbum(playlistId)
+                stack.open(playlistPage, { depth: 0 })
+            }
             onDownloadsRequested: window.openDownloads()
             onAboutRequested: stack.open(aboutPage)
         }
@@ -305,6 +315,14 @@ ApplicationWindow {
             objectName: depth === 0 ? "playlistScreen" : "playlistScreen" + depth
             onCloseRequested: stack.close()
             onFolderRequested: (depth) => stack.open(playlistPage, { depth: depth })
+            onCopyRequested: (text) => window.copy(text)
+            onArtistRequested: (artistId) => {
+                const at = window.catalogDepth()
+                if (!window.backend.canOpen(at))
+                    return
+                window.backend.playlistScreens.openAlbumArtist(depth, artistId, at)
+                stack.open(artistPage, { depth: at })
+            }
             onTrackMenuRequested: trackSheet.open()
             onDownloadsRequested: window.openDownloads()
         }
@@ -322,6 +340,7 @@ ApplicationWindow {
                 window.backend.playlistScreens.openArtistAlbum(depth, albumId, at)
                 stack.open(playlistPage, { depth: at })
             }
+            onCopyRequested: (text) => window.copy(text)
             onSimilarRequested: (artistId) => {
                 const at = window.catalogDepth()
                 if (!window.backend.canOpen(at))
@@ -330,6 +349,11 @@ ApplicationWindow {
                 stack.open(artistPage, { depth: at })
             }
         }
+    }
+    // Something held: on the clipboard, and said so.
+    function copy(text) {
+        window.platform.copyText(text)
+        appToast.show(qsTr("Copied: %1").arg(text))
     }
     // The depth of the next page of a playlist or an artist: how many there are.
     function catalogDepth() {

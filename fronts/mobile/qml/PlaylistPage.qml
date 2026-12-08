@@ -16,6 +16,10 @@ Page {
     signal downloadsRequested()
     // A subfolder, opened at the next depth: Main pushes its page.
     signal folderRequested(int depth)
+    // To the album's artist; something held, to copy.
+    signal artistRequested(string artistId)
+    signal copyRequested(string text)
+    readonly property var artists: page.screen !== null && page.screen.artistChoices ? page.screen.artistChoices : []
 
     // Where it is in the stack of Playlist pages: 0 the one the Library opens,
     // each subfolder one more. Each depth has a screen of its own, so a page
@@ -101,7 +105,7 @@ Page {
     }
 
     readonly property bool loading: page.screen !== null && page.screen.loading === true
-    readonly property bool canStar: page.screen !== null && page.screen.isListed === true
+    readonly property bool canStar: page.screen !== null && page.screen.canStar === true
     readonly property bool canDownload: page.screen !== null && page.screen.canDownload === true
     readonly property bool downloading: page.screen !== null && page.screen.downloading === true
     // Without any of them (History), none of the room they'd take.
@@ -179,11 +183,28 @@ Page {
                     }
                 }
                 Cover {
+                    id: headerCover
+                    objectName: "headerCover"
                     Layout.preferredWidth: Theme.dp(page.wide ? 88 : 80)
                     Layout.preferredHeight: Theme.dp(page.wide ? 88 : 80)
                     source: page.screen ? page.screen.coverUrl : ""
                     icon: page.screen ? page.screen.coverIcon : ""
                     seed: page.screen ? page.screen.title : ""
+                    // A picture of its own opens over the screen.
+                    TapHandler {
+                        enabled: headerCover.source !== ""
+                        onTapped: {
+                            page.screen.requestLargeCover()
+                            headerPicture.open()
+                        }
+                    }
+                    FullScreenPicture {
+                        id: headerPicture
+                        objectName: "headerPicture"
+                        origin: headerCover
+                        picture: headerCover.source
+                        largePicture: page.screen && page.screen.largeCoverUrl ? page.screen.largeCoverUrl : ""
+                    }
                     // Loading shows on the cover: the buttons keep their places
                     // and Play stays readable as Play.
                     Rectangle {
@@ -216,9 +237,46 @@ Page {
                         elide: Text.ElideRight
                         maximumLineCount: 2
                         wrapMode: Text.Wrap
+                        TapHandler { onLongPressed: page.copyRequested(page.screen.title) }
                     }
                     ShadowText {
+                        id: subtitle
+                        objectName: "playlistSubtitle"
                         Layout.fillWidth: true
+                        // An album's artist is a tap away.
+                        TapHandler {
+                            id: subtitleTap
+                            enabled: page.artists.length > 0
+                            onTapped: {
+                                if (page.artists.length === 1)
+                                    page.artistRequested(page.artists[0].id)
+                                else
+                                    artistMenu.open()
+                            }
+                        }
+                        Ripple {
+                            anchors.margins: -Theme.dp(4)
+                            pressed: subtitleTap.pressed
+                            pressX: subtitleTap.point.pressPosition.x
+                            pressY: subtitleTap.point.pressPosition.y
+                            radius: Theme.radius
+                            color: "#FFFFFF"
+                        }
+                        DropMenu {
+                            id: artistMenu
+                            anchor: subtitle
+                            Instantiator {
+                                model: page.artists
+                                delegate: DropMenuItem {
+                                    required property var modelData
+                                    iconName: "person"
+                                    text: modelData.name
+                                    onTriggered: page.artistRequested(modelData.id)
+                                }
+                                onObjectAdded: (index, object) => artistMenu.insertItem(index, object)
+                                onObjectRemoved: (index, object) => artistMenu.removeItem(object)
+                            }
+                        }
                         visible: page.screen && !page.screen.isRadio
                         text: page.screen ? (page.screen.subtitle ? page.screen.subtitle + " · " : "")
                               + qsTr("%1 tracks").arg(page.screen.count)

@@ -279,6 +279,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Álbum</translation>
     </message>
     <message>
+        <source>Albums</source>
+        <translation>Álbumes</translation>
+    </message>
+    <message>
         <source>Albums and singles</source>
         <translation>Álbumes y sencillos</translation>
     </message>
@@ -341,6 +345,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
     <message>
         <source>Artist page</source>
         <translation>Página del artista</translation>
+    </message>
+    <message>
+        <source>Artists</source>
+        <translation>Artistas</translation>
     </message>
     <message>
         <source>Authors</source>
@@ -523,6 +531,14 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Colaboradores</translation>
     </message>
     <message>
+        <source>Copied: %1</source>
+        <translation>Copiado: %1</translation>
+    </message>
+    <message>
+        <source>Copy artist</source>
+        <translation>Copiar artista</translation>
+    </message>
+    <message>
         <source>Copy code</source>
         <translation>Copiar el código</translation>
     </message>
@@ -533,6 +549,14 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
     <message>
         <source>Copy message</source>
         <translation>Copiar mensaje</translation>
+    </message>
+    <message>
+        <source>Copy title</source>
+        <translation>Copiar título</translation>
+    </message>
+    <message>
+        <source>Copy track title</source>
+        <translation>Copiar título de la pista</translation>
     </message>
     <message>
         <source>Copy version</source>

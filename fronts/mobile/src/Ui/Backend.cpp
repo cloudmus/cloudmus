@@ -47,6 +47,8 @@ Backend::Backend(App::MobileCore& core, QObject* parent)
     , sources_(&core.library().sourceRows())
     , favorites_(&core.library().favoriteRows())
     , otherPlaylists_(&core.library().otherRows())
+    , savedArtists_(&core.library().savedArtistRows())
+    , savedAlbums_(&core.library().savedAlbumRows())
     , downloads_(&core.downloadsScreen().jobRows())
     , openTracks_(&core.playlistScreen().rows())
     , openFolders_(&core.playlistScreen().folderRows())
@@ -83,6 +85,8 @@ Backend::Backend(const QString& socketPath, QObject* parent)
     acquireModel(sources_, Remote::Names::sources);
     acquireModel(favorites_, Remote::Names::favorites);
     acquireModel(otherPlaylists_, Remote::Names::otherPlaylists);
+    acquireModel(savedArtists_, Remote::Names::savedArtists);
+    acquireModel(savedAlbums_, Remote::Names::savedAlbums);
     acquire(mainScreen_, Remote::Names::mainScreen);
     acquire(downloadsScreen_, Remote::Names::downloadsScreen);
     acquireModel(downloads_, Remote::Names::downloads);
@@ -134,6 +138,8 @@ Backend::~Backend()
         delete sources_.data();
         delete favorites_.data();
         delete otherPlaylists_.data();
+        delete savedArtists_.data();
+        delete savedAlbums_.data();
         delete mainScreen_.data();
         delete downloadsScreen_.data();
         delete downloads_.data();

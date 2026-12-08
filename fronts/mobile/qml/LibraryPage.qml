@@ -17,6 +17,8 @@ Page {
     signal powerSaverRequested()
     signal sourceSettingsRequested()
     signal playlistRequested()
+    signal savedArtistRequested(string artistId)
+    signal savedAlbumRequested(string playlistId)
     signal downloadsRequested()
     signal aboutRequested()
 
@@ -543,6 +545,55 @@ Page {
                                 }
                                 Item { Layout.fillHeight: true }
                             }
+                        }
+                    }
+
+                    SectionHeading {
+                        visible: savedArtists.visible
+                        text: qsTr("Artists")
+                    }
+                    PictureShelf {
+                        id: savedArtists
+                        objectName: "savedArtists"
+                        visible: !!page.library && page.library.savedArtistCount > 0
+                        inset: Theme.dp(8)
+                        captions: false
+                        model: page.backend.savedArtists
+                        delegate: PictureTile {
+                            required property var artistId
+                            required property var name
+                            required property var coverUrl
+                            // Read ahead of the tap: a replica's row has nothing
+                            // of a role till it has been asked for.
+                            readonly property string target: artistId || ""
+                            round: true
+                            text: name || ""
+                            cover: coverUrl || ""
+                            coverIcon: "person"
+                            onClicked: if (target !== "") page.savedArtistRequested(target)
+                        }
+                    }
+                    SectionHeading {
+                        visible: savedAlbums.visible
+                        text: qsTr("Albums")
+                    }
+                    PictureShelf {
+                        id: savedAlbums
+                        objectName: "savedAlbums"
+                        visible: !!page.library && page.library.savedAlbumCount > 0
+                        inset: Theme.dp(8)
+                        model: page.backend.savedAlbums
+                        delegate: PictureTile {
+                            required property var playlistId
+                            required property var title
+                            required property var subtitle
+                            required property var coverUrl
+                            readonly property string target: playlistId || ""
+                            text: title || ""
+                            caption: subtitle || ""
+                            cover: coverUrl || ""
+                            coverIcon: "album"
+                            onClicked: if (target !== "") page.savedAlbumRequested(target)
                         }
                     }
 

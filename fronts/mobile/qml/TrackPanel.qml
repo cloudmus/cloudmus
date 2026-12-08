@@ -47,6 +47,8 @@ Item {
     signal menuRequested()
     // The artist tapped: a link while there's a page to go to (neighbors).
     signal artistRequested()
+    // The title held.
+    signal copyRequested(string text)
     // How far the tracks after this one have got (PreloadCells).
     property var preloadFractions: []
     property color inkColor: overAura ? "#FFFFFF" : Theme.ink
@@ -717,6 +719,8 @@ Item {
                             artistLink: panel.collapse <= 0 && panel.neighbors !== null
                                 && panel.neighbors.playingArtists !== undefined && panel.neighbors.playingArtists.length > 0
                             onArtistTapped: panel.artistRequested()
+                            copyable: panel.collapse <= 0 && title !== ""
+                            onHeld: panel.copyRequested(artist !== "" ? artist + " — " + title : title)
                             titleColor: panel.inkColor
                             artistColor: panel.inkSecondaryColor
                             titleSize: Math.round(panel._titleSizeAt(1))

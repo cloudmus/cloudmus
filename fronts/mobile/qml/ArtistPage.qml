@@ -14,6 +14,7 @@ Page {
     signal trackMenuRequested()
     signal albumRequested(string albumId)
     signal similarRequested(string artistId)
+    signal copyRequested(string text)
 
     // See PlaylistPage: one stack of depths for both.
     property int depth: 0
@@ -45,74 +46,6 @@ Page {
     background: Rectangle { color: Theme.surface0 }
     readonly property bool auraUnderStatusBar: true
     readonly property bool auraSpansStatusBar: true
-
-    // A cover or a photo with what it's called, in a row that goes sideways.
-    component Tile: AbstractButton {
-        id: tile
-        property string cover
-        property string coverIcon
-        property string caption
-        property bool round: false
-        width: Theme.dp(128)
-        height: ListView.view ? ListView.view.height : implicitHeight
-        padding: Theme.dp(8)
-        focusPolicy: Qt.NoFocus
-        background: Rectangle {
-            radius: Theme.radius
-            color: tile.down && tileRipple.flat ? Theme.surface200 : "transparent"
-            Ripple {
-                id: tileRipple
-                radius: parent.radius
-                pressed: tile.pressed
-                pressX: tile.pressX
-                pressY: tile.pressY
-            }
-        }
-        contentItem: Item {
-            Cover {
-                id: tileCover
-                width: parent.width
-                height: width
-                radius: tile.round ? width / 2 : Theme.coverRadius
-                source: tile.cover
-                seed: tile.text
-                icon: tile.coverIcon
-            }
-            Text {
-                id: tileTitle
-                anchors.top: tileCover.bottom
-                anchors.topMargin: Theme.dp(6)
-                width: parent.width
-                text: tile.text
-                textFormat: Text.PlainText
-                color: Theme.ink
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSmall
-                font.weight: Font.DemiBold
-                horizontalAlignment: tile.round ? Text.AlignHCenter : Text.AlignLeft
-                elide: Text.ElideRight
-            }
-            Text {
-                anchors.top: tileTitle.bottom
-                width: parent.width
-                text: tile.caption
-                color: Theme.inkSecondary
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSmall
-            }
-        }
-    }
-
-    component Shelf: ListView {
-        Layout.fillWidth: true
-        implicitHeight: Theme.dp(184)
-        orientation: ListView.Horizontal
-        leftMargin: Theme.padding - Theme.dp(8)
-        rightMargin: leftMargin
-        boundsBehavior: Flickable.StopAtBounds
-        maximumFlickVelocity: Theme.flickMaxVelocity
-        flickDeceleration: Theme.flickDeceleration
-    }
 
     component Heading: SectionHeading {
         Layout.fillWidth: true
@@ -153,8 +86,25 @@ Page {
                     onClicked: page.closeRequested()
                 }
                 Cover {
+                    id: headerCover
+                    objectName: "headerCover"
                     Layout.preferredWidth: Theme.dp(104)
                     Layout.preferredHeight: Theme.dp(104)
+                    crop: true
+                    TapHandler {
+                        enabled: headerCover.source !== ""
+                        onTapped: {
+                            page.artist.requestLargeCover()
+                            headerPicture.open()
+                        }
+                    }
+                    FullScreenPicture {
+                        id: headerPicture
+                        objectName: "headerPicture"
+                        origin: headerCover
+                        picture: headerCover.source
+                        largePicture: page.artist !== null && page.artist.largeCoverUrl ? page.artist.largeCoverUrl : ""
+                    }
                     radius: width / 2
                     source: page.artist !== null ? page.artist.coverUrl : ""
                     icon: "person"
@@ -189,6 +139,7 @@ Page {
                         elide: Text.ElideRight
                         maximumLineCount: 2
                         wrapMode: Text.Wrap
+                        TapHandler { onLongPressed: page.copyRequested(page.name) }
                     }
                     ShadowText {
                         Layout.fillWidth: true
@@ -204,12 +155,49 @@ Page {
                     }
                 }
                 IconButton {
+                    objectName: "artistStar"
+                    visible: page.artist !== null && page.artist.canSave === true
+                    iconName: page.artist !== null && page.artist.isSaved === true ? "star" : "star_border"
+                    size: Theme.dp(40)
+                    color: "#FFFFFF"
+                    onClicked: page.artist.toggleSaved()
+                }
+                IconButton {
                     objectName: "artistPlay"
                     iconName: "play_arrow"
                     filled: true
                     size: Theme.touchLarge
                     enabled: page.canPlay
                     onClicked: page.screen.playAll()
+                }
+            }
+        }
+
+        // The filter, of all that's on the page.
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: Theme.barHeight
+            color: Theme.surface100
+            TextField {
+                id: filter
+                objectName: "artistFilter"
+                anchors.fill: parent
+                anchors.margins: Theme.dp(8)
+                selectionColor: Theme.accent
+                selectedTextColor: Theme.inkOnAccent
+                cursorDelegate: TextCursor { }
+                placeholderText: qsTr("Filter by title, artist or album")
+                placeholderTextColor: Theme.inkTertiary
+                color: Theme.ink
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontBody
+                inputMethodHints: Qt.ImhNoPredictiveText
+                background: Rectangle { radius: Theme.radius; color: Theme.surface200 }
+                onTextChanged: {
+                    if (page.artist === null)
+                        return
+                    list.fromTop = 0
+                    page.artist.setFilter(text)
                 }
             }
         }
@@ -261,24 +249,45 @@ Page {
                         id: description
                         objectName: "artistDescription"
                         property bool expanded: false
+                        // Four lines of it.
+                        readonly property real folded: descriptionMetrics.lineSpacing * 4
+                        FontMetrics {
+                            id: descriptionMetrics
+                            font: descriptionText.font
+                        }
                         shown: page.artist !== null && page.artist.description !== undefined
                                && page.artist.description !== ""
-                        BodyText {
-                            id: descriptionText
+                        // Held, it can be selected and copied.
+                        Item {
+                            Layout.fillWidth: true
                             Layout.leftMargin: Theme.padding
                             Layout.rightMargin: Theme.padding
                             Layout.topMargin: Theme.dp(12)
-                            text: page.artist !== null && page.artist.description ? page.artist.description : ""
-                            textFormat: Text.PlainText
-                            color: Theme.inkSecondary
-                            maximumLineCount: description.expanded ? 1000 : 4
-                            elide: Text.ElideRight
+                            implicitHeight: description.expanded ? descriptionText.implicitHeight
+                                                                 : Math.min(descriptionText.implicitHeight, description.folded)
+                            clip: true
+                            TextEdit {
+                                id: descriptionText
+                                objectName: "artistDescriptionText"
+                                width: parent.width
+                                readOnly: true
+                                selectByMouse: true
+                                persistentSelection: true
+                                text: page.artist !== null && page.artist.description ? page.artist.description : ""
+                                textFormat: TextEdit.PlainText
+                                wrapMode: TextEdit.Wrap
+                                color: Theme.inkSecondary
+                                selectionColor: Theme.accent
+                                selectedTextColor: Theme.inkOnAccent
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontBody
+                            }
                         }
                         Chip {
                             objectName: "artistMore"
                             Layout.leftMargin: Theme.padding
                             Layout.topMargin: Theme.dp(8)
-                            visible: descriptionText.truncated || description.expanded
+                            visible: descriptionText.implicitHeight > description.folded + 1
                             checkable: false
                             text: description.expanded ? qsTr("Show less") : qsTr("Show more")
                             onClicked: description.expanded = !description.expanded
@@ -320,13 +329,13 @@ Page {
                     Section {
                         shown: page.artist !== null && page.artist.albumCount > 0
                         Heading { text: qsTr("Albums and singles") }
-                        Shelf {
+                        PictureShelf {
                             objectName: "artistAlbums"
                             model: {
                                 page.backend.levelsRevision
                                 return page.backend.artistAlbumsAt(page.depth)
                             }
-                            delegate: Tile {
+                            delegate: PictureTile {
                                 required property var model
                                 objectName: "albumTile"
                                 text: model.title || ""
@@ -344,14 +353,14 @@ Page {
                     Section {
                         shown: page.artist !== null && page.artist.similarCount > 0
                         Heading { text: qsTr("Similar artists") }
-                        Shelf {
+                        PictureShelf {
                             objectName: "similarArtists"
-                            implicitHeight: Theme.dp(160)
+                            captions: false
                             model: {
                                 page.backend.levelsRevision
                                 return page.backend.artistSimilarAt(page.depth)
                             }
-                            delegate: Tile {
+                            delegate: PictureTile {
                                 required property var model
                                 round: true
                                 text: model.name || ""
@@ -364,12 +373,19 @@ Page {
                     }
 
                     Section {
-                        shown: page.canPlay
+                        shown: page.artist !== null && page.artist.trackCount > 0
                         Heading { text: qsTr("Popular tracks") }
                     }
                 }
             }
 
+            NothingFound {
+                objectName: "artistNothingFound"
+                parent: list
+                anchors.fill: parent
+                shown: filter.text.trim() !== "" && list.count === 0 && page.artist !== null
+                       && page.artist.albumCount === 0 && page.artist.similarCount === 0
+            }
             delegate: TrackRow {
                 id: row
                 required property var model
