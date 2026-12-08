@@ -1246,6 +1246,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>La barra lateral solo muestra los favoritos, además de las listas de reproducción normales de una fuente. Todo lo demás —emisoras, mixes, pistas que te gustan— aparece en la página de la fuente: haz clic en «%1» en la barra lateral y usa la estrella junto a un elemento para recuperarlo.</translation>
     </message>
     <message>
+        <source>Open</source>
+        <translation>Abrir</translation>
+    </message>
+    <message>
         <source>Open %1</source>
         <translation>Abrir %1</translation>
     </message>

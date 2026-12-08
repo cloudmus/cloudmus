@@ -1246,6 +1246,10 @@ Puoi riprovare più tardi o scaricare tu stesso la nuova versione.</translation>
         <translation>Nella barra laterale compaiono solo i preferiti, oltre alle normali playlist di una sorgente. Tutto il resto — stazioni, mix, brani che ti piacciono — è elencato nella pagina della sorgente: fai clic su «%1» nella barra laterale e usa la stella accanto a una voce per riportarla.</translation>
     </message>
     <message>
+        <source>Open</source>
+        <translation>Apri</translation>
+    </message>
+    <message>
         <source>Open %1</source>
         <translation>Apri %1</translation>
     </message>

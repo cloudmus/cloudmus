@@ -120,6 +120,11 @@ void Browse::showPlaylist(const PlaylistContext& context)
         close();
         return;
     }
+    pushPlaylist(context);
+}
+
+void Browse::pushPlaylist(const PlaylistContext& context)
+{
     auto* entry = makeEntry(Page::Playlist, context.sourceId);
     entry->open_.setContext(context);
     push(entry);
@@ -175,18 +180,9 @@ void Browse::openAlbum(const QString& sourceId, const Playlist& album)
     const PlaylistContext target { sourceId, album };
     if (page() == Page::Playlist && context().sameAs(target))
         return;
-    if (activePlaylist_.context().sameAs(target)) {
-        for (qsizetype index = stack_.size() - 1; index-- > 0;) {
-            const Entry* entry = stack_.at(index);
-            if (entry->page() == Page::Playlist && entry->context().sameAs(target)) {
-                while (stack_.size() > index + 1)
-                    removeAt(stack_.size() - 1);
-                announceCurrent();
-                return;
-            }
-        }
-    }
-    showPlaylist(target);
+    // Asked for by name, so it opens even while it's the one playing: the main
+    // area shows the queue, not the album.
+    pushPlaylist(target);
 }
 
 void Browse::back()

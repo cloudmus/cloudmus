@@ -914,14 +914,16 @@ void MainWindow::pushSheet(BrowseEntry* entry)
             if (!sheets_.isEmpty() && sheets_.last().second == sheet)
                 under->setCovered(true);
         });
+    // Where it is in the sidebar, for the next one to know which way to go.
+    const QModelIndex row = sidebarTarget();
+    sheet->setProperty("sidebarY", row.isValid() ? QVariant(sidebarView_->visualRect(row).top()) : QVariant());
     // Last: presenting snapshots the sheet, so it's filled first.
-    sheet->setProperty("source", entry->page() == ViewModel::Browse::Page::Source ? entry->sourceId() : QString());
-    PlaylistSheet* left = leavingSheets_.isEmpty() ? nullptr : leavingSheets_.first();
-    const QString leftSource = left != nullptr ? left->property("source").toString() : QString();
-    if (const QString source = sheet->property("source").toString(); !source.isEmpty() && !leftSource.isEmpty()) {
-        // From source to source, the way the sidebar goes.
-        const bool down = sidebarModel_->indexForSource(source).row() >= sidebarModel_->indexForSource(leftSource).row();
-        sheet->presentInPlaceOf(left, down ? 1 : -1);
+    if (sheetsReplaced_) {
+        // Another of the sidebar's in this one's place: up or down, as it went.
+        PlaylistSheet* left = leavingSheets_.first();
+        const bool up = sheet->property("sidebarY").isValid() && left->property("sidebarY").isValid()
+            && sheet->property("sidebarY").toInt() < left->property("sidebarY").toInt();
+        sheet->presentInPlaceOf(left, up ? -1 : 1);
     } else {
         sheet->present();
     }
@@ -1017,6 +1019,14 @@ PlaylistSheet* MainWindow::makeSheet(BrowseEntry* entry)
         [this, entry](const Playlist& album) { browse_.openAlbum(entry->sourceId(), album); });
     connect(sheet->artistPanel(), &ArtistPanel::similarActivated, entry,
         [this, entry](const QString& id, const QString& name) { browse_.openArtist(entry->sourceId(), id, name); });
+    connect(sheet->artistPanel(), &ArtistPanel::albumMenuRequested, entry,
+        [this, entry](const Playlist& album, const QPoint& globalPos) {
+            showAlbumMenu(entry->sourceId(), album, globalPos);
+        });
+    connect(sheet->artistPanel(), &ArtistPanel::similarMenuRequested, entry,
+        [this, entry](const SavedArtist& artist, const QPoint& globalPos) {
+            showArtistMenu(entry->sourceId(), artist, globalPos);
+        });
     connect(sheet->artistPanel(), &ArtistPanel::retryRequested, entry, [entry]() { entry->artist().retry(); });
 
     // ...and what it has to show comes from it.
@@ -1040,6 +1050,14 @@ PlaylistSheet* MainWindow::makeSheet(BrowseEntry* entry)
         connect(panel, &SourcePanel::favoriteToggled, this, &MainWindow::toggleFavorite);
         connect(panel, &SourcePanel::artistActivated, &browse_, &ViewModel::Browse::openArtist);
         connect(panel, &SourcePanel::albumActivated, &browse_, &ViewModel::Browse::openAlbum);
+        connect(panel, &SourcePanel::albumMenuRequested, this,
+            [this](const QString& sourceId, const Playlist& album, const QPoint& globalPos) {
+                showAlbumMenu(sourceId, album, globalPos);
+            });
+        connect(panel, &SourcePanel::artistMenuRequested, this,
+            [this](const QString& sourceId, const SavedArtist& artist, const QPoint& globalPos) {
+                showArtistMenu(sourceId, artist, globalPos);
+            });
         connect(sheet, &PlaylistSheet::sourceMenuRequested, this, &MainWindow::showSourceMenu);
     }
     return sheet;
@@ -1348,29 +1366,25 @@ void MainWindow::onSidebarContextMenuRequested(const QPoint& pos)
     if (kind == ViewModel::SidebarModel::Kind::SourceHeader && authStates_->state(sourceId).hasProblem)
         return;
 
+    if (kind == ViewModel::SidebarModel::Kind::SavedAlbum) {
+        showAlbumMenu(sourceId, index.data(ViewModel::SidebarModel::PlaylistDataRole).value<Playlist>(),
+            sidebarView_->viewport()->mapToGlobal(pos), /*fromSidebar=*/true);
+        return;
+    }
+    if (kind == ViewModel::SidebarModel::Kind::SavedArtist) {
+        showArtistMenu(sourceId,
+            SavedArtist { index.data(ViewModel::SidebarModel::ArtistIdRole).toString(),
+                index.data(Qt::DisplayRole).toString(), std::nullopt },
+            sidebarView_->viewport()->mapToGlobal(pos), /*fromSidebar=*/true);
+        return;
+    }
+
     auto* menu = new QMenu(this);
     menu->setAttribute(Qt::WA_DeleteOnClose);
 
     if (kind == ViewModel::SidebarModel::Kind::SourceHeader) {
         menu->addAction(Theme::icon(QStringLiteral("refresh"), Theme::IconColor::Ink, 16),
             tr("Refresh"), this, [this, sourceId]() { sources_.refresh(sourceId); });
-    } else if (kind == ViewModel::SidebarModel::Kind::SavedArtist
-        || kind == ViewModel::SidebarModel::Kind::SavedAlbum) {
-        const Playlist album = index.data(ViewModel::SidebarModel::PlaylistDataRole).value<Playlist>();
-        const bool isAlbum = kind == ViewModel::SidebarModel::Kind::SavedAlbum;
-        if (isAlbum) {
-            menu->addAction(Theme::icon(QStringLiteral("play_arrow"), Theme::IconColor::Ink, 16), tr("Play"), this,
-                [this, sourceId, album]() { activePlaylist_.activateAndPlay(sourceId, album).detach(); });
-        }
-        const SavedArtist artist { index.data(ViewModel::SidebarModel::ArtistIdRole).toString(),
-            index.data(Qt::DisplayRole).toString(), std::nullopt };
-        menu->addAction(Theme::icon(QStringLiteral("star_border"), Theme::IconColor::Ink, 16),
-            tr("Remove from favorites"), this, [this, sourceId, isAlbum, album, artist]() {
-                if (isAlbum)
-                    savedItems_.setSaved(sourceId, album, false);
-                else
-                    savedItems_.setSaved(sourceId, artist, false);
-            });
     } else if (kind == ViewModel::SidebarModel::Kind::Wave || kind == ViewModel::SidebarModel::Kind::Liked
         || kind == ViewModel::SidebarModel::Kind::Playlist) {
         menu->addAction(
@@ -1529,7 +1543,7 @@ void MainWindow::refreshHero()
     heroPanel_->setPlayButtonVisible(true);
 }
 
-void MainWindow::syncSidebarSelection()
+QModelIndex MainWindow::sidebarTarget() const
 {
     // The sidebar selects what's on screen: the sheet's page while it's
     // open, the active playlist otherwise.
@@ -1560,6 +1574,12 @@ void MainWindow::syncSidebarSelection()
                 target = playlistIndex(activePlaylist_.context());
             break;
     }
+    return target;
+}
+
+void MainWindow::syncSidebarSelection()
+{
+    const QModelIndex target = sidebarTarget();
     if (target.isValid())
         sidebarView_->setCurrentIndex(target);
     else
@@ -1667,6 +1687,58 @@ std::optional<Playback::QueueEntry> MainWindow::heroTrack() const
     if (playback_.hasCurrentTrack())
         return Playback::QueueEntry { nowPlaying_.sourceId(), nowPlaying_.track() };
     return activePlaylist_.savedEntry();
+}
+
+void MainWindow::showAlbumMenu(
+    const QString& sourceId, const Playlist& album, const QPoint& globalPos, bool fromSidebar)
+{
+    addItemMenu(
+        globalPos,
+        [this, sourceId, album, fromSidebar]() {
+            if (fromSidebar)
+                browse_.openSavedAlbum(sourceId, album);
+            else
+                browse_.openAlbum(sourceId, album);
+        },
+        [this, sourceId, album]() { activePlaylist_.activateAndPlay(sourceId, album).detach(); },
+        savedItems_.canSave(sourceId, Library::SavedItems::Kind::Album),
+        savedItems_.isSaved(sourceId, Library::SavedItems::Kind::Album, album.id),
+        [this, sourceId, album](bool saved) { savedItems_.setSaved(sourceId, album, saved); });
+}
+
+void MainWindow::showArtistMenu(
+    const QString& sourceId, const SavedArtist& artist, const QPoint& globalPos, bool fromSidebar)
+{
+    addItemMenu(
+        globalPos,
+        [this, sourceId, artist, fromSidebar]() {
+            if (fromSidebar)
+                browse_.openSavedArtist(sourceId, artist.id, artist.name);
+            else
+                browse_.openArtist(sourceId, artist.id, artist.name);
+        },
+        [this, sourceId, id = artist.id]() { activePlaylist_.playArtist(sourceId, id).detach(); },
+        savedItems_.canSave(sourceId, Library::SavedItems::Kind::Artist),
+        savedItems_.isSaved(sourceId, Library::SavedItems::Kind::Artist, artist.id),
+        [this, sourceId, artist](bool saved) { savedItems_.setSaved(sourceId, artist, saved); });
+}
+
+void MainWindow::addItemMenu(const QPoint& globalPos, std::function<void()> open, std::function<void()> play,
+    bool canSave, bool saved, std::function<void(bool)> setSaved)
+{
+    auto* menu = new QMenu(this);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    menu->addAction(
+        Theme::icon(QStringLiteral("chevron_right"), Theme::IconColor::Ink, 16), tr("Open"), this, std::move(open));
+    menu->addAction(
+        Theme::icon(QStringLiteral("play_arrow"), Theme::IconColor::Ink, 16), tr("Play"), this, std::move(play));
+    if (canSave) {
+        menu->addAction(
+            Theme::icon(saved ? QStringLiteral("star_border") : QStringLiteral("star"), Theme::IconColor::Ink, 16),
+            saved ? tr("Remove from favorites") : tr("Add to favorites"), this,
+            [saved, setSaved = std::move(setSaved)]() { setSaved(!saved); });
+    }
+    Theme::popupMenu(menu, globalPos);
 }
 
 void MainWindow::copyText(const QString& text) { QGuiApplication::clipboard()->setText(text); }

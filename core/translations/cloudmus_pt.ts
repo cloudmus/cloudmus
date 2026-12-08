@@ -1246,6 +1246,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Apenas os favoritos são mostrados na barra lateral, além das playlists regulares de uma fonte. Todo o resto — estações, mixes, faixas de que gosta — está na página da fonte: clique em «%1» na barra lateral e use a estrela ao lado de uma entrada para a trazer de volta.</translation>
     </message>
     <message>
+        <source>Open</source>
+        <translation>Abrir</translation>
+    </message>
+    <message>
         <source>Open %1</source>
         <translation>Abrir %1</translation>
     </message>

@@ -1246,6 +1246,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>La barre latérale n’affiche que les favoris, en plus des listes de lecture ordinaires d’une source. Tout le reste — stations, mixes, titres aimés — figure sur la page de la source : cliquez sur « %1 » dans la barre latérale, puis sur l’étoile à côté d’un élément pour le rétablir.</translation>
     </message>
     <message>
+        <source>Open</source>
+        <translation>Ouvrir</translation>
+    </message>
+    <message>
         <source>Open %1</source>
         <translation>Ouvrir %1</translation>
     </message>

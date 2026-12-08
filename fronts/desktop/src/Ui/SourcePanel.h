@@ -73,6 +73,8 @@ signals:
     void playlistActivated(QString sourceId, Playlist playlist);
     void artistActivated(QString sourceId, QString artistId, QString name);
     void albumActivated(QString sourceId, Playlist album);
+    void artistMenuRequested(QString sourceId, SavedArtist artist, QPoint globalPos);
+    void albumMenuRequested(QString sourceId, Playlist album, QPoint globalPos);
     void favoriteToggled(QString sourceId, QString playlistId);
 
 private:

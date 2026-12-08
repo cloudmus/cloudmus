@@ -216,6 +216,8 @@ void ArtistPanel::setArtist(const ArtistDetails& artist, bool loading, const QSt
             album.coverUrl.value_or(QString()), QStringLiteral("album"), /*round=*/false,
             albums_.flow->parentWidget());
         connect(tile, &PictureTile::clicked, this, [this, album]() { emit albumActivated(album); });
+        connect(tile, &PictureTile::menuRequested, this,
+            [this, album](const QPoint& globalPos) { emit albumMenuRequested(album, globalPos); });
         albums_.flow->addWidget(tile);
     }
 
@@ -224,6 +226,9 @@ void ArtistPanel::setArtist(const ArtistDetails& artist, bool loading, const QSt
         auto* tile = new PictureTile(coverCache_, other.name, QString(), other.coverUrl.value_or(QString()),
             QStringLiteral("person"), /*round=*/true, similar_.flow->parentWidget());
         connect(tile, &PictureTile::clicked, this, [this, other]() { emit similarActivated(other.id, other.name); });
+        connect(tile, &PictureTile::menuRequested, this, [this, other](const QPoint& globalPos) {
+            emit similarMenuRequested(SavedArtist { other.id, other.name, other.coverUrl }, globalPos);
+        });
         similar_.flow->addWidget(tile);
     }
     applyFilter();

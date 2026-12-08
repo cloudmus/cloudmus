@@ -62,7 +62,7 @@ constexpr int kCoverSide = 56;
 const TransitionEffect kSheetEnter { 280, QEasingCurve::OutCubic, { 0.0, 1.0, QPointF(-80.0, 0.0) } };
 const TransitionEffect kSheetExit { 220, QEasingCurve::InCubic, { 0.0, 1.0, QPointF(-80.0, 0.0) } };
 
-// From one source's page to another's: the old one goes off up or down, the new
+// From one of the sidebar's pages to another: the old one goes off up or down, the new
 // one comes in from the other side, as on mobile.
 constexpr qreal kSourceShift = 32;
 TransitionEffect sourceEnter(int direction)
@@ -71,7 +71,8 @@ TransitionEffect sourceEnter(int direction)
 }
 TransitionEffect sourceExit(int direction)
 {
-    return { 150, QEasingCurve::InCubic, { 0.0, 1.0, QPointF(0, -kSourceShift * direction) } };
+    // Gone at once, as tabs do it: anything slower shows through the one coming.
+    return { 70, QEasingCurve::OutQuad, { 0.0, 1.0, QPointF(0, -kSourceShift * direction) } };
 }
 
 } // namespace

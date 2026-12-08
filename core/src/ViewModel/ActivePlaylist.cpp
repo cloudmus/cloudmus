@@ -902,6 +902,24 @@ bool ActivePlaylist::playOfflineRadio(const PlaylistContext& context)
     return true;
 }
 
+Rpc::Task<void> ActivePlaylist::playArtist(QString sourceId, QString artistId)
+{
+    Rpc::RpcClient* client = sourceManager_.client(sourceId);
+    if (client == nullptr)
+        co_return;
+    const QString sourceName = client->sourceName();
+    ArtistDetails artist;
+    try {
+        artist = co_await Rpc::catalogGetArtist(*client, GetArtistParams { artistId });
+    } catch (const std::exception& e) {
+        qCWarning(lcActivePlaylist) << "loading the artist failed for" << sourceId << ":" << e.what();
+        messages_.failure(sourceName, e);
+        co_return;
+    }
+    if (artist.popular)
+        co_await activateAndPlay(sourceId, *artist.popular);
+}
+
 QList<Track> ActivePlaylist::cachedRadioTracks(const QString& sourceId, int count) const
 {
     // Not again what's queued to come, nor what's playing.

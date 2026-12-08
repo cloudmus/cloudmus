@@ -199,6 +199,16 @@ private:
     // Sidebar selection follows what is on screen: the sheet's page while
     // it's open, the active playlist otherwise.
     void syncSidebarSelection();
+    // The sidebar's row of what's on screen; invalid if it has none.
+    QModelIndex sidebarTarget() const;
+    // An album's or an artist's menu: open, play, in or out of the favorites.
+    // `fromSidebar`: opening takes the place of what's open, not over it.
+    void showAlbumMenu(
+        const QString& sourceId, const Playlist& album, const QPoint& globalPos, bool fromSidebar = false);
+    void showArtistMenu(
+        const QString& sourceId, const SavedArtist& artist, const QPoint& globalPos, bool fromSidebar = false);
+    void addItemMenu(const QPoint& globalPos, std::function<void()> open, std::function<void()> play, bool canSave,
+        bool saved, std::function<void(bool)> setSaved);
     // Expands the rows just inserted (and their children), except the ones
     // the user collapsed — see ViewModel::Sources::isCollapsed().
     void restoreExpansion(const QModelIndex& parent, int first, int last);

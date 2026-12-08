@@ -38,6 +38,8 @@ signals:
     void albumActivated(const Playlist& album);
     void similarActivated(const QString& artistId, const QString& name);
     void retryRequested();
+    void albumMenuRequested(const Playlist& album, const QPoint& globalPos);
+    void similarMenuRequested(const SavedArtist& artist, const QPoint& globalPos);
 
 private:
     // A titled section of things laid out in rows; shown by refill().

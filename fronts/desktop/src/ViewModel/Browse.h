@@ -132,7 +132,9 @@ private:
     void push(Entry* entry);
     void removeAt(qsizetype index);
     void announceCurrent();
+    // As the sidebar opens one: the active playlist is on screen already.
     void showPlaylist(const PlaylistContext& context);
+    void pushPlaylist(const PlaylistContext& context);
     void remember();
     void restoreFrom(const QString& sourceId, const QList<Playlist>& playlists);
 

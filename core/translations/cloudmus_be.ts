@@ -1254,6 +1254,10 @@ You can try again later or download the new version yourself.</source>
         <translation>На бакавой панэлі паказаны толькі абраныя элементы і звычайныя плэйлісты крыніцы. Усё астатняе — станцыі, міксы, падабаныя трэкі — пералічана на старонцы крыніцы: націсніце «%1» на бакавой панэлі і скарыстайце зорку каля запісу, каб вярнуць яго.</translation>
     </message>
     <message>
+        <source>Open</source>
+        <translation>Адкрыць</translation>
+    </message>
+    <message>
         <source>Open %1</source>
         <translation>Адкрыць %1</translation>
     </message>

@@ -1254,6 +1254,10 @@ You can try again later or download the new version yourself.</source>
         <translation>На боковой панели показаны только избранные элементы и обычные плейлисты источника. Всё остальное — станции, миксы, понравившиеся треки — перечислено на странице источника: нажмите «%1» на боковой панели и используйте звёздочку рядом с записью, чтобы вернуть её.</translation>
     </message>
     <message>
+        <source>Open</source>
+        <translation>Открыть</translation>
+    </message>
+    <message>
         <source>Open %1</source>
         <translation>Открыть %1</translation>
     </message>

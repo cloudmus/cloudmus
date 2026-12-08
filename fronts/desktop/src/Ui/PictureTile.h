@@ -28,6 +28,9 @@ public:
 
     QSize sizeHint() const override;
 
+signals:
+    void menuRequested(const QPoint& globalPos);
+
 protected:
     void paintEvent(QPaintEvent* event) override;
 

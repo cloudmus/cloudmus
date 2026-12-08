@@ -92,6 +92,8 @@ public:
     // Fetches the playlist's tracks, then activate()s it — from the saved ones
     // if its source can't answer.
     Rpc::Task<void> activateAndPlay(QString sourceId, Playlist playlist);
+    // An artist's popular tracks, asked of the source.
+    Rpc::Task<void> playArtist(QString sourceId, QString artistId);
     // Downloaded tracks of the source for a radio to go on with offline: from
     // History, the radio's saved tracks and the queue; not disliked or
     // unavailable, none queued after the current one; the ones played

@@ -52,6 +52,9 @@ PictureTile::PictureTile(Covers::CoverArtCache* coverCache, const QString& title
     setCursor(Qt::PointingHandCursor);
     setFocusPolicy(Qt::TabFocus);
     setAttribute(Qt::WA_Hover);
+    setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(this, &QWidget::customContextMenuRequested, this,
+        [this](const QPoint& pos) { emit menuRequested(mapToGlobal(pos)); });
     fade_->setDuration(kFadeMs);
     fade_->setStartValue(0.0);
     fade_->setEndValue(1.0);

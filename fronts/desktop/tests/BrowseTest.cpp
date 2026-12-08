@@ -99,6 +99,20 @@ private slots:
         QCOMPARE(browse_->context().playlist.id, QStringLiteral("p2"));
     }
 
+    // "Go to album" of the album that plays, which the main area doesn't show.
+    void thePlayingAlbumStillOpens()
+    {
+        start();
+        const QString fake = QStringLiteral("fake");
+        Playlist album {};
+        album.id = QStringLiteral("album-1");
+        album.kind = QStringLiteral("album");
+        active_->activate(ViewModel::PlaylistContext { fake, album }, { }, 0);
+        browse_->openAlbum(fake, album);
+        QCOMPARE(browse_->page(), ViewModel::Browse::Page::Playlist);
+        QCOMPARE(browse_->context().playlist.id, album.id);
+    }
+
     void artistAndAlbumGoBackInOrderWithoutReplacingSidebarSelection()
     {
         start();

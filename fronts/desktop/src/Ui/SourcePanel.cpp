@@ -418,13 +418,12 @@ void SourcePanel::refreshPlaylistsSection()
         connect(tile, &PictureTile::clicked, this,
             [this, playlist]() { emit playlistActivated(currentSourceId_, playlist); });
         // The star its row would have had.
-        tile->setContextMenuPolicy(Qt::CustomContextMenu);
-        connect(tile, &QWidget::customContextMenuRequested, this, [this, tile, id = playlist.id](const QPoint& pos) {
+        connect(tile, &PictureTile::menuRequested, this, [this, id = playlist.id](const QPoint& globalPos) {
             auto* menu = new QMenu(this);
             menu->setAttribute(Qt::WA_DeleteOnClose);
             menu->addAction(Theme::icon(QStringLiteral("star_border"), Theme::IconColor::Ink, 16),
                 tr("Remove from favorites"), this, [this, id]() { emit favoriteToggled(currentSourceId_, id); });
-            Theme::popupMenu(menu, tile->mapToGlobal(pos));
+            Theme::popupMenu(menu, globalPos);
         });
         return tile;
     });
@@ -433,12 +432,18 @@ void SourcePanel::refreshPlaylistsSection()
             QStringLiteral("person"), /*round=*/true, parent);
         connect(tile, &PictureTile::clicked, this,
             [this, artist]() { emit artistActivated(currentSourceId_, artist.id, artist.name); });
+        connect(tile, &PictureTile::menuRequested, this, [this, artist](const QPoint& globalPos) {
+            emit artistMenuRequested(currentSourceId_, artist, globalPos);
+        });
         return tile;
     });
     fill(albumsGrid_, albums_, [this](const Playlist& album, QWidget* parent) {
         auto* tile = new PictureTile(coverCache_, album.title, ViewModel::albumSubtitle(album),
             album.coverUrl.value_or(QString()), QStringLiteral("album"), /*round=*/false, parent);
         connect(tile, &PictureTile::clicked, this, [this, album]() { emit albumActivated(currentSourceId_, album); });
+        connect(tile, &PictureTile::menuRequested, this, [this, album](const QPoint& globalPos) {
+            emit albumMenuRequested(currentSourceId_, album, globalPos);
+        });
         return tile;
     });
 

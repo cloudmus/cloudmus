@@ -1246,6 +1246,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>In der Seitenleiste erscheinen nur Favoriten sowie die regulären Playlists einer Quelle. Alles andere – Sender, Mixe, Titel mit „Gefällt mir“ – steht auf der Seite der Quelle: Klicken Sie in der Seitenleiste auf „%1“ und nutzen Sie den Stern neben einem Eintrag, um ihn zurückzuholen.</translation>
     </message>
     <message>
+        <source>Open</source>
+        <translation>Öffnen</translation>
+    </message>
+    <message>
         <source>Open %1</source>
         <translation>%1 öffnen</translation>
     </message>
