@@ -259,7 +259,18 @@ fn install_desktop_entry(appdir: &Path, data: &Path, appimage: &OsString) {
             icon_dir.join("cloudmus-qt.png"),
         )?;
         let template = fs::read_to_string(appdir.join("usr/share/applications/cloudmus-qt.desktop"))?;
-        fs::write(apps_dir.join("cloudmus-qt.desktop"), desktop_entry(&template, &appimage.to_string_lossy()))
+        // Replaced, not written in place: KDE notices a changed entry by its
+        // directory's modification time, which only a rename updates. The
+        // kbuildsycoca below can't stand in for that: it refreshes the cache
+        // of this environment (XDG_DATA_DIRS, language), which isn't the
+        // menu's when the app is started from, say, an IDE's terminal.
+        let entry = apps_dir.join("cloudmus-qt.desktop");
+        let new = apps_dir.join(format!(".cloudmus-qt.desktop.{}", std::process::id()));
+        fs::write(&new, desktop_entry(&template, &appimage.to_string_lossy()))
+            .and_then(|()| fs::rename(&new, &entry))
+            .inspect_err(|_| {
+                let _ = fs::remove_file(&new);
+            })
     })();
     if let Err(e) = result {
         warn("can't install the desktop entry", &e);
