@@ -1,4 +1,5 @@
 import QtQuick
+import Cloudmus.Mobile
 
 // The tracks downloaded ahead, right after a progress bar and drawn like a
 // continuation of it, as on the desktop (Ui::PreloadCells): a cell each, filling
@@ -67,7 +68,7 @@ Item {
                 height: parent.height
                 radius: height / 2
                 color: cells.fillColor
-                Behavior on width { enabled: !Theme.powerSaving; NumberAnimation { duration: Theme.durationPage } }
+                Behavior on width { enabled: !PowerSaver.active; NumberAnimation { duration: Theme.durationPage } }
             }
         }
     }

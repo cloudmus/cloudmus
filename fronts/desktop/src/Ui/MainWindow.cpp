@@ -55,9 +55,9 @@
 #include "NowPlayingBar.h"
 #include "OverlayScrollBar.h"
 #include "PlaybackHistory.h"
+#include "PlaybackSampler.h"
 #include "PlaylistBar.h"
 #include "PlaylistSheet.h"
-#include "PositionPacer.h"
 #include "PowerSaver.h"
 #include "RpcMethods.h"
 #include "ScrollEdgeFade.h"
@@ -667,15 +667,15 @@ QWidget* MainWindow::makePowerSaverButton()
     // Square like the connection and transport buttons beside it.
     button->setFixedSize(Theme::Metrics::iconButtonSize, Theme::Metrics::iconButtonSize);
     button->setIconSize(QSize(Theme::Metrics::iconGlyphSize, Theme::Metrics::iconGlyphSize));
-    auto& saver = App::PowerSaver::instance();
+    auto& saver = Power::PowerSaver::instance();
     const auto refresh = [button, &saver]() {
         button->setVisible(saver.active());
         button->setIcon(Theme::icon(
             QStringLiteral("battery_saver"), Theme::IconColor::InkSecondary, Theme::Metrics::iconGlyphSize));
         const QString heading = tr("Battery saver is on");
         const QString detail = tr("Long animations run at %1 FPS.").arg(saver.fps())
-            + (saver.mode() == App::PowerSaver::Mode::Auto ? tr(" Your system is saving power.")
-                                                           : tr(" Turned on in Settings."));
+            + (saver.mode() == Power::PowerSaver::Mode::Auto ? tr(" Your system is saving power.")
+                                                             : tr(" Turned on in Settings."));
         const QString color = Theme::palette().inkSecondary.name();
         button->setToolTip(QStringLiteral("<b>%1</b><br><span style=\"color:%2\">%3</span>"
                                           "<hr><i><span style=\"color:%2\">%4</span></i>")
@@ -684,7 +684,7 @@ QWidget* MainWindow::makePowerSaverButton()
         button->setAccessibleName(heading);
     };
     Theme::followTheme(button, refresh);
-    connect(&saver, &App::PowerSaver::changed, button, refresh);
+    connect(&saver, &Power::PowerSaver::changed, button, refresh);
     connect(button, &QToolButton::clicked, this, [this]() { showSettingsDialog(QStringLiteral("battery")); });
     refresh();
     return button;
@@ -821,14 +821,14 @@ void MainWindow::bindNowPlaying()
     };
     connect(&nowPlaying_, &NowPlaying::playingChanged, this, showPlaying);
     connect(&nowPlaying_, &NowPlaying::loadingChanged, nowPlayingBar_, &NowPlayingBar::setLoading);
-    auto* positionPacer = new PositionPacer(this);
-    connect(positionPacer, &PositionPacer::positionReady, nowPlayingBar_, &NowPlayingBar::setPlaybackProgress);
-    connect(&nowPlaying_, &NowPlaying::positionChanged, positionPacer, &PositionPacer::setPosition);
-    connect(&nowPlaying_, &NowPlaying::playingChanged, positionPacer, &PositionPacer::setPlaying);
+    auto* positionPacer = new Power::PlaybackSampler(this);
+    connect(positionPacer, &Power::PlaybackSampler::positionReady, nowPlayingBar_, &NowPlayingBar::setPlaybackProgress);
+    connect(&nowPlaying_, &NowPlaying::positionChanged, positionPacer, &Power::PlaybackSampler::setPosition);
+    connect(&nowPlaying_, &NowPlaying::playingChanged, positionPacer, &Power::PlaybackSampler::setPlaying);
     connect(&nowPlaying_, &NowPlaying::trackChanged, positionPacer,
         [this, positionPacer]() { positionPacer->resetTrack(nowPlaying_.durationMs()); });
-    connect(&playback_, &Playback::PlaybackController::seeked, positionPacer, &PositionPacer::seek);
-    connect(&nowPlaying_, &NowPlaying::bufferedChanged, positionPacer, &PositionPacer::setBuffered);
+    connect(&playback_, &Playback::PlaybackController::seeked, positionPacer, &Power::PlaybackSampler::seek);
+    connect(&nowPlaying_, &NowPlaying::bufferedChanged, positionPacer, &Power::PlaybackSampler::setBuffered);
     connect(&nowPlaying_, &NowPlaying::volumeChanged, nowPlayingBar_, &NowPlayingBar::setVolume);
     connect(&nowPlaying_, &NowPlaying::quietChanged, nowPlayingBar_, &NowPlayingBar::setQuiet);
     connect(&nowPlaying_, &NowPlaying::queueAvailabilityChanged, nowPlayingBar_, &NowPlayingBar::setQueueAvailable);

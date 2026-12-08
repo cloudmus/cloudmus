@@ -19,7 +19,7 @@ BatteryPage::BatteryPage(Config::Settings& settings, QObject* parent)
     : Page(parent)
     , settings_(settings)
 {
-    connect(&App::PowerSaver::instance(), &App::PowerSaver::changed, this, &BatteryPage::updateStatus);
+    connect(&Power::PowerSaver::instance(), &Power::PowerSaver::changed, this, &BatteryPage::updateStatus);
     connect(&Integration::SystemPowerSaver::instance(), &Integration::SystemPowerSaver::changed, this,
         &BatteryPage::updateStatus);
 }
@@ -47,14 +47,14 @@ QWidget* BatteryPage::createWidget(QWidget* parent)
         return field;
     };
     mode_ = combo(tr("Mode"));
-    using Mode = Config::Settings::PowerSaverMode;
+    using Mode = Power::PowerSaver::Mode;
     mode_->addItem(tr("Off"), int(Mode::Off));
     mode_->addItem(tr("On"), int(Mode::On));
     mode_->addItem(tr("Auto"), int(Mode::Auto));
     mode_->setCurrentIndex(mode_->findData(int(settings_.powerSaverMode())));
     fps_ = combo(tr("Slowed animations"));
     // The usual rates, and whatever else the config file says.
-    QList<int> rates = App::PowerSaver::fpsChoices();
+    QList<int> rates = Power::PowerSaver::fpsChoices();
     if (!rates.contains(settings_.ambientFps())) {
         rates.append(settings_.ambientFps());
         std::sort(rates.begin(), rates.end());
@@ -81,7 +81,7 @@ void BatteryPage::updateStatus()
     if (!status_ || !mode_)
         return;
     const auto& system = Integration::SystemPowerSaver::instance();
-    const bool automatic = mode_->currentData().toInt() == int(Config::Settings::PowerSaverMode::Auto);
+    const bool automatic = mode_->currentData().toInt() == int(Power::PowerSaver::Mode::Auto);
     status_->setVisible(automatic || !system.supported());
     if (!system.supported())
         status_->setText(tr("This system doesn't report its power saving mode."));
@@ -101,26 +101,13 @@ Rpc::Task<bool> BatteryPage::apply()
 {
     if (!mode_ || !fps_)
         co_return true;
-    const auto mode = Config::Settings::PowerSaverMode(mode_->currentData().toInt());
+    const auto mode = Power::PowerSaver::Mode(mode_->currentData().toInt());
     settings_.setPowerSaverMode(mode);
     settings_.setAmbientFps(fps_->currentData().toInt());
-    auto& saver = App::PowerSaver::instance();
-    saver.setMode(saverMode(mode));
+    auto& saver = Power::PowerSaver::instance();
+    saver.setMode(mode);
     saver.setFps(settings_.ambientFps());
     co_return true;
-}
-
-App::PowerSaver::Mode BatteryPage::saverMode(Config::Settings::PowerSaverMode mode)
-{
-    switch (mode) {
-        case Config::Settings::PowerSaverMode::Off:
-            return App::PowerSaver::Mode::Off;
-        case Config::Settings::PowerSaverMode::On:
-            return App::PowerSaver::Mode::On;
-        case Config::Settings::PowerSaverMode::Auto:
-            return App::PowerSaver::Mode::Auto;
-    }
-    return App::PowerSaver::Mode::Auto;
 }
 
 } // namespace Ui::Settings

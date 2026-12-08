@@ -1,6 +1,8 @@
 #pragma once
 
+#include <QLoggingCategory>
 #include <QObject>
+Q_DECLARE_LOGGING_CATEGORY(lcSystemPowerSaver)
 
 #ifdef Q_OS_WIN
 #include <QAbstractNativeEventFilter>

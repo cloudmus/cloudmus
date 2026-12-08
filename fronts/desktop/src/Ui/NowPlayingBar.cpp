@@ -24,6 +24,7 @@
 #include "NowPlaying.h"
 #include "PowerSaver.h"
 #include "PreloadCells.h"
+#include "ProgressEase.h"
 #include "Registry.h"
 #include "Spacing.h"
 #include "TabOrder.h"
@@ -152,9 +153,9 @@ public:
         connect(ticker_, &AmbientTicker::frame, this, [this]() {
             if (pending_)
                 applyReport();
-            const double blend = 1 - std::exp(-clock_.restart() / 75.0);
+            const double dtMs = clock_.restart();
             if (progress_ >= 0) {
-                shown_ += (progress_ - shown_) * blend;
+                shown_ = easeProgress(shown_, progress_, dtMs);
                 if (std::abs(progress_ - shown_) < 0.001)
                     shown_ = progress_;
             }
@@ -172,7 +173,7 @@ public:
         wantedActive_ = active;
         wantedProgress_ = progress;
         pending_ = true;
-        if (App::PowerSaver::instance().active()) {
+        if (Power::PowerSaver::instance().active()) {
             startTicker();
             return;
         }

@@ -107,7 +107,7 @@ Item {
     }
     property real _scrollStart: 0
     function _startScrolling() {
-        _scrollStart = AmbientDriver.nowMs()
+        _scrollStart = CoreAmbientClock.nowMs()
         scrollPhase = 0
     }
     AmbientClock {

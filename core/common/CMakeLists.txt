@@ -1,10 +1,17 @@
 # cloudmus-common: the few pieces that need Qt Core/Gui alone — the language
-# (I18n), the About data, the introduction (Intro), the cover art (reading, fitting, the aura) and QR
-# codes (Qr). Linked by cloudmus-core, and by the mobile front's UI process on
+# (I18n), the About data, the introduction (Intro), the cover art (reading, fitting, the aura), QR
+# codes (Qr) and saving power (Power). Linked by cloudmus-core, and by the mobile front's UI process on
 # its own, which has none of the core.
 # Expects from the including project: C++20, AUTOMOC, the Qt6 Core and Gui
 # targets.
 add_library(cloudmus-common STATIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Power/PowerSaver.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Power/PowerSaver.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Power/AmbientClock.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Power/AmbientClock.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Power/PlaybackSampler.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Power/PlaybackSampler.cpp
+
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/I18n/Languages.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/I18n/Languages.h
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/I18n/Translator.cpp
@@ -23,6 +30,7 @@ add_library(cloudmus-common STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/qrcodegen/qrcodegen.cpp
 )
 target_include_directories(cloudmus-common PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Power
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/I18n
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Covers
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/About
@@ -51,3 +59,6 @@ add_custom_target(update_translations
     COMMAND ${CLOUDMUS_PYTHON3} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/update-translations.py
             --lupdate $<TARGET_FILE:Qt6::lupdate>
     VERBATIM)
+
+# The mobile QML foreign wrappers consume these types without linking core.
+qt_extract_metatypes(cloudmus-common)

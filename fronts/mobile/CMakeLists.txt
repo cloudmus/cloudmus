@@ -147,7 +147,7 @@ message(STATUS "Version ${CLOUDMUS_APK_VERSION}, APK code ${CLOUDMUS_APK_VERSION
 # --- The views: QML and what it binds to. A library of their own so the
 # tests drive the same pages the app shows.
 qt_add_library(cloudmus-mobile-ui STATIC
-    src/Ui/AmbientDriver.h
+    src/Ui/PowerTypes.h
     src/Ui/AuraImageProvider.cpp
     src/Ui/AuraImageProvider.h
     src/Ui/Backend.cpp

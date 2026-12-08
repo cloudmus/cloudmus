@@ -1,13 +1,10 @@
 #include "SystemPowerSaver.h"
 
 #include <QCoreApplication>
-#include <QLoggingCategory>
 
 #include <cstring>
 
 #include <windows.h>
-
-Q_LOGGING_CATEGORY(lcSystemPowerSaver, "cloudmus.integration.powersaver")
 
 namespace Integration {
 
@@ -101,12 +98,6 @@ SystemPowerSaver::~SystemPowerSaver()
         DestroyWindow(static_cast<HWND>(window_));
 }
 
-SystemPowerSaver& SystemPowerSaver::instance()
-{
-    static SystemPowerSaver instance;
-    return instance;
-}
-
 bool SystemPowerSaver::nativeEventFilter(const QByteArray& eventType, void* message, qintptr*)
 {
     // A message-only window belongs to no Qt window, so the message comes
@@ -121,15 +112,6 @@ bool SystemPowerSaver::nativeEventFilter(const QByteArray& eventType, void* mess
     (msg->wParam == EnergySaver ? energySaver_ : batterySaver_) = on;
     set(batterySaver_ || energySaver_);
     return true;
-}
-
-void SystemPowerSaver::set(bool saving)
-{
-    if (saving == saving_)
-        return;
-    saving_ = saving;
-    qCDebug(lcSystemPowerSaver) << "Power saving mode:" << (saving ? "on" : "off");
-    emit changed();
 }
 
 } // namespace Integration

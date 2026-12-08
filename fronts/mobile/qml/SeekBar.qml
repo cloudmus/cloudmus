@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import Cloudmus.Mobile
 
 // The position in the track with the times either side; dragging seeks on
 // release, so the replica isn't flooded with seeks.
@@ -61,7 +62,7 @@ ColumnLayout {
                 height: parent.height
                 radius: height / 2
                 color: bar.bufferedColor
-                Behavior on width { enabled: !Theme.powerSaving; NumberAnimation { duration: Theme.durationFast } }
+                Behavior on width { enabled: !PowerSaver.active; NumberAnimation { duration: Theme.durationFast } }
             }
             Rectangle {
                 width: slider.visualPosition * parent.width

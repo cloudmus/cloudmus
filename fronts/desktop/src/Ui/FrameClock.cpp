@@ -5,6 +5,7 @@
 
 #include <algorithm>
 
+#include "AmbientClock.h"
 #include "PowerSaver.h"
 
 namespace Ui {
@@ -47,50 +48,15 @@ void DisplayAnimationDriver::stop()
     QAnimationDriver::stop();
 }
 
-AmbientClock& AmbientClock::instance()
-{
-    static AmbientClock clock;
-    return clock;
-}
-
-AmbientClock::AmbientClock()
-{
-    timer_.setTimerType(Qt::PreciseTimer);
-    connect(&timer_, &QTimer::timeout, this, &AmbientClock::tick);
-    connect(&App::PowerSaver::instance(), &App::PowerSaver::changed, this, &AmbientClock::sync);
-}
-
-void AmbientClock::acquire()
-{
-    if (++holders_ == 1)
-        sync();
-}
-
-void AmbientClock::release()
-{
-    Q_ASSERT(holders_ > 0);
-    if (--holders_ == 0)
-        timer_.stop();
-}
-
-void AmbientClock::sync()
-{
-    const auto& saver = App::PowerSaver::instance();
-    if (holders_ > 0 && saver.active())
-        timer_.start(saver.ambientIntervalMs());
-    else
-        timer_.stop();
-}
-
 AmbientTicker::AmbientTicker(QObject* parent)
     : QObject(parent)
 {
-    connect(&AmbientClock::instance(), &AmbientClock::tick, this, [this]() {
+    connect(&Power::AmbientClock::instance(), &Power::AmbientClock::tick, this, [this]() {
         if (running_)
             emit frame();
     });
     connect(&display_, &FrameTicker::frame, this, &AmbientTicker::frame);
-    connect(&App::PowerSaver::instance(), &App::PowerSaver::changed, this, &AmbientTicker::sync);
+    connect(&Power::PowerSaver::instance(), &Power::PowerSaver::changed, this, &AmbientTicker::sync);
 }
 
 AmbientTicker::~AmbientTicker() { stop(); }
@@ -100,7 +66,7 @@ void AmbientTicker::start()
     if (running_)
         return;
     running_ = true;
-    AmbientClock::instance().acquire();
+    Power::AmbientClock::instance().acquire();
     sync();
 }
 
@@ -110,14 +76,14 @@ void AmbientTicker::stop()
         return;
     running_ = false;
     display_.stop();
-    AmbientClock::instance().release();
+    Power::AmbientClock::instance().release();
 }
 
 void AmbientTicker::sync()
 {
     if (!running_)
         return;
-    if (App::PowerSaver::instance().active())
+    if (Power::PowerSaver::instance().active())
         display_.stop();
     else if (display_.state() != QAbstractAnimation::Running)
         display_.start();

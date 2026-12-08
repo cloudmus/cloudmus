@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Controls.impl
+import Cloudmus.Mobile
 
 // A quiet way back to the setting that slows ongoing motion. Reusing the
 // settings context keeps its label identical in every language.
@@ -10,7 +11,7 @@ IconButton {
     property bool iconOnly: false
 
     objectName: "powerSaverBadge"
-    visible: Theme.powerSaving
+    visible: PowerSaver.active
     iconName: "battery_saver"
     iconSize: Theme.dp(20)
     color: Theme.inkSecondary

@@ -3,9 +3,8 @@
 #include <QtMath>
 
 #include <algorithm>
-#include <cstdlib>
 
-namespace App {
+namespace Power {
 
 PowerSaver::PowerSaver(QObject* parent)
     : QObject(parent)
@@ -49,4 +48,4 @@ void PowerSaver::setSystemSaving(bool saving)
 
 int PowerSaver::ambientIntervalMs() const { return active() ? qRound(1000.0 / fps_) : 0; }
 
-} // namespace App
+} // namespace Power

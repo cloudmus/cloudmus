@@ -2,7 +2,6 @@
 
 #include <QPointer>
 
-#include "PowerSaver.h"
 #include "Settings.h"
 #include "Settings/Page.h"
 
@@ -21,7 +20,6 @@ public:
     QWidget* createWidget(QWidget* parent) override;
     bool isDirty() const override;
     Rpc::Task<bool> apply() override;
-    static App::PowerSaver::Mode saverMode(Config::Settings::PowerSaverMode mode);
 
 private:
     void updateStatus();

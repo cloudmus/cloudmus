@@ -10,7 +10,7 @@
 
 namespace Tests {
 
-using App::PowerSaver;
+using Power::PowerSaver;
 
 class PowerSaverTest : public QObject {
     Q_OBJECT
@@ -130,7 +130,7 @@ private slots:
 
     void settingsRoundTrip()
     {
-        using Mode = Config::Settings::PowerSaverMode;
+        using Mode = Power::PowerSaver::Mode;
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
         const QString path = dir.filePath(QStringLiteral("config.ini"));

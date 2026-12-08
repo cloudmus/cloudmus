@@ -280,23 +280,23 @@ void Settings::setTrayPanel(TrayPanel panel)
         settings_.setValue(key, panel == TrayPanel::Dark ? QStringLiteral("dark") : QStringLiteral("light"));
 }
 
-Settings::PowerSaverMode Settings::powerSaverMode() const
+Power::PowerSaver::Mode Settings::powerSaverMode() const
 {
     const QString value = settings_.value(QStringLiteral("power/saver")).toString();
     if (value == QLatin1String("off"))
-        return PowerSaverMode::Off;
+        return Power::PowerSaver::Mode::Off;
     if (value == QLatin1String("on"))
-        return PowerSaverMode::On;
-    return PowerSaverMode::Auto;
+        return Power::PowerSaver::Mode::On;
+    return Power::PowerSaver::Mode::Auto;
 }
 
-void Settings::setPowerSaverMode(PowerSaverMode mode)
+void Settings::setPowerSaverMode(Power::PowerSaver::Mode mode)
 {
     const QString key = QStringLiteral("power/saver");
-    if (mode == PowerSaverMode::Auto)
+    if (mode == Power::PowerSaver::Mode::Auto)
         settings_.remove(key);
     else
-        settings_.setValue(key, mode == PowerSaverMode::On ? QStringLiteral("on") : QStringLiteral("off"));
+        settings_.setValue(key, mode == Power::PowerSaver::Mode::On ? QStringLiteral("on") : QStringLiteral("off"));
 }
 
 int Settings::ambientFps() const { return settings_.value(QStringLiteral("power/ambientFps"), 5).toInt(); }

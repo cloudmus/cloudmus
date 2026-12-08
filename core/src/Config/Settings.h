@@ -11,6 +11,7 @@
 #include <optional>
 
 #include "PlayMode.h"
+#include "PowerSaver.h"
 
 namespace Config {
 
@@ -145,13 +146,8 @@ public:
     TrayPanel trayPanel() const;
     void setTrayPanel(TrayPanel panel);
 
-    enum class PowerSaverMode {
-        Off,
-        On,
-        Auto
-    };
-    PowerSaverMode powerSaverMode() const;
-    void setPowerSaverMode(PowerSaverMode mode);
+    Power::PowerSaver::Mode powerSaverMode() const;
+    void setPowerSaverMode(Power::PowerSaver::Mode mode);
     int ambientFps() const;
     void setAmbientFps(int fps);
 

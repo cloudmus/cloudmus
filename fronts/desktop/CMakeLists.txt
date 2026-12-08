@@ -233,7 +233,6 @@ elseif(APPLE)
         src/Integration/TrayIconMac.mm
         src/Integration/DesktopColorScheme.h
         src/Integration/DesktopColorSchemeMac.cpp
-        src/Integration/SystemPowerSaver.h
         src/Integration/SystemPowerSaverMac.mm
         src/Integration/DockIcon.h
         src/Integration/DockIconMac.mm
@@ -259,6 +258,8 @@ else()
 endif()
 
 add_library(cloudmus-ui STATIC
+    src/Integration/SystemPowerSaver.h
+    src/Integration/SystemPowerSaverCommon.cpp
     src/Ui/MainWindow.cpp
     src/Ui/WindowHost.cpp
     src/Ui/HoldToQuit.cpp
@@ -301,7 +302,6 @@ add_library(cloudmus-ui STATIC
     src/Ui/TextLayout.cpp
     src/Ui/ScrollEdgeFade.cpp
     src/Ui/FrameClock.cpp
-    src/Ui/PositionPacer.cpp
     src/Ui/MenuCheckRow.cpp
     src/Theme/Shadow.cpp
     src/Ui/AnimatedPresenter.cpp

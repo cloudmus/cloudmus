@@ -10,6 +10,7 @@
 #include "Metrics.h"
 #include "PowerSaver.h"
 #include "Preload.h"
+#include "ProgressEase.h"
 #include "Spacing.h"
 #include "Tokens.h"
 
@@ -28,8 +29,6 @@ constexpr qreal kTickGap = 1.0;
 constexpr qreal kMinTickWidth = 3.0;
 // The same room the seek slider takes, so both sit on one line.
 constexpr int kHeight = Theme::Metrics::sliderHandleDiameter + Theme::Spacing::space1;
-// Matches the former easing at 60 Hz, independent of the tick rate.
-constexpr qreal kEaseMs = 75;
 
 } // namespace
 
@@ -86,7 +85,7 @@ void PreloadCells::startTicker()
 void PreloadCells::reload()
 {
     pending_ = true;
-    if (App::PowerSaver::instance().active()) {
+    if (Power::PowerSaver::instance().active()) {
         startTicker();
         return;
     }
@@ -128,14 +127,14 @@ void PreloadCells::onFrame()
     }
     // Eases toward the reported progress, and stops once it's there: no
     // frames are painted while nothing moves.
-    const qreal blend = 1 - std::exp(-clock_.restart() / kEaseMs);
+    const double dtMs = clock_.restart();
     bool moving = false;
-    const auto ease = [&moving, blend](qreal& value, qreal target) {
+    const auto ease = [&moving, dtMs](qreal& value, qreal target) {
         if (target < value || std::abs(target - value) < 0.005) {
             value = target; // a restart isn't worth animating backwards
             return;
         }
-        value += (target - value) * blend;
+        value = easeProgress(value, target, dtMs);
         moving = true;
     };
     for (qsizetype i = 0; i < shown_.size(); ++i)

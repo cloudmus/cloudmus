@@ -1,9 +1,9 @@
 import QtQuick
 import Cloudmus.Mobile
 
-// Saving power uses the UI's single 1000/FPS timer, so every consumer draws
-// together and rendering sleeps between ticks. Otherwise FrameAnimation follows
-// the display; short transitions keep Qt's usual animation driver.
+// Share the process timer while saving power so consumers draw together and
+// rendering sleeps between beats. Otherwise follow the display's frames;
+// short transitions keep Qt's usual animation driver.
 Item {
     id: clock
     property bool running: false
@@ -13,27 +13,27 @@ Item {
     property bool _held: false
 
     function synchronize() {
-        const hold = running && AmbientDriver.saving
+        const hold = running && PowerSaver.active
         if (hold === _held)
             return
         _held = hold
         if (hold)
-            AmbientDriver.acquire()
+            CoreAmbientClock.acquire()
         else
-            AmbientDriver.release()
+            CoreAmbientClock.release()
     }
     onRunningChanged: {
-        _lastMs = AmbientDriver.nowMs()
+        _lastMs = CoreAmbientClock.nowMs()
         synchronize()
     }
     Component.onCompleted: {
-        _lastMs = AmbientDriver.nowMs()
+        _lastMs = CoreAmbientClock.nowMs()
         synchronize()
     }
     Component.onDestruction: {
         if (_held) {
             _held = false
-            AmbientDriver.release()
+            CoreAmbientClock.release()
         }
     }
 
@@ -44,12 +44,15 @@ Item {
         tick(dt)
     }
     FrameAnimation {
-        running: clock.running && !AmbientDriver.saving
-        onTriggered: clock.step(AmbientDriver.nowMs())
+        running: clock.running && !PowerSaver.active
+        onTriggered: clock.step(CoreAmbientClock.nowMs())
     }
     Connections {
-        target: AmbientDriver
-        function onSavingChanged() { clock.synchronize() }
+        target: PowerSaver
+        function onChanged() { clock._lastMs = CoreAmbientClock.nowMs(); clock.synchronize() }
+    }
+    Connections {
+        target: CoreAmbientClock
         function onTick(nowMs) { if (clock.running && clock._held) clock.step(nowMs) }
     }
 }

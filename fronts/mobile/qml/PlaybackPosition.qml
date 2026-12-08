@@ -2,59 +2,35 @@ pragma Singleton
 import QtQuick
 import Cloudmus.Mobile
 
-// One estimate keeps the full player and mini player in step between core
-// reports. Position and buffer data are published on the same ambient tick,
-// so independent reports never add extra frames while saving power.
+// One sampler keeps the full player and mini player in step. C++ latches
+// replica reports on ambient beats; FrameAnimation supplies full-rate mobile
+// estimates between reports when saving is off.
 Item {
     id: position
     property QtObject source: null
-    property real positionMs: 0
-    property real bufferedMs: -1
-    property real durationMs: 0
-    property real _reportedAt: 0
-    property real _base: 0
-    property bool _seeking: false
-    property bool _dirty: false
+    readonly property real positionMs: sampler.positionMs
+    readonly property real bufferedMs: sampler.bufferedMs
+    readonly property real durationMs: sampler.durationMs
     signal resetApplied()
-
-    function snapshot() {
-        bufferedMs = source && source.bufferedMs !== undefined ? source.bufferedMs : -1
-        durationMs = source ? source.durationMs : 0
-    }
     function reset() {
-        _base = source ? source.positionMs : 0
-        _reportedAt = AmbientDriver.nowMs()
-        positionMs = _base
-        snapshot()
-        _dirty = false
-        resetApplied()
+        if (source)
+            sampler.reset(source.positionMs, source.durationMs,
+                source.bufferedMs !== undefined ? source.bufferedMs : -1, source.playing === true)
+        else
+            sampler.reset(0, 0, -1, false)
     }
-    function report() {
-        const now = AmbientDriver.nowMs()
-        const expected = _base + (source.playing ? now - _reportedAt : 0)
-        const immediate = _seeking || (!Theme.powerSaving
-            && (!source.playing || Math.abs(source.positionMs - expected) > 1000))
-        _base = source.positionMs
-        _reportedAt = now
-        _seeking = false
-        _dirty = true
-        if (immediate) {
-            positionMs = _base
-            snapshot()
-            resetApplied()
-        }
-    }
+    function report() { sampler.setPosition(source ? source.positionMs : 0, source ? source.durationMs : 0) }
     function seek(nowPlaying, targetMs) {
-        if (nowPlaying === source) {
-            _seeking = true
-            _base = Math.max(0, Math.min(source.durationMs, targetMs))
-            _reportedAt = AmbientDriver.nowMs()
-            positionMs = _base
-            resetApplied()
-        }
+        if (nowPlaying === source) sampler.seek(Math.max(0, Math.min(source.durationMs, targetMs)))
         nowPlaying.seek(targetMs)
     }
-    onSourceChanged: { _seeking = false; reset() }
+    onSourceChanged: reset()
+    PlaybackSampler {
+        id: sampler
+        enabled: position.source !== null && position.source.hasTrack === true && Theme.settled
+        extrapolating: true
+        onResetApplied: position.resetApplied()
+    }
     Connections {
         target: position.source
         ignoreUnknownSignals: true
@@ -63,33 +39,21 @@ Item {
         function onTrackChanged() { position.reset() }
         function onTitleChanged() { position.reset() }
         function onHasTrackChanged() { position.reset() }
-        function onDurationMsChanged() { position._dirty = true }
-        function onBufferedChanged() { position._dirty = true }
-        function onBufferedMsChanged() { position._dirty = true }
+        function onDurationMsChanged() { sampler.setDuration(position.source.durationMs) }
+        function onBufferedChanged() { sampler.setBuffered(position.source.bufferedMs) }
+        function onBufferedMsChanged() { sampler.setBuffered(position.source.bufferedMs) }
     }
-    Connections {
-        target: Theme
-        function onPowerSavingChanged() { position.reset() }
-    }
-    AmbientClock {
-        id: clock
+    FrameAnimation {
         running: position.source !== null && position.source.hasTrack === true
-            && Theme.settled && (position.source.playing === true || position._dirty)
-        onTick: {
-            position.snapshot()
-            position.positionMs = Math.max(0, Math.min(position.durationMs,
-                position._base + (position.source.playing ? clock.timeMs - position._reportedAt : 0)))
-            position._dirty = false
-        }
+            && position.source.playing === true && Theme.settled && !PowerSaver.active
+        onTriggered: sampler.frame()
     }
-    function valueFor(nowPlaying) {
-        return nowPlaying === source ? positionMs : nowPlaying ? nowPlaying.positionMs : 0
-    }
+    function valueFor(nowPlaying) { return nowPlaying === source ? positionMs : nowPlaying ? nowPlaying.positionMs : 0 }
     function bufferFor(nowPlaying) {
-        return nowPlaying === source && Theme.powerSaving ? bufferedMs
+        return nowPlaying === source && PowerSaver.active ? bufferedMs
             : nowPlaying && nowPlaying.bufferedMs !== undefined ? nowPlaying.bufferedMs : -1
     }
     function durationFor(nowPlaying) {
-        return nowPlaying === source && Theme.powerSaving ? durationMs : nowPlaying ? nowPlaying.durationMs : 0
+        return nowPlaying === source && PowerSaver.active ? durationMs : nowPlaying ? nowPlaying.durationMs : 0
     }
 }

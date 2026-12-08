@@ -25,6 +25,7 @@ QObject* makePathsTest();
 QObject* makePlaybackPreloadTest();
 QObject* makePlaylistEditingTest();
 QObject* makePowerSaverTest();
+QObject* makePowerTimingTest();
 QObject* makePreloaderTest();
 QObject* makePreloadTest();
 QObject* makeProxyTunnelTest();
@@ -74,6 +75,7 @@ int main(int argc, char** argv)
              Tests::makePlaybackPreloadTest,
              Tests::makePlaylistEditingTest,
              Tests::makePowerSaverTest,
+             Tests::makePowerTimingTest,
              Tests::makePreloaderTest,
              Tests::makePreloadTest,
              Tests::makeProxyTunnelTest,

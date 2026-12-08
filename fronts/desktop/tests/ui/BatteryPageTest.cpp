@@ -39,7 +39,7 @@ private slots:
 
     void appliesToTheSettingsAndTheSaver()
     {
-        auto& saver = App::PowerSaver::instance();
+        auto& saver = Power::PowerSaver::instance();
         const auto restore = qScopeGuard([&, mode = saver.mode(), fps = saver.fps()]() {
             saver.setMode(mode);
             saver.setFps(fps);
@@ -50,12 +50,12 @@ private slots:
         QWidget host;
         page.createWidget(&host);
         auto boxes = host.findChildren<QComboBox*>();
-        boxes.at(0)->setCurrentIndex(boxes.at(0)->findData(int(Config::Settings::PowerSaverMode::On)));
+        boxes.at(0)->setCurrentIndex(boxes.at(0)->findData(int(Power::PowerSaver::Mode::On)));
         boxes.at(1)->setCurrentIndex(boxes.at(1)->findData(30));
         QVERIFY(await(page.apply()));
-        QCOMPARE(settings.powerSaverMode(), Config::Settings::PowerSaverMode::On);
+        QCOMPARE(settings.powerSaverMode(), Power::PowerSaver::Mode::On);
         QCOMPARE(settings.ambientFps(), 30);
-        QCOMPARE(saver.mode(), App::PowerSaver::Mode::On);
+        QCOMPARE(saver.mode(), Power::PowerSaver::Mode::On);
         QCOMPARE(saver.fps(), 30);
     }
 };

@@ -53,11 +53,10 @@ ApplicationWindow {
         value: uiSettings.colorScheme === "auto" ? Qt.styleHints.colorScheme !== Qt.ColorScheme.Light
                                                  : uiSettings.colorScheme === "dark"
     }
-    Binding { target: Theme; property: "powerSaving"; value: uiSettings.powerSaver === "on"
-        || (uiSettings.powerSaver === "auto" && window.platform.systemPowerSave === true) }
-    Binding { target: Theme; property: "ambientFps"; value: Math.max(1, Math.round(uiSettings.ambientFps)) }
-    Binding { target: AmbientDriver; property: "saving"; value: Theme.powerSaving }
-    Binding { target: AmbientDriver; property: "fps"; value: Theme.ambientFps }
+    Binding { target: PowerSaver; property: "mode"; value: uiSettings.powerSaver === "on" ? PowerSaver.On
+        : uiSettings.powerSaver === "off" ? PowerSaver.Off : PowerSaver.Auto }
+    Binding { target: PowerSaver; property: "fps"; value: Math.round(uiSettings.ambientFps) }
+    Binding { target: PowerSaver; property: "systemSaving"; value: window.platform.systemPowerSave === true }
     Binding { target: PlaybackPosition; property: "source"; value: window.backend.nowPlaying }
     // Down, not to the nearest: rounded up it left a line of the window's color
     // between the status bar and the page. The bar's opaque over what's under it.

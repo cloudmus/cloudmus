@@ -53,7 +53,7 @@ private slots:
 
     void powerSaverIndicatorFollowsTheActiveMode()
     {
-        auto& saver = App::PowerSaver::instance();
+        auto& saver = Power::PowerSaver::instance();
         const auto mode = saver.mode();
         const int fps = saver.fps();
         const bool systemSaving = saver.systemSaving();
@@ -62,7 +62,7 @@ private slots:
             saver.setFps(fps);
             saver.setSystemSaving(systemSaving);
         });
-        saver.setMode(App::PowerSaver::Mode::On);
+        saver.setMode(Power::PowerSaver::Mode::On);
         saver.setFps(5);
         App::DesktopCore core;
         Ui::WindowHost host(core);
@@ -74,10 +74,10 @@ private slots:
         QCOMPARE(button->accessibleName(), QStringLiteral("Battery saver is on"));
         QVERIFY(button->toolTip().contains(QStringLiteral("Long animations run at 5 FPS.")));
         QVERIFY(button->toolTip().contains(QStringLiteral("Turned on in Settings.")));
-        saver.setMode(App::PowerSaver::Mode::Off);
+        saver.setMode(Power::PowerSaver::Mode::Off);
         QVERIFY(button->isHidden());
         saver.setSystemSaving(false);
-        saver.setMode(App::PowerSaver::Mode::Auto);
+        saver.setMode(Power::PowerSaver::Mode::Auto);
         QVERIFY(button->isHidden());
         saver.setSystemSaving(true);
         QVERIFY(button->isVisible());

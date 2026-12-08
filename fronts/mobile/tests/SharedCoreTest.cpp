@@ -31,6 +31,7 @@
 
 #include <QClipboard>
 
+#include "AmbientClock.h"
 #include "AuraImageProvider.h"
 #include "Backend.h"
 #include "CoverImageProvider.h"
@@ -42,6 +43,7 @@
 #include "LogModel.h"
 #include "MobileCore.h"
 #include "Platform.h"
+#include "PowerSaver.h"
 #include "PulseScreen.h"
 #include "SourcePage.h"
 #include "QrImageProvider.h"
@@ -4797,18 +4799,14 @@ private slots:
                     signal trackChanged()
                 }
                 Component.onCompleted: {
-                    Theme.powerSaving = true
-                    Theme.ambientFps = 5
-                    AmbientDriver.saving = true
-                    AmbientDriver.fps = 5
+                    PowerSaver.mode = PowerSaver.On
+                    PowerSaver.fps = 5
                     PlaybackPosition.source = now
                 }
                 Component.onDestruction: {
                     PlaybackPosition.source = null
-                    Theme.powerSaving = false
-                    AmbientDriver.saving = false
-                    Theme.ambientFps = 5
-                    AmbientDriver.fps = 5
+                    PowerSaver.mode = PowerSaver.Off
+                    PowerSaver.fps = 5
                 }
             }
         )", QUrl());
@@ -4846,9 +4844,9 @@ private slots:
                 property alias running: clock.running
                 signal tick(real dtMs)
                 AmbientClock { id: clock; running: true; onTick: dtMs => parent.tick(dtMs) }
-                Component.onCompleted: { Theme.powerSaving = true; Theme.ambientFps = 5; AmbientDriver.saving = true; AmbientDriver.fps = 5 }
-                function fullRate() { Theme.powerSaving = false; AmbientDriver.saving = false }
-                Component.onDestruction: { Theme.powerSaving = false; Theme.ambientFps = 5; AmbientDriver.saving = false; AmbientDriver.fps = 5 }
+                Component.onCompleted: { PowerSaver.mode = PowerSaver.On; PowerSaver.fps = 5 }
+                function fullRate() { PowerSaver.mode = PowerSaver.Off }
+                Component.onDestruction: { PowerSaver.mode = PowerSaver.Off; PowerSaver.fps = 5 }
             }
         )", QUrl());
         std::unique_ptr<QObject> object(component.create());
@@ -4858,10 +4856,11 @@ private slots:
         item->setParentItem(window.contentItem());
         window.show();
         QSignalSpy ticks(object.get(), SIGNAL(tick(double)));
+        const double startedAt = Power::AmbientClock::instance().nowMs();
         QTest::qWait(1100);
         QVERIFY2(ticks.count() >= 4 && ticks.count() <= 6, qPrintable(QString::number(ticks.count())));
         const double slowTime = object->property("timeMs").toDouble();
-        QVERIFY(slowTime >= 750 && slowTime <= 1200);
+        QVERIFY(slowTime - startedAt >= 750 && slowTime - startedAt <= 1200);
         ticks.clear();
         QVERIFY(QMetaObject::invokeMethod(object.get(), "fullRate"));
         QTest::qWait(1100);
@@ -4877,6 +4876,9 @@ private slots:
 
     void powerSaverBadgeFollowsModeAndOpensSettings()
     {
+        auto& saver = Power::PowerSaver::instance();
+        const auto mode = saver.mode();
+        const auto restore = qScopeGuard([&] { saver.setMode(mode); });
         QTemporaryDir dir;
         App::MobileCore core({ dir.filePath("core.ini") });
         Ui::Backend backend(core);
@@ -4895,15 +4897,14 @@ private slots:
         QVERIFY(window);
         QVERIFY(QTest::qWaitForWindowExposed(window));
         QVERIFY(startScreenGone(window));
-        auto* theme = engine.singletonInstance<QObject*>("Cloudmus.Mobile", "Theme");
         auto* playlist = window->findChild<QQuickItem*>("playlist");
         auto* stack = window->findChild<QQuickItem*>("stack");
-        QVERIFY(theme && playlist && stack);
-        theme->setProperty("powerSaving", false);
+        QVERIFY(playlist && stack);
+        saver.setMode(Power::PowerSaver::Mode::Off);
         auto* badge = playlist->findChild<QQuickItem*>("powerSaverBadge");
         QVERIFY(badge);
         QVERIFY(!badge->isVisible());
-        theme->setProperty("powerSaving", true);
+        saver.setMode(Power::PowerSaver::Mode::On);
         QTRY_VERIFY(badge->isVisible());
         QCOMPARE(badge->property("iconOnly").toBool(), true);
         QCOMPARE(badge->property("text").toString(), QStringLiteral("Battery saver"));
@@ -4941,7 +4942,7 @@ private slots:
         QTRY_COMPARE(libraryBadge->property("iconOnly").toBool(), false);
         QTRY_VERIFY(libraryBadge->width() > libraryBadge->height());
         openSettings(libraryBadge);
-        theme->setProperty("powerSaving", false);
+        saver.setMode(Power::PowerSaver::Mode::Off);
         QTRY_VERIFY(!libraryBadge->isVisible());
     }
 
@@ -4960,8 +4961,8 @@ private slots:
                 AmbientClock { id: first; running: true; onTick: firstTick(timeMs) }
                 AmbientClock { id: second; running: false; onTick: secondTick(timeMs) }
                 function stopClocks() { first.running = false; second.running = false }
-                Component.onCompleted: { Theme.powerSaving = true; AmbientDriver.saving = true; AmbientDriver.fps = 5 }
-                Component.onDestruction: { Theme.powerSaving = false; AmbientDriver.saving = false }
+                Component.onCompleted: { PowerSaver.mode = PowerSaver.On; PowerSaver.fps = 5 }
+                Component.onDestruction: { PowerSaver.mode = PowerSaver.Off }
             }
         )", QUrl());
         std::unique_ptr<QObject> object(component.create());
@@ -4976,7 +4977,7 @@ private slots:
         QCOMPARE(second.count(), first.count());
         for (int i = 0; i < first.count(); ++i)
             QCOMPARE(first.at(i).at(0).toDouble(), second.at(i).at(0).toDouble());
-        auto* driver = engine.singletonInstance<QObject*>("Cloudmus.Mobile", "AmbientDriver");
+        auto* driver = engine.singletonInstance<QObject*>("Cloudmus.Mobile", "CoreAmbientClock");
         QVERIFY(driver);
         QSignalSpy idle(driver, SIGNAL(tick(double)));
         QVERIFY(QMetaObject::invokeMethod(object.get(), "stopClocks"));
@@ -5017,15 +5018,13 @@ private slots:
                 ProgressRing { objectName: "sampledRing"; y: 150; progress: now.positionMs / now.durationMs }
                 function seekNow() { PlaybackPosition.seek(now, 60000) }
                 Component.onCompleted: {
-                    Theme.powerSaving = true
-                    AmbientDriver.saving = true
-                    AmbientDriver.fps = 5
+                    PowerSaver.mode = PowerSaver.On
+                    PowerSaver.fps = 5
                     PlaybackPosition.source = now
                 }
                 Component.onDestruction: {
                     PlaybackPosition.source = null
-                    Theme.powerSaving = false
-                    AmbientDriver.saving = false
+                    PowerSaver.mode = PowerSaver.Off
                 }
             }
         )", QUrl());

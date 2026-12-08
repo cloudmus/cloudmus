@@ -7,9 +7,10 @@
 #include <QTest>
 #include <QTimer>
 
+#include "AmbientClock.h"
 #include "FrameClock.h"
 #include "NowPlayingBar.h"
-#include "PositionPacer.h"
+#include "PlaybackSampler.h"
 #include "PowerSaver.h"
 #include "Settings/BatteryPage.h"
 #include "TestSupport.h"
@@ -22,7 +23,7 @@ class AmbientTickerTest : public QObject {
 private slots:
     void ambientTickersShareTheSameBeat()
     {
-        auto& saver = App::PowerSaver::instance();
+        auto& saver = Power::PowerSaver::instance();
         const auto mode = saver.mode();
         const int fps = saver.fps();
         const auto restore = qScopeGuard([&]() {
@@ -30,12 +31,12 @@ private slots:
             saver.setFps(fps);
         });
         saver.setFps(5);
-        saver.setMode(App::PowerSaver::Mode::On);
-        auto& clock = Ui::AmbientClock::instance();
+        saver.setMode(Power::PowerSaver::Mode::On);
+        auto& clock = Power::AmbientClock::instance();
         QVERIFY(!clock.isRunning());
         int cycle = 0;
         QObject context;
-        connect(&clock, &Ui::AmbientClock::tick, &context, [&]() { ++cycle; });
+        connect(&clock, &Power::AmbientClock::tick, &context, [&]() { ++cycle; });
         Ui::AmbientTicker first;
         Ui::AmbientTicker second;
         QList<int> firstCycles;
@@ -66,7 +67,7 @@ private slots:
 
     void positionReportsAreSampledOnTheCommonBeat()
     {
-        auto& saver = App::PowerSaver::instance();
+        auto& saver = Power::PowerSaver::instance();
         const auto mode = saver.mode();
         const int fps = saver.fps();
         const auto restore = qScopeGuard([&]() {
@@ -74,12 +75,12 @@ private slots:
             saver.setFps(fps);
         });
         saver.setFps(5);
-        saver.setMode(App::PowerSaver::Mode::On);
-        Ui::PositionPacer pacer;
+        saver.setMode(Power::PowerSaver::Mode::On);
+        Power::PlaybackSampler pacer;
         Ui::NowPlayingBar bar;
-        connect(&pacer, &Ui::PositionPacer::positionReady, &bar, &Ui::NowPlayingBar::setPlaybackProgress);
+        connect(&pacer, &Power::PlaybackSampler::positionReady, &bar, &Ui::NowPlayingBar::setPlaybackProgress);
         pacer.setPlaying(true);
-        QSignalSpy positions(&pacer, &Ui::PositionPacer::positionReady);
+        QSignalSpy positions(&pacer, &Power::PlaybackSampler::positionReady);
         QTimer reports;
         reports.setTimerType(Qt::PreciseTimer);
         int received = 0;
@@ -105,7 +106,7 @@ private slots:
         pacer.resetTrack(20000);
         QCOMPARE(positions.last().at(0).toLongLong(), 0);
         QCOMPARE(positions.last().at(1).toLongLong(), 20000);
-        saver.setMode(App::PowerSaver::Mode::Off);
+        saver.setMode(Power::PowerSaver::Mode::Off);
         positions.clear();
         pacer.setPosition(500, 20000);
         pacer.setPosition(600, 20000);
@@ -114,7 +115,7 @@ private slots:
 
     void downloadReportsDoNotRepaintBetweenAmbientBeats()
     {
-        auto& saver = App::PowerSaver::instance();
+        auto& saver = Power::PowerSaver::instance();
         const auto mode = saver.mode();
         const int fps = saver.fps();
         const auto restore = qScopeGuard([&]() {
@@ -122,7 +123,7 @@ private slots:
             saver.setFps(fps);
         });
         saver.setFps(5);
-        saver.setMode(App::PowerSaver::Mode::On);
+        saver.setMode(Power::PowerSaver::Mode::On);
         Ui::NowPlayingBar bar;
         bar.setDownloadState(true);
         bar.setDownloadsVisible(true);
@@ -152,7 +153,7 @@ private slots:
             if (received == 50)
                 reports.stop();
         });
-        QSignalSpy beats(&Ui::AmbientClock::instance(), &Ui::AmbientClock::tick);
+        QSignalSpy beats(&Power::AmbientClock::instance(), &Power::AmbientClock::tick);
         reports.start(20);
         QTest::qWait(1100);
         QCOMPARE(received, 50);
@@ -163,7 +164,7 @@ private slots:
 
     void equalizerRunsOnlyWhileThePlayingRowNeedsFrames()
     {
-        auto& saver = App::PowerSaver::instance();
+        auto& saver = Power::PowerSaver::instance();
         const auto mode = saver.mode();
         const int fps = saver.fps();
         const auto restore = qScopeGuard([&]() {
@@ -171,7 +172,7 @@ private slots:
             saver.setFps(fps);
         });
         saver.setFps(5);
-        saver.setMode(App::PowerSaver::Mode::On);
+        saver.setMode(Power::PowerSaver::Mode::On);
         ViewModel::TrackListModel model;
         Track track;
         track.id = QStringLiteral("track");
@@ -204,7 +205,7 @@ private slots:
 
     void batteryPageSavesAndAppliesTheSelectedModeAndRate()
     {
-        auto& saver = App::PowerSaver::instance();
+        auto& saver = Power::PowerSaver::instance();
         const auto mode = saver.mode();
         const int fps = saver.fps();
         const auto restore = qScopeGuard([&]() {
@@ -219,15 +220,15 @@ private slots:
         page.createWidget(&host);
         const auto combos = host.findChildren<QComboBox*>();
         QCOMPARE(combos.size(), 2);
-        QCOMPARE(combos[1]->count(), App::PowerSaver::fpsChoices().size());
-        combos[0]->setCurrentIndex(combos[0]->findData(int(Config::Settings::PowerSaverMode::On)));
+        QCOMPARE(combos[1]->count(), Power::PowerSaver::fpsChoices().size());
+        combos[0]->setCurrentIndex(combos[0]->findData(int(Power::PowerSaver::Mode::On)));
         combos[1]->setCurrentIndex(combos[1]->findData(15));
         QVERIFY(page.isDirty());
         QVERIFY(await(page.apply()));
         QVERIFY(!page.isDirty());
-        QCOMPARE(settings.powerSaverMode(), Config::Settings::PowerSaverMode::On);
+        QCOMPARE(settings.powerSaverMode(), Power::PowerSaver::Mode::On);
         QCOMPARE(settings.ambientFps(), 15);
-        QCOMPARE(saver.mode(), App::PowerSaver::Mode::On);
+        QCOMPARE(saver.mode(), Power::PowerSaver::Mode::On);
         QCOMPARE(saver.fps(), 15);
     }
 
@@ -240,15 +241,15 @@ private slots:
         delete page.createWidget(&host);
         QVERIFY(!page.isDirty());
         QVERIFY(await(page.apply()));
-        auto& saver = App::PowerSaver::instance();
+        auto& saver = Power::PowerSaver::instance();
         const auto mode = saver.mode();
         const auto restore = qScopeGuard([&]() { saver.setMode(mode); });
-        saver.setMode(mode == App::PowerSaver::Mode::On ? App::PowerSaver::Mode::Off : App::PowerSaver::Mode::On);
+        saver.setMode(mode == Power::PowerSaver::Mode::On ? Power::PowerSaver::Mode::Off : Power::PowerSaver::Mode::On);
     }
 
     void switchesClocksAndPreservesRunningState()
     {
-        auto& saver = App::PowerSaver::instance();
+        auto& saver = Power::PowerSaver::instance();
         const auto mode = saver.mode();
         const int fps = saver.fps();
         // Restore even when an assertion returns early.
@@ -261,25 +262,25 @@ private slots:
         Ui::AmbientTicker ticker;
         QSignalSpy frames(&ticker, &Ui::AmbientTicker::frame);
         saver.setFps(5);
-        saver.setMode(App::PowerSaver::Mode::On);
+        saver.setMode(Power::PowerSaver::Mode::On);
         QVERIFY(!ticker.isRunning());
         ticker.start();
         QTest::qWait(1050);
         const int slow = frames.count();
         QVERIFY(slow >= 4 && slow <= 7);
-        saver.setMode(App::PowerSaver::Mode::Off);
+        saver.setMode(Power::PowerSaver::Mode::Off);
         QVERIFY(ticker.isRunning());
         frames.clear();
         QTest::qWait(1050);
         QVERIFY(frames.count() > slow * 3);
-        saver.setMode(App::PowerSaver::Mode::On);
+        saver.setMode(Power::PowerSaver::Mode::On);
         frames.clear();
         QTest::qWait(650);
         QVERIFY(frames.count() >= 2 && frames.count() <= 4);
         ticker.stop();
         frames.clear();
         saver.setFps(10);
-        saver.setMode(App::PowerSaver::Mode::Off);
+        saver.setMode(Power::PowerSaver::Mode::Off);
         QTest::qWait(100);
         QVERIFY(!ticker.isRunning());
         QCOMPARE(frames.count(), 0);

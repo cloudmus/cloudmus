@@ -41,7 +41,6 @@
 #include "SentryConfig.h"
 #include "Settings.h"
 #include "Settings/GeneralPage.h"
-#include "Settings/BatteryPage.h"
 #include "SingleInstance.h"
 #include "SourceManager.h"
 #include "StarPromptFlow.h"
@@ -297,8 +296,8 @@ int main(int argc, char** argv)
     // Before glass, whose default depends on it, and the stylesheet.
     Ui::Settings::GeneralPage::applyColorScheme(settings.colorScheme());
     Ui::Settings::GeneralPage::applyTrayPanel(settings.trayPanel());
-    auto& powerSaver = App::PowerSaver::instance();
-    powerSaver.setMode(Ui::Settings::BatteryPage::saverMode(settings.powerSaverMode()));
+    auto& powerSaver = Power::PowerSaver::instance();
+    powerSaver.setMode(settings.powerSaverMode());
     powerSaver.setFps(settings.ambientFps());
     auto& systemPowerSaver = Integration::SystemPowerSaver::instance();
     const auto applySystemPower = [&]() { powerSaver.setSystemSaving(systemPowerSaver.saving()); };

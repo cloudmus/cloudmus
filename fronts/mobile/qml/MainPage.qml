@@ -3,6 +3,7 @@ import QtCore
 import QtQuick.Controls.Basic
 import QtQuick.Controls.impl
 import QtQuick.Layouts
+import Cloudmus.Mobile
 
 // The main screen: the active playlist and the track that plays. With width
 // to spare (a head unit) both are in view, the track on the driver's side, and
@@ -494,7 +495,7 @@ Page {
                     }
                     PowerSaverBadge {
                         iconOnly: true
-                        visible: Theme.powerSaving && opacity > 0
+                        visible: PowerSaver.active && opacity > 0
                         Layout.maximumWidth: implicitWidth * Math.max(0, 1 - page.screenProgress * 2)
                         opacity: Math.max(0, 1 - page.screenProgress * 2)
                         onClicked: page.powerSaverRequested()

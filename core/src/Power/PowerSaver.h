@@ -3,13 +3,14 @@
 #include <QList>
 #include <QObject>
 
-namespace App {
+namespace Power {
 
 // Only long-running animations use the ambient rate: short transitions
 // stay at full frame rate so interactions still feel immediate, and so do
 // About, the welcome and the introduction, which are never left on for long.
 class PowerSaver : public QObject {
     Q_OBJECT
+    Q_PROPERTY(QList<int> fpsChoices READ fpsPresets CONSTANT)
     Q_PROPERTY(Mode mode READ mode WRITE setMode NOTIFY changed)
     Q_PROPERTY(int fps READ fps WRITE setFps NOTIFY changed)
     Q_PROPERTY(bool systemSaving READ systemSaving WRITE setSystemSaving NOTIFY changed)
@@ -28,6 +29,7 @@ public:
     static PowerSaver& instance();
     // The rates Settings offers; setFps() takes any in kMinFps..kMaxFps.
     static QList<int> fpsChoices();
+    QList<int> fpsPresets() const { return fpsChoices(); }
     static constexpr int kMinFps = 1;
     static constexpr int kMaxFps = 1000;
 
@@ -50,4 +52,4 @@ private:
     bool systemSaving_ = false;
 };
 
-} // namespace App
+} // namespace Power

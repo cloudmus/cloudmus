@@ -7,9 +7,6 @@
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 #include <QDBusVariant>
-#include <QLoggingCategory>
-
-Q_LOGGING_CATEGORY(lcSystemPowerSaver, "cloudmus.integration.powersaver")
 
 namespace Integration {
 
@@ -70,12 +67,6 @@ SystemPowerSaver::SystemPowerSaver(QObject* parent)
 
 SystemPowerSaver::~SystemPowerSaver() = default;
 
-SystemPowerSaver& SystemPowerSaver::instance()
-{
-    static SystemPowerSaver instance;
-    return instance;
-}
-
 void SystemPowerSaver::read()
 {
     QDBusMessage call = QDBusMessage::createMethodCall(service_, path_, kPropertiesInterface, QStringLiteral("Get"));
@@ -109,15 +100,6 @@ void SystemPowerSaver::onPropertiesChanged(
     if (value.canConvert<QDBusVariant>())
         value = value.value<QDBusVariant>().variant();
     set(value.toString() == kSaverProfile);
-}
-
-void SystemPowerSaver::set(bool saving)
-{
-    if (saving == saving_)
-        return;
-    saving_ = saving;
-    qCDebug(lcSystemPowerSaver) << "Power saving mode:" << (saving ? "on" : "off");
-    emit changed();
 }
 
 } // namespace Integration

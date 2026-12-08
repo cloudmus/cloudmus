@@ -3,7 +3,6 @@
 #include <QAbstractAnimation>
 #include <QAnimationDriver>
 #include <QChronoTimer>
-#include <QTimer>
 
 #include <chrono>
 
@@ -51,25 +50,6 @@ signals:
 
 protected:
     void updateCurrentTime(int) override { emit frame(); }
-};
-
-// One process-wide beat keeps long-running effects in phase while saving
-// power. With no consumers (or saving off), it causes no timer wakeups.
-class AmbientClock : public QObject {
-    Q_OBJECT
-public:
-    static AmbientClock& instance();
-    void acquire();
-    void release();
-    bool isRunning() const { return timer_.isActive(); }
-signals:
-    void tick();
-
-private:
-    AmbientClock();
-    void sync();
-    QTimer timer_;
-    int holders_ = 0;
 };
 
 // Without saving, effects follow every display frame through the shared

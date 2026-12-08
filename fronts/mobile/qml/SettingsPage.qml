@@ -210,7 +210,7 @@ Page {
                         Repeater {
                             // The usual rates, and whatever else was set.
                             model: {
-                                const rates = [2, 5, 10, 15, 30, 60]
+                                const rates = Array.from(PowerSaver.fpsChoices)
                                 return rates.includes(page.ui.ambientFps) ? rates
                                     : rates.concat([page.ui.ambientFps]).sort((a, b) => a - b)
                             }

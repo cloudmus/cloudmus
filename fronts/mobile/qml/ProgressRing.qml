@@ -1,4 +1,5 @@
 import QtQuick
+import Cloudmus.Mobile
 
 // How far something has got, as a ring: filled clockwise from the top, or a
 // spinner while there's nothing to measure it by (`progress` < 0).
@@ -18,7 +19,7 @@ Item {
 
     property real _sampledProgress: -1
     property bool _dirty: true
-    readonly property bool _known: (Theme.powerSaving ? _sampledProgress : progress) >= 0
+    readonly property bool _known: (PowerSaver.active ? _sampledProgress : progress) >= 0
     onProgressChanged: _dirty = true
     Component.onCompleted: _sampledProgress = progress
     // Eased, so that it doesn't jump by a track's share at a time.

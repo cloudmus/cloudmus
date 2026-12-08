@@ -1,4 +1,5 @@
 import QtQuick
+import Cloudmus.Mobile
 
 // Incoming reports can have their own cadence. Keep them off the scene until
 // the shared ambient tick; ordinary mode continues to expose them immediately.
@@ -8,7 +9,7 @@ Item {
     property var _sampled: null
     property bool _dirty: true
     property bool resetWithPlayback: false
-    readonly property var shown: Theme.powerSaving ? _sampled : value
+    readonly property var shown: PowerSaver.active ? _sampled : value
 
     function latch() {
         // QVariantLists can reference a live QObject property. Copy plain data
@@ -20,8 +21,8 @@ Item {
     onValueChanged: _dirty = true
     Component.onCompleted: latch()
     Connections {
-        target: Theme
-        function onPowerSavingChanged() { sample.latch() }
+        target: PowerSaver
+        function onChanged() { sample.latch() }
     }
     Connections {
         target: PlaybackPosition
@@ -30,7 +31,7 @@ Item {
     // Visibility may itself depend on the snapshot (an empty preload strip),
     // so pending data must also be sampled before such a control is visible.
     AmbientClock {
-        running: Theme.powerSaving && Theme.settled && sample._dirty
+        running: PowerSaver.active && Theme.settled && sample._dirty
         onTick: sample.latch()
     }
 }

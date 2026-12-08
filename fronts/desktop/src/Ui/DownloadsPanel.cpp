@@ -22,6 +22,7 @@
 #include "OverlayScrollBar.h"
 #include "PopupWindow.h"
 #include "PowerSaver.h"
+#include "ProgressEase.h"
 #include "Radius.h"
 #include "Shadow.h"
 #include "Spacing.h"
@@ -283,11 +284,11 @@ private:
     void animate()
     {
         dirty_ = false;
-        const double blend = 1 - std::exp(-clock_.restart() / 75.0);
-        const auto ease = [blend](double& value, double target) {
+        const double dtMs = clock_.restart();
+        const auto ease = [dtMs](double& value, double target) {
             if (target < 0)
                 return;
-            value += (target - value) * blend;
+            value = easeProgress(value, target, dtMs);
             if (std::abs(target - value) <= 0.001)
                 value = target;
         };
@@ -360,7 +361,7 @@ DownloadsPanel::DownloadsPanel(ViewModel::Downloads& downloads, ViewModel::NowPl
 
 void DownloadsPanel::refresh()
 {
-    if (App::PowerSaver::instance().active() && isVisible()) {
+    if (Power::PowerSaver::instance().active() && isVisible()) {
         refreshTicker_->start();
         return;
     }
@@ -376,7 +377,7 @@ void DownloadsPanel::applyRefresh()
     const int height = static_cast<Rows*>(rows_)->relayout();
     rows_->setFixedHeight(height);
     scroll_->setFixedSize(contentWidth, qMin(height, kMaxRowsHeight));
-    if (!App::PowerSaver::instance().active())
+    if (!Power::PowerSaver::instance().active())
         rows_->update();
     adjustSize();
     setFixedWidth(kWidth);
