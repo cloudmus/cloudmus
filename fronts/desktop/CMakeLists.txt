@@ -282,6 +282,7 @@ add_library(cloudmus-ui STATIC
     src/Ui/PlaylistBar.cpp
     src/Ui/EmptyStatePlaceholder.cpp
     src/Ui/GeneratedCoverArt.cpp
+    src/Ui/ArtistPanel.cpp
     src/Ui/SourcePanel.cpp
     src/Ui/AuthCard.cpp
     src/Ui/CapabilityTags.cpp

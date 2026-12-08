@@ -24,6 +24,7 @@ class TrackListModel;
 namespace Ui {
 
 class AnimatedPresenter;
+class ArtistPanel;
 class HeroPanel;
 class SourcePanel;
 using ViewModel::TrackListModel;
@@ -56,6 +57,14 @@ public:
     // description and Play (which emits playAllClicked()) — as the main
     // screen shows an idle active station. Only the back button stays.
     void showRadio(const Playlist& station);
+    // The same page's header anew, the rows and the filter left as they are.
+    void setTracksHeader(const QString& title, const QString& subtitle, const QString& coverUrl,
+        const QString& coverSeed, const QString& coverIcon);
+    // An artist's page: artistPanel(), filled by MainWindow, beside their
+    // popular tracks. Then setArtistHeader() as what's known of them comes in;
+    // without tracks the panel has the whole width.
+    void showArtist();
+    void setArtistHeader(const QString& name, const QString& facts, const QString& coverUrl, bool hasTracks);
     // A backend's page — sourcePanel(), filled by MainWindow. The header
     // shows the source like a playlist: a generated cover with the
     // source's own icon (`iconPath`, may be empty) — or its full-color logo
@@ -72,6 +81,7 @@ public:
     TrackListModel* trackModel() const { return trackModel_; }
     TrackRowDelegate* trackDelegate() const { return trackDelegate_; }
     SourcePanel* sourcePanel() const { return sourcePanel_; }
+    ArtistPanel* artistPanel() const { return artistPanel_; }
     QListView* trackView() const { return trackView_; }
 
     void present();
@@ -111,6 +121,8 @@ private:
     QToolButton* sourceMenuButton_ = nullptr;
     QLineEdit* filterEdit_ = nullptr;
     QStackedWidget* pages_ = nullptr;
+    QWidget* trackPage_ = nullptr; // artistPanel_ (an artist's page) and trackView_
+    ArtistPanel* artistPanel_ = nullptr;
     QListView* trackView_ = nullptr;
     HeroPanel* radioHero_ = nullptr; // over the whole sheet, under backButton_
     QProgressBar* busyIndicator_ = nullptr;

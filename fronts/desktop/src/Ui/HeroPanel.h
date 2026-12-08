@@ -5,6 +5,8 @@
 #include <QRect>
 #include <QWidget>
 
+#include <functional>
+
 #include "Models.h"
 #include "Transition.h"
 
@@ -74,6 +76,11 @@ public:
     // looks at kind at all.
     void setFillMode(bool fill);
 
+    // A track's artist and album can be clicked while `check` says so of
+    // them, asked as the mouse comes: its source may not be up yet.
+    enum class Link { None, Artist, Album };
+    void setLinkCheck(std::function<bool(Link)> check) { linkCheck_ = std::move(check); }
+
     // Hand-implemented against the same measurement relayout() uses —
     // there's no QLayout here to delegate to.
     QSize sizeHint() const override;
@@ -82,6 +89,7 @@ public:
 
 signals:
     void playClicked();
+    void linkClicked(Ui::HeroPanel::Link link, const QPoint& globalPos);
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -93,6 +101,10 @@ protected:
     // regenerateSizedLayers(). relayout() itself (position math, cheap)
     // still runs synchronously on every resize.
     void resizeEvent(QResizeEvent* event) override;
+    void mouseMoveEvent(QMouseEvent* event) override;
+    void mousePressEvent(QMouseEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
+    void leaveEvent(QEvent* event) override;
 
 private:
     struct Content {
@@ -101,6 +113,8 @@ private:
         QString coverUrl; // empty if none
         QString bgSeed; // playlist title, or track album/track title
         bool isPromo = true;
+        bool isTrack = false; // its subtitle is the artists
+        QString album; // a track's; empty if none
     };
     struct CoverLayer {
         QString url;
@@ -131,6 +145,12 @@ private:
     // Shared measurement math with heightForWidth() (see the .cpp) so the
     // two can't disagree about how tall the content block is.
     void relayout();
+    // How tall the wrapped texts are, with the space under each.
+    int textsHeight(int availWidth) const;
+    // Where the link's text is drawn; empty if it isn't one now.
+    QRect linkRect(Link link) const;
+    Link linkAt(const QPoint& pos) const;
+    void setHoveredLink(Link link);
     // Swaps `layer` to `text` with a crossfade — or leaves it alone if it
     // already shows exactly that text. Geometry is filled in by relayout().
     static void setTextLayer(LayerTransition<TextLayer>& layer, const QString& text);
@@ -157,16 +177,23 @@ private:
     LayerTransition<CoverLayer> coverLayer_;
     LayerTransition<TextLayer> titleLayer_;
     LayerTransition<TextLayer> subtitleLayer_;
+    LayerTransition<TextLayer> albumLayer_;
 
     QRect coverRect_;
     QRect titleRect_;
     QRect subtitleRect_;
+    QRect albumRect_;
 
     QFont titleFont_;
     QFont subtitleFont_;
 
     QString titleText_;
     QString subtitleText_;
+    QString albumText_;
+    std::function<bool(Link)> linkCheck_;
+    Link hoveredLink_ = Link::None;
+    Link pressedLink_ = Link::None;
+    bool isTrack_ = false;
     QString currentCoverUrl_;
     QString currentBgSeed_;
     bool isPromo_ = true;

@@ -194,6 +194,12 @@ QPushButton[variant="tab"]:checked { color: %9; border-bottom: 2px solid %1; })"
             hex(p.surface400));
 }
 
+// A label outside any dialog that isn't the main text of its page.
+QString labelsBlock(const Palette& p)
+{
+    return QStringLiteral("QLabel[secondary=\"true\"] { color: %1; }").arg(hex(p.inkSecondary));
+}
+
 QString toolBarBlock(const Palette& p)
 {
     // Fusion paints QToolBar with its own native panel/gradient by default
@@ -534,7 +540,7 @@ QString buildStyleSheet(Mode mode)
     // handle — a QSS rule for QScrollBar would never be reached.
     return buttonsBlock(p) + textButtonsBlock(p) + introductionBlock() + toolBarBlock(p) + panelsBlock(p)
         + progressBarBlock(p) + sidebarTreeBlock(p) + trackListBlock(p) + dialogsBlock(p) + settingsBlock(p)
-        + comboBoxBlock(p);
+        + comboBoxBlock(p) + labelsBlock(p);
 }
 
 // For whatever the stylesheet leaves to QPalette (text selection,

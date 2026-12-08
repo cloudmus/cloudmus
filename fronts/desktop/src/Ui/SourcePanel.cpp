@@ -17,6 +17,7 @@
 #include "OverlayScrollBar.h"
 #include "Radius.h"
 #include "ScrollEdgeFade.h"
+#include "SectionTitle.h"
 #include "SmoothScroller.h"
 #include "SourcePage.h"
 #include "Spacing.h"
@@ -38,35 +39,6 @@ constexpr int kStarSide = 18;
 
 // Small self-painted pieces — painted with the current Theme::palette()
 // at paint time (no QSS), like the rest of the app's custom widgets.
-
-// A section heading, same LabelUpper treatment as the sidebar's "PLAYLISTS".
-class SectionTitle : public QWidget {
-public:
-    SectionTitle(const QString& text, QWidget* parent)
-        : QWidget(parent)
-        , text_(text.toUpper())
-    {
-        setFixedHeight(QFontMetrics(Theme::font(Theme::TextStyle::LabelUpper)).height() + Theme::Spacing::space1);
-        setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
-    }
-
-    QSize sizeHint() const override
-    {
-        return { QFontMetrics(Theme::font(Theme::TextStyle::LabelUpper)).horizontalAdvance(text_), height() };
-    }
-
-protected:
-    void paintEvent(QPaintEvent*) override
-    {
-        QPainter painter(this);
-        painter.setFont(Theme::font(Theme::TextStyle::LabelUpper));
-        painter.setPen(Theme::palette().inkTertiary);
-        painter.drawText(rect(), Qt::AlignLeft | Qt::AlignVCenter, text_);
-    }
-
-private:
-    QString text_;
-};
 
 // A line of secondary text, optionally led by a glyph.
 class HintLine : public QWidget {

@@ -17,6 +17,7 @@
 #include <QVBoxLayout>
 
 #include "AnimatedPresenter.h"
+#include "ArtistPanel.h"
 #include "CoverArtCache.h"
 #include "GeneratedCoverArt.h"
 #include "HeroPanel.h"
@@ -198,6 +199,7 @@ PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
     // was opened from, so closing it doesn't need a trip across the window.
     // Filled so it reads as a round button even at rest.
     backButton_ = new QToolButton(this);
+    backButton_->setObjectName(QStringLiteral("sheetBack"));
     backButton_->setProperty("variant", "icon");
     backButton_->setProperty("filled", true);
     backButton_->setToolTip(tr("Back"));
@@ -291,7 +293,15 @@ PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
     sourcePanel_ = new SourcePanel(coverCache, this);
 
     pages_ = new QStackedWidget(this);
-    pages_->addWidget(trackView_);
+    artistPanel_ = new ArtistPanel(coverCache, this);
+    artistPanel_->hide();
+    trackPage_ = new QWidget(this);
+    auto* trackPageLayout = new QHBoxLayout(trackPage_);
+    trackPageLayout->setContentsMargins(0, 0, 0, 0);
+    trackPageLayout->setSpacing(0);
+    trackPageLayout->addWidget(artistPanel_, 1);
+    trackPageLayout->addWidget(trackView_, 1);
+    pages_->addWidget(trackPage_);
     pages_->addWidget(sourcePanel_);
 
     auto* layout = new QVBoxLayout(this);
@@ -354,15 +364,40 @@ void PlaylistSheet::showTracks(const QString& title, const QString& subtitle, co
 {
     radioHero_->hide();
     pages_->show();
-    setHeader(title, subtitle, coverUrl, coverSeed,
-        coverIcon.isEmpty() ? QString() : QStringLiteral(":/icons/symbols/%1.svg").arg(coverIcon));
+    artistPanel_->hide();
+    trackView_->show();
+    setTracksHeader(title, subtitle, coverUrl, coverSeed, coverIcon);
     playAllButton_->setVisible(canPlayAll);
     sourceMenuButton_->hide();
     downloadAllButton_->hide(); // setDownloadAvailable() says, for a playlist that can be saved
     filterEdit_->clear();
     filterEdit_->show();
-    pages_->setCurrentWidget(trackView_);
+    pages_->setCurrentWidget(trackPage_);
     trackView_->scrollToTop();
+}
+
+void PlaylistSheet::setTracksHeader(const QString& title, const QString& subtitle, const QString& coverUrl,
+    const QString& coverSeed, const QString& coverIcon)
+{
+    setHeader(title, subtitle, coverUrl, coverSeed,
+        coverIcon.isEmpty() ? QString() : QStringLiteral(":/icons/symbols/%1.svg").arg(coverIcon));
+}
+
+void PlaylistSheet::showArtist()
+{
+    showTracks(QString(), QString(), QString(), QString(), QString(), /*canPlayAll=*/false);
+    artistPanel_->reset();
+    artistPanel_->show();
+    setBusy(false);
+}
+
+void PlaylistSheet::setArtistHeader(
+    const QString& name, const QString& facts, const QString& coverUrl, bool hasTracks)
+{
+    setTracksHeader(name, facts, coverUrl, name, QStringLiteral("person"));
+    playAllButton_->setVisible(hasTracks);
+    filterEdit_->setVisible(hasTracks);
+    trackView_->setVisible(hasTracks);
 }
 
 void PlaylistSheet::setDownloadAvailable(bool available) { downloadAllButton_->setVisible(available); }

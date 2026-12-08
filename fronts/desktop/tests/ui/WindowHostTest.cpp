@@ -19,6 +19,7 @@
 #include <QTreeView>
 #include <QUrl>
 
+#include "ArtistPanel.h"
 #include "DesktopCore.h"
 #include "DownloadsPanel.h"
 #include "FakeBackend.h"
@@ -119,6 +120,70 @@ private slots:
         QVERIFY(sheet != nullptr);
         QVERIFY(sheet->isPresented());
         QCOMPARE(sheet->trackModel()->rowCount(), 2);
+
+        for (Rpc::RpcClient* client : core.sourceManager().clients())
+            await(client->shutdown());
+    }
+
+    void heroAndArtistPageLeadToAlbumsAndBack()
+    {
+        App::DesktopCore core;
+        Ui::WindowHost host(core);
+        host.show();
+        QSignalSpy loaded(&core.sources(), &ViewModel::Sources::playlistsLoaded);
+        core.sourceManager().startAll();
+        QVERIFY(loaded.wait(10000));
+        const QString fake = QStringLiteral("fake");
+        auto* sheet = host.window()->findChild<Ui::PlaylistSheet*>();
+        auto* back = sheet->findChild<QToolButton*>(QStringLiteral("sheetBack"));
+        using Page = ViewModel::Browse::Page;
+
+        core.browse().openArtist(fake, QStringLiteral("artist-1"), QStringLiteral("The Artist"));
+        QTRY_VERIFY(sheet->artistPanel()->isVisible());
+        QTRY_COMPARE(sheet->trackModel()->rowCount(), 2);
+        QVERIFY(sheet->trackView()->isVisible());
+        const auto tile = [sheet](const QString& text) {
+            for (QAbstractButton* button : sheet->artistPanel()->findChildren<QAbstractButton*>()) {
+                if (button->text() == text && button->isVisible())
+                    return button;
+            }
+            return static_cast<QAbstractButton*>(nullptr);
+        };
+        QVERIFY(tile(QStringLiteral("The Album")));
+        tile(QStringLiteral("The Album"))->click();
+        QCOMPARE(core.browse().page(), Page::Playlist);
+        QVERIFY(!sheet->artistPanel()->isVisible());
+        back->click();
+        QCOMPARE(core.browse().page(), Page::Artist);
+        QTRY_VERIFY(sheet->artistPanel()->isVisible());
+        // One without popular tracks has no list beside them.
+        tile(QStringLiteral("Another Artist"))->click();
+        QTRY_VERIFY(!sheet->trackView()->isVisible());
+        back->click();
+        QTRY_VERIFY(tile(QStringLiteral("The Album")));
+
+        // It couldn't be loaded, then it could.
+        core.browse().openArtist(fake, QStringLiteral("retry"), QStringLiteral("Retry"));
+        auto* retry = sheet->findChild<QPushButton*>(QStringLiteral("artistRetry"));
+        QTRY_VERIFY(retry->isVisible());
+        retry->click();
+        QTRY_VERIFY(tile(QStringLiteral("The Album")));
+        QVERIFY(!retry->isVisible());
+
+        // Playing closes it all; from the hero the artist is a click away.
+        core.browse().openAlbum(fake, core.browse().artist().details().albums.first());
+        QTRY_VERIFY(!core.browse().rows().isEmpty() && !core.browse().rows().first().track.artists.isEmpty());
+        core.browse().playRow(0);
+        QCOMPARE(core.browse().page(), Page::None);
+        auto* hero = host.window()->findChild<Ui::HeroPanel*>();
+        QTRY_VERIFY(core.nowPlaying().hasTrack());
+        QTRY_VERIFY(!sheet->isVisible());
+        // Down its middle, where its texts are.
+        for (int y = 0; y < hero->height() && core.browse().page() == Page::None; y += 4)
+            QTest::mouseClick(hero, Qt::LeftButton, { }, QPoint(hero->width() / 2, y));
+        QCOMPARE(core.browse().page(), Page::Artist);
+        QCOMPARE(core.browse().artist().artistId(), QStringLiteral("artist-1"));
+        core.browse().close();
 
         for (Rpc::RpcClient* client : core.sourceManager().clients())
             await(client->shutdown());

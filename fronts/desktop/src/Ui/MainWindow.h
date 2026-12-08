@@ -149,6 +149,14 @@ private:
     // the track has a webUrl.
     void showTrackMenu(
         const QString& sourceId, const Track& track, const QPoint& globalPos, std::function<void()> play);
+    // What the hero shows of a track, the playing or the saved one; none for
+    // a playlist.
+    std::optional<Playback::QueueEntry> heroTrack() const;
+    // To the track's artist's page; with several, a menu to pick from at
+    // `globalPos`.
+    void openTrackArtist(const QString& sourceId, const Track& track, const QPoint& globalPos);
+    // A menu entry to each one's page.
+    void addArtistActions(QMenu* menu, const QString& sourceId, const QList<Artist>& artists);
     // --- deleting from the disk (docs/protocol.md §7.11), through
     // App::TrackDeletion; each asks first.
     void confirmDeleteTracks(const QString& sourceId, const QList<Track>& tracks);
@@ -200,6 +208,10 @@ private:
     void showBrowsePage();
     // The open playlist's rows and their count.
     void showBrowseRows();
+    // Fills the open artist's page, and the header of it or of a playlist,
+    // as more of them becomes known.
+    void showArtist();
+    void showBrowseHeader();
     QString playlistSubtitle(int count) const;
 
     // Per-source sign-in state, shared with the Settings dialog's source
