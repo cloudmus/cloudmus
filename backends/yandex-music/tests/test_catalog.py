@@ -281,3 +281,121 @@ async def test_remove_from_playlist_raises_for_a_track_not_in_it():
     with pytest.raises(LookupError):
         await catalog.remove_from_playlist(_EditClient(), "1:5", "10")
 
+
+# --- an artist's popular tracks and an album (docs/protocol.md §7.1) ---
+
+
+def _full_album(id=10, title="Album", **overrides):
+    # Everything to_album() and the album branch of list_tracks() read.
+    album = SimpleNamespace(
+        id=id,
+        title=title,
+        version=None,
+        year=2020,
+        original_release_year=None,
+        type="album",
+        track_count=99,  # the metadata count can lag behind the volumes
+        description=None,
+        short_description=None,
+        cover_uri="img/album/%%",
+        og_image=None,
+        artists=[_artist()],
+        error=None,
+        volumes=[],
+    )
+    for key, value in overrides.items():
+        setattr(album, key, value)
+    return album
+
+
+class _TrackSourcesClient:
+    """Fake yandex_music client answering artists_tracks and albums_with_tracks."""
+
+    def __init__(self, artist_tracks=None, album=None):
+        self.artist_tracks = artist_tracks
+        self.album = album
+
+    def artists_tracks(self, artist_id, page=0, page_size=20):
+        return SimpleNamespace(tracks=self.artist_tracks)
+
+    def albums_with_tracks(self, album_id):
+        return self.album
+
+    def users_likes_tracks(self):
+        return SimpleNamespace(tracks_ids=[])
+
+    def users_dislikes_tracks(self):
+        return SimpleNamespace(tracks_ids=[])
+
+
+@pytest.mark.asyncio
+async def test_list_tracks_serves_an_artists_popular_tracks():
+    client = _TrackSourcesClient(artist_tracks=[_track(track_id="123")])
+    result = await catalog.list_tracks(client, "artist:1")
+    assert [t["id"] for t in result["tracks"]] == ["123"]
+    assert "playlist" not in result
+
+
+@pytest.mark.asyncio
+async def test_list_tracks_artist_id_must_be_numeric():
+    with pytest.raises(LookupError):
+        await catalog.list_tracks(_TrackSourcesClient(), "artist:playlistish")
+
+
+@pytest.mark.asyncio
+async def test_list_tracks_serves_an_album_with_its_volumes_flattened():
+    disc_one = _track(track_id="101", title="One", albums=[])
+    disc_two = _track(track_id="102", title="Two", albums=[])
+    album = _full_album(
+        version="Deluxe",
+        year=2021,
+        type="single",
+        description="Deluxe description",
+        volumes=[[disc_one], [disc_two]],
+    )
+    client = _TrackSourcesClient(album=album)
+
+    result = await catalog.list_tracks(client, "10")
+
+    assert [t["title"] for t in result["tracks"]] == ["One", "Two"]
+    # Tracks the album's own list doesn't name the album on still get it —
+    # to_track() builds the track's album and web url from it.
+    assert all(t["album"]["id"] == "10" for t in result["tracks"])
+    # What is actually listed, not album.track_count.
+    assert result["playlist"] == {
+        "id": "10",
+        "title": "Album (Deluxe)",
+        "description": "Deluxe description",
+        "coverUrl": "https://img/album/400x400",
+        "trackCount": 2,
+        "kind": "album",
+        "coverIcon": "album",
+        "artists": [{"id": "1", "name": "Artist"}],
+        "year": 2021,
+        "releaseType": "single",
+    }
+
+
+@pytest.mark.asyncio
+async def test_list_tracks_album_uses_original_release_year_when_no_year():
+    album = _full_album(year=None, original_release_year=1999, type=None, artists=[])
+    result = await catalog.list_tracks(_TrackSourcesClient(album=album), "10")
+    assert result["playlist"]["year"] == 1999
+    assert result["playlist"]["releaseType"] == "album"
+    assert "artists" not in result["playlist"]
+
+
+@pytest.mark.asyncio
+async def test_list_tracks_unknown_album():
+    with pytest.raises(LookupError):
+        await catalog.list_tracks(_TrackSourcesClient(album=None), "10")
+    with pytest.raises(LookupError):
+        await catalog.list_tracks(_TrackSourcesClient(album=_full_album(error="not-found")), "10")
+
+
+@pytest.mark.asyncio
+async def test_list_tracks_a_bare_non_numeric_id_is_not_a_playlist():
+    # A bare id is an album's; only "<uid>:<kind>" is a playlist now.
+    with pytest.raises(LookupError):
+        await catalog.list_tracks(_TrackSourcesClient(), "playlistish")
+

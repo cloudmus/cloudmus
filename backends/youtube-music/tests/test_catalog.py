@@ -320,3 +320,119 @@ async def test_remove_uses_the_entrys_set_video_id():
 async def test_remove_raises_for_a_video_not_in_the_playlist():
     with pytest.raises(LookupError):
         await catalog.remove_from_playlist(_EditClient(), "PLmine", "z")
+
+
+# --- an artist's popular tracks and an album (docs/protocol.md §7.1) ---
+
+
+MPRE = "MPREb_album"
+
+
+def _album_track(videoId, title, artists=None, thumbnails=None, isAvailable=True):
+    # get_album()'s tracks: the album only as a bare title string, no art
+    # of their own (thumbnails null), some without a videoId.
+    return {
+        "videoId": videoId,
+        "title": title,
+        "artists": artists if artists is not None else [{"id": "UCa", "name": "Artist"}],
+        "album": "Album",
+        "thumbnails": thumbnails,
+        "isAvailable": isAvailable,
+        "duration_seconds": 200,
+    }
+
+
+class _AlbumClient:
+    """Fake YTMusic answering get_album; the songs shelf of get_artist."""
+
+    def __init__(self, album=None, songs=None):
+        self._album = album
+        self._songs = songs
+
+    def get_album(self, browseId):
+        return self._album
+
+    def get_artist(self, channel_id):
+        return {"songs": {"browseId": None, "results": self._songs}}
+
+
+@pytest.mark.asyncio
+async def test_list_tracks_serves_an_album():
+    album = {
+        "title": "Album",
+        "type": "Album",
+        "year": "2017",
+        "trackCount": 99,  # the header count can disagree with the tracks
+        "description": "The album's description",
+        "thumbnails": [{"url": "https://img/album-600"}],
+        "artists": [{"id": "UCa", "name": "Artist"}, {"name": "No channel"}],
+        "tracks": [
+            _album_track("v1", "One"),
+            _album_track(None, "No video id"),
+            _album_track("v2", "Two", isAvailable=False),
+        ],
+    }
+    client = _AlbumClient(album=album)
+
+    result = await catalog.list_tracks(client, MPRE)
+
+    assert [t["title"] for t in result["tracks"]] == ["One"]
+    # Each track carries the album as its own — id and art included, which
+    # get_album()'s tracks don't name on their own.
+    t = result["tracks"][0]
+    assert t["album"] == {"id": MPRE, "title": "Album"}
+    assert t["coverUrl"] == "https://img/album-600"
+    # What is actually listed, not the header's trackCount.
+    assert result["playlist"] == {
+        "id": MPRE,
+        "title": "Album",
+        "description": "The album's description",
+        "coverUrl": "https://img/album-600",
+        "trackCount": 1,
+        "kind": "album",
+        "coverIcon": "album",
+        "artists": [{"id": "UCa", "name": "Artist"}, {"id": "", "name": "No channel"}],
+        "year": 2017,
+        "releaseType": "album",
+    }
+
+
+@pytest.mark.asyncio
+async def test_list_tracks_album_single_and_dated():
+    client = _AlbumClient(album={"title": "Song", "type": "Single", "year": "2019", "tracks": []})
+    result = await catalog.list_tracks(client, MPRE)
+    assert result["playlist"]["releaseType"] == "single"
+    assert result["playlist"]["year"] == 2019
+
+
+@pytest.mark.asyncio
+async def test_list_tracks_album_year_only_when_four_digits():
+    client = _AlbumClient(album={"title": "Album", "type": "Album", "year": "2010s", "tracks": []})
+    result = await catalog.list_tracks(client, MPRE)
+    assert "year" not in result["playlist"]
+
+
+@pytest.mark.asyncio
+async def test_list_tracks_unknown_album():
+    class _Missing:
+        def get_album(self, browseId):
+            raise KeyError("no such album")
+
+    with pytest.raises(LookupError):
+        await catalog.list_tracks(_Missing(), MPRE)
+
+
+@pytest.mark.asyncio
+async def test_list_tracks_serves_an_artists_popular_tracks():
+    # "artist:<id>" is the popular id get_artist() names when the songs
+    # shelf has no playlist of its own.
+    songs = [{"videoId": "v1", "title": "Hit", "artists": [{"id": "UCa", "name": "Artist"}], "duration_seconds": 100}]
+    result = await catalog.list_tracks(_AlbumClient(songs=songs), "artist:UCa")
+    assert [t["id"] for t in result["tracks"]] == ["v1"]
+    assert "playlist" not in result
+
+
+@pytest.mark.asyncio
+async def test_list_tracks_empty_artist_id_has_nowhere_to_go():
+    with pytest.raises(LookupError):
+        await catalog.list_tracks(_AlbumClient(), "artist:")

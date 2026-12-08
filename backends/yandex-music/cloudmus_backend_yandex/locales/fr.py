@@ -9,4 +9,5 @@ STRINGS = {
     'A personal station based on your tastes and listening history': 'Une station personnelle basée sur vos goûts et votre historique d’écoute',
     'Liked': 'J’aime',
     'Playlist or track not found': 'Liste de lecture ou piste introuvable',
+    'Artist not found': 'Artiste introuvable',
 }

@@ -8,12 +8,20 @@ import re
 
 from ytmusicapi import YTMusic
 
-from rpc_common.generated.models import Album, Artist, Playlist, Track
+from rpc_common.generated.models import Album, Artist, Playlist, PlaylistArtist, Track
 
 from .i18n import tr
 
 LIKED_PLAYLIST_ID = "__liked__"
 LIKED_PLAYLIST_TITLE = "Liked Songs"
+
+# The popular-tracks pseudo-playlist get_artist() names — its tracks are
+# what list_tracks() serves for this id (docs/protocol.md §7.1), for the
+# rare artist whose songs shelf has no playlist id of its own.
+ARTIST_ID_PREFIX = "artist:"
+# ytmusicapi's album browse ids (an album's `playlistId`, what a track's
+# album.id carries); get_album() answers them, get_playlist() doesn't.
+ALBUM_ID_PREFIX = "MPRE"
 
 # YouTube's own "Liked Music" entry in get_library_playlists() — the same
 # songs as our LIKED_PLAYLIST_ID entry, which only lends it its cover.
@@ -115,6 +123,48 @@ def to_playlist(playlist: dict) -> Playlist:
     )
 
 
+def _album_artists(artists: list[dict] | None) -> list[PlaylistArtist] | None:
+    result = [PlaylistArtist(id=a.get("id") or "", name=a.get("name") or "") for a in (artists or [])]
+    return result or None
+
+
+def _album_year(value: object) -> int | None:
+    # YouTube names a year as a string; only a four-digit one is a year.
+    if isinstance(value, str) and len(value) == 4 and value.isdigit():
+        return int(value)
+    return None
+
+
+def release_type(item: dict, singles_section: bool = False) -> str:
+    # YouTube labels a release "Album", "Single" or "EP"; the protocol has
+    # no EP, and one is closest to a regular album. An item of the Singles
+    # & EPs section that only names a year is still a single.
+    if item.get("type") == "Single" or (singles_section and not item.get("type")):
+        return "single"
+    return "album"
+
+
+def to_album(
+    album_id: str, album: dict, artists: list[PlaylistArtist] | None, *, singles_section: bool = False, track_count: int = 0
+) -> Playlist:
+    # An album as a Playlist (docs/protocol.md §6, kind: "album") — on an
+    # artist's page and as the `playlist` of its list_tracks(). The artist
+    # page's album items don't carry a track count (0: unknown until it's
+    # opened); the album branch of list_tracks() passes what it listed.
+    return Playlist(
+        id=album_id,
+        title=album.get("title") or "",
+        description=album.get("description") or None,
+        coverUrl=_cover_url(album.get("thumbnails")),
+        trackCount=track_count,
+        kind="album",
+        coverIcon="album",
+        artists=artists,
+        year=_album_year(album.get("year")),
+        releaseType=release_type(album, singles_section),
+    )
+
+
 def _liked_playlist(track_count: int, cover_url: str | None = None) -> Playlist:
     return Playlist(
         id=LIKED_PLAYLIST_ID,
@@ -187,9 +237,61 @@ async def list_playlists(client: YTMusic) -> dict:
     return {"playlists": [p.to_dict() for p in playlists]}
 
 
+async def _artist_tracks(client: YTMusic, artist_id: str) -> dict:
+    # The popular tracks getArtist() names "artist:<id>" — the rare artist
+    # whose songs shelf has no playlist id of its own to hand the front.
+    def fetch() -> list[dict]:
+        artist = client.get_artist(artist_id)
+        return (artist.get("songs") or {}).get("results") or []
+
+    try:
+        songs = await asyncio.to_thread(fetch)
+    except Exception:
+        raise LookupError(artist_id)
+    songs = _available_tracks(songs)
+    return {"tracks": [to_track(s).to_dict() for s in songs]}
+
+
+async def _album_tracks(client: YTMusic, album_id: str) -> dict:
+    def fetch() -> dict:
+        album = client.get_album(album_id)
+        # get_album()'s tracks name the album only as a bare title string
+        # and carry no art of their own — to_track() wants both as the
+        # album's.
+        cover = album.get("thumbnails")
+        songs = []
+        for song in _available_tracks(album.get("tracks") or []):
+            song = dict(song)
+            song["album"] = {"id": album_id, "name": album.get("title") or ""}
+            song["thumbnails"] = song.get("thumbnails") or cover
+            songs.append(song)
+        playlist = to_album(
+            album_id,
+            album,
+            _album_artists(album.get("artists")),
+            track_count=len(songs),
+        )
+        return {"tracks": [to_track(s).to_dict() for s in songs], "playlist": playlist.to_dict()}
+
+    try:
+        return await asyncio.to_thread(fetch)
+    except Exception:
+        raise LookupError(album_id)
+
+
 async def list_tracks(client: YTMusic, playlist_id: str) -> dict:
     if playlist_id == LIKED_PLAYLIST_ID:
         return await list_liked(client)
+    # An artist's popular tracks ("artist:<id>") and an album ("MPRE…", a
+    # track's album.id) are listed here the same way a playlist is
+    # (docs/protocol.md §7.1).
+    if playlist_id.startswith(ARTIST_ID_PREFIX):
+        artist_id = playlist_id[len(ARTIST_ID_PREFIX) :]
+        if not artist_id:
+            raise LookupError(playlist_id)
+        return await _artist_tracks(client, artist_id)
+    if playlist_id.startswith(ALBUM_ID_PREFIX):
+        return await _album_tracks(client, playlist_id)
 
     def fetch() -> dict:
         limit = RADIO_TRACKS if playlist_id.startswith(RADIO_ID_PREFIX) else None

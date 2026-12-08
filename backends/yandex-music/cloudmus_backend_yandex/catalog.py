@@ -8,9 +8,9 @@ from concurrent.futures import ThreadPoolExecutor
 import logging
 from typing import Callable, TypeVar
 
-from yandex_music import Client, Playlist as YPlaylist, Track as YTrack
+from yandex_music import Album as YAlbum, Client, Playlist as YPlaylist, Track as YTrack
 
-from rpc_common.generated.models import Album, Artist, Playlist, Track
+from rpc_common.generated.models import Album, Artist, Playlist, PlaylistArtist, Track
 
 from .i18n import tr
 
@@ -25,6 +25,13 @@ def _bare_id(track_id: object) -> str:
     # Likes/dislikes lists carry "trackId:albumId" while a Track's own
     # track_id may or may not include the album part — compare bare ids.
     return str(track_id).split(":", 1)[0]
+
+
+def _is_digits(value: str) -> bool:
+    # Yandex's artist, album and playlist-kind ids are plain ASCII digits.
+    # Not str.isdigit(), which also accepts superscripts and the like —
+    # characters int() then rejects.
+    return value.isascii() and value.isdigit()
 
 
 class LikeCache:
@@ -93,6 +100,9 @@ LIKED_PLAYLIST_ID = "__liked__"
 # The account's "Мне нравится" as a regular playlist — only its cover is
 # used; its tracks come from users_likes_tracks() (see list_liked()).
 LIKES_PLAYLIST_KIND = 3
+# The popular-tracks pseudo-playlist get_artist() names — its tracks are
+# what list_tracks() serves for this id (docs/protocol.md §7.1).
+ARTIST_ID_PREFIX = "artist:"
 
 
 def _cover_url(cover_uri: str | None) -> str | None:
@@ -168,6 +178,30 @@ def to_playlist(p: YPlaylist, *, editable: bool = True, featured: bool | None = 
         kind="playlist",
         editable=editable,
         featured=featured,
+    )
+
+
+def to_album(a: YAlbum) -> Playlist:
+    # An album as a Playlist (docs/protocol.md §6, kind: "album") — on an
+    # artist's page and as the `playlist` of its list_tracks(). The version
+    # ("Deluxe Edition", ...) is part of what tells one release from
+    # another of the same title.
+    artists = [
+        PlaylistArtist(id=str(x.id), name=x.name or "") for x in (a.artists or []) if x.id is not None
+    ]
+    return Playlist(
+        id=str(a.id),
+        title=(a.title or "") + (f" ({a.version})" if a.version else ""),
+        description=a.description or a.short_description or None,
+        coverUrl=_cover_url(a.cover_uri or a.og_image),
+        trackCount=a.track_count or 0,
+        kind="album",
+        coverIcon="album",
+        artists=artists or None,
+        year=a.year or a.original_release_year or None,
+        # Known a.type values are 'single' and 'compilation'; anything
+        # else — or nothing — is a regular album.
+        releaseType={"single": "single", "compilation": "compilation"}.get(a.type, "album"),
     )
 
 
@@ -250,10 +284,13 @@ def playlist_tracks(playlist: YPlaylist) -> list[YTrack]:
 
 
 def _find_playlist(client: Client, playlist_id: str) -> YPlaylist | None:
+    # Every id to_playlist() hands out is "<uid>:<kind>"; a bare numeric id
+    # is an album (see list_tracks), never a kind of the account's own
+    # playlist — the old meaning of a colon-less id.
     uid_str, sep, kind_str = playlist_id.partition(":")
-    if sep:
-        return client.users_playlists(int(kind_str), user_id=uid_str)
-    return client.users_playlists(int(uid_str))
+    if not sep or not _is_digits(kind_str):
+        raise LookupError(playlist_id)
+    return client.users_playlists(int(kind_str), user_id=uid_str)
 
 
 def _best_effort(what: str, fetch: Callable[[], T], default: T) -> T:
@@ -299,7 +336,52 @@ async def list_playlists(client: Client) -> dict:
     return {"playlists": [p.to_dict() for p in playlists]}
 
 
+async def _artist_tracks(client: Client, artist_id: str) -> dict:
+    # The popular tracks get_artist() names "artist:<id>" — one page of a
+    # hundred is what the artist's page itself shows.
+    if not _is_digits(artist_id):
+        raise LookupError(artist_id)
+
+    def fetch() -> list[YTrack]:
+        page = client.artists_tracks(artist_id, page=0, page_size=100)
+        if page is None:
+            raise LookupError(artist_id)
+        likes.ensure_loaded(client)
+        return page.tracks or []
+
+    tracks = await asyncio.to_thread(fetch)
+    return {"tracks": [to_track(t).to_dict() for t in tracks]}
+
+
+async def _album_tracks(client: Client, album_id: str) -> dict:
+    def fetch() -> dict:
+        album = client.albums_with_tracks(album_id)
+        if album is None or album.error:
+            raise LookupError(album_id)
+        # volumes are the discs — flattened in order.
+        tracks = [t for volume in (album.volumes or []) for t in (volume or [])]
+        for t in tracks:
+            if not t.albums:
+                # The track list inside an album doesn't name the album on
+                # every track; to_track() wants it there.
+                t.albums = [album]
+        playlist = to_album(album)
+        # What is actually listed, not the metadata count, which can lag.
+        playlist.trackCount = len(tracks)
+        likes.ensure_loaded(client)
+        return {"tracks": [to_track(t).to_dict() for t in tracks], "playlist": playlist.to_dict()}
+
+    return await asyncio.to_thread(fetch)
+
+
 async def list_tracks(client: Client, playlist_id: str) -> dict:
+    # An artist's popular tracks ("artist:<id>") and an album (a bare
+    # numeric id, browse.albums) are listed here the same way a playlist
+    # is (docs/protocol.md §7.1).
+    if playlist_id.startswith(ARTIST_ID_PREFIX):
+        return await _artist_tracks(client, playlist_id[len(ARTIST_ID_PREFIX) :])
+    if _is_digits(playlist_id):
+        return await _album_tracks(client, playlist_id)
     playlist = await asyncio.to_thread(_find_playlist, client, playlist_id)
     if playlist is None:
         raise LookupError(playlist_id)
