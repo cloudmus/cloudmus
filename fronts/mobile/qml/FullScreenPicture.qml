@@ -80,6 +80,33 @@ Popup {
         zooming.restart()
     }
 
+    // Where there are two taps to tell apart, a tap sets it on its way back at
+    // once, slowly at first: a second one then turns it round (_stay()) before
+    // it has got far, and it closes only once it's there.
+    function _leave() {
+        if (origin.visible)
+            from = _place()
+        staying.stop()
+        leaving.restart()
+    }
+    function _stay() {
+        leaving.stop()
+        if (progress < 1 && opened)
+            staying.restart()
+    }
+    NumberAnimation {
+        id: leaving
+        target: full; property: "progress"; to: 0
+        // As long as a second tap may be.
+        duration: 300; easing.type: Easing.InQuad
+        onFinished: full.close()
+    }
+    NumberAnimation {
+        id: staying
+        target: full; property: "progress"; to: 1
+        duration: Theme.durationFast; easing.type: Easing.OutCubic
+    }
+
     function keepAwake(on) {
         if (on === _awake || !full.screenKeeper)
             return
@@ -112,6 +139,9 @@ Popup {
         keepAwake(true)
     }
     onAboutToHide: {
+        // Back, while a tap had it on its way already.
+        leaving.stop()
+        staying.stop()
         // The page may have been laid out anew meanwhile (the screen turned).
         if (origin.visible)
             from = _place()
@@ -128,7 +158,8 @@ Popup {
     exit: Transition {
         NumberAnimation {
             target: full; property: "progress"; to: 0
-            duration: Theme.durationPage; easing.type: Easing.OutCubic
+            // What's left of the way: none, after a tap has taken it there.
+            duration: Theme.durationPage * full.progress; easing.type: Easing.OutCubic
         }
     }
 
@@ -207,7 +238,7 @@ Popup {
             property point fromPoint
             onPinchStarted: (pinch) => {
                 zooming.stop()
-                single.stop()
+                full._stay()
                 fromZoom = full.zoom
                 fromPan = full.pan
                 fromPoint = full._fromMiddle(pinch.center)
@@ -224,7 +255,12 @@ Popup {
                 property point pressedAt
                 property point pressedPan
                 property bool dragged: false
+                // The second of two taps.
+                property bool again: false
                 onPressed: (mouse) => {
+                    again = leaving.running
+                    if (again)
+                        full._stay()
                     zooming.stop()
                     pressedAt = Qt.point(mouse.x, mouse.y)
                     pressedPan = full.pan
@@ -236,34 +272,20 @@ Popup {
                     if (!dragged && Math.abs(dx) + Math.abs(dy) < Qt.styleHints.startDragDistance)
                         return
                     dragged = true
-                    single.stop()
                     if (full.zoom > 1)
                         full._panTo(pressedPan.x + dx, pressedPan.y + dy)
                 }
-                onClicked: {
+                onClicked: (mouse) => {
                     if (dragged)
                         return
-                    if (full.zoomable)
-                        single.restart()
-                    else
-                        full.close()
-                }
-                onDoubleClicked: (mouse) => {
                     if (!full.zoomable)
-                        return
-                    single.stop()
-                    // Its release is not a tap of its own.
-                    dragged = true
-                    full._toggleZoom(Qt.point(mouse.x, mouse.y))
+                        full.close()
+                    else if (again)
+                        full._toggleZoom(Qt.point(mouse.x, mouse.y))
+                    else
+                        full._leave()
                 }
             }
-        }
-        // A tap closes once it's clear there's no second one: the shortest wait
-        // a double tap can still be made in.
-        Timer {
-            id: single
-            interval: 220
-            onTriggered: full.close()
         }
     }
 }

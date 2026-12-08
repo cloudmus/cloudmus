@@ -3851,14 +3851,26 @@ private slots:
         QMetaObject::invokeMethod(picture, "open");
         QTRY_VERIFY(picture->property("opened").toBool());
         const QPoint middle(window->width() / 2, window->height() / 2);
-        QTest::mouseDClick(window, Qt::LeftButton, { }, middle);
-        QTRY_COMPARE(picture->property("zoom").toReal(), 2.5);
-        QVERIFY(picture->property("opened").toBool());
-        QTest::qWait(500);
-        QTest::mouseDClick(window, Qt::LeftButton, { }, middle);
-        QTRY_COMPARE(picture->property("zoom").toReal(), 1.0);
-        QTest::qWait(500);
-        QTest::mouseClick(window, Qt::LeftButton, { }, middle);
+        // Two taps of a finger, which lands a little off the second time.
+        static QPointingDevice* finger = QTest::createTouchDevice();
+        const auto tap = [window](const QPoint& at) {
+            QTest::touchEvent(window, finger).press(0, at);
+            QTest::qWait(40);
+            QTest::touchEvent(window, finger).release(0, at);
+        };
+        for (const qreal zoom : { 2.5, 1.0, 2.5, 1.0 }) {
+            tap(middle);
+            QTest::qWait(110);
+            tap(middle + QPoint(24, 18));
+            QTRY_COMPARE(picture->property("zoom").toReal(), zoom);
+            QTRY_COMPARE(picture->property("progress").toReal(), 1.0);
+            QTest::qWait(400);
+            QVERIFY(picture->property("opened").toBool());
+        }
+        // One goes back, setting out at once.
+        tap(middle);
+        QTest::qWait(120);
+        QVERIFY(picture->property("progress").toReal() < 1.0);
         QTRY_VERIFY(!picture->property("visible").toBool());
 
         // Emptied with its cross.
@@ -3874,6 +3886,11 @@ private slots:
         QMetaObject::invokeMethod(filter, "selectAll");
         QCOMPARE(filter->property("selectedText").toString(), QStringLiteral("selected"));
         QTest::mouseClick(window, Qt::LeftButton, { }, QPoint(5, window->height() / 2));
+        QTRY_COMPARE(filter->property("selectedText").toString(), QString());
+        // ...and with copying it.
+        QMetaObject::invokeMethod(filter, "forceActiveFocus");
+        QMetaObject::invokeMethod(filter, "selectAll");
+        QMetaObject::invokeMethod(filter, "copy");
         QTRY_COMPARE(filter->property("selectedText").toString(), QString());
         filter->setProperty("text", QString());
         QTRY_COMPARE(artist0->property("similarCount").toInt(), 1);

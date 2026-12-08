@@ -56,6 +56,7 @@ Platform::Platform(QString logDirectory, QObject* parent)
     : QObject(parent)
     , logDirectory_(std::move(logDirectory))
 {
+    connect(QGuiApplication::clipboard(), &QClipboard::dataChanged, this, &Platform::clipboardChanged);
 #ifdef Q_OS_ANDROID
     if (!bridgeString("takePythonProbeRequest").isEmpty())
         QTimer::singleShot(0, this, &Platform::runPythonProbe);

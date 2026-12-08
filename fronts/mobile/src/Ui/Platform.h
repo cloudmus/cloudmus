@@ -283,6 +283,8 @@ signals:
     // Another app had audio opened here ("Open with CloudMus"): on to the
     // track. The audio itself goes to the core, which plays it.
     void audioOpened();
+    // Something was copied, here or by the system's menu over a selection.
+    void clipboardChanged();
     // The downloads notification was tapped: on to the Downloads page.
     void downloadsOpened();
     // installUpdate() didn't replace the app: the user turned the system's

@@ -171,9 +171,21 @@ ApplicationWindow {
         const inside = item.contains(item.mapFromItem(null, at.x, at.y))
         if (inside && item.readOnly !== true)
             return
+        dropSelection(item)
+    }
+    function dropSelection(item) {
+        if (!item || item.deselect === undefined || !item.selectedText)
+            return
         item.deselect()
         if (item.readOnly === true)
             item.focus = false
+    }
+
+    // Copied: done with the selection, as Android's own texts are.
+    Connections {
+        target: window.platform
+        ignoreUnknownSignals: true
+        function onClipboardChanged() { Qt.callLater(window.dropSelection, window.activeFocusItem) }
     }
 
     StackView {
