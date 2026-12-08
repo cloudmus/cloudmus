@@ -54,6 +54,9 @@ methods:
       properties:
         tracks: {type: array, items: {$ref: "schema/track.yaml"}}
         nextCursor: {type: string}
+        # optional (2.3+): the playlist itself, for a front that knows little
+        # more than its id, as of an album (docs/protocol.md §7.1)
+        playlist: {$ref: "schema/playlist.yaml"}
     # 5000 was the shared default until cold scans surfaced as spurious
     # "request timed out": local-folder reads tags for every file in a
     # playlist on first request (a several-second job on a big folder,
@@ -80,6 +83,17 @@ methods:
     # disk can take several seconds to assemble, and the front only
     # surfaces the error when it truly hangs.
     timeoutMs: 60000
+
+  catalog.getArtist:
+    # optional (2.3+): an artist's page (docs/protocol.md §7.1).
+    requiresCapability: browse.artists
+    params:
+      type: object
+      required: [artistId]
+      properties: {artistId: {type: string}}
+    result: {$ref: "schema/artist_details.yaml"}
+    # Several requests to the service, like listPlaylists.
+    timeoutMs: 20000
 
   catalog.startRadio:
     requiresCapability: browse.radio

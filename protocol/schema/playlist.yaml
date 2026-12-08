@@ -9,7 +9,7 @@ properties:
   description: {type: string}       # optional
   coverUrl: {type: string}          # optional
   trackCount: {type: integer}
-  kind: {type: string, enum: [playlist, liked, radioStation]}
+  kind: {type: string, enum: [playlist, liked, radioStation, album, artistTracks]}  # the last two: 2.3+
   editable: {type: boolean}         # optional (1.3+); the user's own playlist, tracks can be added/removed
   featured: {type: boolean}         # optional (1.6+); shown at the source's top level until the user picks their own favorites
   deletable: {type: boolean}        # optional (1.22+); catalog.deletePlaylist deletes it and its tracks
@@ -17,4 +17,16 @@ properties:
   coverIcon: {type: string}         # optional (1.25+); a glyph drawn over a generated cover: wave | saved | device | folder | album
   sizeBytes: {type: integer, format: int64}  # optional (1.24+); how much its tracks' files take, in bytes
   offer: {$ref: "playlist_offer.yaml"}  # optional (1.26+); a question asked before it's opened, the answer setting the source's settings
+  artists:                          # optional (2.3+); whose album it is
+    type: array
+    items:
+      type: object
+      x-name: PlaylistArtist
+      required: [id, name]
+      properties:
+        id: {type: string}
+        name: {type: string}
+      additionalProperties: false
+  year: {type: integer}             # optional (2.3+); when the album came out
+  releaseType: {type: string, enum: [album, single, compilation]}  # optional (2.3+); the kind of release
 additionalProperties: false

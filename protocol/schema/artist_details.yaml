@@ -1,0 +1,41 @@
+$schema: "http://json-schema.org/draft-07/schema#"
+$id: artist_details.yaml
+title: ArtistDetails
+# An artist's page (2.3+): everything the source can tell of them
+# (docs/protocol.md §6). What it doesn't know is left out, or empty.
+type: object
+required: [id, name, links, albums, similar]
+properties:
+  id: {type: string}
+  name: {type: string}
+  coverUrl: {type: string}          # optional; a photo
+  description: {type: string}       # optional; plain text
+  genres: {type: array, items: {type: string}}     # optional; to read, in the source's language
+  countries: {type: array, items: {type: string}}  # optional; likewise
+  listeners: {type: string}         # optional; how many listen, to read as it is: "29.1M"
+  webUrl: {type: string}            # optional; the artist's page at the service
+  links:
+    type: array
+    items:
+      type: object
+      x-name: ArtistLink
+      required: [title, url, kind]
+      properties:
+        title: {type: string}
+        url: {type: string}
+        kind: {type: string, enum: [official, wikipedia, social, other]}
+      additionalProperties: false
+  albums: {type: array, items: {$ref: "playlist.yaml"}}   # kind: album
+  similar:
+    type: array
+    items:
+      type: object
+      x-name: SimilarArtist
+      required: [id, name]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        coverUrl: {type: string}
+      additionalProperties: false
+  popular: {$ref: "playlist.yaml"}  # optional; kind: artistTracks
+additionalProperties: false

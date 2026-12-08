@@ -5,6 +5,16 @@ Tracks changes to the CloudMus front/backend JSON-RPC protocol
 are additive/backward-compatible, MAJOR bumps change or remove existing
 meaning.
 
+## 2.3 — artists and albums
+
+- New `catalog.getArtist` (§7.1, capability `browse.artists`): an artist's
+  photo, description, links, albums, similar artists and popular tracks, as
+  `ArtistDetails` (§6).
+- With `browse.albums`, `catalog.listTracks` lists an album by a track's
+  `album.id`, and its result may carry the `playlist` itself.
+- New `Playlist.kind`s `album` and `artistTracks`, never in
+  `catalog.listPlaylists`; new optional `artists`, `year`, `releaseType`.
+
 ## 2.2 — a sign-in that ran out
 
 - `auth/statusChanged` may say `"status": "expired"` (§10): the code wasn't

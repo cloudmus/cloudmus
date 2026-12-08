@@ -234,6 +234,8 @@ defaults, since the front does not assume any implicit capability.
 | `browse.radio` | bool | `catalog.startRadio` and `radio/tracksAdded` supported. |
 | `browse.delete` | bool | Optional (1.22+). `catalog.deleteTracks` / `catalog.deletePlaylist` (§7.11) delete what is marked `deletable`. |
 | `browse.editPlaylists` | bool | Optional (1.3+). `catalog.getTrackPlaylists` / `addToPlaylist` / `removeFromPlaylist` (§7.6) are supported on the source's `editable` playlists. |
+| `browse.artists` | bool | Optional (2.3+). `catalog.getArtist` (§7.1) takes an artist's non-empty `id`. |
+| `browse.albums` | bool | Optional (2.3+). `catalog.listTracks` (§7.1) takes a track's non-empty `album.id`. |
 | `browse.search` | bool | `catalog.search` supported (reserved for future use; no method defined yet in v1 — see §13). |
 | `feedback.like` / `.dislike` / `.skip` | bool | Corresponding `feedback.*` methods (§7.4) are accepted. |
 | `feedback.played` | bool | Optional (1.19+). `feedback.played` (§7.4) is accepted: the source passes plays outside a radio on to the service's listening history. |
@@ -300,13 +302,16 @@ for a track that's only on a service.
   "description": "...",           // optional
   "coverUrl": "https://...",      // optional
   "trackCount": 42,
-  "kind": "playlist",              // one of "playlist" | "liked" | "radioStation"
+  "kind": "playlist",              // one of "playlist" | "liked" | "radioStation" | "album" | "artistTracks" (2.3+)
   "editable": true,                // optional (1.3+): the user's own playlist — tracks can be added/removed (§7.6)
   "featured": true,                // optional (1.6+): worth showing at the source's top level by default
   "deletable": true,               // optional (1.22+): catalog.deletePlaylist deletes it and its tracks (§7.11)
   "parentId": "2",                 // optional (1.21+): listed inside that playlist
   "sizeBytes": 356515840,          // optional (1.24+): how much its tracks' files take
   "coverIcon": "saved",            // optional (1.25+): a glyph over the generated cover
+  "artists": [{"id": "719143", "name": "Aurolab"}],   // optional (2.3+): an album's
+  "year": 2019,                    // optional (2.3+): when the album came out
+  "releaseType": "album",          // optional (2.3+): "album" | "single" | "compilation"
   "offer": {                       // optional (1.26+): a question asked before it's opened
     "question": "Show all the music on this device, or only what you keep in CloudMus?",
     "accept": {"label": "All of it", "values": {"deviceMusic": true}},
@@ -367,6 +372,33 @@ so the user can change them later where the source's settings are. A front
 that can't ask — a car's media browser — leaves such a playlist out; one that
 doesn't know `offer` opens it as any other.
 
+`kind: "album"` and `kind: "artistTracks"` (2.3+, an artist's popular tracks)
+are never in `catalog.listPlaylists`: a front comes to them from a track or an
+artist. They are listed with `catalog.listTracks` and play like a regular
+playlist, but can't be a favorite, and a front that restores one on its next
+run goes by what it saved of it.
+
+### ArtistDetails (2.3+)
+```jsonc
+{
+  "id": "719143",
+  "name": "Aurolab",
+  "coverUrl": "https://...",       // optional: a photo
+  "description": "...",            // optional: plain text
+  "genres": ["Electronic"],        // optional, to read
+  "countries": ["Norway"],         // optional, to read
+  "listeners": "29.1M",            // optional, to read as it is
+  "webUrl": "https://music.yandex.ru/artist/719143",   // optional: their page at the service
+  "links": [{"title": "Wikipedia", "url": "https://...", "kind": "wikipedia"}],
+  "albums": [Playlist, ...],       // kind: "album", the latest first
+  "similar": [{"id": "719144", "name": "...", "coverUrl": "https://..."}],
+  "popular": Playlist              // optional, kind: "artistTracks"
+}
+```
+A link's `kind` is `official` (the artist's own site), `wikipedia`, `social` or
+`other`. A source gives what its service tells and looks nothing up elsewhere;
+a front shows only what is there, and opens `http` and `https` links alone.
+
 ### PlaybackState
 ```jsonc
 {
@@ -418,7 +450,8 @@ front never goes above what it caps itself.
 | Method | Params | Result | Requires capability |
 |---|---|---|---|
 | `catalog.listPlaylists` | `{}` | `{"playlists": [Playlist, ...]}` | `browse.playlists \|\| browse.likedTracks \|\| browse.radio` |
-| `catalog.listTracks` | `{"playlistId": string, "cursor"?: string}` | `{"tracks": [Track, ...], "nextCursor"?: string}` | `browse.playlists` |
+| `catalog.listTracks` | `{"playlistId": string, "cursor"?: string}` | `{"tracks": [Track, ...], "nextCursor"?: string, "playlist"?: Playlist}` | `browse.playlists` (`browse.albums` for an album) |
+| `catalog.getArtist` | `{"artistId": string}` | `ArtistDetails` | `browse.artists` |
 | `catalog.listLiked` | `{"cursor"?: string}` | `{"tracks": [Track, ...], "nextCursor"?: string}` | `browse.likedTracks` |
 | `catalog.startRadio` | `{"seed"?: string, "recentTrackIds"?: [string], "recentTracks"?: [RecentTrack]}` | `{"stationId": string, "initialTracks": [Track, ...]}` | `browse.radio` |
 
@@ -444,6 +477,13 @@ above is true, not only `browse.playlists`.
   install that alone can cross a ~5s budget (it used to surface as a
   spurious "request timed out", same fix as the listPlaylists bump above;
   see `protocol-changelog.md` 1.9).
+
+With `browse.albums` (2.3+) a track's `album.id` is a `playlistId` for
+`catalog.listTracks`, in one namespace with the source's playlists. All a front
+knows of the album is what the track says, so the result carries `playlist`:
+the album in full, with `kind: "album"`. The `id` of an artist's `albums` and
+`popular` (`catalog.getArtist`) is listed the same way. An unknown id fails
+with `1300`. An empty `id` of an artist or an album means there's nowhere to go.
 
 `cursor` is an **opaque string** — the front only ever passes back exactly
 what it last received in `nextCursor`; it has no structure a front is
