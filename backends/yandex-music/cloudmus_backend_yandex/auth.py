@@ -101,10 +101,9 @@ class DeviceAuthSession:
         # memory) lost it, and the next start could only ask for a new one —
         # the confirmed code was then of no use. Its two steps, with the code
         # saved in between, let the next start go on polling the same one.
-        loop = asyncio.get_running_loop()
         cancel_event = self._cancel_event
 
-        def run_blocking() -> str | None:
+        def get_code() -> tuple[Client, dict]:
             device_client = Client()
             pending = _saved_pending()
             if pending is None:
@@ -117,13 +116,9 @@ class DeviceAuthSession:
                     "expiresAt": time.time() + code.expires_in,
                 }
                 config.set_pending_auth(pending)
-            method = AuthMethod(
-                kind="code",
-                url=pending["url"],
-                code=pending["userCode"],
-                expiresInSec=max(0, int(pending["expiresAt"] - time.time())),
-            )
-            asyncio.run_coroutine_threadsafe(emit_auth_prompt(notify, PromptParams(methods=[method])), loop)
+            return device_client, pending
+
+        def wait_for_token(device_client: Client, pending: dict) -> str | None:
             # Polled at once: a resumed code has likely been confirmed already.
             while not cancel_event.is_set():
                 token = _poll(device_client, pending)
@@ -133,7 +128,16 @@ class DeviceAuthSession:
             return None
 
         try:
-            access_token = await asyncio.to_thread(run_blocking)
+            device_client, pending = await asyncio.to_thread(get_code)
+            method = AuthMethod(
+                kind="code",
+                url=pending["url"],
+                code=pending["userCode"],
+                expiresInSec=max(0, int(pending["expiresAt"] - time.time())),
+            )
+            # Sent before polling starts, so it can't arrive after the outcome.
+            await emit_auth_prompt(notify, PromptParams(methods=[method]))
+            access_token = await asyncio.to_thread(wait_for_token, device_client, pending)
         except CodeExpired:
             # The front asks for a new one when the user comes to sign in.
             config.clear_pending_auth()

@@ -60,7 +60,6 @@ def run_session(polls: list) -> tuple[auth.DeviceAuthSession, list]:
         session = auth.DeviceAuthSession()
         session.start(notify)
         await session._task
-        await asyncio.sleep(0)  # the prompt, sent from the worker thread
         return session
 
     return asyncio.run(main()), sent
