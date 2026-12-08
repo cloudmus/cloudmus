@@ -1023,9 +1023,12 @@ void MainWindow::showSourceMenu(const QPoint& topRight)
     const QString sourceId = browse_.sourceId();
     auto* menu = new QMenu(this);
     menu->setAttribute(Qt::WA_DeleteOnClose);
-    QAction* refresh = menu->addAction(Theme::icon(QStringLiteral("refresh"), Theme::IconColor::Ink, 16), tr("Refresh"),
-        this, [this, sourceId]() { sources_.refresh(sourceId); });
-    refresh->setEnabled(!sources_.isLoading(sourceId));
+    // Not signed in, there's nothing to load.
+    if (!authStates_->state(sourceId).hasProblem) {
+        QAction* refresh = menu->addAction(Theme::icon(QStringLiteral("refresh"), Theme::IconColor::Ink, 16),
+            tr("Refresh"), this, [this, sourceId]() { sources_.refresh(sourceId); });
+        refresh->setEnabled(!sources_.isLoading(sourceId));
+    }
     menu->addAction(Theme::icon(QStringLiteral("tune"), Theme::IconColor::Ink, 16), tr("Settings"), this,
         [this, sourceId]() { showSettingsDialog(QStringLiteral("source:") + sourceId); });
     if (sourcePage_.canSignOut(sourceId)) {
@@ -1091,6 +1094,10 @@ void MainWindow::onSidebarContextMenuRequested(const QPoint& pos)
         return;
     const auto kind = static_cast<ViewModel::SidebarModel::Kind>(index.data(ViewModel::SidebarModel::KindRole).toInt());
     const QString sourceId = index.data(ViewModel::SidebarModel::SourceIdRole).toString();
+
+    // Not signed in, a source has nothing to refresh — all its menu has.
+    if (kind == ViewModel::SidebarModel::Kind::SourceHeader && authStates_->state(sourceId).hasProblem)
+        return;
 
     auto* menu = new QMenu(this);
     menu->setAttribute(Qt::WA_DeleteOnClose);

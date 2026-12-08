@@ -359,6 +359,8 @@ Page {
                         DropMenuItem {
                             objectName: "refreshEntry"
                             iconName: "refresh"
+                            // Not signed in, there's nothing to load.
+                            available: !!page.library && page.library.authNeeded !== true
                             text: qsTr("Refresh")
                             onTriggered: page.library.refresh()
                         }
