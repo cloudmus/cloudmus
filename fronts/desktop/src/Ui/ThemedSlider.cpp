@@ -266,9 +266,8 @@ void ThemedSlider::paintEvent(QPaintEvent*)
     const qreal t = engagedProgress_;
     const bool focusRing = hasFocus() && Theme::focusVisible(this);
     const bool accent = scheme_ == Scheme::Accent;
-    const QColor groove = mix(pal.border, pal.borderStrong, t);
+    const QColor groove = accent ? Theme::progressTrough() : mix(pal.border, pal.borderStrong, t);
     const QColor fill = accent ? mix(pal.accent, pal.accentHover, t) : mix(pal.inkSecondary, pal.ink, t);
-    const QColor handle = accent ? mix(pal.accent, pal.accentHover, t) : pal.ink;
 
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
@@ -288,9 +287,7 @@ void ThemedSlider::paintEvent(QPaintEvent*)
 
     if (bufferedValue_ > minimum() && maximum() > minimum()) {
         const qreal fraction = qMin(1.0, qreal(bufferedValue_ - minimum()) / (maximum() - minimum()));
-        QColor buffered = fill;
-        buffered.setAlphaF(0.35);
-        painter.setBrush(buffered);
+        painter.setBrush(Theme::progressBuffered());
         painter.drawRoundedRect(
             QRectF(grooveF.left(), grooveF.top(), grooveF.width() * fraction, kGrooveHeight), radius, radius);
     }
@@ -309,7 +306,7 @@ void ThemedSlider::paintEvent(QPaintEvent*)
     const qreal handleScale = (handleVisibility_ == HandleVisibility::Always || focusRing) ? 1.0 : t;
     if (handleScale <= 0.0)
         return;
-    QColor handleColor = handle;
+    QColor handleColor = pal.ink;
     handleColor.setAlphaF(handleColor.alphaF() * handleScale);
     const qreal handleRadius = Theme::Metrics::sliderHandleDiameter / 2.0 * handleScale;
     painter.setBrush(handleColor);
