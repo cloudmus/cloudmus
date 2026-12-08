@@ -105,6 +105,17 @@ fn tags(data: &[u8], out: &mut Metadata) {
                 (50, "TITLE") if album_title.is_empty() => album_title = value,
                 (0..=49, "TITLE") if out.title.is_empty() => out.title = value,
                 (0..=49, "ARTIST") if !out.artists.contains(&value) => out.artists.push(value),
+                (50, "ARTIST") | (_, "ALBUMARTIST" | "ALBUM_ARTIST")
+                    if out.album_artist.is_empty() => out.album_artist = value,
+                (50, "PART_NUMBER") | (_, "DISCNUMBER") => {
+                    out.disc = crate::metadata::tag_number(&value);
+                }
+                (0..=49, "PART_NUMBER" | "TRACKNUMBER") => {
+                    out.track = crate::metadata::tag_number(&value);
+                }
+                (_, "DATE_RELEASED" | "DATE" | "YEAR") if out.year.is_none() => {
+                    out.year = crate::metadata::tag_year(&value);
+                }
                 (0..=49, "ALBUM") if out.album.is_empty() => out.album = value,
                 _ => {}
             }

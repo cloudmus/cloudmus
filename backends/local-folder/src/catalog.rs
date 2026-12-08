@@ -10,6 +10,17 @@ use url::Url;
 use crate::{config, metadata};
 
 const ROOT: &str = "__root__";
+// A double slash cannot occur in a folder id.
+const ALBUM_PREFIX: &str = "@album//";
+const ARTIST_PREFIX: &str = "@artist/";
+
+fn playlist_folder_id(id: String) -> String {
+    if id.starts_with(ARTIST_PREFIX) {
+        format!("@folder//{id}")
+    } else {
+        id
+    }
+}
 
 // A folder of tracks, listed as a playlist with everything under it.
 struct Playlist {
@@ -156,12 +167,12 @@ impl Library {
             for depth in 1..=folders.len() {
                 let path = folders[..depth].join("/");
                 let parent = if depth > 1 {
-                    Some(format!("{folder_prefix}{}", folders[..depth - 1].join("/")))
+                    Some(playlist_folder_id(format!("{folder_prefix}{}", folders[..depth - 1].join("/"))))
                 } else {
                     nested.then(|| root_id.to_owned())
                 };
                 lists
-                    .entry(format!("{folder_prefix}{path}"))
+                    .entry(playlist_folder_id(format!("{folder_prefix}{path}")))
                     .or_insert_with(|| Playlist {
                         title: folders[depth - 1].clone(),
                         parent,
@@ -315,73 +326,75 @@ impl Track {
         }
     }
 
+    fn path(&self) -> Option<&Path> {
+        match self {
+            Self::File { path, .. } => Some(path),
+            Self::Media(record) => record["path"].as_str().filter(|path| !path.is_empty()).map(Path::new),
+        }
+    }
+
+    fn album_id(&self, info: &metadata::Metadata) -> Option<String> {
+        if info.album.is_empty() {
+            return None;
+        }
+        let folder = || {
+            self.path()
+                .and_then(Path::parent)
+                .filter(|path| !path.as_os_str().is_empty())
+                .map(|path| path.to_string_lossy().into_owned())
+                .unwrap_or_else(|| self.folder())
+        };
+        let group = if info.album_artist.is_empty() {
+            json!(["folder", folder()])
+        } else {
+            json!(["artist", info.album_artist])
+        };
+        Some(format!("{ALBUM_PREFIX}{}", json!([info.album, group])))
+    }
+
+    fn browse_tags(&self) -> Option<metadata::Metadata> {
+        let info = self.path().and_then(metadata::read_cached);
+        match self {
+            Self::File { .. } => info.map(clean_tags),
+            Self::Media(record) => Some(clean_tags(with_media_tags(record, info.unwrap_or_default()))),
+        }
+    }
+
     pub(crate) fn track(&self) -> Value {
-        let (title, artists, album, duration, cover, codec, bitrate) = match self {
+        let (info, cover) = match self {
             Self::File { path, .. } => {
-                let info = metadata::read(path, true);
-                let cover = info.cover.and_then(|bytes| cover_url(path, &bytes));
-                let title = if info.title.is_empty() {
-                    path.file_stem()
-                        .unwrap_or_default()
-                        .to_string_lossy()
-                        .into_owned()
-                } else {
-                    info.title
-                };
-                (
-                    title,
-                    info.artists,
-                    info.album,
-                    info.duration_ms,
-                    cover,
-                    info.codec,
-                    info.bitrate,
-                )
+                let mut info = metadata::read(path, true);
+                let cover = info.cover.take().and_then(|bytes| cover_url(path, &bytes));
+                if info.title.is_empty() {
+                    info.title = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+                }
+                (info, cover)
             }
             Self::Media(value) => {
-                let text = |key: &str| value[key].as_str().unwrap_or_default().to_owned();
                 let (info, cover) = media_metadata(value, true);
-                (
-                    text("title"),
-                    Vec::from_iter(
-                        value["artist"]
-                            .as_str()
-                            .filter(|s| !s.is_empty() && *s != "<unknown>")
-                            .map(str::to_owned),
-                    ),
-                    text("album"),
-                    value["durationMs"]
-                        .as_u64()
-                        .filter(|duration| *duration > 0)
-                        .unwrap_or(info.duration_ms),
-                    cover,
-                    info.codec,
-                    info.bitrate,
-                )
+                (with_media_tags(value, info), cover)
             }
         };
-        let artists = if artists.is_empty() {
-            vec!["Unknown".into()]
+        let info = clean_tags(info);
+        let artists = if info.artists.is_empty() {
+            json!([{"id": "", "name": "Unknown"}])
         } else {
-            artists
+            json!(info.artists.iter().map(|name| json!({"id": name, "name": name})).collect::<Vec<_>>())
         };
-        let artists: Vec<_> = artists
-            .iter()
-            .map(|name| json!({"id": name, "name": name}))
-            .collect();
         let mut track = json!({
-            "id": self.id(), "title": title, "artists": artists, "durationMs": duration, "deletable": true
+            "id": self.id(), "title": info.title, "artists": artists,
+            "durationMs": info.duration_ms, "deletable": true
         });
-        if !album.is_empty() && album != "<unknown>" {
-            track["album"] = json!({"id": album, "title": album});
+        if let Some(id) = self.album_id(&info) {
+            track["album"] = json!({"id": id, "title": info.album});
         }
         if let Some(cover) = cover {
             track["coverUrl"] = json!(cover);
         }
-        if let Some(codec) = codec {
+        if let Some(codec) = info.codec {
             track["codec"] = json!(codec);
         }
-        if let Some(bitrate) = bitrate {
+        if let Some(bitrate) = info.bitrate {
             track["bitrateKbps"] = json!(bitrate);
         }
         if let Some(location) = self.location() {
@@ -434,6 +447,36 @@ impl Track {
                 .or_else(|| value["relativePath"].as_str().filter(|path| !path.is_empty()).map(str::to_owned)),
         }
     }
+}
+
+fn known_tag(value: &str) -> bool {
+    !value.trim().is_empty() && value != "<unknown>"
+}
+
+fn clean_tags(mut info: metadata::Metadata) -> metadata::Metadata {
+    info.artists.retain(|name| known_tag(name));
+    if !known_tag(&info.album) {
+        info.album.clear();
+    }
+    if !known_tag(&info.album_artist) {
+        info.album_artist.clear();
+    }
+    info
+}
+
+fn with_media_tags(record: &Value, mut info: metadata::Metadata) -> metadata::Metadata {
+    let text = |key: &str| record[key].as_str().unwrap_or_default();
+    info.title = text("title").to_owned();
+    if !info.artists.iter().any(|name| known_tag(name)) && known_tag(text("artist")) {
+        info.artists.push(text("artist").to_owned());
+    }
+    if known_tag(text("album")) {
+        info.album = text("album").to_owned();
+    }
+    if let Some(duration) = record["durationMs"].as_u64().filter(|duration| *duration > 0) {
+        info.duration_ms = duration;
+    }
+    info
 }
 
 // What the item's file says, where the app may read it: its own files, and,
@@ -585,25 +628,136 @@ pub fn playlists(tr: impl Fn(&str) -> String) -> Value {
     json!({"playlists": lists})
 }
 
-// Every track there is, once each: what a station picks from.
-pub(crate) fn pool(tr: impl Fn(&str) -> String) -> Vec<Track> {
-    let library = Library::new(tr);
+// The parent playlists repeat their children's tracks.
+fn unique_tracks(library: &Library) -> impl Iterator<Item = &Track> {
     let mut seen = HashSet::new();
-    let mut pool = Vec::new();
-    for (_, list) in library.lists() {
-        for track in &list.tracks {
-            if seen.insert(track.id().to_owned()) {
-                pool.push(track.clone());
-            }
+    library.lists().flat_map(|(_, list)| &list.tracks)
+        .filter(move |track| seen.insert(track.id()))
+}
+
+pub(crate) fn pool(tr: impl Fn(&str) -> String) -> Vec<Track> {
+    unique_tracks(&Library::new(tr)).cloned().collect()
+}
+
+struct Album<'a> {
+    tracks: Vec<(&'a Track, &'a metadata::Metadata)>,
+}
+
+impl<'a> Album<'a> {
+    fn year(&self) -> Option<u32> {
+        self.tracks.iter().find_map(|(_, info)| info.year)
+    }
+
+    fn playlist(&self, id: &str, cover: &Value) -> Value {
+        let (_, first) = self.tracks[0];
+        let mut names = HashSet::new();
+        let artists: Vec<_> = self.tracks.iter()
+            .flat_map(|(_, info)| {
+                if info.album_artist.is_empty() {
+                    info.artists.as_slice()
+                } else {
+                    std::slice::from_ref(&info.album_artist)
+                }
+            })
+            .filter(|name| names.insert(*name))
+            .map(|name| json!({"id": name, "name": name}))
+            .collect();
+        let mut playlist = json!({
+            "id": id, "kind": "album", "coverIcon": "album",
+            "title": first.album, "trackCount": self.tracks.len(), "artists": artists
+        });
+        if let Some(year) = self.year() {
+            playlist["year"] = json!(year);
+        }
+        if let Some(url) = cover.as_str() {
+            playlist["coverUrl"] = json!(url);
+        }
+        playlist
+    }
+}
+
+fn browse_tracks(library: &Library) -> Vec<(&Track, metadata::Metadata)> {
+    unique_tracks(library)
+        .filter_map(|track| Some((track, track.browse_tags()?)))
+        .collect()
+}
+
+fn albums<'a>(tracks: &'a [(&Track, metadata::Metadata)]) -> BTreeMap<String, Album<'a>> {
+    let mut albums = BTreeMap::new();
+    for (track, info) in tracks {
+        if let Some(id) = track.album_id(info) {
+            albums.entry(id)
+                .or_insert_with(|| Album { tracks: Vec::new() })
+                .tracks.push((*track, info));
         }
     }
-    pool
+    for album in albums.values_mut() {
+        album.tracks.sort_by_key(|(track, info)| {
+            let file = track.path().unwrap_or_else(|| Path::new(track.id()));
+            (info.disc.unwrap_or(1), info.track.unwrap_or(u32::MAX), file.file_name(), track.id())
+        });
+    }
+    albums
+}
+
+fn credited(info: &metadata::Metadata, name: &str) -> bool {
+    info.artists.iter().any(|artist| artist == name)
+}
+
+fn popular(name: &str, count: usize, tr: &impl Fn(&str) -> String) -> Value {
+    json!({
+        "id": format!("{ARTIST_PREFIX}{name}"), "title": tr("Popular tracks"),
+        "trackCount": count, "kind": "artistTracks"
+    })
+}
+
+pub fn artist(name: &str, tr: impl Fn(&str) -> String) -> Option<Value> {
+    if !known_tag(name) {
+        return None;
+    }
+    let library = Library::new(&tr);
+    let tagged = browse_tracks(&library);
+    let count = tagged.iter().filter(|(_, info)| credited(info, name)).count();
+    let albums = albums(&tagged);
+    let mut releases: Vec<_> = albums.iter()
+        .filter(|(_, album)| album.tracks.iter()
+            .any(|(_, info)| credited(info, name) || info.album_artist == name))
+        .collect();
+    if count == 0 && releases.is_empty() {
+        return None;
+    }
+    releases.sort_by_key(|(_, album)| std::cmp::Reverse(album.year()));
+    let releases: Vec<_> = releases.into_iter()
+        .map(|(id, album)| album.playlist(id, &album.tracks[0].0.track()["coverUrl"]))
+        .collect();
+    Some(json!({
+        "id": name, "name": name, "albums": releases,
+        "links": [], "similar": [], "popular": popular(name, count, &tr)
+    }))
 }
 
 pub fn tracks(id: &str, tr: impl Fn(&str) -> String) -> Option<Value> {
-    let library = Library::new(tr);
-    let (_, playlist) = library.lists().find(|(key, _)| *key == id)?;
-    Some(json!({"tracks": playlist.tracks.iter().map(Track::track).collect::<Vec<_>>() }))
+    let library = Library::new(&tr);
+    if let Some(playlist) = library.playlists.get(id) {
+        return Some(json!({"tracks": playlist.tracks.iter().map(Track::track).collect::<Vec<_>>() }));
+    }
+    let tagged = browse_tracks(&library);
+    if let Some(name) = id.strip_prefix(ARTIST_PREFIX).filter(|name| known_tag(name)) {
+        let tracks: Vec<_> = tagged.iter()
+            .filter(|(_, info)| credited(info, name))
+            .map(|(track, _)| track.track())
+            .collect();
+        if !tracks.is_empty() || tagged.iter().any(|(_, info)| info.album_artist == name && !info.album.is_empty()) {
+            return Some(json!({"playlist": popular(name, tracks.len(), &tr), "tracks": tracks}));
+        }
+    }
+    let albums = albums(&tagged);
+    let (album_id, album) = albums.get_key_value(id).or_else(|| {
+        // History from before album browsing used the title as its id.
+        albums.iter().find(|(_, album)| album.tracks[0].1.album == id)
+    })?;
+    let tracks: Vec<_> = album.tracks.iter().map(|(track, _)| track.track()).collect();
+    Some(json!({"playlist": album.playlist(album_id, &tracks[0]["coverUrl"]), "tracks": tracks}))
 }
 
 // Deletes the tracks it can (files), hands back the ones the front's media
