@@ -57,8 +57,11 @@ case $target in
         placebo_target=(-Dopengl=enabled)
         # The caller supplies the GL context through the render API; mpv
         # needs plain-gl without an X11/Wayland window backend. libplacebo's
-        # .pc omits C++.
-        mpv_target=(-Dpulse=enabled -Dalsa=enabled -Dgl=enabled -Dplain-gl=enabled -Dc_link_args=-lstdc++)
+        # .pc omits C++. The static libraries inside stay private: libmpv
+        # loads before Qt's libraries, and its FreeType (without PNG) took the
+        # place of the host's in Qt, which then drew no color emoji.
+        mpv_target=(-Dpulse=enabled -Dalsa=enabled -Dgl=enabled -Dplain-gl=enabled
+            "-Dc_link_args=['-lstdc++','-Wl,--exclude-libs,ALL']")
         ;;
     windows)
         jobs=$(getconf _NPROCESSORS_ONLN)
@@ -290,6 +293,15 @@ build_mpv() {
         -Dzlib=enabled "${mpv_target[@]}" ${meson_target[@]+"${meson_target[@]}"}
     meson compile -C "$1/_build"
     meson install -C "$1/_build"
+    if [[ $target == linux ]]; then
+        local leaked
+        leaked=$(nm -D --defined-only "$prefix/lib/libmpv.so.2" | awk '$3 !~ /^mpv_/ {print $3}')
+        if [[ -n $leaked ]]; then
+            echo "build-deps: libmpv exports more than its API:" >&2
+            echo "$leaked" | head -20 >&2
+            exit 1
+        fi
+    fi
     [[ $target == macos ]] || return 0
     # meson names it by its absolute path; the app finds it through its rpath
     # (the build directory's link path, the bundle's Frameworks/).
