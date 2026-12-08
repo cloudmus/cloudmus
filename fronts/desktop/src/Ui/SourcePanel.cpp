@@ -1,7 +1,7 @@
 #include "SourcePanel.h"
 
 #include <QHBoxLayout>
-#include <QMenu>
+#include <QContextMenuEvent>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -24,7 +24,6 @@
 #include "SmoothScroller.h"
 #include "SourcePage.h"
 #include "Spacing.h"
-#include "Style.h"
 #include "TabOrder.h"
 #include "Tokens.h"
 #include "TrackListModel.h"
@@ -111,6 +110,7 @@ public:
 
     std::function<void(const Playlist&)> onActivated;
     std::function<void(const Playlist&)> onFavoriteToggled;
+    std::function<void(const Playlist&, const QPoint& globalPos)> onMenuRequested;
 
 protected:
     void paintEvent(QPaintEvent*) override
@@ -195,6 +195,12 @@ protected:
     {
         starHovered_ = false;
         setHovered(-1);
+    }
+    void contextMenuEvent(QContextMenuEvent* event) override
+    {
+        const int row = rowAt(event->pos());
+        if (row >= 0 && onMenuRequested)
+            onMenuRequested(playlists_[row], event->globalPos());
     }
     void mouseReleaseEvent(QMouseEvent* event) override
     {
@@ -296,6 +302,9 @@ SourcePanel::SourcePanel(Covers::CoverArtCache* coverCache, QWidget* parent)
     auto* rows = new PlaylistRows(coverCache, column);
     rows->onActivated = [this](const Playlist& p) { emit playlistActivated(currentSourceId_, p); };
     rows->onFavoriteToggled = [this](const Playlist& p) { emit favoriteToggled(currentSourceId_, p.id); };
+    rows->onMenuRequested = [this](const Playlist& p, const QPoint& globalPos) {
+        emit playlistMenuRequested(currentSourceId_, p, globalPos);
+    };
     playlistRows_ = rows;
     playlistsHint_ = new HintLine(column);
 
@@ -417,13 +426,8 @@ void SourcePanel::refreshPlaylistsSection()
             ViewModel::coverIconSymbol(ViewModel::playlistCoverIcon(playlist)), /*round=*/false, parent);
         connect(tile, &PictureTile::clicked, this,
             [this, playlist]() { emit playlistActivated(currentSourceId_, playlist); });
-        // The star its row would have had.
-        connect(tile, &PictureTile::menuRequested, this, [this, id = playlist.id](const QPoint& globalPos) {
-            auto* menu = new QMenu(this);
-            menu->setAttribute(Qt::WA_DeleteOnClose);
-            menu->addAction(Theme::icon(QStringLiteral("star_border"), Theme::IconColor::Ink, 16),
-                tr("Remove from favorites"), this, [this, id]() { emit favoriteToggled(currentSourceId_, id); });
-            Theme::popupMenu(menu, globalPos);
+        connect(tile, &PictureTile::menuRequested, this, [this, playlist](const QPoint& globalPos) {
+            emit playlistMenuRequested(currentSourceId_, playlist, globalPos);
         });
         return tile;
     });

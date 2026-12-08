@@ -207,6 +207,8 @@ private:
         const QString& sourceId, const Playlist& album, const QPoint& globalPos, bool fromSidebar = false);
     void showArtistMenu(
         const QString& sourceId, const SavedArtist& artist, const QPoint& globalPos, bool fromSidebar = false);
+    // A playlist of a source's page.
+    void showPlaylistMenu(const QString& sourceId, const Playlist& playlist, const QPoint& globalPos);
     void addItemMenu(const QPoint& globalPos, std::function<void()> open, std::function<void()> play, bool canSave,
         bool saved, std::function<void(bool)> setSaved);
     // Expands the rows just inserted (and their children), except the ones

@@ -1050,6 +1050,7 @@ PlaylistSheet* MainWindow::makeSheet(BrowseEntry* entry)
         connect(panel, &SourcePanel::favoriteToggled, this, &MainWindow::toggleFavorite);
         connect(panel, &SourcePanel::artistActivated, &browse_, &ViewModel::Browse::openArtist);
         connect(panel, &SourcePanel::albumActivated, &browse_, &ViewModel::Browse::openAlbum);
+        connect(panel, &SourcePanel::playlistMenuRequested, this, &MainWindow::showPlaylistMenu);
         connect(panel, &SourcePanel::albumMenuRequested, this,
             [this](const QString& sourceId, const Playlist& album, const QPoint& globalPos) {
                 showAlbumMenu(sourceId, album, globalPos);
@@ -1704,6 +1705,15 @@ void MainWindow::showAlbumMenu(
         savedItems_.canSave(sourceId, Library::SavedItems::Kind::Album),
         savedItems_.isSaved(sourceId, Library::SavedItems::Kind::Album, album.id),
         [this, sourceId, album](bool saved) { savedItems_.setSaved(sourceId, album, saved); });
+}
+
+void MainWindow::showPlaylistMenu(const QString& sourceId, const Playlist& playlist, const QPoint& globalPos)
+{
+    addItemMenu(
+        globalPos, [this, sourceId, playlist]() { browse_.openAlbum(sourceId, playlist); },
+        [this, sourceId, playlist]() { activePlaylist_.activateAndPlay(sourceId, playlist).detach(); },
+        /*canSave=*/true, sources_.isFavorite(sourceId, playlist.id),
+        [this, sourceId, id = playlist.id](bool) { toggleFavorite(sourceId, id); });
 }
 
 void MainWindow::showArtistMenu(
