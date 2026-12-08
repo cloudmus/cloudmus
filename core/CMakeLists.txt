@@ -112,6 +112,7 @@ add_library(cloudmus-core STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Net/ProxyTunnel.cpp
 
     ${CMAKE_CURRENT_SOURCE_DIR}/src/History/PlaybackHistory.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Library/SavedItems.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Library/TrackStates.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Library/DownloadPaths.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Library/TrackFile.cpp
@@ -293,6 +294,7 @@ if(BUILD_TESTING AND NOT ANDROID)
             tests/QrPictureTest.cpp
             tests/RemotingTest.cpp
             tests/RpcClientTest.cpp
+            tests/SavedItemsTest.cpp
             tests/SequenceTest.cpp
             tests/SourceSessionTest.cpp
             tests/SourceSettingsTest.cpp

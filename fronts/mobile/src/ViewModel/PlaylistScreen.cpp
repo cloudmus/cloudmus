@@ -4,6 +4,7 @@
 
 #include <algorithm>
 
+#include "ArtistRows.h"
 #include "Core.h"
 
 namespace ViewModel {
@@ -11,6 +12,7 @@ namespace ViewModel {
 PlaylistScreen::PlaylistScreen(App::Core& core, QObject* parent)
     : QObject(parent)
     , core_(core)
+    , largeCover_(core.coverArtCache())
     , open_(core.sourceManager(), core.trackStates(), core.coverArtCache(), core.playbackHistory(),
           core.activePlaylist(), core.playlistEditing(), core.messages(), core.playlistTracks())
     , folders_({ "playlistId", "title", "trackCount", "sizeText", "coverUrl", "coverIcon" })
@@ -26,7 +28,18 @@ PlaylistScreen::PlaylistScreen(App::Core& core, QObject* parent)
     connect(&open_, &OpenPlaylist::loadingChanged, this, &PlaylistScreen::loadingChanged);
     connect(&core.nowPlaying(), &NowPlaying::trackChanged, this, &PlaylistScreen::markCurrent);
     connect(&core.sources(), &Sources::sourceChanged, this, &PlaylistScreen::announce);
-    connect(&core.coverArtCache(), &Covers::CoverArtCache::pixmapReady, this, &PlaylistScreen::coverUrlChanged);
+    connect(&core.coverArtCache(), &Covers::CoverArtCache::pixmapReady, this, [this](const QString& url) {
+        if (largeCover_.ready(url))
+            emit largeCoverUrlChanged();
+        if (open_.context().playlist.coverUrl == url)
+            emit coverUrlChanged();
+    });
+    connect(&core.savedItems(), &Library::SavedItems::changed, this, [this](const QString& sourceId) {
+        if (open_.context().sourceId == sourceId) {
+            emit isSavedChanged();
+            emit isFavoriteChanged();
+        }
+    });
     connect(&core.trackDeletion(), &App::TrackDeletion::deleted, &open_, &OpenPlaylist::dropTracks);
     connect(&core.downloads(), &Downloads::changed, this, &PlaylistScreen::readDownload);
     connect(&core.sources(), &Sources::sourceRemoved, this, [this](const QString& sourceId) {
@@ -64,7 +77,48 @@ QString PlaylistScreen::coverIcon() const
 bool PlaylistScreen::isFavorite() const
 {
     const PlaylistContext& context = open_.context();
-    return isListed() && core_.sources().isFavorite(context.sourceId, context.playlist.id);
+    return context.playlist.kind == QStringLiteral("album") ? isSaved()
+        : isListed() && core_.sources().isFavorite(context.sourceId, context.playlist.id);
+}
+
+bool PlaylistScreen::canSave() const
+{
+    const auto& context = open_.context();
+    return context.playlist.kind == QStringLiteral("album")
+        && core_.savedItems().canSave(context.sourceId, Library::SavedItems::Kind::Album);
+}
+
+bool PlaylistScreen::isSaved() const
+{
+    const auto& context = open_.context();
+    return context.playlist.kind == QStringLiteral("album")
+        && core_.savedItems().isSaved(context.sourceId, Library::SavedItems::Kind::Album, context.playlist.id);
+}
+
+bool PlaylistScreen::canStar() const
+{
+    return open_.context().playlist.kind == QStringLiteral("album") ? canSave() : isListed();
+}
+
+void PlaylistScreen::toggleSaved()
+{
+    const auto& context = open_.context();
+    if (canSave())
+        core_.savedItems().setSaved(context.sourceId, context.playlist, !isSaved());
+}
+
+QList<PlaylistArtist> PlaylistScreen::albumArtists() const
+{
+    const auto& context = open_.context();
+    return core_.trackActions().artists(context.sourceId, context.playlist);
+}
+
+QVariantList PlaylistScreen::artistChoices() const { return artistRows(albumArtists()); }
+
+void PlaylistScreen::requestLargeCover()
+{
+    if (largeCover_.request())
+        emit largeCoverUrlChanged();
 }
 
 bool PlaylistScreen::canDownload() const
@@ -162,7 +216,9 @@ void PlaylistScreen::setFilter(const QString& text)
 void PlaylistScreen::toggleFavorite()
 {
     const PlaylistContext& context = open_.context();
-    if (isListed())
+    if (context.playlist.kind == QStringLiteral("album"))
+        toggleSaved();
+    else if (isListed())
         core_.sources().toggleFavorite(context.sourceId, context.playlist.id);
 }
 
@@ -217,6 +273,14 @@ void PlaylistScreen::markCurrent()
 
 void PlaylistScreen::announce()
 {
+    const auto& context = open_.context();
+    if (largeCover_.update(context.sourceId, context.playlist.id, context.playlist.largeCoverUrl.value_or(QString()),
+            context.playlist.coverUrl.value_or(QString())))
+        emit largeCoverUrlChanged();
+    emit canSaveChanged();
+    emit isSavedChanged();
+    emit canStarChanged();
+    emit artistChoicesChanged();
     emit titleChanged();
     emit subtitleChanged();
     emit isListedChanged();
@@ -243,7 +307,7 @@ void PlaylistScreen::rebuildFolders()
         for (const Playlist& playlist : core_.sources().playlists(context.sourceId)) {
             if (playlist.parentId != context.playlist.id)
                 continue;
-            if (!folderNeedle_.isEmpty() && !playlist.title.contains(folderNeedle_, Qt::CaseInsensitive))
+            if (!matchesFilter(playlist.title, folderNeedle_))
                 continue;
             const QString cover = core_.coverArtCache().localFile(playlist.coverUrl.value_or(QString()));
             rows.append({

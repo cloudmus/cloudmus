@@ -25,7 +25,7 @@ void PlaylistScreens::openArtist(int depth, const QString& sourceId, const QStri
 {
     if (!canOpen(depth) || sourceId.isEmpty() || artistId.isEmpty())
         return;
-    at(depth).prepareOpen();
+    artistAt(depth).setFilter({});
     artistAt(depth).open().open(sourceId, artistId, name);
 }
 
@@ -57,6 +57,17 @@ void PlaylistScreens::openArtistAlbum(int fromDepth, const QString& albumId, int
         [&](const Playlist& album) { return album.id == albumId; });
     if (found != albums.cend())
         openAlbum(depth, artist.sourceId(), *found);
+}
+
+void PlaylistScreens::openAlbumArtist(int fromDepth, const QString& artistId, int depth)
+{
+    if (!canOpen(fromDepth) || !canOpen(depth) || depth <= fromDepth)
+        return;
+    const auto artists = at(fromDepth).albumArtists();
+    const auto found = std::find_if(artists.cbegin(), artists.cend(),
+        [&](const PlaylistArtist& artist) { return artist.id == artistId; });
+    if (found != artists.cend())
+        openArtist(depth, at(fromDepth).open().context().sourceId, found->id, found->name);
 }
 
 void PlaylistScreens::openSimilar(int fromDepth, const QString& artistId, int depth)

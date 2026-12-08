@@ -9,6 +9,7 @@
 #include "RpcClient.h"
 #include "RpcMethods.h"
 #include "SourceManager.h"
+#include "TrackFilterModel.h"
 
 namespace ViewModel {
 
@@ -39,6 +40,25 @@ QString OpenArtist::facts() const
     };
     facts.removeAll(QString());
     return facts.join(QStringLiteral(" · "));
+}
+
+QList<Playlist> OpenArtist::filteredAlbums(const QString& filter) const
+{
+    const QString needle = filter.trimmed();
+    auto albums = details_.albums;
+    albums.removeIf([&](const Playlist& album) {
+        return !matchesFilter(album.title, needle)
+            && !(album.year && matchesFilter(QString::number(*album.year), needle));
+    });
+    return albums;
+}
+
+QList<SimilarArtist> OpenArtist::filteredSimilar(const QString& filter) const
+{
+    const QString needle = filter.trimmed();
+    auto similar = details_.similar;
+    similar.removeIf([&](const SimilarArtist& artist) { return !matchesFilter(artist.name, needle); });
+    return similar;
 }
 
 void OpenArtist::open(const QString& sourceId, const QString& artistId, const QString& name)

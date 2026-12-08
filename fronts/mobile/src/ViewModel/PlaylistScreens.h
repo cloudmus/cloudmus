@@ -39,6 +39,7 @@ public slots:
     void openArtist(int depth, const QString& sourceId, const QString& artistId, const QString& name);
     void openAlbum(int depth, const QString& sourceId, const QString& albumId, const QString& title);
     void openArtistAlbum(int fromDepth, const QString& albumId, int depth);
+    void openAlbumArtist(int fromDepth, const QString& artistId, int depth);
     void openSimilar(int fromDepth, const QString& artistId, int depth);
     // A folder of the playlist at `fromDepth`, opened at the level over it.
     void openFolder(int fromDepth, const QString& playlistId);

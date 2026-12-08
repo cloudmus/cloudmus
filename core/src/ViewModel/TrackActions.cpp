@@ -52,6 +52,15 @@ QList<Artist> TrackActions::artists(const QString& sourceId, const Track& track)
     return artists;
 }
 
+QList<PlaylistArtist> TrackActions::artists(const QString& sourceId, const Playlist& playlist) const
+{
+    if (!supportsBrowse(sourceId, QStringLiteral("artists")) || !playlist.artists)
+        return {};
+    auto artists = *playlist.artists;
+    artists.removeIf([](const PlaylistArtist& artist) { return artist.id.isEmpty(); });
+    return artists;
+}
+
 std::optional<Playlist> TrackActions::album(const QString& sourceId, const Track& track) const
 {
     if (!track.album || track.album->id.isEmpty() || !supportsBrowse(sourceId, QStringLiteral("albums")))

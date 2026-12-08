@@ -923,7 +923,7 @@ void MainWindow::bindBrowse()
     connect(&browse_, &Browse::pageChanged, this, &MainWindow::showBrowsePage);
     connect(&browse_, &Browse::rowsChanged, this, &MainWindow::showBrowseRows);
     connect(&browse_, &Browse::headerChanged, this, &MainWindow::showBrowseHeader);
-    connect(&browse_.artist(), &ViewModel::OpenArtist::changed, this, &MainWindow::showArtist);
+    connect(&browse_, &Browse::artistChanged, this, &MainWindow::showArtist);
     connect(&browse_, &Browse::loadingChanged, this, [this](bool loading) {
         sheet_->setBusy(loading || browse_.artist().loading());
         showBrowseHeader();

@@ -24,6 +24,16 @@ QImage readScaled(const QString& path, int side)
     return image;
 }
 
+QImage cropCover(const QImage& source, const QSize& target)
+{
+    if (source.isNull() || target.isEmpty())
+        return {};
+    const qreal scale = qMax(qreal(target.width()) / source.width(), qreal(target.height()) / source.height());
+    const QSize crop = QSizeF(target.width() / scale, target.height() / scale).toSize().expandedTo({ 1, 1 });
+    const QRect area(QPoint((source.width() - crop.width()) / 2, (source.height() - crop.height()) / 2), crop);
+    return source.copy(area).scaled(target, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+}
+
 QImage fitCover(const QImage& source, const QSize& target, const Blur& blur, qreal renderScale)
 {
     if (source.isNull() || target.isEmpty())

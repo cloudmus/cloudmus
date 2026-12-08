@@ -37,6 +37,8 @@ Host::Host(App::MobileCore& core, const QString& socketPath, QObject* parent)
     offerRows(library.sourceRows(), Names::sources);
     offerRows(library.favoriteRows(), Names::favorites);
     offerRows(library.otherRows(), Names::otherPlaylists);
+    offerRows(library.savedArtistRows(), Names::savedArtists);
+    offerRows(library.savedAlbumRows(), Names::savedAlbums);
     host_.enableRemoting(&core.mainScreen(), Names::mainScreen);
     host_.enableRemoting(&core.downloadsScreen(), Names::downloadsScreen);
     offerRows(core.downloadsScreen().jobRows(), Names::downloads);

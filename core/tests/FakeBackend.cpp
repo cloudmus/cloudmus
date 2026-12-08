@@ -181,6 +181,11 @@ QJsonObject capabilities()
                 QJsonArray { QStringLiteral("en"), QStringLiteral("de"), QStringLiteral("ru") } } } },
         { QStringLiteral("auth"), QJsonObject { { QStringLiteral("required"), false } } },
     };
+    auto browse = caps.value(QStringLiteral("browse")).toObject();
+    const auto saved = qEnvironmentVariable("CLOUDMUS_FAKE_SAVED");
+    browse.insert(QStringLiteral("savedArtists"), saved == QStringLiteral("both") || saved == QStringLiteral("artists"));
+    browse.insert(QStringLiteral("savedAlbums"), saved == QStringLiteral("both") || saved == QStringLiteral("albums"));
+    caps.insert(QStringLiteral("browse"), browse);
     // Switched by a test: a source to sign in to.
     if (qEnvironmentVariable("CLOUDMUS_FAKE_AUTH") == QStringLiteral("1")) {
         caps.insert(QStringLiteral("auth"), QJsonObject { { QStringLiteral("required"), true } });
@@ -234,6 +239,13 @@ int runFakeBackend()
     QString slowDownloadId;
     QJsonValue heldArtistRequest;
     bool failedArtistOnce = false;
+    QJsonArray savedArtists;
+    QJsonArray savedAlbums;
+    bool holdSavedList = false;
+    bool rejectSavedList = false;
+    bool rejectSave = false;
+    QJsonValue heldSavedListId;
+    QJsonObject heldSavedList;
     int skipCount = 0;
     int topUpCount = 0;
     // The feedback and playlist edits that reached it, in order — what a
@@ -260,6 +272,23 @@ int runFakeBackend()
             reply(id, {});
             continue;
         }
+        if (method == QStringLiteral("fake.savedControl")) {
+            const auto params = request.value(QStringLiteral("params")).toObject();
+            holdSavedList = params.value(QStringLiteral("hold")).toBool();
+            rejectSavedList = params.value(QStringLiteral("rejectList")).toBool();
+            rejectSave = params.value(QStringLiteral("rejectSave")).toBool();
+            if (params.value(QStringLiteral("release")).toBool() && !heldSavedListId.isNull()) {
+                reply(heldSavedListId, heldSavedList);
+                heldSavedListId = {};
+            }
+            if (params.value(QStringLiteral("seed")).toBool()) {
+                savedArtists = QJsonArray { QJsonObject { { QStringLiteral("id"), QStringLiteral("artist-1") },
+                    { QStringLiteral("name"), QStringLiteral("The Artist") } } };
+                savedAlbums = QJsonArray { album() };
+            }
+            reply(id, {});
+            continue;
+        }
         if (method == QStringLiteral("fake.received")) {
             reply(id, { { QStringLiteral("calls"), received } });
             continue;
@@ -271,7 +300,7 @@ int runFakeBackend()
             continue;
         }
         if (method.startsWith(QStringLiteral("feedback.")) || method == QStringLiteral("catalog.addToPlaylist")
-            || method == QStringLiteral("catalog.removeFromPlaylist"))
+            || method == QStringLiteral("catalog.removeFromPlaylist") || method == QStringLiteral("catalog.setSaved"))
             received.append(QJsonObject { { QStringLiteral("method"), method },
                 { QStringLiteral("params"), request.value(QStringLiteral("params")) } });
 
@@ -344,6 +373,42 @@ int runFakeBackend()
                         { QStringLiteral("parentId"), QStringLiteral("p1") } });
             }
             reply(id, { { QStringLiteral("playlists"), playlists } });
+        } else if (method == QStringLiteral("catalog.listSaved")) {
+            const auto browse = capabilities().value(QStringLiteral("browse")).toObject();
+            const QJsonObject listed {
+                { QStringLiteral("artists"), browse.value(QStringLiteral("savedArtists")).toBool()
+                        ? savedArtists : QJsonArray() },
+                { QStringLiteral("albums"), browse.value(QStringLiteral("savedAlbums")).toBool()
+                        ? savedAlbums : QJsonArray() },
+            };
+            if (rejectSavedList) {
+                replyError(id, 1300, QStringLiteral("listing saved items failed"));
+            } else if (holdSavedList) {
+                heldSavedListId = id;
+                heldSavedList = listed;
+            } else {
+                reply(id, listed);
+            }
+        } else if (method == QStringLiteral("catalog.setSaved")) {
+            const auto params = request.value(QStringLiteral("params")).toObject();
+            const bool artist = params.value(QStringLiteral("kind")).toString() == QStringLiteral("artist");
+            const auto browse = capabilities().value(QStringLiteral("browse")).toObject();
+            if (rejectSave || !browse.value(artist ? QStringLiteral("savedArtists") : QStringLiteral("savedAlbums")).toBool()) {
+                replyError(id, 1300, QStringLiteral("saving failed"));
+                continue;
+            }
+            const QString itemId = params.value(QStringLiteral("id")).toString();
+            auto& rows = artist ? savedArtists : savedAlbums;
+            for (qsizetype row = rows.size(); row-- > 0;) {
+                if (rows.at(row).toObject().value(QStringLiteral("id")).toString() == itemId)
+                    rows.removeAt(row);
+            }
+            if (params.value(QStringLiteral("saved")).toBool()) {
+                QJsonObject item = artist ? QJsonObject { { QStringLiteral("name"), itemId } } : album();
+                item.insert(QStringLiteral("id"), itemId);
+                rows.prepend(item);
+            }
+            reply(id, {});
         } else if (method == QStringLiteral("catalog.getArtist")) {
             const QString artistId
                 = request.value(QStringLiteral("params")).toObject().value(QStringLiteral("artistId")).toString();

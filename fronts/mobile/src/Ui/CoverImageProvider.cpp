@@ -36,7 +36,8 @@ QImage CoverImageProvider::requestImage(const QString& id, QSize* size, const QS
     if (source.isNull())
         return { };
 
-    const QImage cover = Covers::fitCover(source, QSize(side, side), &Covers::gaussianBlur, blurScale);
+    const QImage cover = kind == QLatin1Char('c') ? Covers::cropCover(source, QSize(side, side))
+        : Covers::fitCover(source, QSize(side, side), &Covers::gaussianBlur, blurScale);
     if (size)
         *size = cover.size();
     return cover;

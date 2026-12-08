@@ -8,10 +8,10 @@
 namespace ViewModel {
 
 // Artists as a replica can carry them: {id, name}.
-inline QVariantList artistRows(const QList<Artist>& artists)
+template <typename T> QVariantList artistRows(const QList<T>& artists)
 {
     QVariantList rows;
-    for (const Artist& artist : artists)
+    for (const T& artist : artists)
         rows.append(QVariantMap { { QStringLiteral("id"), artist.id }, { QStringLiteral("name"), artist.name } });
     return rows;
 }

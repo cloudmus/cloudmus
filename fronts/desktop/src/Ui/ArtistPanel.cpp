@@ -344,6 +344,7 @@ void ArtistPanel::setArtist(const ArtistDetails& artist, bool loading, const QSt
             album.coverUrl.value_or(QString()), /*round=*/false, albums_.flow->parentWidget());
         connect(tile, &Tile::clicked, this, [this, album]() { emit albumActivated(album); });
         albums_.flow->addWidget(tile);
+        tile->show();
     }
     albums_.box->setVisible(albums_.flow->count() > 0);
 
@@ -353,6 +354,7 @@ void ArtistPanel::setArtist(const ArtistDetails& artist, bool loading, const QSt
             similar_.flow->parentWidget());
         connect(tile, &Tile::clicked, this, [this, other]() { emit similarActivated(other.id, other.name); });
         similar_.flow->addWidget(tile);
+        tile->show();
     }
     similar_.box->setVisible(similar_.flow->count() > 0);
 }

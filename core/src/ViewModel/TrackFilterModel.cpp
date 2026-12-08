@@ -5,6 +5,11 @@
 
 namespace ViewModel {
 
+bool matchesFilter(const QString& text, const QString& needle)
+{
+    return text.contains(needle, Qt::CaseInsensitive);
+}
+
 void TrackFilterModel::setNeedle(const QString& needle)
 {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
@@ -28,13 +33,13 @@ bool TrackFilterModel::filterAcceptsRow(int sourceRow, const QModelIndex& source
     if (needle_.isEmpty())
         return true;
     const Track track = sourceModel()->index(sourceRow, 0, sourceParent).data(TrackListModel::TrackRole).value<Track>();
-    if (track.title.contains(needle_, Qt::CaseInsensitive))
+    if (matchesFilter(track.title, needle_))
         return true;
     for (const Artist& artist : track.artists) {
-        if (artist.name.contains(needle_, Qt::CaseInsensitive))
+        if (matchesFilter(artist.name, needle_))
             return true;
     }
-    return track.album.has_value() && track.album->title.contains(needle_, Qt::CaseInsensitive);
+    return track.album.has_value() && matchesFilter(track.album->title, needle_);
 }
 
 } // namespace ViewModel

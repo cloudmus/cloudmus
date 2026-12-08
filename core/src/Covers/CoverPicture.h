@@ -13,6 +13,9 @@ namespace Covers {
 // it for 0. Null, with a warning in the log, if it can't be read.
 QImage readScaled(const QString& path, int side);
 
+// Fills `target` with a centered crop, keeping the source's aspect ratio.
+QImage cropCover(const QImage& source, const QSize& target);
+
 // `source` at exactly `target` size without distorting it: a cover that isn't
 // the target's shape is fitted inside (aspect kept, centered) over a blurred,
 // slightly dimmed copy of itself scaled to fill the whole target — the usual

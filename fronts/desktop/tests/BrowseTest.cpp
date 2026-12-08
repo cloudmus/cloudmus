@@ -1,4 +1,5 @@
 #include <QFile>
+#include <QPointer>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTemporaryDir>
@@ -107,6 +108,10 @@ private slots:
         QCOMPARE(browse_->page(), ViewModel::Browse::Page::Artist);
         QCOMPARE(browse_->artist().details().name, QStringLiteral("Track Artist"));
         QTRY_COMPARE(browse_->rows().size(), 2);
+        QPointer<ViewModel::Browse::Entry> artistEntry = browse_->current();
+        const auto* rows = browse_->rows().constData();
+        browse_->openArtist(fake, QStringLiteral("artist-1"), QStringLiteral("The Artist"));
+        QCOMPARE(browse_->current(), artistEntry.data());
         const Playlist album = browse_->artist().details().albums.first();
         browse_->openAlbum(fake, album);
         QCOMPARE(browse_->page(), ViewModel::Browse::Page::Playlist);
@@ -120,9 +125,12 @@ private slots:
         browse_->back();
         QCOMPARE(browse_->page(), ViewModel::Browse::Page::Artist);
         QCOMPARE(browse_->artist().details().name, QStringLiteral("The Artist"));
+        QCOMPARE(browse_->current(), artistEntry.data());
+        QCOMPARE(browse_->rows().constData(), rows);
         QVERIFY(!browse_->artist().loading());
         browse_->back();
         QCOMPARE(browse_->page(), ViewModel::Browse::Page::Source);
+        QTRY_VERIFY(artistEntry.isNull());
         browse_->back();
         QCOMPARE(browse_->page(), ViewModel::Browse::Page::None);
     }
@@ -144,6 +152,23 @@ private slots:
         QCOMPARE(browse_->page(), ViewModel::Browse::Page::None);
         browse_->back();
         QCOMPARE(browse_->page(), ViewModel::Browse::Page::None);
+    }
+
+    void removingASourcePrunesTheMiddleOfTheStack()
+    {
+        start();
+        const QString fake = QStringLiteral("fake");
+        browse_->openHistory();
+        auto* history = browse_->current();
+        browse_->openArtist(fake, QStringLiteral("artist-1"), QStringLiteral("The Artist"));
+        QPointer<ViewModel::Browse::Entry> removed = browse_->current();
+        browse_->openArtist(QStringLiteral("other"), QStringLiteral("artist-2"), QStringLiteral("Other"));
+        auto* top = browse_->current();
+        emit sourceManager_->sourceStopped(fake);
+        QCOMPARE(browse_->current(), top);
+        QTRY_VERIFY(removed.isNull());
+        browse_->back();
+        QCOMPARE(browse_->current(), history);
     }
 
     void aSourcesPageClosesWhenTheSourceGoesAway()

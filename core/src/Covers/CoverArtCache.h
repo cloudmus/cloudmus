@@ -40,7 +40,8 @@ public:
 
     // Null until it is at hand: this fetches it, or reads a local one off
     // the disk, and pixmapReady() names it when it has come.
-    QPixmap pixmap(const QString& url, QSize targetSize);
+    enum class Fit { Blurred, Crop };
+    QPixmap pixmap(const QString& url, QSize targetSize, Fit fit = Fit::Blurred);
 
     // The cover as it was fetched, full size — for what isn't painted (a
     // saved track's picture). Null unless it is at hand already: nothing
@@ -55,7 +56,8 @@ public:
     // (QML in another process): a local one's own file, at once. Another is
     // empty until it is at hand: this asks for it, and pixmapReady() names it
     // when it has come.
-    QString localFile(const QString& url);
+    enum class FileSize { Normal, Large };
+    QString localFile(const QString& url, FileSize size = FileSize::Normal);
 
     // Covers are fetched the way their source connects (its proxy, see
     // Net::ProxyRouting): the cache learns which source a cover URL came
@@ -86,20 +88,21 @@ private:
     static QString localPath(const QString& url);
     // Reads a local cover on a worker, scaled down as it's decoded, for the
     // sizes asked for meanwhile (inFlight_).
-    void readLocal(const QString& url, const QString& path, QSize targetSize);
-    QString filePath(const QString& url) const;
+    using Render = QPair<QSize, Fit>;
+    void readLocal(const QString& url, const QString& path, const Render& render);
+    QString filePath(const QString& url, FileSize size) const;
     // Writes the cover as localFile()'s file, made smaller if it's huge; the
     // path, or empty if it can't be written.
-    QString writeFile(const QString& url, const QImage& image);
+    QString writeFile(const QString& url, const QImage& image, FileSize size);
     friend class RoutingProxyFactory;
 
     // `requestUrl`: where to fetch from — `url` itself, or where it
     // redirected to (followed by hand, so the hop keeps the source's proxy).
     void fetch(const QString& url, const QUrl& requestUrl, int redirectsLeft);
     QNetworkProxy proxyFor(const QUrl& url) const;
-    static QString cacheKey(const QString& url, QSize targetSize);
+    static QString cacheKey(const QString& url, const Render& render);
     // Fits `source` to `targetSize` and remembers the result.
-    QPixmap store(const QString& url, QSize targetSize, const QImage& source);
+    QPixmap store(const QString& url, const Render& render, const QImage& source);
 
     QString filesDir_;
     QNetworkAccessManager network_;
@@ -108,11 +111,12 @@ private:
     // are made from without fetching it again.
     QCache<QString, QImage> sourceCache_;
     // Url being fetched -> the sizes asked for meanwhile.
-    QHash<QString, QList<QSize>> inFlight_;
+    QHash<QString, QList<Render>> inFlight_;
     // Urls localFile() was asked for and is fetching: their files are
     // written as they come, as sourceCache_ may not keep a large one (or
     // may have let it go again by the time it's asked for once more).
     QSet<QString> filesWanted_;
+    QSet<QString> largeFilesWanted_;
     // Local covers whose files couldn't be read.
     QSet<QString> unreadable_;
     QHash<QString, QString> sourceForUrl_;

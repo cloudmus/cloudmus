@@ -85,6 +85,11 @@ private slots:
         artist.open(fake, QStringLiteral("artist-1"), QStringLiteral("Track Artist"));
         QTRY_COMPARE(popular.rows().size(), 2);
         QCOMPARE(artist.details().name, QStringLiteral("The Artist"));
+        QCOMPARE(artist.filteredAlbums(QStringLiteral(" ALBUM ")).size(), 1);
+        QCOMPARE(artist.filteredAlbums(QStringLiteral("2024")).size(), 1);
+        QVERIFY(artist.filteredAlbums(QStringLiteral("2025")).isEmpty());
+        QCOMPARE(artist.filteredSimilar(QStringLiteral(" AnOtHeR ")).size(), 1);
+        QVERIFY(artist.filteredSimilar(QStringLiteral("unknown")).isEmpty());
         QCOMPARE(artist.details().links.size(), 1);
         QCOMPARE(artist.details().links.first().url, QStringLiteral("https://example.invalid/artist"));
         QVERIFY(!artist.details().webUrl);

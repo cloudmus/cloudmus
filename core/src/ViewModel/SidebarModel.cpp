@@ -152,6 +152,69 @@ void SidebarModel::populate(QStandardItem* root, const QString& sourceId)
         }
         appendItem(playlistsHeader, p);
     }
+    populateSaved(root, sourceId);
+}
+
+void SidebarModel::setSaved(const QString& sourceId, const QList<SavedArtist>& artists, const QList<Playlist>& albums)
+{
+    savedArtists_.insert(sourceId, artists);
+    savedAlbums_.insert(sourceId, albums);
+    if (auto* root = itemFromIndex(indexForSource(sourceId)))
+        populateSaved(root, sourceId);
+}
+
+void SidebarModel::populateSaved(QStandardItem* root, const QString& sourceId)
+{
+    for (int row = root->rowCount(); row-- > 0;) {
+        const auto kind = static_cast<Kind>(root->child(row)->data(KindRole).toInt());
+        if (kind == Kind::ArtistsHeader || kind == Kind::AlbumsHeader)
+            root->removeRow(row);
+    }
+    const auto append = [&](QStandardItem* parent, Kind kind, const QString& title) {
+        auto* item = new QStandardItem(title);
+        item->setData(static_cast<int>(kind), KindRole);
+        item->setData(sourceId, SourceIdRole);
+        parent->appendRow(item);
+        return item;
+    };
+    const auto artists = savedArtists_.value(sourceId);
+    if (!artists.isEmpty()) {
+        auto* group = append(root, Kind::ArtistsHeader, tr("Artists").toUpper());
+        group->setSelectable(false);
+        for (const auto& artist : artists) {
+            auto* item = append(group, Kind::SavedArtist, artist.name);
+            item->setData(artist.id, ArtistIdRole);
+            item->setData(artist.coverUrl.value_or(QString()), CoverUrlRole);
+        }
+    }
+    const auto albums = savedAlbums_.value(sourceId);
+    if (!albums.isEmpty()) {
+        auto* group = append(root, Kind::AlbumsHeader, tr("Albums").toUpper());
+        group->setSelectable(false);
+        for (const auto& album : albums) {
+            auto* item = append(group, Kind::SavedAlbum, album.title);
+            item->setData(album.id, PlaylistIdRole);
+            item->setData(album.coverUrl.value_or(QString()), CoverUrlRole);
+            item->setData(QVariant::fromValue(album), PlaylistDataRole);
+        }
+    }
+}
+
+QModelIndex SidebarModel::indexForSaved(Kind kind, const QString& sourceId, const QString& id) const
+{
+    const auto root = indexForSource(sourceId);
+    if (!root.isValid())
+        return {};
+    const int keyRole = kind == Kind::SavedArtist ? ArtistIdRole : PlaylistIdRole;
+    for (int group = 0; group < rowCount(root); ++group) {
+        const auto header = index(group, 0, root);
+        for (int row = 0; row < rowCount(header); ++row) {
+            const auto item = index(row, 0, header);
+            if (item.data(KindRole).toInt() == static_cast<int>(kind) && item.data(keyRole).toString() == id)
+                return item;
+        }
+    }
+    return {};
 }
 
 QStringList SidebarModel::parentTitles(const QString& sourceId, const QString& playlistId) const
@@ -181,6 +244,10 @@ QString SidebarModel::nodeKey(const QModelIndex& index)
             return QStringLiteral("source:") + sourceId;
         case Kind::PlaylistsHeader:
             return QStringLiteral("playlists:") + sourceId;
+        case Kind::ArtistsHeader:
+            return QStringLiteral("artists:") + sourceId;
+        case Kind::AlbumsHeader:
+            return QStringLiteral("albums:") + sourceId;
         case Kind::Playlist:
             return QStringLiteral("folder:") + sourceId + u':' + index.data(PlaylistIdRole).toString();
         default:

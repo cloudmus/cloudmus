@@ -40,6 +40,7 @@ public:
         QObject* parent = nullptr);
 
     QList<Artist> artists(const QString& sourceId, const Track& track) const;
+    QList<PlaylistArtist> artists(const QString& sourceId, const Playlist& playlist) const;
     std::optional<Playlist> album(const QString& sourceId, const Track& track) const;
     Available available(const QString& sourceId) const;
     // Whether a whole playlist can be saved: not a station, downloads on.

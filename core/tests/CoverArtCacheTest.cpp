@@ -59,6 +59,23 @@ private slots:
         }
     }
 
+    void aCropFillsTheSquareWithTheCenterPixels()
+    {
+        QImage wide = plain(8, 4);
+        for (int y = 0; y < 4; ++y) {
+            for (int x = 0; x < 8; ++x)
+                wide.setPixelColor(x, y, x < 2 ? Qt::red : x < 6 ? Qt::darkCyan : Qt::yellow);
+        }
+        wide.setPixelColor(2, 0, Qt::green);
+        wide.setPixelColor(5, 3, Qt::blue);
+        const QImage crop = Covers::cropCover(wide, QSize(4, 4));
+        QCOMPARE(crop.size(), QSize(4, 4));
+        QCOMPARE(crop.pixelColor(0, 0), QColor(Qt::green));
+        QCOMPARE(crop.pixelColor(3, 3), QColor(Qt::blue));
+        QCOMPARE(crop.pixelColor(0, 3), QColor(Qt::darkCyan));
+        QCOMPARE(crop.pixelColor(3, 0), QColor(Qt::darkCyan));
+    }
+
     // A local cover is the file it's in: nothing is fetched, copied or kept.
     void aLocalCoverIsItsOwnFile()
     {
@@ -101,7 +118,13 @@ private slots:
         const QImage written(file);
         QCOMPARE(written.width(), 1024);
         QCOMPARE(written.height(), 960);
+        QVERIFY(covers.localFile(url, Covers::CoverArtCache::FileSize::Large).isEmpty());
+        QVERIFY(ready.wait(5000));
+        const auto large = covers.localFile(url, Covers::CoverArtCache::FileSize::Large);
+        QVERIFY(!large.isEmpty());
+        QCOMPARE(QImage(large).size(), QSize(1280, 1200));
         QFile::remove(file);
+        QFile::remove(large);
     }
 
     // Under the disk's reserve covers are a cache like any other: older ones

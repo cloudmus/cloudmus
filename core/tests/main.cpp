@@ -32,6 +32,7 @@ QObject* makeProxyTunnelTest();
 QObject* makeQrPictureTest();
 QObject* makeRemotingTest();
 QObject* makeRpcClientTest();
+QObject* makeSavedItemsTest();
 QObject* makeSequenceTest();
 QObject* makeSourceSessionTest();
 QObject* makeSourceSettingsTest();
@@ -82,6 +83,7 @@ int main(int argc, char** argv)
              Tests::makeQrPictureTest,
              Tests::makeRemotingTest,
              Tests::makeRpcClientTest,
+             Tests::makeSavedItemsTest,
              Tests::makeSequenceTest,
              Tests::makeSourceSessionTest,
              Tests::makeSourceSettingsTest,

@@ -1,5 +1,7 @@
 #include "Sources.h"
 
+#include "SavedItems.h"
+
 #include "PlaylistContext.h"
 
 #include <QDir>
@@ -57,6 +59,8 @@ Sources::Sources(Rpc::SourceManager& sourceManager, App::SourceSession& sourceSe
         const QList<Playlist> saved = savedList(manifest.id);
         for (const Playlist& playlist : saved)
             coverArtCache_.assignSource(manifest.id, playlist.coverUrl.value_or(QString()));
+        if (savedItems_)
+            model_.setSaved(manifest.id, savedItems_->artists(manifest.id), savedItems_->albums(manifest.id));
         model_.setSource(manifest.id, sourceManager_.displayName(manifest), saved);
         playlistEditing_.setPlaylists(manifest.id, saved);
         model_.setSourceLoading(manifest.id, sourceManager_.displayName(manifest), true);
@@ -100,6 +104,19 @@ Sources::Sources(Rpc::SourceManager& sourceManager, App::SourceSession& sourceSe
         [this](const QString& sourceId, const Track&, const QString& playlistId, bool, int trackCount) {
             model_.setPlaylistTrackCount(sourceId, playlistId, trackCount);
         });
+}
+
+void Sources::setSavedItems(Library::SavedItems& items)
+{
+    savedItems_ = &items;
+    connect(this, &Sources::playlistsLoaded, &items, [&items, this](const QString& sourceId) {
+        if (!authStates_.state(sourceId).hasProblem)
+            items.refresh(sourceId);
+    });
+    connect(&items, &Library::SavedItems::changed, this, [this, &items](const QString& sourceId) {
+        model_.setSaved(sourceId, items.artists(sourceId), items.albums(sourceId));
+        emit sourceChanged(sourceId);
+    });
 }
 
 void Sources::refresh(const QString& sourceId)

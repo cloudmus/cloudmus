@@ -32,6 +32,8 @@ Core::Core(QObject* parent)
     , nowPlaying_(playback_, sourceManager_, trackStates_, playbackHistory_, settings_, downloads_, messages_)
     , playlistEditing_(sourceManager_, messages_)
     , sources_(sourceManager_, sourceSession_, authStates_, playlistEditing_, coverArtCache_, settings_, messages_)
+    , savedItems_(sourceManager_, coverArtCache_, outbox_, messages_,
+          QFileInfo(settings_.filePath()).absolutePath() + QStringLiteral("/saved-items.json"))
     , activePlaylist_(playback_, sourceManager_, trackStates_, coverArtCache_, playbackHistory_, settings_, sources_,
           playlistEditing_, messages_, playlistTracks_)
     , activeTracks_(activePlaylist_, playback_, trackStates_, preload_, coverArtCache_)
@@ -49,11 +51,14 @@ Core::Core(QObject* parent)
     // A later switch (the Settings dialog) reaches the running backends too.
     connect(&translator_, &I18n::Translator::languageChanged, &sourceManager_, &Rpc::SourceManager::setLocale);
 
+    sources_.setSavedItems(savedItems_);
+
     // Signed out: its playlists are not the user's any more, nor what was
     // still to be sent for them.
     connect(&authStates_, &Rpc::AuthStates::signedOut, this, [this](const QString& sourceId) {
         playlistTracks_.removeSource(sourceId);
         outbox_.removeSource(sourceId);
+        savedItems_.removeRemote(sourceId);
     });
     // A source that stops leaves nothing to stream the rest of its track from.
     connect(&sourceManager_, &Rpc::SourceManager::sourceStopped, this, [this](const QString& sourceId) {

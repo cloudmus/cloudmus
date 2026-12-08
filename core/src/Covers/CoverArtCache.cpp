@@ -39,6 +39,7 @@ constexpr qint64 kFilesLowBytes = qint64(16) * 1024 * 1024;
 constexpr int kFilesTrimDelayMs = 30000;
 // The largest side of a cover's file.
 constexpr int kFileSide = 1024;
+constexpr int kLargeFileShortSide = 1200;
 // What a local cover is decoded down to at the least: the other sizes asked
 // for while it's read are made from it.
 constexpr int kLocalReadSide = 1024;
@@ -92,10 +93,10 @@ void CoverArtCache::trimFiles(qint64 maxBytes)
     }
 }
 
-QString CoverArtCache::filePath(const QString& url) const
+QString CoverArtCache::filePath(const QString& url, FileSize size) const
 {
     const QString name = QString::fromLatin1(QCryptographicHash::hash(url.toUtf8(), QCryptographicHash::Sha1).toHex());
-    return filesDir_ + QLatin1Char('/') + name + QStringLiteral(".jpg");
+    return filesDir_ + QLatin1Char('/') + name + (size == FileSize::Large ? QStringLiteral("-large.jpg") : QStringLiteral(".jpg"));
 }
 
 QString CoverArtCache::localPath(const QString& url)
@@ -106,35 +107,40 @@ QString CoverArtCache::localPath(const QString& url)
     return !path.isEmpty() && QFileInfo(path).isFile() ? path : QString();
 }
 
-QString CoverArtCache::localFile(const QString& url)
+QString CoverArtCache::localFile(const QString& url, FileSize size)
 {
     if (url.isEmpty())
         return { };
     if (QString path = localPath(url); !path.isEmpty())
         return path;
-    const QString file = filePath(url);
+    const QString file = filePath(url, size);
     if (QFile::exists(file))
         return file;
     const QImage* image = sourceCache_.object(url);
     if (image == nullptr) {
-        filesWanted_.insert(url);
+        (size == FileSize::Large ? largeFilesWanted_ : filesWanted_).insert(url);
         request(url);
         return { };
     }
-    return writeFile(url, *image);
+    return writeFile(url, *image, size);
 }
 
-QString CoverArtCache::writeFile(const QString& url, const QImage& image)
+QString CoverArtCache::writeFile(const QString& url, const QImage& image, FileSize size)
 {
-    const QString file = filePath(url);
+    const QString file = filePath(url, size);
     if (!Playback::DiskSpace::hasRoom(filesDir_))
         trimFiles(kFilesLowBytes);
     QDir().mkpath(filesDir_);
     // A local file's own picture can be thousands of pixels wide: more than
     // any screen shows a cover at, and slow for the other process to load.
-    const QImage fitted = image.width() > kFileSide || image.height() > kFileSide
-        ? image.scaled(kFileSide, kFileSide, Qt::KeepAspectRatio, Qt::SmoothTransformation)
-        : image;
+    QImage fitted = image;
+    if (size == FileSize::Large) {
+        if (qMin(image.width(), image.height()) > kLargeFileShortSide)
+            fitted = image.scaled(kLargeFileShortSide, kLargeFileShortSide,
+                Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+    } else if (qMax(image.width(), image.height()) > kFileSide) {
+        fitted = image.scaled(kFileSide, kFileSide, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    }
     // Written whole under another name: the other process may read it at once.
     const QString partial = file + QStringLiteral(".part");
     if (!fitted.save(partial, "JPG", 90) || !QFile::rename(partial, file)) {
@@ -145,46 +151,49 @@ QString CoverArtCache::writeFile(const QString& url, const QImage& image)
     return file;
 }
 
-QString CoverArtCache::cacheKey(const QString& url, QSize targetSize)
+QString CoverArtCache::cacheKey(const QString& url, const Render& render)
 {
+    const auto& [targetSize, fit] = render;
     return url + QStringLiteral("@") + QString::number(targetSize.width()) + QStringLiteral("x")
-        + QString::number(targetSize.height());
+        + QString::number(targetSize.height()) + (fit == Fit::Crop ? QStringLiteral("c") : QString());
 }
 
-QPixmap CoverArtCache::pixmap(const QString& url, QSize targetSize)
+QPixmap CoverArtCache::pixmap(const QString& url, QSize targetSize, Fit fit)
 {
+    const Render render { targetSize, fit };
     if (url.isEmpty())
         return { };
-    if (QPixmap* cached = memoryCache_.object(cacheKey(url, targetSize)))
+    if (QPixmap* cached = memoryCache_.object(cacheKey(url, render)))
         return *cached;
     if (const QString path = localPath(url); !path.isEmpty()) {
-        readLocal(url, path, targetSize);
+        readLocal(url, path, render);
         return { };
     }
     if (const QImage* source = sourceCache_.object(url))
-        return store(url, targetSize, *source);
+        return store(url, render, *source);
     const auto flight = inFlight_.find(url);
     if (flight != inFlight_.end()) {
-        if (!flight->contains(targetSize))
-            flight->append(targetSize);
+        if (!flight->contains(render))
+            flight->append(render);
         return { };
     }
-    inFlight_.insert(url, { targetSize });
+    inFlight_.insert(url, { render });
     fetch(url, QUrl(url), kMaxRedirects);
     return { };
 }
 
-void CoverArtCache::readLocal(const QString& url, const QString& path, QSize targetSize)
+void CoverArtCache::readLocal(const QString& url, const QString& path, const Render& render)
 {
     if (unreadable_.contains(url))
         return;
     const auto flight = inFlight_.find(url);
     if (flight != inFlight_.end()) {
-        if (!flight->contains(targetSize))
-            flight->append(targetSize);
+        if (!flight->contains(render))
+            flight->append(render);
         return;
     }
-    inFlight_.insert(url, { targetSize });
+    inFlight_.insert(url, { render });
+    const QSize targetSize = render.first;
     const int side = qMax(kLocalReadSide, qMax(targetSize.width(), targetSize.height()));
     // Off the thread that paints: a large picture takes a while to decode.
     QThreadPool::globalInstance()->start([self = QPointer<CoverArtCache>(this), url, path, side] {
@@ -194,13 +203,13 @@ void CoverArtCache::readLocal(const QString& url, const QString& path, QSize tar
             [self, url, image] {
                 if (!self)
                     return;
-                const QList<QSize> sizes = self->inFlight_.take(url);
+                const QList<Render> sizes = self->inFlight_.take(url);
                 if (image.isNull()) {
                     // Not again at every paint.
                     self->unreadable_.insert(url);
                     return;
                 }
-                for (const QSize& size : sizes)
+                for (const Render& size : sizes)
                     self->store(url, size, image);
                 emit self->pixmapReady(url);
             },
@@ -225,15 +234,16 @@ void CoverArtCache::request(const QString& url)
     fetch(url, QUrl(url), kMaxRedirects);
 }
 
-QPixmap CoverArtCache::store(const QString& url, QSize targetSize, const QImage& source)
+QPixmap CoverArtCache::store(const QString& url, const Render& render, const QImage& source)
 {
+    const auto& [targetSize, fit] = render;
     // Downscaled to exactly targetSize, with a non-square cover fitted
     // rather than stretched by whoever draws it into a square (see
     // setFitter()).
-    const QPixmap fitted = fitter_
+    const QPixmap fitted = fit == Fit::Crop ? QPixmap::fromImage(cropCover(source, targetSize)) : fitter_
         ? fitter_(source, targetSize)
         : QPixmap::fromImage(source.scaled(targetSize, Qt::KeepAspectRatio, Qt::SmoothTransformation));
-    memoryCache_.insert(cacheKey(url, targetSize), new QPixmap(fitted));
+    memoryCache_.insert(cacheKey(url, render), new QPixmap(fitted));
     return fitted;
 }
 
@@ -278,9 +288,10 @@ void CoverArtCache::fetch(const QString& url, const QUrl& requestUrl, int redire
             fetch(url, next, redirectsLeft - 1);
             return;
         }
-        const QList<QSize> sizes = inFlight_.take(url);
+        const QList<Render> sizes = inFlight_.take(url);
         if (reply->error() != QNetworkReply::NoError) {
             filesWanted_.remove(url);
+            largeFilesWanted_.remove(url);
             qCWarning(lcCovers) << "fetching" << url << "failed:" << reply->errorString();
             return;
         }
@@ -288,13 +299,16 @@ void CoverArtCache::fetch(const QString& url, const QUrl& requestUrl, int redire
         QImage full;
         if (!full.loadFromData(reply->readAll())) {
             filesWanted_.remove(url);
+            largeFilesWanted_.remove(url);
             qCWarning(lcCovers) << "can't decode the cover" << url;
             return;
         }
-        for (const QSize& size : sizes)
+        for (const Render& size : sizes)
             store(url, size, full);
         if (filesWanted_.remove(url))
-            writeFile(url, full);
+            writeFile(url, full, FileSize::Normal);
+        if (largeFilesWanted_.remove(url))
+            writeFile(url, full, FileSize::Large);
         // After the sizes above: an insert that doesn't fit deletes the image.
         sourceCache_.insert(url, new QImage(full), static_cast<int>(full.sizeInBytes()));
         emit pixmapReady(url);

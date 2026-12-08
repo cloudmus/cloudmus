@@ -27,6 +27,8 @@ public:
     const QString& artistId() const { return artistId_; }
     const ArtistDetails& details() const { return details_; }
     QString facts() const;
+    QList<Playlist> filteredAlbums(const QString& filter) const;
+    QList<SimilarArtist> filteredSimilar(const QString& filter) const;
     bool loading() const { return loading_; }
     const QString& error() const { return error_; }
     bool hasDetails() const { return hasDetails_; }

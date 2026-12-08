@@ -31,6 +31,7 @@
 #include "TrackDeletion.h"
 #include "SourceSession.h"
 #include "Sources.h"
+#include "SavedItems.h"
 #include "TrackStates.h"
 #include "Translator.h"
 
@@ -74,6 +75,7 @@ public:
     ListeningTime& listeningTime() { return listeningTime_; }
     Connectivity& connectivity() { return connectivity_; }
     ViewModel::ConnectionStatus& connectionStatus() { return connectionStatus_; }
+    Library::SavedItems& savedItems() { return savedItems_; }
     Outbox& outbox() { return outbox_; }
 
 private:
@@ -117,6 +119,7 @@ private:
     ViewModel::NowPlaying nowPlaying_;
     PlaylistEditing playlistEditing_;
     ViewModel::Sources sources_;
+    Library::SavedItems savedItems_;
     ViewModel::ActivePlaylist activePlaylist_;
     ViewModel::ActiveTracks activeTracks_;
     ViewModel::TrackActions trackActions_;

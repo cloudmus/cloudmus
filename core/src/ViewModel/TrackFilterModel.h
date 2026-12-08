@@ -5,6 +5,8 @@
 
 namespace ViewModel {
 
+bool matchesFilter(const QString& text, const QString& needle);
+
 // A TrackListModel's rows that match what was typed: a case-insensitive
 // substring of the title, an artist's name or the album. Lives where the rows
 // are: over a replica, a filter would pull every row through the socket.

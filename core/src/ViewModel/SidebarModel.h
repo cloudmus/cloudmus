@@ -38,6 +38,10 @@ public:
         // SourceIdRole — playback history spans all of them. See
         // ensureHistoryItem() and MainWindow::showHistory().
         History,
+        ArtistsHeader,
+        AlbumsHeader,
+        SavedArtist,
+        SavedAlbum,
     };
     enum Role {
         KindRole = Qt::UserRole + 1,
@@ -67,6 +71,8 @@ public:
         // A source header's service can't be reached (App::Connectivity):
         // a cloud_off at the right edge, unless a warning is there already.
         IsOfflineRole,
+        ArtistIdRole,
+        CoverUrlRole,
     };
 
     explicit SidebarModel(QObject* parent = nullptr);
@@ -76,6 +82,8 @@ public:
     // just playlists with a special kind now, not synthesized from
     // capability flags. See docs/protocol.md §7.1.
     void setSource(const QString& sourceId, const QString& sourceName, const QList<Playlist>& playlists);
+    void setSaved(const QString& sourceId, const QList<SavedArtist>& artists, const QList<Playlist>& albums);
+    QModelIndex indexForSaved(Kind kind, const QString& sourceId, const QString& id) const;
     void removeSource(const QString& sourceId);
 
     // The ids the user put at the source's top level (Config::Settings::
@@ -167,6 +175,10 @@ public:
 private:
     QStandardItem* findOrCreateSourceRoot(const QString& sourceId, const QString& sourceName);
     void populate(QStandardItem* root, const QString& sourceId);
+
+    void populateSaved(QStandardItem* root, const QString& sourceId);
+    QHash<QString, QList<SavedArtist>> savedArtists_;
+    QHash<QString, QList<Playlist>> savedAlbums_;
 
     bool isActive(const QStandardItem* item) const;
     void refreshActiveMarks(QStandardItem* parent);

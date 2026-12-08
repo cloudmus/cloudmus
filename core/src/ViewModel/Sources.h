@@ -20,6 +20,9 @@ class Settings;
 namespace Covers {
 class CoverArtCache;
 }
+namespace Library {
+class SavedItems;
+}
 namespace Rpc {
 class AuthStates;
 class RpcClient;
@@ -44,6 +47,8 @@ public:
         Messages& messages, QObject* parent = nullptr);
 
     // The sidebar's rows — the view shows this model as is.
+    void setSavedItems(Library::SavedItems& items);
+    const Library::SavedItems* savedItems() const { return savedItems_; }
     SidebarModel& model() { return model_; }
 
     // A source's playlists (all of them, the ones the sidebar leaves out
@@ -104,6 +109,7 @@ private:
     Covers::CoverArtCache& coverArtCache_;
     Config::Settings& settings_;
     Messages& messages_;
+    Library::SavedItems* savedItems_ = nullptr;
     SidebarModel model_;
     QHash<QString, QString> logoPaths_;
     QSet<QString> collapsed_;
