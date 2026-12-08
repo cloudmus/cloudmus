@@ -16,7 +16,7 @@ from ytmusicapi import YTMusic
 
 from rpc_common.generated.models import ArtistDetails, ArtistLink, Playlist, PlaylistArtist, SimilarArtist
 
-from .catalog import ARTIST_ID_PREFIX, _cover_url, to_album
+from .catalog import ARTIST_ID_PREFIX, _cover_url, _large_photo_url, to_album
 
 logger = logging.getLogger(__name__)
 
@@ -135,7 +135,9 @@ def _albums(client: YTMusic, artist: dict, page_artist: list[PlaylistArtist]) ->
     return unique
 
 
-def _popular(artist_id: str, name: str, artist: dict, photo: str | None) -> Playlist | None:
+def _popular(
+    artist_id: str, name: str, artist: dict, photo: str | None, large_photo: str | None
+) -> Playlist | None:
     songs = artist.get("songs") or {}
     if not songs.get("results") and not songs.get("browseId"):
         # No songs section at all — the API sometimes leaves it out.
@@ -150,6 +152,7 @@ def _popular(artist_id: str, name: str, artist: dict, photo: str | None) -> Play
         trackCount=len(songs.get("results") or []),
         kind="artistTracks",
         coverUrl=photo,
+        largeCoverUrl=large_photo,
     )
 
 
@@ -170,6 +173,7 @@ async def get_artist(client: YTMusic, artist_id: str) -> dict:
             raise LookupError(artist_id) from None
         name = artist.get("name") or ""
         photo = _photo(artist)
+        large_photo = _large_photo_url(artist.get("thumbnails"))
         return ArtistDetails(
             id=artist_id,
             name=name,
@@ -177,11 +181,12 @@ async def get_artist(client: YTMusic, artist_id: str) -> dict:
             albums=_albums(client, artist, [PlaylistArtist(id=artist_id, name=name)]),
             similar=_similar(artist),
             coverUrl=photo,
+            largeCoverUrl=large_photo,
             description=artist.get("description") or None,
             # As YouTube writes it: "29.1M".
             listeners=artist.get("monthlyListeners") or None,
             webUrl=f"https://music.youtube.com/channel/{artist_id}",
-            popular=_popular(artist_id, name, artist, photo),
+            popular=_popular(artist_id, name, artist, photo, large_photo),
         )
 
     return (await asyncio.to_thread(fetch)).to_dict()

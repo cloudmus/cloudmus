@@ -13,4 +13,5 @@ STRINGS = {
     'Get streams with your account': 'Obtener las transmisiones con tu cuenta',
     "Helps when YouTube asks to verify that you're human. The account may get restricted or banned.": 'Ayuda si YouTube pide verificar que eres humano. La cuenta puede ser restringida o bloqueada.',
     'Artist not found': 'Artista no encontrado',
+    'Artist or album not found': 'Artista o álbum no encontrado',
 }

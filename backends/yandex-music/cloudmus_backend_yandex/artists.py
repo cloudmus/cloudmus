@@ -14,18 +14,13 @@ from yandex_music import Album as YAlbum, Artist as YArtist, ArtistAbout, BriefI
 
 from rpc_common.generated.models import ArtistDetails, ArtistLink, Playlist, SimilarArtist
 
-from .catalog import ARTIST_ID_PREFIX, _best_effort, _cover_url, _is_digits, to_album
+from .catalog import ARTIST_ID_PREFIX, _best_effort, _is_digits, _large_photo, _photo, to_album
 
 # One discography page; ten pages of them is a thousand albums — past any
 # real discography, so a pager that misreports its total can't loop the
 # fetch forever.
 ALBUMS_PAGE_SIZE = 100
 MAX_ALBUM_PAGES = 10
-
-
-def _photo(artist: YArtist) -> str | None:
-    cover = artist.cover
-    return _cover_url((cover.uri if cover is not None else None) or artist.og_image or artist.op_image)
 
 
 def _listeners(stats: Optional[Stats]) -> str | None:
@@ -179,6 +174,7 @@ async def get_artist(client: Client, artist_id: str) -> dict:
 
         artist = brief.artist
         photo = _photo(artist)
+        large_photo = _large_photo(artist)
         counts = artist.counts
         return ArtistDetails(
             id=str(artist_id),
@@ -187,6 +183,7 @@ async def get_artist(client: Client, artist_id: str) -> dict:
             albums=_albums(albums),
             similar=_similar(brief),
             coverUrl=photo,
+            largeCoverUrl=large_photo,
             description=(about.description if about is not None else None)
             or (artist.description.text if artist.description is not None else None),
             genres=_genres(client, artist.genres),
@@ -201,6 +198,7 @@ async def get_artist(client: Client, artist_id: str) -> dict:
                 trackCount=(counts.tracks if counts is not None else 0) or 0,
                 kind="artistTracks",
                 coverUrl=photo,
+                largeCoverUrl=large_photo,
             ),
         )
 

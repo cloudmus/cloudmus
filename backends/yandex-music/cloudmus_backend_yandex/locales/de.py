@@ -10,4 +10,5 @@ STRINGS = {
     'Liked': 'Gefällt mir',
     'Playlist or track not found': 'Playlist oder Titel nicht gefunden',
     'Artist not found': 'Künstler nicht gefunden',
+    'Artist or album not found': 'Künstler oder Album nicht gefunden',
 }

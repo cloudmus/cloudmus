@@ -104,6 +104,7 @@ async def test_get_artist_maps_fields():
     assert result["id"] == "1"
     assert result["name"] == "Artist"
     assert result["coverUrl"] == "https://img/artist/400x400"
+    assert result["largeCoverUrl"] == "https://img/artist/1000x1000"
     assert result["description"] == "Full biography text"
     assert result["genres"] == ["Поп", "Рок"]
     assert result["countries"] == ["Russia"]
@@ -121,6 +122,7 @@ async def test_get_artist_maps_fields():
         "trackCount": 42,
         "kind": "artistTracks",
         "coverUrl": "https://img/artist/400x400",
+        "largeCoverUrl": "https://img/artist/1000x1000",
     }
     assert result["similar"] == [{"id": "2", "name": "Other", "coverUrl": "https://img/other/400x400"}]
 
@@ -185,6 +187,7 @@ async def test_get_artist_minimal_artist_page():
     ArtistDetails.from_dict(result)
     assert result["name"] == ""
     assert "coverUrl" not in result
+    assert "largeCoverUrl" not in result
     assert "description" not in result
     assert "listeners" not in result
     assert result["albums"] == []

@@ -267,3 +267,40 @@ async def test_get_artist_a_network_error_is_not_no_such_artist():
 
     with pytest.raises(requests.ConnectionError):
         await artists.get_artist(_Offline(), CHANNEL)
+
+
+# --- large covers (largeCoverUrl, 2.4+) ---
+
+
+@pytest.mark.asyncio
+async def test_get_artist_photo_large_is_the_biggest_no_wider_than_1600():
+    # A photo (unlike square album art) is not square: a whole-screen
+    # copy keeps its w/h and caps the width, not the square covers use.
+    sizes = [(540, 225), (1060, 441), (2880, 1200)]
+    page = _artist_page(
+        thumbnails=[
+            {"url": f"https://yt3.googleusercontent.com/a=w{w}-h{h}", "width": w, "height": h} for w, h in sizes
+        ]
+    )
+    result = await artists.get_artist(_ArtistClient(page), CHANNEL)
+    ArtistDetails.from_dict(result)  # the shape the front hands to its model
+    assert result["largeCoverUrl"] == "https://yt3.googleusercontent.com/a=w1600-h667"
+    assert result["popular"]["largeCoverUrl"] == result["largeCoverUrl"]
+
+
+@pytest.mark.asyncio
+async def test_get_artist_photo_large_when_the_biggest_fits_already():
+    page = _artist_page(
+        thumbnails=[{"url": "https://yt3.googleusercontent.com/a=w1060-h441", "width": 1060, "height": 441}]
+    )
+    result = await artists.get_artist(_ArtistClient(page), CHANNEL)
+    assert result["largeCoverUrl"] == "https://yt3.googleusercontent.com/a=w1060-h441"
+
+
+@pytest.mark.asyncio
+async def test_get_artist_photo_on_another_host_has_no_large_copy():
+    # The photo _artist_page() carries is on such a host: only Google's
+    # image host can be asked for a size.
+    result = await artists.get_artist(_ArtistClient(_artist_page()), CHANNEL)
+    assert "largeCoverUrl" not in result
+    assert "largeCoverUrl" not in result["popular"]

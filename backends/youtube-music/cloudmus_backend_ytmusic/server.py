@@ -44,6 +44,8 @@ CAPABILITIES = {
         "editPlaylists": True,
         "artists": True,
         "albums": True,
+        "savedArtists": True,
+        "savedAlbums": True,
     },
     "feedback": {"like": True, "dislike": True, "skip": True, "played": True},
     # Saved by the front from the stream playback.resolveStream returns
@@ -191,6 +193,25 @@ def build_server() -> BackendServer:
     @with_account
     async def handle_list_liked(params: dict, request_id: int) -> dict:
         return await catalog.list_liked(client_module.get_client())
+
+    @server.method("catalog.listSaved")
+    @with_account
+    async def handle_list_saved(params: dict, request_id: int) -> dict:
+        return await catalog.list_saved(client_module.get_client())
+
+    @server.method("catalog.setSaved")
+    @with_account
+    async def handle_set_saved(params: dict, request_id: int) -> dict:
+        try:
+            return await catalog.set_saved(
+                client_module.get_client(), params["kind"], params["id"], params["saved"]
+            )
+        except LookupError:
+            raise BackendError(
+                errors.RESOURCE_NOT_FOUND,
+                tr("Artist or album not found"),
+                errors.app_error_data(retryable=False, detail=f"kind={params['kind']} id={params['id']}"),
+            )
 
     @server.method("catalog.startRadio")
     @with_account
