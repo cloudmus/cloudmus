@@ -3845,34 +3845,6 @@ private slots:
         filter->setProperty("text", QStringLiteral("nothing like it"));
         auto* nothing = findItem(page, QStringLiteral("artistNothingFound"));
         QTRY_VERIFY(nothing->isVisible());
-        // A photo over the screen: two taps go in and out, one goes back.
-        auto* picture = page->findChild<QObject*>("headerPicture");
-        QVERIFY(picture);
-        QMetaObject::invokeMethod(picture, "open");
-        QTRY_VERIFY(picture->property("opened").toBool());
-        const QPoint middle(window->width() / 2, window->height() / 2);
-        // Two taps of a finger, which lands a little off the second time.
-        static QPointingDevice* finger = QTest::createTouchDevice();
-        const auto tap = [window](const QPoint& at) {
-            QTest::touchEvent(window, finger).press(0, at);
-            QTest::qWait(40);
-            QTest::touchEvent(window, finger).release(0, at);
-        };
-        for (const qreal zoom : { 2.5, 1.0, 2.5, 1.0 }) {
-            tap(middle);
-            QTest::qWait(110);
-            tap(middle + QPoint(24, 18));
-            QTRY_COMPARE(picture->property("zoom").toReal(), zoom);
-            QTRY_COMPARE(picture->property("progress").toReal(), 1.0);
-            QTest::qWait(400);
-            QVERIFY(picture->property("opened").toBool());
-        }
-        // One goes back, setting out at once.
-        tap(middle);
-        QTest::qWait(120);
-        QVERIFY(picture->property("progress").toReal() < 1.0);
-        QTRY_VERIFY(!picture->property("visible").toBool());
-
         // Emptied with its cross.
         auto* clear = findItem(filter, QStringLiteral("clearFilter"));
         QVERIFY(clear->isVisible());
@@ -3902,6 +3874,86 @@ private slots:
         QTRY_COMPARE(artist0->property("isSaved").toBool(), !saved);
         QMetaObject::invokeMethod(star, "clicked");
         QTRY_COMPARE(artist0->property("isSaved").toBool(), saved);
+
+        // A photo over the screen: two taps go in and out, one goes back.
+        auto* picture = page->findChild<QObject*>("headerPicture");
+        QVERIFY(picture);
+        QMetaObject::invokeMethod(picture, "open");
+        QTRY_VERIFY(picture->property("opened").toBool());
+        const QPoint middle(window->width() / 2, window->height() / 2);
+        // Two taps of a finger, which lands a little off the second time.
+        static QPointingDevice* finger = QTest::createTouchDevice();
+        const auto tap = [window](const QPoint& at) {
+            QTest::touchEvent(window, finger).press(0, at);
+            QTest::qWait(40);
+            QTest::touchEvent(window, finger).release(0, at);
+        };
+        for (const qreal zoom : { 2.5, 1.0, 2.5, 1.0 }) {
+            tap(middle);
+            QTest::qWait(110);
+            tap(middle + QPoint(24, 18));
+            QTRY_COMPARE(picture->property("zoom").toReal(), zoom);
+            QTest::qWait(450);
+            QVERIFY(picture->property("opened").toBool());
+        }
+        // Nothing under it answers: not a tap on it where the page has its
+        // albums and its buttons, nor the one beside it that closes it.
+        const int pages = depth();
+        const auto onPage = [](QQuickItem* item) {
+            return item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint();
+        };
+        const bool wasSaved = artist0->property("isSaved").toBool();
+        // (Made anew by the filtering above: waited for.)
+        QQuickItem* underTile = nullptr;
+        QTRY_VERIFY((underTile = findItem(page, QStringLiteral("albumTile"))) != nullptr);
+        tap(onPage(underTile));
+        tap(QPoint(window->width() / 2, window->height() / 2));
+        QTest::qWait(500);
+        QVERIFY(picture->property("opened").toBool());
+        QCOMPARE(depth(), pages);
+        tap(onPage(findItem(page, QStringLiteral("artistBack"))));
+        QTRY_VERIFY(!picture->property("visible").toBool());
+        QTest::qWait(300);
+        QCOMPARE(depth(), pages);
+        QCOMPARE(artist0->property("isSaved").toBool(), wasSaved);
+        // Nor the mini player under it, tapped or swept, nor the page scrolled.
+        auto* sheetState = window->findChild<QObject*>("nowPlayingSheet");
+        auto* list = findItem(page, QStringLiteral("artistTracks"));
+        QMetaObject::invokeMethod(picture, "open");
+        QTRY_VERIFY(picture->property("opened").toBool());
+        const qreal scrolled = list->property("contentY").toReal();
+        QCOMPARE(sheetState->property("progress").toReal(), 0.0);
+        const auto sweep = [window](const QPoint& from, const QPoint& to) {
+            QTest::touchEvent(window, finger).press(0, from);
+            for (int i = 1; i <= 8; ++i) {
+                QTest::qWait(16);
+                QTest::touchEvent(window, finger).move(0, from + (to - from) * i / 8);
+            }
+            QTest::touchEvent(window, finger).release(0, to);
+            QTest::qWait(400);
+        };
+        sweep(QPoint(window->width() / 2, 500), QPoint(window->width() / 2, 200));
+        QCOMPARE(list->property("contentY").toReal(), scrolled);
+        sweep(QPoint(window->width() / 2, window->height() - 60), QPoint(window->width() / 2, 100));
+        QCOMPARE(sheetState->property("progress").toReal(), 0.0);
+        if (!picture->property("opened").toBool()) {
+            QMetaObject::invokeMethod(picture, "open");
+            QTRY_VERIFY(picture->property("opened").toBool());
+        }
+        tap(QPoint(window->width() / 2, window->height() - 100));
+        QTRY_VERIFY(!picture->property("visible").toBool());
+        QTest::qWait(600);
+        QCOMPARE(sheetState->property("progress").toReal(), 0.0);
+        QCOMPARE(depth(), pages);
+        QMetaObject::invokeMethod(picture, "open");
+        QTRY_VERIFY(picture->property("opened").toBool());
+
+        // The cross closes it too.
+        auto* content = picture->property("contentItem").value<QQuickItem*>();
+        auto* cross = findItem(content, QStringLiteral("closePicture"));
+        QVERIFY(cross && cross->isVisible());
+        tap(onPage(cross));
+        QTRY_VERIFY(!picture->property("visible").toBool());
 
         // To the album, its track's sheet, and from there the artist again.
         // By its tile: a replica's row has only what the view has read of it.

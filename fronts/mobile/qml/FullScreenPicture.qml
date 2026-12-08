@@ -80,33 +80,6 @@ Popup {
         zooming.restart()
     }
 
-    // Where there are two taps to tell apart, a tap sets it on its way back at
-    // once, slowly at first: a second one then turns it round (_stay()) before
-    // it has got far, and it closes only once it's there.
-    function _leave() {
-        if (origin.visible)
-            from = _place()
-        staying.stop()
-        leaving.restart()
-    }
-    function _stay() {
-        leaving.stop()
-        if (progress < 1 && opened)
-            staying.restart()
-    }
-    NumberAnimation {
-        id: leaving
-        target: full; property: "progress"; to: 0
-        // As long as a second tap may be.
-        duration: 300; easing.type: Easing.InQuad
-        onFinished: full.close()
-    }
-    NumberAnimation {
-        id: staying
-        target: full; property: "progress"; to: 1
-        duration: Theme.durationFast; easing.type: Easing.OutCubic
-    }
-
     function keepAwake(on) {
         if (on === _awake || !full.screenKeeper)
             return
@@ -139,9 +112,6 @@ Popup {
         keepAwake(true)
     }
     onAboutToHide: {
-        // Back, while a tap had it on its way already.
-        leaving.stop()
-        staying.stop()
         // The page may have been laid out anew meanwhile (the screen turned).
         if (origin.visible)
             from = _place()
@@ -158,8 +128,7 @@ Popup {
     exit: Transition {
         NumberAnimation {
             target: full; property: "progress"; to: 0
-            // What's left of the way: none, after a tap has taken it there.
-            duration: Theme.durationPage * full.progress; easing.type: Easing.OutCubic
+            duration: Theme.durationPage; easing.type: Easing.OutCubic
         }
     }
 
@@ -238,7 +207,6 @@ Popup {
             property point fromPoint
             onPinchStarted: (pinch) => {
                 zooming.stop()
-                full._stay()
                 fromZoom = full.zoom
                 fromPan = full.pan
                 fromPoint = full._fromMiddle(pinch.center)
@@ -252,15 +220,18 @@ Popup {
             MouseArea {
                 objectName: "fullScreenTouch"
                 anchors.fill: parent
+                // Or what's under (the mini player's swipe) takes the finger over:
+                // a modal popup doesn't keep that from happening.
+                preventStealing: true
                 property point pressedAt
                 property point pressedPan
                 property bool dragged: false
-                // The second of two taps.
-                property bool again: false
+                // When and where the picture was tapped last: two of them close
+                // by, and soon, are a double tap, however far apart the finger
+                // lands.
+                property double tappedAt: 0
+                property point tapped
                 onPressed: (mouse) => {
-                    again = leaving.running
-                    if (again)
-                        full._stay()
                     zooming.stop()
                     pressedAt = Qt.point(mouse.x, mouse.y)
                     pressedPan = full.pan
@@ -275,17 +246,38 @@ Popup {
                     if (full.zoom > 1)
                         full._panTo(pressedPan.x + dx, pressedPan.y + dy)
                 }
+                // Beside the picture it goes back; on it, a second tap goes in or
+                // out.
                 onClicked: (mouse) => {
                     if (dragged)
                         return
-                    if (!full.zoomable)
+                    if (!full.zoomable || !frame.contains(frame.mapFromItem(this, mouse.x, mouse.y))) {
                         full.close()
-                    else if (again)
+                        return
+                    }
+                    const now = Date.now()
+                    if (now - tappedAt < 350 && Math.abs(mouse.x - tapped.x) + Math.abs(mouse.y - tapped.y) < Theme.dp(120)) {
+                        tappedAt = 0
                         full._toggleZoom(Qt.point(mouse.x, mouse.y))
-                    else
-                        full._leave()
+                    } else {
+                        tappedAt = now
+                        tapped = Qt.point(mouse.x, mouse.y)
+                    }
                 }
             }
+        }
+        // For one that fills the screen, with nothing beside it to tap.
+        IconButton {
+            objectName: "closePicture"
+            visible: full.zoomable
+            x: parent.width - width - Theme.insetRight - Theme.dp(8)
+            y: Theme.insetTop + Theme.dp(8)
+            opacity: full.progress
+            iconName: "close"
+            color: "#FFFFFF"
+            // Seen over a light picture too.
+            background: Rectangle { radius: width / 2; color: "#80000000" }
+            onClicked: full.close()
         }
     }
 }
