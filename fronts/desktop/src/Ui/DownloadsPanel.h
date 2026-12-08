@@ -23,7 +23,7 @@ class AmbientTicker;
 // downloads are under way (like a browser's): a row per download — its
 // title, progress bar, and a cancel button while it's running — a
 // playlist's with a second line for the track it's on; above them,
-// "Save Playing Track". Closes like a menu (a click outside, Escape) and
+// "Save playing track". Closes like a menu (a click outside, Escape) and
 // forgets the finished downloads once nothing is left running.
 class DownloadsPanel : public QWidget {
     Q_OBJECT

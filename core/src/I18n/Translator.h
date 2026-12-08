@@ -7,6 +7,14 @@
 
 namespace I18n {
 
+// The texts of both fronts and the core (core/translations). One English text
+// has one translation wherever it's shown, so Qt's context — the class or the
+// QML file that asks — doesn't count.
+class Catalog : public QTranslator {
+public:
+    QString translate(const char* context, const char* text, const char* disambiguation, int n) const override;
+};
+
 // The language of the front's own texts: installs the matching catalogs
 // (the app's, and Qt's for its standard buttons and dialogs) and the
 // default QLocale, so dates and numbers follow. Installing a translator
@@ -37,7 +45,7 @@ private:
     QString setting_;
     QStringList systemLanguages_;
     QString language_;
-    QTranslator appTranslator_;
+    Catalog appTranslator_;
     QTranslator qtTranslator_;
 };
 

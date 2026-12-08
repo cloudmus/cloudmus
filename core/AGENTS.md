@@ -18,6 +18,8 @@ it, and neither's sources may be reached into from here.
 - `resources/` — what both fronts embed: fonts, the icon symbols, the logo
   and cloud, the About data (`people.json`, agents, technologies), the sound
   logo. Each front lists what it needs in its own `.qrc` or CMake file.
+- `translations/` — the texts of both fronts and the core, each once per
+  language (`docs/development.md`, "Translations").
 - `tests/` — QtTest, as `cloudmus-core-tests` (built by the desktop front's
   CMake), and `cloudmus-core-test-support` (`FakeBackend`, `TestSupport.h`),
   which the fronts' tests link too. The test binary acts as its own fake

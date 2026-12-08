@@ -10,8 +10,7 @@
 #include <QStyledItemDelegate>
 #include <QVBoxLayout>
 
-#include "AuthCard.h"
-#include "AuthStates.h"
+#include "CapabilityTags.h"
 #include "RpcMethods.h"
 #include "Settings.h"
 #include "Settings/RestartRequests.h"
@@ -35,25 +34,25 @@ QLabel* makeHint(const QString& text, QWidget* parent)
     return label;
 }
 
-QPushButton* makeButton(const QString& text, QWidget* parent)
+// As the titles of the source's own groups (SettingsForm).
+QLabel* makeTitle(const QString& text, QWidget* parent)
 {
-    auto* button = new QPushButton(text, parent);
-    button->setProperty("variant", "secondary");
-    button->setFont(Theme::font(Theme::TextStyle::Button));
-    button->hide();
-    return button;
+    auto* label = new QLabel(text.toUpper(), parent);
+    label->setProperty("hint", true);
+    label->setFont(Theme::font(Theme::TextStyle::LabelUpper));
+    label->setContentsMargins(0, Theme::Spacing::space3, 0, 0);
+    return label;
 }
 
 } // namespace
 
 SourcePage::SourcePage(Config::Settings& settings, Rpc::SourceManager& sourceManager,
-    ViewModel::SourceSettings& sourceSettings, Rpc::AuthStates& authStates, ToastNotifier& toasts,
+    ViewModel::SourceSettings& sourceSettings, ToastNotifier& toasts,
     RestartRequests& restarts, Rpc::BackendManifest manifest, QObject* parent)
     : Page(parent)
     , settings_(settings)
     , sourceManager_(sourceManager)
     , sourceSettings_(sourceSettings)
-    , authStates_(authStates)
     , toasts_(toasts)
     , restarts_(restarts)
     , proxyChoices_(settings.proxies())
@@ -79,6 +78,7 @@ QWidget* SourcePage::createWidget(QWidget* parent)
     offHint_ = makeHint(QString(), widget);
 
     connectionCombo_ = new QComboBox(widget);
+    connectionCombo_->setAccessibleName(tr("Connection"));
     connectionCombo_->setFont(Theme::font(Theme::TextStyle::Body));
     // See DownloadsPage: only a QStyledItemDelegate honors the ::item QSS.
     connectionCombo_->setItemDelegate(new QStyledItemDelegate(connectionCombo_));
@@ -95,9 +95,6 @@ QWidget* SourcePage::createWidget(QWidget* parent)
     auto* connectionLayout = new QHBoxLayout(connectionRow_);
     connectionLayout->setContentsMargins(0, 0, 0, 0);
     connectionLayout->setSpacing(Theme::Spacing::space3);
-    auto* connectionLabel = new QLabel(tr("Connection:"), connectionRow_);
-    connectionLabel->setFont(Theme::font(Theme::TextStyle::Body));
-    connectionLayout->addWidget(connectionLabel);
     connectionLayout->addWidget(connectionCombo_, 1);
 
     // Hidden by refresh() for a source without a radio.
@@ -110,7 +107,7 @@ QWidget* SourcePage::createWidget(QWidget* parent)
     auto* repeatGapLayout = new QHBoxLayout(repeatGapRow_);
     repeatGapLayout->setContentsMargins(0, 0, 0, 0);
     repeatGapLayout->setSpacing(Theme::Spacing::space3);
-    auto* repeatGapLabel = new QLabel(tr("Radio: tracks before a repeat:"), repeatGapRow_);
+    auto* repeatGapLabel = new QLabel(tr("Tracks before a repeat"), repeatGapRow_);
     repeatGapLabel->setFont(Theme::font(Theme::TextStyle::Body));
     repeatGapLayout->addWidget(repeatGapLabel);
     repeatGapLayout->addWidget(repeatGapSpin_);
@@ -120,15 +117,12 @@ QWidget* SourcePage::createWidget(QWidget* parent)
     repeatDaysSpin_->setSpecialValueText(tr("Off"));
     repeatDaysSpin_->setValue(settings_.sourceRadioRepeatDays(manifest_.id));
     connect(repeatDaysSpin_, &QSpinBox::valueChanged, this, &Page::dirtyChanged);
-    auto* repeatDaysLabel = new QLabel(tr("or days:"), repeatGapRow_);
+    auto* repeatDaysLabel = new QLabel(tr("Or days"), repeatGapRow_);
     repeatDaysLabel->setFont(Theme::font(Theme::TextStyle::Body));
     repeatGapLayout->addWidget(repeatDaysLabel);
     repeatGapLayout->addWidget(repeatDaysSpin_);
     repeatGapLayout->addStretch(1);
-    repeatGapHint_ = makeHint(tr("The radio leaves out this many of the tracks last played from this source, or "
-                                 "all it played in this many days if that is more, as long as it has others to "
-                                 "play. 0 and Off: it may repeat any track. Applies to the next station "
-                                 "you start."),
+    repeatGapHint_ = makeHint(tr("Recently played tracks stay out of the radio."),
         widget);
 
     connectionsRow_ = new QWidget(widget);
@@ -141,14 +135,12 @@ QWidget* SourcePage::createWidget(QWidget* parent)
     auto* connectionsLayout = new QHBoxLayout(connectionsRow_);
     connectionsLayout->setContentsMargins(0, 0, 0, 0);
     connectionsLayout->setSpacing(Theme::Spacing::space3);
-    auto* connectionsLabel = new QLabel(tr("Download connections:"), connectionsRow_);
+    auto* connectionsLabel = new QLabel(tr("Connections"), connectionsRow_);
     connectionsLabel->setFont(Theme::font(Theme::TextStyle::Body));
     connectionsLayout->addWidget(connectionsLabel);
     connectionsLayout->addWidget(connectionsSpin_);
     connectionsLayout->addStretch(1);
-    connectionsHint_ = makeHint(tr("How many parts of a track are downloaded at once. A service that slows each "
-                                   "connection down gives several more in all. Auto: as many as the source "
-                                   "suggests. Applies to the next track."),
+    connectionsHint_ = makeHint(tr("Several connections can speed up downloads."),
         widget);
 
     startTimeoutRow_ = new QWidget(widget);
@@ -156,51 +148,26 @@ QWidget* SourcePage::createWidget(QWidget* parent)
     startTimeoutSpin_->setFont(Theme::font(Theme::TextStyle::Body));
     startTimeoutSpin_->setRange(Config::Settings::kMinStartTimeout, Config::Settings::kMaxStartTimeout);
     //: Seconds, after a number: "20 s"
-    startTimeoutSpin_->setSuffix(tr(" s"));
+    startTimeoutSpin_->setSuffix(QLatin1Char(' ') + tr("s"));
     startTimeoutSpin_->setValue(settings_.sourceStartTimeout(manifest_.id));
     connect(startTimeoutSpin_, &QSpinBox::valueChanged, this, &Page::dirtyChanged);
     auto* startTimeoutLayout = new QHBoxLayout(startTimeoutRow_);
     startTimeoutLayout->setContentsMargins(0, 0, 0, 0);
     startTimeoutLayout->setSpacing(Theme::Spacing::space3);
-    auto* startTimeoutLabel = new QLabel(tr("Track start timeout:"), startTimeoutRow_);
+    auto* startTimeoutLabel = new QLabel(tr("Timeout"), startTimeoutRow_);
     startTimeoutLabel->setFont(Theme::font(Theme::TextStyle::Body));
     startTimeoutLayout->addWidget(startTimeoutLabel);
     startTimeoutLayout->addWidget(startTimeoutSpin_);
     startTimeoutLayout->addStretch(1);
-    startTimeoutHint_ = makeHint(tr("How long a track may take to start playing before it is tried again. Raise it "
-                                    "when tracks time out on a slow connection. Applies to the next track."),
+    startTimeoutHint_ = makeHint(tr("How long to wait for a track to start."),
         widget);
 
-    accountSection_ = new QWidget(widget);
-    auto* accountTitle = new QLabel(tr("Account").toUpper(), accountSection_);
-    accountTitle->setProperty("hint", true);
-    accountTitle->setFont(Theme::font(Theme::TextStyle::LabelUpper));
-    statusLabel_ = new QLabel(accountSection_);
-    statusLabel_->setFont(Theme::font(Theme::TextStyle::Body));
-    statusLabel_->setWordWrap(true);
-    signOutButton_ = makeButton(tr("Sign out"), accountSection_);
-    cancelButton_ = makeButton(tr("Cancel"), accountSection_);
-    connect(signOutButton_, &QPushButton::clicked, this, [this]() { signOutAsync().detach(); });
-    connect(cancelButton_, &QPushButton::clicked, this, [this]() { cancelSignInAsync().detach(); });
-
-    auto* statusRow = new QHBoxLayout;
-    statusRow->setSpacing(Theme::Spacing::space3);
-    statusRow->addWidget(statusLabel_, 1);
-    statusRow->addWidget(signOutButton_);
-    statusRow->addWidget(cancelButton_);
-
-    authCard_ = new AuthCard(AuthCard::Look::Embedded, accountSection_);
-    authCard_->hide();
-    connect(authCard_, &AuthCard::submitRequested, this,
-        [this](const QJsonObject& fields) { submitAsync(fields).detach(); });
-    connect(authCard_, &AuthCard::retryRequested, this, [this]() { signInAsync().detach(); });
-
-    auto* accountLayout = new QVBoxLayout(accountSection_);
-    accountLayout->setContentsMargins(0, Theme::Spacing::space3, 0, 0);
-    accountLayout->setSpacing(Theme::Spacing::space2);
-    accountLayout->addWidget(accountTitle);
-    accountLayout->addLayout(statusRow);
-    accountLayout->addWidget(authCard_);
+    capabilityTags_ = new CapabilityTags(widget);
+    capabilitiesTitle_ = makeTitle(tr("Capabilities"), widget);
+    connectionTitle_ = makeTitle(tr("Connection"), widget);
+    radioTitle_ = makeTitle(tr("Radio"), widget);
+    downloadingTitle_ = makeTitle(tr("Downloads"), widget);
+    startingTitle_ = makeTitle(tr("Starting"), widget);
 
     settingsSection_ = new QWidget(widget);
     settingsHint_ = makeHint(QString(), settingsSection_);
@@ -213,18 +180,23 @@ QWidget* SourcePage::createWidget(QWidget* parent)
     auto* layout = new QVBoxLayout(widget);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(Theme::Spacing::space2);
-    layout->addWidget(descriptionLabel_);
     layout->addWidget(enabledCheck_);
     layout->addWidget(offHint_);
+    layout->addWidget(descriptionLabel_);
+    layout->addWidget(capabilitiesTitle_);
+    layout->addWidget(capabilityTags_);
+    layout->addWidget(connectionTitle_);
     layout->addWidget(connectionRow_);
     layout->addWidget(connectionHint_);
-    layout->addWidget(repeatGapRow_);
+    layout->addWidget(radioTitle_);
     layout->addWidget(repeatGapHint_);
+    layout->addWidget(repeatGapRow_);
+    layout->addWidget(downloadingTitle_);
     layout->addWidget(connectionsRow_);
     layout->addWidget(connectionsHint_);
+    layout->addWidget(startingTitle_);
     layout->addWidget(startTimeoutRow_);
     layout->addWidget(startTimeoutHint_);
-    layout->addWidget(accountSection_);
     layout->addWidget(settingsSection_);
 
     const auto refreshIfOurs = [this](const QString& sourceId) {
@@ -238,8 +210,6 @@ QWidget* SourcePage::createWidget(QWidget* parent)
     connect(&sourceManager_, &Rpc::SourceManager::sourceStopped, widget, refreshIfOurs);
     connect(&sourceManager_, &Rpc::SourceManager::sourceUnavailable, widget,
         [refreshIfOurs](const QString& manifestId, const QString&, const QStringList&) { refreshIfOurs(manifestId); });
-    connect(&authStates_, &Rpc::AuthStates::changed, widget, refreshIfOurs);
-
     refresh();
     return widget;
 }
@@ -251,11 +221,15 @@ void SourcePage::refresh()
     const bool running = facts.running;
 
     descriptionLabel_->setText(facts.description);
-    descriptionLabel_->setVisible(!facts.description.isEmpty());
+    descriptionLabel_->setVisible(running && !facts.description.isEmpty());
+
+    capabilityTags_->setCapabilities(facts.capabilities);
+    capabilitiesTitle_->setVisible(!capabilityTags_->isEmpty());
+    capabilityTags_->setVisible(!capabilityTags_->isEmpty());
 
     QString offText;
     if (!sourceManager_.isEnabled(manifest_.id))
-        offText = tr("A switched-off source doesn't start and isn't shown in the sidebar.");
+        offText = tr("A switched-off source isn't shown.");
     else if (!running)
         offText = sourceManager_.isUnavailable(manifest_.id) ? tr("The source couldn't be started.") : tr("Starting…");
     offHint_->setText(offText);
@@ -263,15 +237,19 @@ void SourcePage::refresh()
 
     // Not yet known while the source is starting: shown until it says so.
     usesNetwork_ = facts.usesNetwork;
+    connectionTitle_->setVisible(usesNetwork_);
     connectionRow_->setVisible(usesNetwork_);
     updateConnectionHint();
 
+    radioTitle_->setVisible(facts.hasRadio);
     repeatGapRow_->setVisible(facts.hasRadio);
     repeatGapHint_->setVisible(facts.hasRadio);
 
+    downloadingTitle_->setVisible(facts.downloadsStreams);
     connectionsRow_->setVisible(facts.downloadsStreams);
     connectionsHint_->setVisible(facts.downloadsStreams);
 
+    startingTitle_->setVisible(facts.downloadsStreams);
     startTimeoutRow_->setVisible(facts.downloadsStreams);
     startTimeoutHint_->setVisible(facts.downloadsStreams);
 
@@ -281,158 +259,6 @@ void SourcePage::refresh()
         loadSettingsAsync().detach();
     }
 
-    accountSection_->setVisible(facts.needsAuth);
-    if (!facts.needsAuth)
-        return;
-
-    const Rpc::AuthStates::State state = authStates_.state(manifest_.id);
-    if (!state.methods.isEmpty()) {
-        authCard_->showPrompt(state);
-        authCard_->show();
-        showStatus(tr("Signing in…"), cancelButton_);
-    } else if (!state.errorMessage.isEmpty()) {
-        authCard_->showError(state.errorMessage);
-        authCard_->show();
-        showStatus(tr("Couldn't sign in"), nullptr);
-    } else {
-        // Nothing specific known here — ask the source.
-        refreshAuthStatusAsync().detach();
-    }
-}
-
-void SourcePage::showStatus(const QString& text, QPushButton* action)
-{
-    statusLabel_->setText(text);
-    statusLabel_->setVisible(!text.isEmpty());
-    signOutButton_->setVisible(action == signOutButton_);
-    cancelButton_->setVisible(action == cancelButton_);
-}
-
-Rpc::Task<void> SourcePage::refreshAuthStatusAsync()
-{
-    Rpc::RpcClient* client = sourceManager_.client(manifest_.id);
-    if (client == nullptr)
-        co_return;
-    const QPointer<QWidget> alive = widget_;
-    QString status;
-    QString detail;
-    try {
-        const GetStatusResult result = co_await Rpc::authGetStatus(*client);
-        status = result.status;
-        detail = result.detail.value_or(QString());
-    } catch (const std::exception& e) {
-        status = QStringLiteral("error");
-        detail = QString::fromStdString(e.what());
-    }
-    // The dialog may be gone (and this page with it — nothing of `this`
-    // may be touched then), or a prompt/error may have arrived meanwhile
-    // (then refresh() already showed that instead).
-    if (!alive)
-        co_return;
-    const Rpc::AuthStates::State state = authStates_.state(manifest_.id);
-    if (!state.methods.isEmpty() || !state.errorMessage.isEmpty())
-        co_return;
-
-    if (status == QStringLiteral("authenticated")) {
-        authCard_->hide();
-        showStatus(tr("Signed in"), signOutButton_);
-    } else if (status == QStringLiteral("pending")) {
-        authCard_->hide();
-        showStatus(tr("Signing in…"), cancelButton_);
-    } else if (status == QStringLiteral("error")) {
-        authCard_->showError(detail.isEmpty() ? tr("Sign-in failed") : detail);
-        authCard_->show();
-        showStatus(tr("Couldn't sign in"), nullptr);
-    } else {
-        authCard_->showSignInNeeded();
-        authCard_->show();
-        showStatus(QString(), nullptr);
-    }
-}
-
-Rpc::Task<void> SourcePage::signInAsync()
-{
-    Rpc::RpcClient* client = sourceManager_.client(manifest_.id);
-    if (client == nullptr)
-        co_return;
-    const QPointer<QWidget> alive = widget_;
-    authCard_->setBusy(true);
-    try {
-        // The prompt, if the flow has one, arrives as auth/prompt —
-        // through Rpc::AuthStates, into refresh().
-        co_await Rpc::authStart(*client);
-    } catch (const std::exception& e) {
-        if (alive)
-            authCard_->showError(QString::fromStdString(e.what()));
-    }
-    if (alive)
-        authCard_->setBusy(false);
-}
-
-Rpc::Task<void> SourcePage::submitAsync(QJsonObject fields)
-{
-    Rpc::RpcClient* client = sourceManager_.client(manifest_.id);
-    if (client == nullptr)
-        co_return;
-    const QPointer<QWidget> alive = widget_;
-    authCard_->setBusy(true);
-    try {
-        SubmitParams params;
-        QMap<QString, QString> form;
-        for (auto it = fields.constBegin(); it != fields.constEnd(); ++it)
-            form.insert(it.key(), it.value().toString());
-        params.form = form;
-        // Success arrives as auth/statusChanged, like any other sign-in.
-        co_await Rpc::authSubmit(*client, params);
-    } catch (const std::exception& e) {
-        if (alive)
-            authCard_->showError(QString::fromStdString(e.what()));
-    }
-    if (alive)
-        authCard_->setBusy(false);
-}
-
-Rpc::Task<void> SourcePage::signOutAsync()
-{
-    Rpc::RpcClient* client = sourceManager_.client(manifest_.id);
-    if (client == nullptr)
-        co_return;
-    const QPointer<QWidget> alive = widget_;
-    // Copied out of `this`: recorded below even if this page is gone by
-    // then — the rest of the app must learn the source signed out
-    // (auth.logout sends no notification).
-    Rpc::AuthStates& authStates = authStates_;
-    const QString sourceId = manifest_.id;
-    signOutButton_->setEnabled(false);
-    QString failure;
-    try {
-        co_await Rpc::authLogout(*client);
-    } catch (const std::exception& e) {
-        failure = QString::fromStdString(e.what());
-    }
-    if (failure.isEmpty())
-        authStates.setSignedOut(sourceId);
-    if (!alive)
-        co_return;
-    signOutButton_->setEnabled(true);
-    if (!failure.isEmpty())
-        showStatus(tr("Couldn't sign out: %1").arg(failure), signOutButton_);
-}
-
-Rpc::Task<void> SourcePage::cancelSignInAsync()
-{
-    Rpc::RpcClient* client = sourceManager_.client(manifest_.id);
-    if (client == nullptr)
-        co_return;
-    // Copied out of `this`, which may be gone once the call returns.
-    Rpc::AuthStates& authStates = authStates_;
-    const QString sourceId = manifest_.id;
-    try {
-        co_await Rpc::authCancel(*client);
-    } catch (const std::exception&) {
-        // Best effort: the flow may have just finished or failed on its own.
-    }
-    authStates.setSignedOut(sourceId);
 }
 
 Rpc::Task<void> SourcePage::loadSettingsAsync()
@@ -503,9 +329,9 @@ void SourcePage::updateConnectionHint()
 {
     QString text;
     if (connectionOrphaned_)
-        text = tr("Its proxy was removed — it uses the system connection.");
+        text = tr("The proxy was removed: using the system connection.");
     else if (selectedConnection() == QLatin1String(Config::Settings::kSystemConnection))
-        text = tr("Uses the system's proxy settings, if any.");
+        text = tr("Uses the system proxy, if any.");
     connectionHint_->setText(text);
     connectionHint_->setVisible(usesNetwork_ && !text.isEmpty());
 }

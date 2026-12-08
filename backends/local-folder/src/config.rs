@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::RwLock;
 
 pub const MUSIC_ENV: &str = "CLOUDMUS_LOCAL_FOLDER_MUSIC_DIR";
-pub const DESCRIPTION: &str = "Scanned for music: each folder in it becomes a playlist.";
+pub const DESCRIPTION: &str = "Each folder in it becomes a playlist.";
 
 fn env_path(key: &str) -> Option<PathBuf> {
     env::var_os(key)
@@ -170,7 +170,7 @@ pub fn describe(tr: impl Fn(&str) -> String) -> Value {
         fields.push(json!({
             "key": "deviceMusic", "type": "boolean", "group": "library",
             "label": tr("Device music"),
-            "description": tr("Music other apps put on this device, besides the tracks saved here."),
+            "description": tr("Music from other apps on this device."),
             "default": false, "value": device_music()
         }));
     }

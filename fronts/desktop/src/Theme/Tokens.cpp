@@ -202,6 +202,20 @@ QColor hoverFill(const QColor& base) { return highlight(palette().surface300, ba
 
 QColor selectedFill(const QColor& base) { return highlight(palette().surface400, base); }
 
+namespace {
+QColor inkTint(qreal dark, qreal light)
+{
+    QColor color = palette().ink;
+    color.setAlphaF(float(currentMode() == Mode::Dark ? dark : light));
+    return color;
+}
+}
+
+// Lighter in the light scheme: near-black at mobile's 60% outweighs the accent.
+QColor progressTrough() { return inkTint(0.25, 0.15); }
+
+QColor progressBuffered() { return inkTint(0.6, 0.4); }
+
 Mode currentMode()
 {
     if (modeOverride)

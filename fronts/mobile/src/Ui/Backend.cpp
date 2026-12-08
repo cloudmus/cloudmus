@@ -289,18 +289,6 @@ QAbstractItemModel* Backend::openEntriesAt(int depth)
 
 void Backend::prepareLevel(int depth) { level(depth); }
 
-void Backend::setAmbientIntervalMs(int ms)
-{
-    ambientIntervalMs_ = std::max(0, ms);
-    tellAmbientInterval();
-}
-
-void Backend::tellAmbientInterval()
-{
-    if (QObject* screen = pulse())
-        QMetaObject::invokeMethod(screen, "setAmbientIntervalMs", Q_ARG(int, ambientIntervalMs_));
-}
-
 void Backend::holdPulse()
 {
     if (pulseHolders_++ == 0)
@@ -342,7 +330,6 @@ void Backend::updateReady()
         everReady_ = true;
         // A core that's new (its process restarted) knows nothing of the views.
         tellPulseWatching();
-        tellAmbientInterval();
     } else {
         qCWarning(lcBackend) << "lost the core";
         restartTimer_.start();

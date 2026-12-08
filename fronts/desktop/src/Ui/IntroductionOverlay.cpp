@@ -79,9 +79,10 @@ IntroductionOverlay::IntroductionOverlay(
     , introduction_(introduction)
     , sourceIcons_(std::move(sourceIcons))
     , slides_(Intro::slides(Intro::Device::Computer))
-    , presenter_(new AnimatedPresenter(this, kEnter, kExit))
     , background_(this, kBackgroundEnter, kBackgroundExit)
 {
+    // Here, with every member made: it hides this widget, and hideEvent() uses them.
+    presenter_ = new AnimatedPresenter(this, kEnter, kExit);
     setObjectName(QStringLiteral("introduction"));
     setGeometry(window->rect());
     setAttribute(Qt::WA_OpaquePaintEvent);
@@ -109,7 +110,7 @@ IntroductionOverlay::IntroductionOverlay(
         position_ = value.toReal();
         update();
     });
-    connect(&ticker_, &AmbientTicker::frame, this, [this]() {
+    connect(&ticker_, &FrameTicker::frame, this, [this]() {
         time_ += clock_.restart();
         update(artRect());
     });
@@ -154,7 +155,7 @@ void IntroductionOverlay::advance()
 void IntroductionOverlay::showCurrent(bool animate)
 {
     const bool last = introduction_.onLast();
-    next_->setText(last ? tr("Get started") : tr("Next"));
+    next_->setText(last ? tr("Get started") : tr("Next", "introduction"));
     skip_->setText(last ? tr("Not now") : tr("Skip"));
     if (next_->property("accent").toBool() != last) {
         next_->setProperty("accent", last);
@@ -200,7 +201,7 @@ void IntroductionOverlay::refreshBackground(bool animate)
 void IntroductionOverlay::syncTicker()
 {
     if (isVisible() && isActiveWindow()) {
-        if (!ticker_.isRunning()) {
+        if (!isMoving()) {
             clock_.start();
             ticker_.start();
         }

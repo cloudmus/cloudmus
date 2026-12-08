@@ -59,15 +59,6 @@ ApplicationWindow {
     Binding { target: AmbientDriver; property: "saving"; value: Theme.powerSaving }
     Binding { target: AmbientDriver; property: "fps"; value: Theme.ambientFps }
     Binding { target: PlaybackPosition; property: "source"; value: window.backend.nowPlaying }
-    function tellAmbientInterval() {
-        if (typeof window.backend.setAmbientIntervalMs === "function")
-            window.backend.setAmbientIntervalMs(Theme.powerSaving ? Math.round(1000 / Theme.ambientFps) : 0)
-    }
-    Connections {
-        target: Theme
-        function onPowerSavingChanged() { window.tellAmbientInterval() }
-        function onAmbientFpsChanged() { window.tellAmbientInterval() }
-    }
     // Down, not to the nearest: rounded up it left a line of the window's color
     // between the status bar and the page. The bar's opaque over what's under it.
     Binding { target: Theme; property: "insetTop"; value: Math.floor(window.platform.insetTop / Screen.devicePixelRatio) }
@@ -724,7 +715,6 @@ ApplicationWindow {
     }
 
     Component.onCompleted: {
-        tellAmbientInterval()
         frameMark.enabled = true
         applyAppearance()
     }

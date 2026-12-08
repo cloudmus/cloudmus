@@ -109,6 +109,7 @@ add_library(cloudmus-core STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Net/ProxyRouting.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Net/NetworkErrors.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Net/ParallelDownload.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Net/ProxyTunnel.cpp
 
     ${CMAKE_CURRENT_SOURCE_DIR}/src/History/PlaybackHistory.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Library/TrackStates.cpp
@@ -288,6 +289,7 @@ if(BUILD_TESTING AND NOT ANDROID)
             tests/PowerSaverTest.cpp
             tests/PreloaderTest.cpp
             tests/PreloadTest.cpp
+            tests/ProxyTunnelTest.cpp
             tests/QrPictureTest.cpp
             tests/RemotingTest.cpp
             tests/RpcClientTest.cpp

@@ -19,12 +19,14 @@ namespace Ui {
 // painted always lines up with what QSlider hit-tests against.
 //
 // Hovering (or dragging) animates the slider into its "engaged" look: the
-// groove and fill brighten, and an OnHover handle grows in from nothing.
+// fill (and a Neutral one's groove) brightens, and an OnHover handle grows
+// in from nothing.
 class ThemedSlider : public QSlider {
     Q_OBJECT
 
 public:
-    // Accent: accent-colored fill and handle (e.g. the seek bar).
+    // Accent: accent-colored fill, ink handle (e.g. the seek bar, in the
+    // mobile front's colors).
     // Neutral: ink-colored fill and handle (e.g. the volume bar).
     enum class Scheme {
         Accent,

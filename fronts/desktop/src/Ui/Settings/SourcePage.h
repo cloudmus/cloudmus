@@ -22,13 +22,12 @@ class SourceSettings;
 }
 
 namespace Rpc {
-class AuthStates;
 class RpcClient;
 class SourceManager;
 } // namespace Rpc
 
 namespace Ui {
-class AuthCard;
+class CapabilityTags;
 class ToastNotifier;
 } // namespace Ui
 
@@ -37,13 +36,11 @@ namespace Ui::Settings {
 class SettingsForm;
 struct RestartRequests;
 
-// One backend's settings: what every source has — whether it runs, and
-// (for one that needs it) its account: status, sign in, sign out — then
+// One backend's settings, in the order of the mobile front's: whether it runs,
+// what it can do, what every source has (the groups that concern it), then
 // whatever it describes itself (settings.describe, as a SettingsForm). Signing
-// in or out happens right away; only "Enabled" waits for the dialog to
-// apply. Stays current while shown: follows the source starting/stopping
-// and its sign-in state (Rpc::AuthStates) changing, from here or anywhere
-// else.
+// in and out are on the source's own page in the main window. Stays current
+// while shown: follows the source starting and stopping.
 class SourcePage : public Page {
     Q_OBJECT
 
@@ -52,7 +49,7 @@ public:
     // in the window the user is looking at.
     // `restarts`: where to leave "restart me" for once the whole apply
     // pass is done (a new connection only takes effect in a fresh process).
-    SourcePage(Config::Settings& settings, Rpc::SourceManager& sourceManager, ViewModel::SourceSettings& sourceSettings, Rpc::AuthStates& authStates,
+    SourcePage(Config::Settings& settings, Rpc::SourceManager& sourceManager, ViewModel::SourceSettings& sourceSettings,
         ToastNotifier& toasts, RestartRequests& restarts, Rpc::BackendManifest manifest, QObject* parent = nullptr);
 
     // The proxies Connection offers — NetworkPage's list as edited, saved
@@ -71,22 +68,13 @@ public:
     Rpc::Task<bool> apply() override;
 
 private:
-    // Repaints everything from the source's current state; asks the
-    // source for its auth status when there's nothing more specific
-    // (a prompt, an error) to show.
+    // Repaints everything from the source's current state.
     void refresh();
-    Rpc::Task<void> refreshAuthStatusAsync();
-    Rpc::Task<void> signInAsync();
-    Rpc::Task<void> submitAsync(QJsonObject fields);
-    Rpc::Task<void> signOutAsync();
-    Rpc::Task<void> cancelSignInAsync();
     // Refills connectionCombo_ from proxyChoices_, keeping the selection
     // where it still exists.
     void rebuildConnectionChoices();
     QString selectedConnection() const;
     void updateConnectionHint();
-    // The status line and its one action button.
-    void showStatus(const QString& text, QPushButton* action);
     // Builds the form from settings.describe, for the source's current
     // process (once per process: a restarted one may describe itself anew).
     Rpc::Task<void> loadSettingsAsync();
@@ -94,7 +82,6 @@ private:
     Config::Settings& settings_;
     Rpc::SourceManager& sourceManager_;
     ViewModel::SourceSettings& sourceSettings_;
-    Rpc::AuthStates& authStates_;
     ToastNotifier& toasts_;
     RestartRequests& restarts_;
     const Rpc::BackendManifest manifest_;
@@ -127,11 +114,13 @@ private:
     // The saved choice names a proxy no longer in proxyChoices_.
     bool connectionOrphaned_ = false;
     QLabel* offHint_ = nullptr;
-    QWidget* accountSection_ = nullptr;
-    QLabel* statusLabel_ = nullptr;
-    QPushButton* signOutButton_ = nullptr;
-    QPushButton* cancelButton_ = nullptr;
-    AuthCard* authCard_ = nullptr;
+    // A title over each of the groups, hidden along with it.
+    QLabel* capabilitiesTitle_ = nullptr;
+    CapabilityTags* capabilityTags_ = nullptr;
+    QLabel* connectionTitle_ = nullptr;
+    QLabel* radioTitle_ = nullptr;
+    QLabel* downloadingTitle_ = nullptr;
+    QLabel* startingTitle_ = nullptr;
     // Holds settingsForm_, or a "Loading…"/error line in its place.
     QWidget* settingsSection_ = nullptr;
     QLabel* settingsHint_ = nullptr;

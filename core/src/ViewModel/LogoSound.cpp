@@ -32,6 +32,13 @@ constexpr float kLevels[] = { 0.36f, 0.33f, 0.23f, 0.37f, 0.26f, 0.69f, 0.47f, 0
     0.72f, 0.82f, 0.80f, 0.63f, 0.59f, 0.51f, 0.33f, 0.28f, 0.30f, 0.23f, 0.18f, 0.15f, 0.15f, 0.12f, 0.10f, 0.10f,
     0.07f, 0.05f, 0.03f, 0.02f, 0.01f, 0.0f };
 constexpr double kLevelStep = 0.1;
+// The boom the last strike starts: the bass (20-250 Hz) every 0.1 s from
+// kBoomStart, as a share of its loudest. It doesn't die away as a strike
+// does, but holds and swells to its peak 1.4 s in.
+constexpr double kBoomStart = 1.45;
+constexpr float kBoom[] = { 0.0f, 0.93f, 0.84f, 0.76f, 0.79f, 0.67f, 0.75f, 0.77f, 0.69f, 0.71f, 0.69f, 0.69f, 0.69f,
+    0.81f, 1.0f, 0.98f, 0.97f, 0.96f, 0.90f, 0.79f, 0.65f, 0.69f, 0.68f, 0.57f, 0.60f, 0.49f, 0.55f, 0.55f, 0.51f,
+    0.52f, 0.44f, 0.36f, 0.23f, 0.14f, 0.08f, 0.0f };
 
 constexpr int kStepMs = 16;
 // Over music: the music's duck takes 300 ms (AudioPlayer), and the output's
@@ -41,17 +48,18 @@ constexpr int kLeadInMs = 800;
 // Never sounding (no output, a broken file): give up on it after this.
 constexpr int kNeverSoundedMs = 3000;
 
-float levelAt(double seconds)
+template <std::size_t N>
+float valueAt(const float (&values)[N], double seconds)
 {
     const double at = seconds / kLevelStep;
     const int i = int(std::floor(at));
-    const int last = int(std::size(kLevels)) - 1;
+    const int last = int(N) - 1;
     if (i < 0)
         return 0;
     if (i >= last)
-        return kLevels[last];
+        return values[last];
     const double t = at - i;
-    return float(kLevels[i] * (1 - t) + kLevels[i + 1] * t);
+    return float(values[i] * (1 - t) + values[i + 1] * t);
 }
 
 } // namespace
@@ -89,6 +97,7 @@ void LogoSound::play()
     const bool wait = !playing_ && musicPlaying_ && musicPlaying_();
     timer_.stop();
     setLevel(0);
+    setBoom(0);
     if (!playing_) {
         playing_ = true;
         emit playingChanged(true);
@@ -121,7 +130,8 @@ void LogoSound::step(double position)
     const double seconds = position - kStart;
     while (nextHit_ < int(std::size(kHits)) && kHits[nextHit_].at <= seconds)
         emit hit(kHits[nextHit_++].strength);
-    setLevel(levelAt(seconds));
+    setLevel(valueAt(kLevels, seconds));
+    setBoom(valueAt(kBoom, seconds - kBoomStart));
     if (seconds >= double(std::size(kLevels) - 1) * kLevelStep)
         stop();
 }
@@ -131,6 +141,7 @@ void LogoSound::stop()
     leadIn_.stop();
     timer_.stop();
     setLevel(0);
+    setBoom(0);
     if (playing_) {
         playing_ = false;
         emit playingChanged(false);
@@ -143,6 +154,14 @@ void LogoSound::setLevel(float level)
         return;
     level_ = level;
     emit levelChanged(level_);
+}
+
+void LogoSound::setBoom(float boom)
+{
+    if (boom == boom_)
+        return;
+    boom_ = boom;
+    emit boomChanged(boom_);
 }
 
 } // namespace ViewModel

@@ -41,8 +41,7 @@ QWidget* PreloadPage::createWidget(QWidget* parent)
     radioSpin_ = tracksSpin(preload_.radioTracks());
 
     auto* hint = new QLabel(
-        tr("How many tracks after the playing one are downloaded in advance, one at a time, so they start at once "
-           "and keep playing through a bad connection. With 0 only the playing track is downloaded."),
+        tr("Tracks downloaded in advance play on through a bad connection."),
         page);
     hint->setProperty("hint", true);
     hint->setFont(Theme::font(Theme::TextStyle::BodySecondary));
@@ -53,7 +52,7 @@ QWidget* PreloadPage::createWidget(QWidget* parent)
     cacheSpin_->setRange(0, 1024 * 1024);
     cacheSpin_->setSingleStep(256);
     //: Megabytes, after a number: "1024 MB"
-    cacheSpin_->setSuffix(tr(" MB"));
+    cacheSpin_->setSuffix(QLatin1Char(' ') + tr("MB"));
     cacheSpin_->setValue(preload_.cacheMaxMb());
     connect(cacheSpin_, &QSpinBox::valueChanged, this, &Page::dirtyChanged);
 
@@ -61,11 +60,10 @@ QWidget* PreloadPage::createWidget(QWidget* parent)
     reserveSpin_->setFont(Theme::font(Theme::TextStyle::Body));
     reserveSpin_->setRange(0, ViewModel::Preload::kMaxReserveMb);
     reserveSpin_->setSingleStep(256);
-    reserveSpin_->setSuffix(tr(" MB"));
+    reserveSpin_->setSuffix(QLatin1Char(' ') + tr("MB"));
     reserveSpin_->setValue(preload_.reserveMb());
     connect(reserveSpin_, &QSpinBox::valueChanged, this, &Page::dirtyChanged);
-    auto* reserveHint = new QLabel(tr("When less than this is left free, old tracks and covers are removed first; then "
-                                      "tracks play without being downloaded, and nothing new is saved."),
+    auto* reserveHint = new QLabel(tr("When space runs low, old tracks and covers are removed."),
         page);
     reserveHint->setProperty("hint", true);
     reserveHint->setFont(Theme::font(Theme::TextStyle::BodySecondary));
@@ -121,10 +119,10 @@ QWidget* PreloadPage::createWidget(QWidget* parent)
     form->setContentsMargins(0, 0, 0, 0);
     form->setHorizontalSpacing(Theme::Spacing::space3);
     form->setVerticalSpacing(Theme::Spacing::space2);
-    form->addRow(tr("Tracks ahead in a playlist:"), playlistSpin_);
-    form->addRow(tr("Tracks ahead in a radio:"), radioSpin_);
-    form->addRow(tr("Disk space for tracks:"), cacheField);
-    form->addRow(tr("Keep free on the disk:"), reserveField);
+    form->addRow(tr("Tracks ahead in a playlist"), playlistSpin_);
+    form->addRow(tr("Tracks ahead in a radio"), radioSpin_);
+    form->addRow(tr("Disk space for tracks"), cacheField);
+    form->addRow(tr("Keep free on the disk"), reserveField);
 
     auto* pageLayout = new QVBoxLayout(page);
     pageLayout->setContentsMargins(0, 0, 0, 0);

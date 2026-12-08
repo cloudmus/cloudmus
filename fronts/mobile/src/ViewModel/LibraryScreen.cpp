@@ -146,13 +146,7 @@ QString LibraryScreen::authCode() const
 
 QStringList LibraryScreen::authKinds() const
 {
-    const Rpc::AuthStates::State state = authStates_.state(currentSourceId_);
-    QStringList kinds;
-    for (const AuthMethod& method : state.methods) {
-        if (!kinds.contains(method.kind) && state.method({ method.kind }))
-            kinds.append(method.kind);
-    }
-    return kinds;
+    return authStates_.state(currentSourceId_).kinds();
 }
 
 QString LibraryScreen::authBrowser() const

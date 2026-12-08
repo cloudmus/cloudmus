@@ -393,6 +393,8 @@ pkgs.stdenv.mkDerivation {
     # cmake build directory, where the CMakeLists' CMAKE_RUNTIME_OUTPUT_DIRECTORY
     # puts the executable.
     install -Dm755 bin/cloudmus-qt $out/bin/cloudmus-qt
+    # The sign-in window, beside the app's executable, where the app looks for it.
+    install -Dm755 bin/cloudmus-signin-webkit $out/bin/cloudmus-signin-webkit
 
     # Launcher: seeds the backend manifests, then starts the app. It is a
     # separate executable rather than makeWrapper's --run because this
@@ -445,6 +447,17 @@ pkgs.stdenv.mkDerivation {
         install -Dm644 ${src}/backends/${id}/icon.svg $out/share/cloudmus/backend-icons/${id}.svg
       '') backendIds
     )}
+  '';
+
+  # The sign-in window loads WebKitGTK with dlopen, so it has to have its path;
+  # after fixup, which drops the paths nothing is linked by. wrapQtAppsHook has
+  # moved the program itself behind a wrapper.
+  postFixup = ''
+    for program in $out/bin/cloudmus-signin-webkit $out/bin/.cloudmus-signin-webkit-wrapped; do
+      if [ -f "$program" ] && patchelf --print-needed "$program" | grep -q libstdc; then
+        patchelf --add-rpath ${pkgs.lib.makeLibraryPath [ pkgs.webkitgtk_4_1 ]} "$program"
+      fi
+    done
   '';
 
   meta = {

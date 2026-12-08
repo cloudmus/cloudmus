@@ -63,7 +63,7 @@ SettingsDialog::ApplyMode SettingsDialog::platformApplyMode()
 }
 
 SettingsDialog::SettingsDialog(Config::Settings& settings, App::Analytics& analytics, Rpc::SourceManager& sourceManager,
-    Rpc::AuthStates& authStates, ViewModel::Downloads& downloads, ViewModel::Preload& preload,
+    ViewModel::Downloads& downloads, ViewModel::Preload& preload,
     Hotkeys::Registry& hotkeys, QWidget* parent, const QString& openAt, ApplyMode applyMode)
     : QDialog(parent)
     , settings_(settings)
@@ -133,7 +133,7 @@ SettingsDialog::SettingsDialog(Config::Settings& settings, App::Analytics& analy
     addPage(network);
     for (const Rpc::BackendManifest& manifest : sourceManager.manifests()) {
         auto* page = new Settings::SourcePage(
-            settings_, sourceManager, sourceSettings_, authStates, *toastNotifier_, restarts_, manifest, this);
+            settings_, sourceManager, sourceSettings_, *toastNotifier_, restarts_, manifest, this);
         connect(network, &Settings::NetworkPage::draftChanged, page,
             [page, network]() { page->setProxyChoices(network->draft()); });
         addPage(page);

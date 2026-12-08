@@ -261,19 +261,15 @@ void HotkeysPage::updateGlobalState()
     switch (support) {
         case Support::None:
             globalHint_->setText(registry_.unavailableReason().isEmpty()
-                    ? tr("Global shortcuts aren't available on this desktop: the shortcuts work only while the "
-                         "CloudMus window is in front.")
-                    : tr("Global shortcuts aren't available: %1 The shortcuts work only while the CloudMus window "
-                         "is in front.")
+                    ? tr("Global shortcuts aren't available on this desktop.")
+                    : tr("Global shortcuts aren't available: %1")
                           .arg(registry_.unavailableReason()));
             break;
         case Support::Direct:
-            globalHint_->setText(tr("A global shortcut works even when the CloudMus window isn't in front."));
+            globalHint_->setText(tr("Global shortcuts work in any window."));
             break;
         case Support::SystemAssigned:
-            globalHint_->setText(tr("This desktop decides the keys of global shortcuts: the key here is what CloudMus "
-                                    "asks for the first time, and it is what works while the window is in front. To "
-                                    "change a global one afterwards, use the desktop's own settings."));
+            globalHint_->setText(tr("Change global shortcuts in the desktop's settings."));
             break;
     }
     systemButton_->setVisible(registry_.canConfigureInSystem());
@@ -348,7 +344,7 @@ void HotkeysPage::updateStatuses()
             text = tr("The same shortcut as “%1”.").arg(conflictWith.value(int(row.action)));
             error = true;
         } else if (bindings[i].global && registry_.globalSupport() == Support::Direct && failed.contains(info.id)) {
-            text = tr("Another program already has this shortcut, so it works only while the window is in front.");
+            text = tr("Taken by another program: works only in the CloudMus window.");
             error = true;
         } else if (bindings[i].global && registry_.globalSupport() == Support::SystemAssigned) {
             const QString trigger = triggers.value(info.id);

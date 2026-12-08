@@ -1,81 +1,81 @@
 #pragma once
 
 #include <QHash>
+#include <QJsonArray>
 #include <QJsonObject>
-#include <QWidget>
+#include <QList>
 
 #include "AuthStates.h"
+#include "BrowserSignIn.h"
+#include "Card.h"
 
-class QHBoxLayout;
 class QLabel;
 class QLineEdit;
 class QPlainTextEdit;
 class QPushButton;
-class QVBoxLayout;
 
 namespace Ui {
 
 class CopyButton;
 class QrCodeView;
 
-// A source's sign-in card: renders an auth/prompt (the first of its methods
-// the desktop can carry out: `code` with its URL — as a QR code too — and
-// code, or `form`'s fields; it has no built-in browser for `browser`), an
-// error with Retry, or a plain "sign in" invitation. Holds no source
-// identity: whoever shows it knows which source its signals are about.
-// Used by SourcePanel and by the source's Settings page.
-class AuthCard : public QWidget {
+// Signing in to a source, by the methods it offers (docs/protocol.md §10), as
+// the mobile front's SignInCard does: those that can be carried out here are
+// offered to choose from, the best one marked and chosen to begin with. In a
+// browser window (SignIn::BrowserSignIn), with a code to enter on a web page —
+// its address as a QR code too — or by a form.
+class AuthCard : public Card {
     Q_OBJECT
 
 public:
-    enum class Look {
-        // Standing on a page of its own, with a larger icon — SourcePanel.
-        Standalone,
-        // Inside a frame that's already there — the source's card in the
-        // Settings dialog.
-        Embedded,
-    };
+    explicit AuthCard(QWidget* parent = nullptr);
 
-    // Neither look has padding of its own: it lines up with what's around it.
-    explicit AuthCard(Look look, QWidget* parent = nullptr);
-
-    void showPrompt(const Rpc::AuthStates::State& state);
-    // A plain error message plus a Retry button.
-    void showError(const QString& message);
-    // Not signed in, nothing gone wrong: a "Sign in" button.
-    void showSignInNeeded();
-    // Disables whichever action button is currently relevant (Submit,
-    // Retry or Sign in — only one is ever visible at a time) and shows an
-    // indeterminate progress indicator, so a click can't be repeated while
-    // its RPC round-trip is in flight and the user sees something started.
+    // Another source starts the card over.
+    void setSource(const QString& sourceId, const QString& sourceName);
+    // Shows it, with what there is to sign in by now.
+    void showState(const Rpc::AuthStates::State& state, const SignIn::BrowserSignIn::Offer& browser = {});
+    // A request of the user's is on its way: nothing to press meanwhile.
     void setBusy(bool busy);
 
 signals:
     void submitRequested(QJsonObject fields);
-    // Retry, or Sign in: either way, (re)start the sign-in flow.
+    // Ask the source for the ways to sign in, again.
     void retryRequested();
+    // Sign in in a browser window, or bring the one there is to the front.
+    void browserRequested();
 
 private:
-    void clearFormFields();
-    // Hides every method-specific widget whatever the previous show*() call
-    // left visible.
-    void reset();
+    // What can be chosen, the best first: "browser", "code", "form".
+    QStringList ways() const;
+    void showWays(const QStringList& ways, const QString& selected);
+    void refresh();
+    void act();
+    void showForm(const QList<AuthField>& fields);
+    void clearForm();
 
+    QString sourceId_;
+    QString sourceName_;
+    Rpc::AuthStates::State state_;
+    SignIn::BrowserSignIn::Offer browser_;
+    bool busy_ = false;
+    QString chosen_; // by the user; empty until they do
+    QString selected_; // in effect; empty with no way to sign in
+
+    QLabel* errorLabel_ = nullptr;
+    QWidget* waysRow_ = nullptr;
+    QStringList shownWays_;
+    QList<QPushButton*> wayButtons_;
+    QLabel* recommendedLabel_ = nullptr;
     QLabel* messageLabel_ = nullptr;
-    QLabel* codeLabel_ = nullptr;
+    QLabel* codeLabel_ = nullptr; // or the command that installs a browser
     CopyButton* copyCodeButton_ = nullptr;
     QrCodeView* qrCode_ = nullptr;
-    QHBoxLayout* formLayout_ = nullptr;
-    // Fields marked multiline (e.g. a
-    // pasted-headers blob) — too long/unwieldy for the single-line fields'
-    // QLineEdit-in-formLayout_ row, so they get a full-width QPlainTextEdit
-    // of their own here instead. See showPrompt()'s form branch.
-    QVBoxLayout* multilineFieldsLayout_ = nullptr;
-    QPushButton* submitButton_ = nullptr;
-    QPushButton* retryButton_ = nullptr;
-    QWidget* busyIndicator_ = nullptr;
+    QWidget* formWidget_ = nullptr;
+    QJsonArray shownFields_;
     QHash<QString, QLineEdit*> fieldEdits_;
     QHash<QString, QPlainTextEdit*> multilineFieldEdits_;
+    QPushButton* actionButton_ = nullptr;
+    QWidget* busyIndicator_ = nullptr;
 };
 
 } // namespace Ui

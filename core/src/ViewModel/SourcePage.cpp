@@ -54,9 +54,10 @@ bool SourcePage::wake(const QString& sourceId) { return sourceSession_.wake(sour
 
 QJsonObject SourcePage::capabilities(const QString& sourceId) const { return sourceSession_.capabilities(sourceId); }
 
-QStringList SourcePage::capabilityIds(const QString& sourceId) const
+QStringList SourcePage::capabilityIds(const QString& sourceId) const { return capabilityIds(capabilities(sourceId)); }
+
+QStringList SourcePage::capabilityIds(const QJsonObject& caps)
 {
-    const QJsonObject caps = capabilities(sourceId);
     const auto flag
         = [](const QJsonObject& object, const char* key) { return object.value(QLatin1String(key)).toBool(); };
     const auto nested = [&](const char* group) { return caps.value(QLatin1String(group)).toObject(); };

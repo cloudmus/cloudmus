@@ -42,7 +42,7 @@ private:
     // The dialog under test, shown with its first page built.
     void open(Ui::SettingsDialog::ApplyMode mode)
     {
-        dialog_ = std::make_unique<Ui::SettingsDialog>(*settings_, *analytics_, *sourceManager_, authStates_,
+        dialog_ = std::make_unique<Ui::SettingsDialog>(*settings_, *analytics_, *sourceManager_,
             *downloads_, *preload_, *hotkeys_, nullptr, QString(), mode);
         // The first page is built only once shown (Settings::PageStack).
         dialog_->show();

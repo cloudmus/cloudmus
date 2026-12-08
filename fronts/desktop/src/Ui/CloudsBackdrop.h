@@ -48,7 +48,7 @@ private:
     QPointer<QWidget> origin_;
     QPixmap sprite_;
     QVector<Cloud> clouds_;
-    AmbientTicker ticker_;
+    FrameTicker ticker_;
     QElapsedTimer clock_;
     qreal time_ = 0;
     qreal rush_ = 0; // 0..1 after a beat, falling

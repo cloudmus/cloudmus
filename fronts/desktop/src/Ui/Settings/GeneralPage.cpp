@@ -66,14 +66,14 @@ QWidget* GeneralPage::createWidget(QWidget* parent)
     colorSchemeCombo_->setFont(Theme::font(Theme::TextStyle::Body));
     // See DownloadsPage: only a QStyledItemDelegate honors the ::item QSS.
     colorSchemeCombo_->setItemDelegate(new QStyledItemDelegate(colorSchemeCombo_));
-    colorSchemeCombo_->addItem(tr("System"), int(ColorScheme::System));
+    colorSchemeCombo_->addItem(tr("Auto"), int(ColorScheme::System));
     colorSchemeCombo_->addItem(tr("Light"), int(ColorScheme::Light));
     colorSchemeCombo_->addItem(tr("Dark"), int(ColorScheme::Dark));
     colorSchemeCombo_->setCurrentIndex(colorSchemeCombo_->findData(int(settings_.colorScheme())));
     connect(colorSchemeCombo_, &QComboBox::currentIndexChanged, this, &Page::dirtyChanged);
     auto* colorSchemeRow = new QHBoxLayout;
     colorSchemeRow->setSpacing(Theme::Spacing::space3);
-    auto* colorSchemeLabel = new QLabel(tr("Theme:"), widget);
+    auto* colorSchemeLabel = new QLabel(tr("Theme"), widget);
     colorSchemeLabel->setFont(Theme::font(Theme::TextStyle::Body));
     colorSchemeRow->addWidget(colorSchemeLabel);
     colorSchemeRow->addWidget(colorSchemeCombo_);
@@ -83,16 +83,16 @@ QWidget* GeneralPage::createWidget(QWidget* parent)
     trayPanelCombo_ = new QComboBox(widget);
     trayPanelCombo_->setFont(Theme::font(Theme::TextStyle::Body));
     trayPanelCombo_->setItemDelegate(new QStyledItemDelegate(trayPanelCombo_));
-    trayPanelCombo_->addItem(tr("Automatic"), int(TrayPanel::Auto));
+    trayPanelCombo_->addItem(tr("Auto"), int(TrayPanel::Auto));
     // Named for the panel, not the glyph: that's what the user sees.
     trayPanelCombo_->addItem(tr("Light panel"), int(TrayPanel::Light));
     trayPanelCombo_->addItem(tr("Dark panel"), int(TrayPanel::Dark));
     trayPanelCombo_->setCurrentIndex(trayPanelCombo_->findData(int(settings_.trayPanel())));
-    trayPanelCombo_->setToolTip(tr("The color of the panel the tray icon is on, for when the icon doesn't stand out."));
+    trayPanelCombo_->setToolTip(tr("Pick the panel's color if the icon is hard to see."));
     connect(trayPanelCombo_, &QComboBox::currentIndexChanged, this, &Page::dirtyChanged);
     auto* trayPanelRow = new QHBoxLayout;
     trayPanelRow->setSpacing(Theme::Spacing::space3);
-    auto* trayPanelLabel = new QLabel(tr("Tray icon for:"), widget);
+    auto* trayPanelLabel = new QLabel(tr("Tray icon for"), widget);
     trayPanelLabel->setFont(Theme::font(Theme::TextStyle::Body));
     trayPanelRow->addWidget(trayPanelLabel);
     trayPanelRow->addWidget(trayPanelCombo_);
@@ -101,7 +101,7 @@ QWidget* GeneralPage::createWidget(QWidget* parent)
     languageCombo_ = new QComboBox(widget);
     languageCombo_->setFont(Theme::font(Theme::TextStyle::Body));
     languageCombo_->setItemDelegate(new QStyledItemDelegate(languageCombo_));
-    languageCombo_->addItem(tr("Automatic"), QString());
+    languageCombo_->addItem(tr("Auto"), QString());
     // Each in its own language, so one can be found whatever is shown now.
     for (const I18n::Language& language : I18n::supportedLanguages())
         languageCombo_->addItem(language.nativeName, language.code);
@@ -109,7 +109,7 @@ QWidget* GeneralPage::createWidget(QWidget* parent)
     connect(languageCombo_, &QComboBox::currentIndexChanged, this, &Page::dirtyChanged);
     auto* languageRow = new QHBoxLayout;
     languageRow->setSpacing(Theme::Spacing::space3);
-    auto* languageLabel = new QLabel(tr("Language:"), widget);
+    auto* languageLabel = new QLabel(tr("Language"), widget);
     languageLabel->setFont(Theme::font(Theme::TextStyle::Body));
     languageRow->addWidget(languageLabel);
     languageRow->addWidget(languageCombo_);
@@ -128,9 +128,7 @@ QWidget* GeneralPage::createWidget(QWidget* parent)
     glassHint->setFont(Theme::font(Theme::TextStyle::BodySecondary));
     glassHint->setWordWrap(true);
     if (glassSupport == Support::SeeThrough)
-        glassHint->setText(tr("This desktop doesn't blur behind windows by itself, so without help the window is "
-                              "just see-through. On GNOME, install the Blur my Shell extension and add "
-                              "\"cloudmus-qt\" to its application blur list."));
+        glassHint->setText(tr("For blur on GNOME, add \"cloudmus-qt\" to the Blur my Shell extension's applications."));
     else
         glassHint->setText(tr("Not supported by this desktop."));
     glassHint->setVisible(glassSupport != Support::Blur);
@@ -138,7 +136,7 @@ QWidget* GeneralPage::createWidget(QWidget* parent)
     analyticsCheck_ = makeCheck(tr("Send usage statistics to Google Analytics"), settings_.analyticsEnabled());
     crashReportsCheck_ = makeCheck(tr("Send crash reports to Sentry"), settings_.crashReportsEnabled());
     // Sentry is started once, at launch.
-    crashReportsCheck_->setToolTip(tr("Takes effect the next time CloudMus starts."));
+    crashReportsCheck_->setToolTip(tr("Applies after the app restarts."));
 
     // "Start hidden" only applies to a login launch — indented under it.
     auto* startHiddenRow = new QHBoxLayout;

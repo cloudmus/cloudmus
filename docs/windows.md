@@ -100,6 +100,7 @@ Windows 10/11 and say so when handing a change over:
   (whether ClearType is on does show, see above);
 - DWM: glass (acrylic, blur), window cloaking, the dark title bar;
 - tray icons, tray balloons and their sound, the taskbar's color scheme;
+- signing in to a source in a window (WebView2);
 - fractional display scaling (125%, 150%);
 - WASAPI on real audio devices, schannel HTTPS with Windows' certificate
   store, and startup on systems without a GPU driver.

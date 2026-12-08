@@ -76,7 +76,7 @@ def settings_store() -> SettingsStore:
                 default=quality.BEST,
                 options=quality.OPTIONS,
                 group="playback",
-                description="Applies from the next track, and to the tracks you save.",
+                description="Also applies to saved tracks.",
             ),
         ],
     )

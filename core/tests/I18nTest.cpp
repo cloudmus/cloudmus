@@ -1,5 +1,6 @@
 #include <QCoreApplication>
 #include <QLocale>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTest>
 
@@ -70,6 +71,33 @@ private slots:
         QCOMPARE(spy.count(), 1); // already in effect
         translator.setLanguage(QStringLiteral("en"));
         QCOMPARE(spy.count(), 2);
+    }
+
+    void aTextIsTranslatedWhereverItIsShown()
+    {
+        I18n::Translator translator;
+        translator.setLanguage(QStringLiteral("ru"));
+        const auto undo = qScopeGuard([&translator]() { translator.setLanguage(QStringLiteral("en")); });
+        for (const char* context : { "Ui::AuthCard", "SignInCard", "NoSuchPlace" })
+            QCOMPARE(QCoreApplication::translate(context, "Manually"), QStringLiteral("Вручную"));
+        // One English word, two in Russian: the code tells them apart.
+        QCOMPARE(QCoreApplication::translate("X", "Next"), QStringLiteral("Следующий"));
+        QCOMPARE(QCoreApplication::translate("X", "Next", "introduction"), QStringLiteral("Далее"));
+        QCOMPARE(QCoreApplication::translate("X", "Deleted %n track(s)", nullptr, 5), QStringLiteral("Удалено 5 треков"));
+        QCOMPARE(QCoreApplication::translate("X", "Never heard of"), QStringLiteral("Never heard of"));
+    }
+
+    void everyLanguageHasItsCatalog()
+    {
+        I18n::Translator translator;
+        for (const I18n::Language& language : I18n::supportedLanguages()) {
+            if (language.code == QLatin1String("en"))
+                continue;
+            translator.setLanguage(language.code);
+            QVERIFY2(QCoreApplication::translate("X", "Sign out") != QLatin1String("Sign out"),
+                qPrintable(language.code));
+        }
+        translator.setLanguage(QStringLiteral("en"));
     }
 
     void aBackendIsToldTheLanguageAtStartAndLater()

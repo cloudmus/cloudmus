@@ -150,9 +150,9 @@ void PreloadCells::paintEvent(QPaintEvent*)
 {
     if (target_.isEmpty())
         return;
-    const Theme::Palette& pal = Theme::palette();
-    QColor fill = pal.accent;
-    fill.setAlphaF(0.35); // what ThemedSlider marks the downloaded part with
+    // The seek bar's own colors (ThemedSlider).
+    const QColor trough = Theme::progressTrough();
+    const QColor fill = Theme::progressBuffered();
 
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
@@ -162,7 +162,7 @@ void PreloadCells::paintEvent(QPaintEvent*)
     const qreal radius = height / 2.0;
 
     const auto cell = [&](qreal left, qreal width, qreal fraction) {
-        painter.setBrush(pal.border);
+        painter.setBrush(trough);
         painter.drawRoundedRect(QRectF(left, top, width, height), radius, radius);
         if (fraction <= 0)
             return;

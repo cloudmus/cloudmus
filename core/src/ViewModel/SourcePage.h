@@ -38,6 +38,8 @@ public:
     // What it can do as ids for a page to word ("radio", "download", ...), in
     // the order to list them; empty while the source isn't running.
     QStringList capabilityIds(const QString& sourceId) const;
+    // Of the capabilities a source declared.
+    static QStringList capabilityIds(const QJsonObject& capabilities);
     void signOut(const QString& sourceId);
 
 signals:

@@ -91,7 +91,7 @@ SettingsForm::SettingsForm(const SettingsDescription& description, QWidget* pare
             if (field.type == QStringLiteral("boolean"))
                 form->addRow(cell);
             else
-                form->addRow(field.label + QLatin1Char(':'), cell);
+                form->addRow(field.label, cell);
             row.baseline = row.read();
             rows_.append(row);
         }
@@ -151,11 +151,11 @@ QWidget* SettingsForm::makeEditor(Row& row, QWidget* parent)
         // Never shown, never sent back unless replaced: the source keeps it.
         addPasswordReveal(edit);
         if (field.isSet.value_or(false))
-            edit->setPlaceholderText(tr("Saved — type to replace"));
+            edit->setPlaceholderText(tr("Saved: type to replace"));
         row.read = [edit]() { return QJsonValue(edit->text()); };
         row.write = [edit](const QJsonValue&) {
             edit->clear();
-            edit->setPlaceholderText(tr("Saved — type to replace"));
+            edit->setPlaceholderText(tr("Saved: type to replace"));
         };
         return edit;
     }

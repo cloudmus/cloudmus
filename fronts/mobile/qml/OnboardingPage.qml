@@ -621,9 +621,9 @@ Item {
                         onIconUrlChanged: picture.collectIcons()
                     }
                 }
-                AmbientClock {
+                FrameAnimation {
                     running: art.running
-                    onTick: (dtMs) => picture.time += dtMs
+                    onTriggered: picture.time += frameTime * 1000
                 }
             }
         }
@@ -859,7 +859,7 @@ Item {
             width: parent.width
             height: Theme.touchLarge
             tint: page.onLast ? Theme.accentOnAura : Qt.rgba(1, 1, 1, 0.22)
-            text: page.onLast ? qsTr("Open the Library") : qsTr("Next")
+            text: page.onLast ? qsTr("Open the Library") : qsTr("Next", "introduction")
             onClicked: page.next()
         }
     }

@@ -11,6 +11,7 @@
 
 #include <cmath>
 
+#include "AccentStrip.h"
 #include "CoverArtCache.h"
 #include "CoverPlaceholder.h"
 #include "FocusRing.h"
@@ -44,7 +45,7 @@ void fillRoundedRect(QPainter* painter, const QRect& rect, const QColor& color, 
 
 constexpr int kColumnGap = Theme::Spacing::space2;
 constexpr int kCachedDotSize = 6;
-// What's downloaded is marked like the seek bar marks it (ThemedSlider).
+// What's downloaded is marked with a faint accent, as on mobile (TrackRow.qml).
 constexpr qreal kDownloadedAlpha = 0.35;
 constexpr qreal kUnavailableAlpha = 0.45;
 
@@ -378,6 +379,9 @@ void TrackRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
         flash.setAlphaF(kPlayFlashAlpha * (1.0 - QEasingCurve(QEasingCurve::OutCubic).valueForProgress(playStart)));
         fillRoundedRect(painter, rect, flash, radius);
     }
+
+    if (isCurrentTrack)
+        Theme::paintAccentStrip(painter, rect, Qt::LeftEdge);
 
     if ((option.state & QStyle::State_HasFocus) && Theme::focusVisible(option.widget))
         Theme::paintFocusRing(painter, QRectF(rect).adjusted(1, 1, -1, -1), radius > 0 ? radius : Theme::Radius::sm);

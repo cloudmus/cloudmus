@@ -18,6 +18,7 @@
 #include "AudioPulse.h"
 #include "Autostart.h"
 #include "DesktopCore.h"
+#include "PlatformBrowser.h"
 #include "Coro.h"
 #include "CoverArtCache.h"
 #include "CrashReporter.h"
@@ -268,6 +269,7 @@ int main(int argc, char** argv)
 #endif
     QApplication::setFont(appFont);
     App::DesktopCore core;
+    SignIn::setUpBrowser(core.browserSignIn());
     core.analytics().configure(QStringLiteral(CLOUDMUS_GA4_MEASUREMENT_ID), QStringLiteral(CLOUDMUS_VERSION));
     core.analytics().setDebugView(debugLoggingRequested());
     // --update-from=<x.y.z>: check for updates as if that version were
@@ -301,9 +303,6 @@ int main(int argc, char** argv)
     const auto applySystemPower = [&]() { powerSaver.setSystemSaving(systemPowerSaver.saving()); };
     QObject::connect(&systemPowerSaver, &Integration::SystemPowerSaver::changed, &app, applySystemPower);
     applySystemPower();
-    const auto applyPulseRate = [&]() { core.audioPulse().setPollInterval(powerSaver.ambientInterval(16)); };
-    QObject::connect(&powerSaver, &App::PowerSaver::changed, &app, applyPulseRate);
-    applyPulseRate();
     Integration::TrayIcon::setClickShowsWindow(settings.trayClickShowsWindow());
 #ifdef Q_OS_MACOS
     Integration::DockTile::setShowsCover(settings.dockShowsCover());

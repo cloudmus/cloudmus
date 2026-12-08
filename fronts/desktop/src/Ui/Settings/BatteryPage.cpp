@@ -86,8 +86,8 @@ void BatteryPage::updateStatus()
     if (!system.supported())
         status_->setText(tr("This system doesn't report its power saving mode."));
     else
-        status_->setText(system.saving() ? tr("Your system is saving power now, so the saver is on.")
-                                         : tr("Your system isn't saving power now, so the saver is off."));
+        status_->setText(system.saving() ? tr("On now: the device is saving power.")
+                                         : tr("Off now: the device isn't saving power."));
 }
 
 bool BatteryPage::isDirty() const

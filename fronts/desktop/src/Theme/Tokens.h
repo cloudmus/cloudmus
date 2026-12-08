@@ -120,6 +120,12 @@ QColor highlight(const QColor& target, const QColor& base);
 QColor hoverFill(const QColor& base);
 QColor selectedFill(const QColor& base);
 
+// The seek bar's line and the tracks preloaded after it: what's not there
+// yet, and what's downloaded. The mobile front's white tints (SeekBar.qml) in
+// our ink, as ours lies on a light surface in the light scheme.
+QColor progressTrough();
+QColor progressBuffered();
+
 // Fires once, app-wide, whenever the desktop's light/dark scheme changes —
 // every theme-driven consumer (the generated stylesheet, the icon tint
 // cache, custom-painted delegates) connects to this single signal instead

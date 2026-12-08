@@ -381,8 +381,8 @@ Page {
                                     smooth: !modelData.pixelArt
                                     loops: AnimatedSprite.Infinite
                                     paused: true
-                                    currentFrame: Math.floor(spriteClock.timeMs / frameDuration) % frameCount
-                                    AmbientClock {
+                                    currentFrame: Math.floor(spriteClock.elapsedTime * 1000 / frameDuration) % frameCount
+                                    FrameAnimation {
                                         id: spriteClock
                                         running: parent.visible && page.watching && page.tab === 2
                                     }

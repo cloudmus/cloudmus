@@ -1,8 +1,12 @@
 #include <QSpinBox>
 #include <QTemporaryDir>
+#include <QCheckBox>
+#include <QLabel>
 #include <QTest>
+#include <QVBoxLayout>
 
-#include "AuthStates.h"
+#include "CapabilityTags.h"
+#include "FakeBackend.h"
 #include "BackendManifest.h"
 #include "Settings.h"
 #include "Settings/RestartRequests.h"
@@ -30,7 +34,7 @@ private slots:
         manifest.id = QStringLiteral("fake");
         manifest.name = QStringLiteral("Fake");
         page_ = std::make_unique<Ui::Settings::SourcePage>(
-            *settings_, *sourceManager_, *sourceSettings_, authStates_, *toasts_, restarts_, manifest);
+            *settings_, *sourceManager_, *sourceSettings_, *toasts_, restarts_, manifest);
         // Says dirtyChanged() while still building itself, and is asked
         // isDirty() right then — as the Settings dialog does.
         connect(page_.get(), &Ui::Settings::Page::dirtyChanged, this, [this]() { page_->isDirty(); });
@@ -45,6 +49,35 @@ private slots:
         sourceManager_.reset();
         settings_.reset();
         QFile::remove(dir_.filePath(QStringLiteral("config.ini")));
+    }
+
+    void itsGroupsFollowWhatTheSourceIs()
+    {
+        installFakeBackendManifest();
+        qputenv("CLOUDMUS_FAKE_SETTINGS", "1");
+        widget_->setLayout(new QVBoxLayout);
+        widget_->layout()->addWidget(widget_->findChild<QCheckBox*>()->parentWidget());
+        widget_->resize(560, 700);
+        widget_->show();
+        auto* tags = widget_->findChild<Ui::CapabilityTags*>();
+        QVERIFY(!tags->isVisible()); // not running
+        sourceManager_->startAll();
+        QTRY_VERIFY_WITH_TIMEOUT(tags->isVisible(), 10000);
+        qunsetenv("CLOUDMUS_FAKE_SETTINGS");
+        // No radio in it, so nothing about one.
+        const auto visible = [this](const QString& title) {
+            for (const QLabel* label : widget_->findChildren<QLabel*>()) {
+                if (label->text() == title && label->isVisible())
+                    return true;
+            }
+            return false;
+        };
+        QVERIFY(visible(QStringLiteral("CAPABILITIES")) && visible(QStringLiteral("DOWNLOADS")));
+        QVERIFY(!visible(QStringLiteral("RADIO")));
+        if (const QString dir = qEnvironmentVariable("CLOUDMUS_AUTH_SHOTS"); !dir.isEmpty()) {
+            QTest::qWait(500);
+            widget_->grab().save(dir + QStringLiteral("/auth-settings.png"));
+        }
     }
 
     void startsAsSaved() { QVERIFY(!page_->isDirty()); }
@@ -120,7 +153,6 @@ private:
     QList<QSpinBox*> spinBoxes() const { return widget_->findChildren<QSpinBox*>(); }
 
     QTemporaryDir dir_;
-    Rpc::AuthStates authStates_;
     Ui::Settings::RestartRequests restarts_;
     std::unique_ptr<Config::Settings> settings_;
     std::unique_ptr<Rpc::SourceManager> sourceManager_;

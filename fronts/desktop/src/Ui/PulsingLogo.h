@@ -41,7 +41,7 @@ private:
     ViewModel::LogoSound& sound_;
     QSvgRenderer renderer_;
     int side_;
-    AmbientTicker ticker_;
+    FrameTicker ticker_;
     QElapsedTimer clock_;
     qint64 beatMs_ = -1000;
     qint64 strikeMs_ = -1000;

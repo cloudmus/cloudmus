@@ -28,6 +28,16 @@ std::optional<AuthMethod> AuthStates::State::method(const QStringList& kinds) co
     return std::nullopt;
 }
 
+QStringList AuthStates::State::kinds() const
+{
+    QStringList kinds;
+    for (const AuthMethod& method : methods) {
+        if (!kinds.contains(method.kind) && this->method({ method.kind }))
+            kinds.append(method.kind);
+    }
+    return kinds;
+}
+
 void AuthStates::setPrompt(const QString& sourceId, const QList<AuthMethod>& methods)
 {
     states_[sourceId] = State { true, methods, { } };

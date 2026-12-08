@@ -1,6 +1,7 @@
 import pytest
 
 from rpc_common.i18n import Translator, normalize_locale
+from rpc_common.locales import CATALOGS as COMMON
 from rpc_common.server import BackendError, BackendServer
 from rpc_common.settings import Field, Group, SettingsStore
 
@@ -28,6 +29,16 @@ def test_fallback_chain_and_english_default():
     assert tr.tr("must be at most {n}", n=5) == "не больше 5"
     assert tr.set_locale("ja") == "en" and tr.tr("Playback") == "Playback"
     assert tr.locales() == ["en", "pt", "ru"]
+
+
+def test_the_common_texts_are_under_a_backends_own():
+    tr = Translator({"ru": {"Quality": "Своё"}, "ja": {}})
+    tr.set_locale("ru")
+    assert tr.tr("unknown setting") == COMMON["ru"]["unknown setting"]
+    assert tr.tr("Quality") == "Своё"
+    tr.set_locale("ja")  # one the common texts aren't in
+    assert tr.tr("unknown setting") == "unknown setting"
+    assert all(set(c) == set(COMMON["ru"]) for c in COMMON.values())
 
 
 def make_server(translator):

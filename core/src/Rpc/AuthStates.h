@@ -32,6 +32,8 @@ public:
         // of one of `kinds` — what the front can carry out — and says all
         // that kind needs (docs/protocol.md §10).
         std::optional<AuthMethod> method(const QStringList& kinds) const;
+        // The kinds there's such a method of, the source's preferred one first.
+        QStringList kinds() const;
     };
 
     using QObject::QObject;

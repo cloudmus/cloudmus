@@ -166,6 +166,17 @@ QPushButton[variant="secondary"] {
 QPushButton[variant="secondary"][iconOnly="true"] { padding: %4px; }
 QPushButton[variant="secondary"]:hover { background: %11; }
 QPushButton[variant="secondary"]:disabled { background: %8; color: %13; }
+/* A choice among a few: a pill, the chosen one filled. The radius is under half
+   the height, see buttonsBlock(). */
+QPushButton[variant="chip"] {
+    background: %11;
+    color: %9;
+    border: 0px solid transparent;
+    border-radius: 12px;
+    padding: %4px %14px;
+}
+QPushButton[variant="chip"]:hover { background: %15; }
+QPushButton[variant="chip"]:checked { background: %1; color: %2; }
 QPushButton[variant="tab"] {
     background: transparent;
     color: %12;
@@ -179,7 +190,8 @@ QPushButton[variant="tab"]:checked { color: %9; border-bottom: 2px solid %1; })"
         // oversized next to the 13px text they carry.
         .arg(hex(p.accent), hex(p.onAccent), QString::number(Radius::sm), QString::number(Spacing::space1),
             QString::number(Spacing::space4), hex(p.accentHover), hex(p.accentPressed), hex(p.surface200), hex(p.ink))
-        .arg(hex(p.border), hex(p.surface300), hex(p.inkSecondary), hex(p.inkTertiary));
+        .arg(hex(p.border), hex(p.surface300), hex(p.inkSecondary), hex(p.inkTertiary), QString::number(Spacing::space3),
+            hex(p.surface400));
 }
 
 QString toolBarBlock(const Palette& p)

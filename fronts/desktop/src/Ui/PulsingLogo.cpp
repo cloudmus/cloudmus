@@ -21,6 +21,8 @@ constexpr int kSettleMs = 380;
 constexpr qreal kStrikeSwell = 0.32;
 constexpr qreal kSoundLevelSwell = 0.08;
 constexpr int kStrikeSettleMs = 480;
+// The boom its last strike starts: the largest of all, for as long as it's heard.
+constexpr qreal kBoomSwell = 0.5;
 
 } // namespace
 
@@ -33,13 +35,13 @@ PulsingLogo::PulsingLogo(ViewModel::AudioPulse& pulse, ViewModel::LogoSound& sou
 {
     // The room for the largest swell is part of the widget's size: a fixed
     // size is the point here (the layout must not move as the logo grows).
-    const qreal largest = std::max(kBeatSwell + kLevelSwell, kStrikeSwell + kSoundLevelSwell);
+    const qreal largest = std::max(kBeatSwell + kLevelSwell, kBoomSwell + kSoundLevelSwell);
     const int room = int(side * largest) / 2 + 1;
     setFixedSize(side + 2 * room, side + 2 * room);
     setCursor(Qt::PointingHandCursor);
 
     clock_.start();
-    connect(&ticker_, &AmbientTicker::frame, this, &PulsingLogo::sample);
+    connect(&ticker_, &FrameTicker::frame, this, &PulsingLogo::sample);
     connect(&pulse_, &ViewModel::AudioPulse::beat, this, [this](float strength) {
         beat_ = strength;
         beatMs_ = clock_.elapsed();
@@ -51,6 +53,7 @@ PulsingLogo::PulsingLogo(ViewModel::AudioPulse& pulse, ViewModel::LogoSound& sou
         requestFrame();
     });
     connect(&pulse_, &ViewModel::AudioPulse::levelChanged, this, &PulsingLogo::requestFrame);
+    connect(&sound_, &ViewModel::LogoSound::boomChanged, this, &PulsingLogo::requestFrame);
     connect(&sound_, &ViewModel::LogoSound::levelChanged, this, &PulsingLogo::requestFrame);
 }
 
@@ -81,7 +84,8 @@ void PulsingLogo::sample()
         return strength * left * left * left;
     };
     const qreal scale = 1 + kBeatSwell * envelope(beatMs_, kSettleMs, beat_) + kLevelSwell * pulse_.level()
-        + kStrikeSwell * envelope(strikeMs_, kStrikeSettleMs, strike_) + kSoundLevelSwell * sound_.level();
+        + std::max(kStrikeSwell * envelope(strikeMs_, kStrikeSettleMs, strike_), kBoomSwell * sound_.boom())
+        + kSoundLevelSwell * sound_.level();
     if (!qFuzzyCompare(scale_, scale)) {
         scale_ = scale;
         update();

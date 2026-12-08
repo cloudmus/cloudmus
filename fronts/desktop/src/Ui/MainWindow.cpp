@@ -141,6 +141,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     , translator_(core.translator())
     , sourceSession_(core.sourceSession())
     , messages_(core.messages())
+    , browserSignIn_(core.browserSignIn())
     , nowPlaying_(core.nowPlaying())
     , downloads_(core.downloads())
     , preload_(core.preload())
@@ -195,13 +196,13 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     // platform claims one (macOS always; a Linux desktop with a global
     // menu), else the hamburger menu button in NowPlayingBar's transport
     // row. ---
-    auto* settingsAction = new QAction(tr("Settings…"), this);
+    auto* settingsAction = new QAction(tr("Settings"), this);
     // Cmd+, on macOS, where the role hoists the item into the standard
     // application menu (the platform moves it there — that's what
     // menuRole is for).
     settingsAction->setMenuRole(QAction::PreferencesRole);
     connect(settingsAction, &QAction::triggered, this, [this]() { showSettingsDialog(); });
-    auto* updatesAction = new QAction(tr("Check for Updates…"), this);
+    auto* updatesAction = new QAction(tr("Check for updates"), this);
     updatesAction->setMenuRole(QAction::ApplicationSpecificRole);
     connect(updatesAction, &QAction::triggered, this, &MainWindow::checkForUpdatesRequested);
     auto* introductionAction = new QAction(tr("Introduction"), this);
@@ -227,7 +228,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
         const auto glyph
             = [](const char* name) { return Theme::icon(QString::fromLatin1(name), Theme::IconColor::Ink, 16); };
         settingsAction->setIcon(glyph("tune"));
-        updatesAction->setIcon(glyph("refresh"));
+        updatesAction->setIcon(glyph("upgrade"));
         introductionAction->setIcon(glyph("info"));
         aboutAction->setIcon(glyph("cloudmus"));
         quitAction->setIcon(glyph("logout"));
@@ -519,14 +520,18 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     sourcePanel_ = sheet_->sourcePanel();
     connect(sourcePanel_, &SourcePanel::submitRequested, &sourcePage_, &ViewModel::SourcePage::submit);
     connect(sourcePanel_, &SourcePanel::retryRequested, &sourcePage_, &ViewModel::SourcePage::signIn);
+    connect(sourcePanel_, &SourcePanel::browserRequested, &browserSignIn_, &SignIn::BrowserSignIn::start);
+    connect(&browserSignIn_, &SignIn::BrowserSignIn::openChanged, this, &MainWindow::updateSourceAuthIndicator);
+    connect(&browserSignIn_, &SignIn::BrowserSignIn::availableChanged, this, [this]() {
+        if (browse_.page() == ViewModel::Browse::Page::Source)
+            updateSourceAuthIndicator(browse_.sourceId());
+    });
     connect(sourcePanel_, &SourcePanel::playlistActivated, &browse_, &ViewModel::Browse::openPlaylist);
     connect(sourcePanel_, &SourcePanel::favoriteToggled, this, &MainWindow::toggleFavorite);
     sourcePanel_->setFavoriteCheck([this](const QString& sourceId, const QString& playlistId) {
         return sources_.isFavorite(sourceId, playlistId);
     });
-    connect(sourcePanel_, &SourcePanel::settingsRequested, this,
-        [this](const QString& sourceId) { showSettingsDialog(QStringLiteral("source:") + sourceId); });
-    connect(sourcePanel_, &SourcePanel::refreshRequested, &sources_, &ViewModel::Sources::refresh);
+    connect(sheet_, &PlaylistSheet::sourceMenuRequested, this, &MainWindow::showSourceMenu);
     connect(sheet_, &PlaylistSheet::trackActivated, &browse_, &ViewModel::Browse::playRow);
     connect(sheet_, &PlaylistSheet::playAllClicked, &browse_, &ViewModel::Browse::playAll);
     connect(sheet_, &PlaylistSheet::downloadAllClicked, this, [this]() {
@@ -903,11 +908,6 @@ void MainWindow::bindBrowse()
         if (browse_.page() == Browse::Page::Source && browse_.sourceId() == sourceId)
             sourcePanel_->setAuthActionBusy(busy);
     });
-    connect(&sourcePage_, &ViewModel::SourcePage::submitFailed, this,
-        [this](const QString& sourceId, const QString& error) {
-            if (browse_.page() == Browse::Page::Source && browse_.sourceId() == sourceId)
-                sourcePanel_->showError(error);
-        });
     // Whatever is open already — e.g. History, restored at startup.
     showBrowsePage();
 }
@@ -988,7 +988,7 @@ void MainWindow::showSourcePage(const QString& sourceId)
     const QString description = client != nullptr ? client->sourceDescription() : QString();
     const QJsonObject capabilities = client != nullptr ? client->capabilities() : QJsonObject();
     sheet_->showSource(sourceName, description, sources_.iconPath(sourceId), sources_.logoPath(sourceId));
-    sourcePanel_->setSource(sourceId, capabilities);
+    sourcePanel_->setSource(sourceId, sourceName, capabilities);
     sourcePanel_->setPlaylists(sources_.playlists(sourceId), sources_.isLoading(sourceId));
 
     refreshAuthSection(sourceId, authStates_->state(sourceId));
@@ -999,19 +999,40 @@ void MainWindow::showSourcePage(const QString& sourceId)
 
 void MainWindow::refreshAuthSection(const QString& sourceId, const Rpc::AuthStates::State& state)
 {
-    Q_UNUSED(sourceId);
-    if (!state.methods.isEmpty()) {
-        sourcePanel_->showPrompt(state);
-    } else if (!state.errorMessage.isEmpty()) {
-        sourcePanel_->showError(state.errorMessage);
-    } else if (state.hasProblem) {
-        // Signed out on purpose: nothing's gone wrong, it just waits for a
-        // sign-in to be asked for.
-        sourcePanel_->showSignInNeeded();
-    } else {
+    if (!state.hasProblem) {
         // Authenticated, or auth not required at all — nothing to act on.
-        sourcePanel_->clearAuthSection();
+        askedForSignIn_.remove(sourceId);
+        sourcePanel_->hideSignIn();
+        return;
     }
+    sourcePanel_->showSignIn(state, browserSignIn_.offer(sourceId));
+    sourcePanel_->setAuthActionBusy(sourcePage_.isBusy(sourceId));
+    if (!state.methods.isEmpty()) {
+        askedForSignIn_.remove(sourceId);
+    } else if (state.errorMessage.isEmpty() && !askedForSignIn_.contains(sourceId)) {
+        // Signed out: the ways back in are asked for by themselves, once.
+        askedForSignIn_.insert(sourceId);
+        sourcePage_.signIn(sourceId);
+    }
+}
+
+void MainWindow::showSourceMenu(const QPoint& topRight)
+{
+    if (browse_.page() != ViewModel::Browse::Page::Source)
+        return;
+    const QString sourceId = browse_.sourceId();
+    auto* menu = new QMenu(this);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    QAction* refresh = menu->addAction(Theme::icon(QStringLiteral("refresh"), Theme::IconColor::Ink, 16), tr("Refresh"),
+        this, [this, sourceId]() { sources_.refresh(sourceId); });
+    refresh->setEnabled(!sources_.isLoading(sourceId));
+    menu->addAction(Theme::icon(QStringLiteral("tune"), Theme::IconColor::Ink, 16), tr("Settings"), this,
+        [this, sourceId]() { showSettingsDialog(QStringLiteral("source:") + sourceId); });
+    if (sourcePage_.canSignOut(sourceId)) {
+        menu->addAction(Theme::icon(QStringLiteral("logout"), Theme::IconColor::Ink, 16), tr("Sign out"), this,
+            [this, sourceId]() { sourcePage_.signOut(sourceId); });
+    }
+    Theme::popupMenu(menu, topRight - QPoint(menu->sizeHint().width(), 0));
 }
 
 void MainWindow::onSourceChanged(const QString& sourceId)
@@ -1076,7 +1097,7 @@ void MainWindow::onSidebarContextMenuRequested(const QPoint& pos)
 
     if (kind == ViewModel::SidebarModel::Kind::SourceHeader) {
         menu->addAction(Theme::icon(QStringLiteral("refresh"), Theme::IconColor::Ink, 16),
-            tr("Force Refresh Playlists"), this, [this, sourceId]() { sources_.refresh(sourceId); });
+            tr("Refresh"), this, [this, sourceId]() { sources_.refresh(sourceId); });
     } else if (kind == ViewModel::SidebarModel::Kind::Wave || kind == ViewModel::SidebarModel::Kind::Liked
         || kind == ViewModel::SidebarModel::Kind::Playlist) {
         menu->addAction(
@@ -1089,17 +1110,17 @@ void MainWindow::onSidebarContextMenuRequested(const QPoint& pos)
         const bool favorite = sources_.isFavorite(sourceId, playlistId);
         menu->addAction(
             Theme::icon(favorite ? QStringLiteral("star_border") : QStringLiteral("star"), Theme::IconColor::Ink, 16),
-            favorite ? tr("Remove from Favorites") : tr("Add to Favorites"), this,
+            favorite ? tr("Remove from favorites") : tr("Add to favorites"), this,
             [this, sourceId, playlistId]() { toggleFavorite(sourceId, playlistId); });
         const Playlist playlist = index.data(ViewModel::SidebarModel::PlaylistDataRole).value<Playlist>();
         if (canDownloadPlaylist(sourceId, playlist)) {
             menu->addAction(Theme::icon(QStringLiteral("file_download"), Theme::IconColor::Ink, 16),
-                tr("Save Playlist to Downloads"), this,
+                tr("Save playlist"), this,
                 [this, sourceId, playlist]() { downloads_.downloadPlaylist(sourceId, playlist); });
         }
         if (trackDeletion_.canDelete(sourceId, playlist)) {
             menu->addSeparator();
-            menu->addAction(Theme::icon(QStringLiteral("delete"), Theme::IconColor::Ink, 16), tr("Delete Folder…"),
+            menu->addAction(Theme::icon(QStringLiteral("delete"), Theme::IconColor::Ink, 16), tr("Delete folder"),
                 this, [this, sourceId, playlist]() { confirmDeletePlaylist(sourceId, playlist); });
         }
     } else {
@@ -1127,7 +1148,7 @@ void MainWindow::onHeroContextMenuRequested(const QPoint& pos)
         &ViewModel::ActivePlaylist::play);
     if (!active.isHistory && canDownloadPlaylist(active.sourceId, active.playlist)) {
         menu->addAction(Theme::icon(QStringLiteral("file_download"), Theme::IconColor::Ink, 16),
-            tr("Save Playlist to Downloads"), this,
+            tr("Save playlist"), this,
             [this, active]() { downloads_.downloadPlaylist(active.sourceId, active.playlist); });
     }
     Theme::popupMenu(menu, heroPanel_->mapToGlobal(pos));
@@ -1148,7 +1169,7 @@ void MainWindow::toggleFavorite(const QString& sourceId, const QString& playlist
     settings_.setHiddenFavoriteHintShown();
     Rpc::RpcClient* client = sourceManager_.client(sourceId);
     const QString sourceName = client != nullptr ? client->sourceName() : sourceId;
-    InfoDialog dialog(tr("Removed from Favorites"), tr("“%1” is no longer in the sidebar").arg(it->title),
+    InfoDialog dialog(tr("Removed from favorites"), tr("“%1” is no longer in the sidebar").arg(it->title),
         tr("Only favorites are shown in the sidebar, apart from a source's regular playlists. Everything "
            "else — stations, mixes, liked tracks — is listed on the source's page: click “%1” in the sidebar, "
            "and use the star next to an entry to bring it back.")
@@ -1319,7 +1340,7 @@ void MainWindow::onTrackContextMenuRequested(const QPoint& pos)
         auto* menu = new QMenu(this);
         menu->setAttribute(Qt::WA_DeleteOnClose);
         menu->addAction(Theme::icon(QStringLiteral("delete"), Theme::IconColor::Ink, 16),
-            tr("Delete %n Track(s) from Disk…", nullptr, int(tracks.size())), this,
+            tr("Delete from the device"), this,
             [this, sourceId, tracks]() { confirmDeleteTracks(sourceId, tracks); });
         Theme::popupMenu(menu, globalPos);
         return;
@@ -1330,8 +1351,8 @@ void MainWindow::onTrackContextMenuRequested(const QPoint& pos)
 
 void MainWindow::confirmDeleteTracks(const QString& sourceId, const QList<Track>& tracks)
 {
-    const QString heading = tracks.size() == 1 ? tr("Delete \"%1\" from the disk?").arg(tracks.first().title)
-                                               : tr("Delete %n track(s) from the disk?", nullptr, int(tracks.size()));
+    const QString heading = tracks.size() == 1 ? tr("Delete \"%1\"?").arg(tracks.first().title)
+                                               : tr("Delete %n track(s)?", nullptr, int(tracks.size()));
     InfoDialog dialog(
         tr("Delete"), heading, tr("Deleted files can't be brought back."), tr("Delete"), this, tr("Cancel"));
     if (dialog.exec() != QDialog::Accepted)
@@ -1344,8 +1365,8 @@ void MainWindow::confirmDeleteTracks(const QString& sourceId, const QList<Track>
 
 void MainWindow::confirmDeletePlaylist(const QString& sourceId, const Playlist& playlist)
 {
-    InfoDialog dialog(tr("Delete"), tr("Delete \"%1\" and everything in it?").arg(playlist.title),
-        tr("Its %n track(s) are deleted from the disk, and can't be brought back.", nullptr, playlist.trackCount),
+    InfoDialog dialog(tr("Delete"), tr("Delete \"%1\" with %n track(s)?", nullptr, playlist.trackCount).arg(playlist.title),
+        tr("Deleted files can't be brought back."),
         tr("Delete"), this, tr("Cancel"));
     if (dialog.exec() == QDialog::Accepted)
         trackDeletion_.deletePlaylist(sourceId, playlist);
@@ -1377,9 +1398,9 @@ void MainWindow::showTrackMenu(
     // Integration::TrayIcon's menu already uses for its own QAction icons.
     menu->addAction(
         Theme::icon(QStringLiteral("play_arrow"), Theme::IconColor::Ink, 16), tr("Play"), this, std::move(play));
-    menu->addAction(Theme::icon(QStringLiteral("playlist_play"), Theme::IconColor::Ink, 16), tr("Play Next"), this,
+    menu->addAction(Theme::icon(QStringLiteral("playlist_play"), Theme::IconColor::Ink, 16), tr("Play next"), this,
         [this, sourceId, track]() { trackActions_.playNext(sourceId, track); });
-    menu->addAction(Theme::icon(QStringLiteral("playlist_add"), Theme::IconColor::Ink, 16), tr("Add to Queue"), this,
+    menu->addAction(Theme::icon(QStringLiteral("playlist_add"), Theme::IconColor::Ink, 16), tr("Add to queue"), this,
         [this, sourceId, track]() { trackActions_.addToQueue(sourceId, track); });
     if (available.playlists) {
         QMenu* playlists
@@ -1414,7 +1435,7 @@ void MainWindow::showTrackMenu(
                 menu->addAction(
                     Theme::icon(disliked ? QStringLiteral("heart_off") : QStringLiteral("heart_off_outline"),
                         disliked ? Theme::IconColor::Accent : Theme::IconColor::Ink, 16),
-                    disliked ? tr("Remove Dislike") : tr("Dislike")),
+                    disliked ? tr("Remove dislike") : tr("Dislike")),
                 Hotkeys::Action::Dislike);
             connect(dislikeAction, &QAction::triggered, this, [this, sourceId, id = track.id, disliked]() {
                 nowPlaying_.setTrackDisliked(sourceId, id, !disliked, /*announce=*/true).detach();
@@ -1425,7 +1446,7 @@ void MainWindow::showTrackMenu(
     if (radioSupported) {
         menu->addSeparator();
         menu->addAction(Theme::icon(QStringLiteral("radio"), Theme::IconColor::Ink, 16),
-            tr("Start Radio from This Track"), this,
+            tr("Start radio from this track"), this,
             [this, sourceId, track]() { trackActions_.startRadio(sourceId, track, tr("Radio: %1").arg(track.title)); });
     }
 
@@ -1433,12 +1454,12 @@ void MainWindow::showTrackMenu(
         menu->addSeparator();
         if (!webUrl.isEmpty()) {
             menu->addAction(Theme::icon(QStringLiteral("open_in_new"), Theme::IconColor::Ink, 16),
-                tr("Open Track Page"), this, [webUrl]() { QDesktopServices::openUrl(QUrl(webUrl)); });
+                tr("Open track page"), this, [webUrl]() { QDesktopServices::openUrl(QUrl(webUrl)); });
         }
         if (downloadSupported) {
             QAction* downloadAction
                 = withHotkey(menu->addAction(Theme::icon(QStringLiteral("file_download"), Theme::IconColor::Ink, 16),
-                                 tr("Save to Downloads")),
+                                 tr("Save to downloads")),
                     Hotkeys::Action::Download);
             connect(downloadAction, &QAction::triggered, this,
                 [this, sourceId, track]() { downloads_.downloadTrack(sourceId, track); });
@@ -1447,7 +1468,7 @@ void MainWindow::showTrackMenu(
 
     if (trackDeletion_.canDelete(sourceId, track)) {
         menu->addSeparator();
-        menu->addAction(Theme::icon(QStringLiteral("delete"), Theme::IconColor::Ink, 16), tr("Delete from Disk…"), this,
+        menu->addAction(Theme::icon(QStringLiteral("delete"), Theme::IconColor::Ink, 16), tr("Delete from the device"), this,
             [this, sourceId, track]() { confirmDeleteTracks(sourceId, { track }); });
     }
 
@@ -1587,7 +1608,7 @@ void MainWindow::showAboutDialog() { Ui::AboutDialog(audioPulse_, logoSound_, th
 void MainWindow::showSettingsDialog(const QString& openAt)
 {
     SettingsDialog dialog(
-        settings_, analytics_, sourceManager_, *authStates_, downloads_, preload_, hotkeys_, this, openAt);
+        settings_, analytics_, sourceManager_, downloads_, preload_, hotkeys_, this, openAt);
     // While it's up, this window's toasts (an auth error from App::SourceSession,
     // a download finishing) go to the dialog instead: this window is
     // behind it, where they'd go unseen. Restored before the dialog, and

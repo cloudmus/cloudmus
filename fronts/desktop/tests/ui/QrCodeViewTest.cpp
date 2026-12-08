@@ -21,12 +21,12 @@ private slots:
     {
         window_ = std::make_unique<QWidget>();
         auto* layout = new QVBoxLayout(window_.get());
-        card_ = new Ui::AuthCard(Ui::AuthCard::Look::Standalone, window_.get());
+        card_ = new Ui::AuthCard(window_.get());
         layout->addWidget(card_);
         layout->addStretch(1);
         window_->resize(700, 600);
         window_->show();
-        card_->showPrompt(prompt());
+        card_->showState(prompt());
         QVERIFY(QTest::qWaitForWindowExposed(window_.get()));
     }
 
@@ -37,7 +37,7 @@ private slots:
         QVERIFY(view()->isVisible());
         QCOMPARE(view()->content(), QStringLiteral("https://ya.ru/device"));
         shot("card");
-        card_->showError(QStringLiteral("expired"));
+        card_->showState({ true, { }, QStringLiteral("expired") });
         QVERIFY(!view()->isVisible());
     }
 
@@ -82,7 +82,7 @@ private slots:
     void theSamePromptAgainKeepsItExpanded()
     {
         QTest::mouseClick(view(), Qt::LeftButton);
-        card_->showPrompt(prompt());
+        card_->showState(prompt());
         QTest::qWait(100);
         QVERIFY(view()->isExpanded());
     }

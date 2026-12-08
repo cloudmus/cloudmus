@@ -40,6 +40,7 @@ public:
         bool hasSettings = false;
         bool needsAuth = false;
         QString description;
+        QStringList capabilities; // SourcePage::capabilityIds()
     };
     Facts facts(const QString& sourceId) const;
 

@@ -96,6 +96,12 @@ add_library(cloudmus-desktop-core STATIC
     src/Hotkeys/Registry.cpp
     src/Hotkeys/Dispatcher.cpp
 
+    src/SignIn/Engine.h
+    src/SignIn/Session.cpp
+    src/SignIn/BrowserSignIn.cpp
+    src/SignIn/ProcessEngine.cpp
+    src/SignIn/PlatformBrowser.cpp
+
     src/Diagnostics/CrashReporter.cpp
     src/Diagnostics/CrashShortcut.cpp
 )
@@ -110,10 +116,40 @@ target_include_directories(cloudmus-desktop-core PUBLIC
     src/App
     src/ViewModel
     src/Hotkeys
+    src/SignIn
     src/Diagnostics
     src/Update
 )
 target_link_libraries(cloudmus-desktop-core PUBLIC cloudmus-core)
+
+# The sign-in window on Windows and macOS. Windows' needs the WebView2 SDK;
+# without it there's none, and one signs in by hand.
+if(WIN32)
+    set(CLOUDMUS_WEBVIEW2_ROOT "" CACHE PATH "Unpacked Microsoft.Web.WebView2 NuGet package")
+    if(CLOUDMUS_WEBVIEW2_ROOT)
+        target_sources(cloudmus-desktop-core PRIVATE src/SignIn/EngineWin.cpp)
+        target_include_directories(cloudmus-desktop-core PRIVATE "${CLOUDMUS_WEBVIEW2_ROOT}/build/native/include")
+        target_compile_definitions(cloudmus-desktop-core PRIVATE CLOUDMUS_SIGNIN_ENGINE)
+        target_link_libraries(cloudmus-desktop-core PRIVATE ole32)
+    else()
+        message(WARNING "No CLOUDMUS_WEBVIEW2_ROOT: built without the sign-in window")
+    endif()
+elseif(APPLE)
+    target_sources(cloudmus-desktop-core PRIVATE src/SignIn/EngineMac.mm)
+    set_source_files_properties(src/SignIn/EngineMac.mm PROPERTIES
+        SKIP_PRECOMPILE_HEADERS ON COMPILE_OPTIONS -fobjc-arc)
+    target_compile_definitions(cloudmus-desktop-core PRIVATE CLOUDMUS_SIGNIN_ENGINE)
+    target_link_libraries(cloudmus-desktop-core PRIVATE
+        "-framework AppKit" "-framework Network" "-framework WebKit")
+endif()
+
+# The sign-in window on Linux (SignIn::ProcessEngine): no library but the C
+# and C++ ones, it loads the rest itself.
+if(UNIX AND NOT APPLE)
+    add_executable(cloudmus-signin-webkit signin-webkit/main.cpp)
+    set_target_properties(cloudmus-signin-webkit PROPERTIES AUTOMOC OFF AUTORCC OFF)
+    target_link_libraries(cloudmus-signin-webkit PRIVATE ${CMAKE_DL_LIBS})
+endif()
 
 # Version.h (CLOUDMUS_VERSION) — regenerated on every build so a dev
 # build's git commit stays current; see cmake/Version.cmake.
@@ -247,6 +283,8 @@ add_library(cloudmus-ui STATIC
     src/Ui/GeneratedCoverArt.cpp
     src/Ui/SourcePanel.cpp
     src/Ui/AuthCard.cpp
+    src/Ui/CapabilityTags.cpp
+    src/Ui/FlowLayout.cpp
     src/Ui/CopyButton.cpp
     src/Ui/QrCodeView.cpp
     src/Ui/MiniHtml.cpp
@@ -489,50 +527,16 @@ elseif(APPLE)
         DEPENDS cloudmus-qt
         VERBATIM)
 endif()
-# The app's own texts, one translations/cloudmus_<code>.ts per language
-# (English is the source language), compiled to .qm and embedded under
-# :/i18n — where I18n::Translator looks. After changing a text:
-# `cmake --build build --target update_translations`.
-# lupdate also reads the sources this platform doesn't build: with
-# -no-obsolete it would drop their texts (InstallerWin.cpp on Linux,
-# InstallerLinux.cpp on Windows, InstallerMac.cpp and the *.mm on both) along
-# with the translations. Only those — a file given twice confuses lupdate's
-# namespaces.
-file(GLOB_RECURSE _tr_sources CONFIGURE_DEPENDS src/*.cpp src/*.h src/*.mm)
-foreach(_target cloudmus-common cloudmus-core cloudmus-desktop-core cloudmus-ui cloudmus-qt)
-    get_target_property(_target_sources ${_target} SOURCES)
-    foreach(_source IN LISTS _target_sources)
-        cmake_path(ABSOLUTE_PATH _source BASE_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
-        list(REMOVE_ITEM _tr_sources "${_source}")
-    endforeach()
-endforeach()
-# Qt would list the languages in CFBundleLocalizations from the .ts files,
-# but reads them with an xmllint that prints to stderr on newer macOS and
-# takes that for a failure; resources/Info.plist.in lists them instead.
-set(QT_SKIP_STORE_LANGUAGES_FROM_TS_FILES ON)
-qt_add_translations(cloudmus-qt
-    TS_FILES
-        translations/cloudmus_be.ts
-        translations/cloudmus_de.ts
-        translations/cloudmus_es.ts
-        translations/cloudmus_fr.ts
-        translations/cloudmus_it.ts
-        translations/cloudmus_pt.ts
-        translations/cloudmus_ru.ts
-    SOURCE_TARGETS cloudmus-common cloudmus-core cloudmus-desktop-core cloudmus-ui cloudmus-qt
-    SOURCES ${_tr_sources}
-    RESOURCE_PREFIX /i18n
-    LUPDATE_OPTIONS -no-obsolete -locations none -source-language en
-)
 # Qt's own catalogs (the Ok/Cancel/Yes/No of its stock dialogs) are embedded
-# next to ours: a bundled Qt (AppImage) may ship none, and
-# I18n::Translator falls back to :/i18n. Belarusian has no Qt catalog.
+# next to ours (core/common): a bundled Qt (AppImage) may ship none, and
+# I18n::Translator falls back to :/i18n. Belarusian has no Qt catalog,
+# Portuguese only Brazil's.
 # The path is relative to the prefix, except where a distro (nixpkgs) ships
 # the catalogs as a separate package and gives it absolute.
 cmake_path(ABSOLUTE_PATH QT6_INSTALL_TRANSLATIONS
     BASE_DIRECTORY "${QT6_INSTALL_PREFIX}" OUTPUT_VARIABLE _qt_tr_dir)
 set(_qt_tr_files)
-foreach(_lang de es fr it ru)
+foreach(_lang de es fr it pt_BR ru)
     if(EXISTS "${_qt_tr_dir}/qtbase_${_lang}.qm")
         list(APPEND _qt_tr_files "${_qt_tr_dir}/qtbase_${_lang}.qm")
     else()
@@ -554,6 +558,9 @@ endif()
 target_include_directories(cloudmus-qt PRIVATE ${VERSION_DIR})
 add_dependencies(cloudmus-qt cloudmus_version)
 target_link_libraries(cloudmus-qt PRIVATE cloudmus-ui)
+if(TARGET cloudmus-signin-webkit)
+    add_dependencies(cloudmus-qt cloudmus-signin-webkit)
+endif()
 if(WIN32)
     # SetCurrentProcessExplicitAppUserModelID(), called from main.cpp itself.
     target_link_libraries(cloudmus-qt PRIVATE shell32)
@@ -581,6 +588,7 @@ if(BUILD_TESTING)
 add_executable(cloudmus-qt-tests
     tests/main.cpp
     tests/BrowseTest.cpp
+    tests/BrowserSignInTest.cpp
     tests/CrashReporterTest.cpp
     tests/HotkeysTest.cpp
     tests/SingleInstanceTest.cpp
@@ -596,6 +604,7 @@ add_test(NAME cloudmus-qt-tests COMMAND cloudmus-qt-tests)
 # The window's own tests — widgets, run without a screen (offscreen).
 add_executable(cloudmus-qt-ui-tests
     tests/ui/main.cpp
+    tests/ui/AuthCardTest.cpp
     tests/ui/WindowHostTest.cpp
     tests/ui/FocusTest.cpp
     tests/ui/HotkeysPageTest.cpp

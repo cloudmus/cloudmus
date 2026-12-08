@@ -9,6 +9,7 @@
 #include <QVBoxLayout>
 #include <QVariantAnimation>
 
+#include "Card.h"
 #include "Icons.h"
 #include "OverlayScrollBar.h"
 #include "Radius.h"
@@ -32,9 +33,9 @@ constexpr int kFlashMs = 1400;
 // group reads as a unit under its heading. Self-painted with the current
 // palette at paint time, like the app's other custom widgets, including
 // the flash scrollToPage() asks for.
-class SectionCard : public QWidget {
+class SectionCard : public Card {
 public:
-    using QWidget::QWidget;
+    using Card::Card;
 
     void flash()
     {
@@ -65,20 +66,14 @@ public:
     }
 
 protected:
-    void paintEvent(QPaintEvent*) override
+    void paintEvent(QPaintEvent* event) override
     {
-        const Theme::Palette& pal = Theme::palette();
-        QPainter painter(this);
-        painter.setRenderHint(QPainter::Antialiasing);
-
-        const QRectF box = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-        painter.setPen(QPen(pal.border, 1));
-        painter.setBrush(pal.surface100);
-        painter.drawRoundedRect(box, Theme::Radius::md, Theme::Radius::md);
-
+        Card::paintEvent(event);
         if (highlight_ > 0) {
+            QPainter painter(this);
+            painter.setRenderHint(QPainter::Antialiasing);
             // Accent at well under full strength: a hint, not an alert.
-            QColor ring = pal.accent;
+            QColor ring = Theme::palette().accent;
             ring.setAlphaF(0.55 * highlight_);
             painter.setPen(QPen(ring, 2));
             painter.setBrush(Qt::NoBrush);

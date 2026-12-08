@@ -188,7 +188,7 @@ PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
     downloadAllButton_ = new QToolButton(this);
     downloadAllButton_->setProperty("variant", "icon");
     downloadAllButton_->setProperty("filled", true);
-    downloadAllButton_->setToolTip(tr("Save playlist to Downloads"));
+    downloadAllButton_->setToolTip(tr("Save playlist"));
     downloadAllButton_->setFixedSize(Theme::Metrics::iconButtonSize, Theme::Metrics::iconButtonSize);
     downloadAllButton_->setIconSize(QSize(Theme::Metrics::iconGlyphSize, Theme::Metrics::iconGlyphSize));
     downloadAllButton_->hide();
@@ -205,12 +205,27 @@ PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
     backButton_->setIconSize(QSize(Theme::Metrics::iconGlyphSize, Theme::Metrics::iconGlyphSize));
     connect(backButton_, &QToolButton::clicked, this, &PlaylistSheet::closeRequested);
 
+    sourceMenuButton_ = new QToolButton(this);
+    sourceMenuButton_->setObjectName(QStringLiteral("sourceMenuButton"));
+    sourceMenuButton_->setProperty("variant", "icon");
+    sourceMenuButton_->setProperty("filled", true);
+    sourceMenuButton_->setToolTip(tr("More"));
+    sourceMenuButton_->setAccessibleName(tr("More"));
+    sourceMenuButton_->setFixedSize(Theme::Metrics::iconButtonSize, Theme::Metrics::iconButtonSize);
+    sourceMenuButton_->setIconSize(QSize(Theme::Metrics::iconGlyphSize, Theme::Metrics::iconGlyphSize));
+    sourceMenuButton_->hide();
+    connect(sourceMenuButton_, &QToolButton::clicked, this, [this]() {
+        emit sourceMenuRequested(sourceMenuButton_->mapToGlobal(
+            QPoint(sourceMenuButton_->width(), sourceMenuButton_->height() + Theme::Spacing::space1)));
+    });
+
     auto* headerRow = new QHBoxLayout;
     headerRow->setSpacing(Theme::Spacing::space3);
     headerRow->addWidget(backButton_);
     headerRow->addWidget(headerInfo_, 1);
     headerRow->addWidget(downloadAllButton_);
     headerRow->addWidget(playAllButton_);
+    headerRow->addWidget(sourceMenuButton_);
 
     filterEdit_ = new QLineEdit(this);
     filterEdit_->setProperty("variant", "filter"); // see StyleSheet.cpp's inputsBlock()
@@ -226,6 +241,8 @@ PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
             Theme::icon(QStringLiteral("file_download"), Theme::IconColor::Ink, Theme::Metrics::iconGlyphSize));
         backButton_->setIcon(
             Theme::icon(QStringLiteral("arrow_back"), Theme::IconColor::Ink, Theme::Metrics::iconGlyphSize));
+        sourceMenuButton_->setIcon(
+            Theme::icon(QStringLiteral("more_vert"), Theme::IconColor::Ink, Theme::Metrics::iconGlyphSize));
         searchAction->setIcon(Theme::icon(QStringLiteral("search"), Theme::IconColor::InkTertiary, 16));
     });
 
@@ -343,6 +360,7 @@ void PlaylistSheet::showTracks(const QString& title, const QString& subtitle, co
     setHeader(title, subtitle, coverUrl, coverSeed,
         coverIcon.isEmpty() ? QString() : QStringLiteral(":/icons/symbols/%1.svg").arg(coverIcon));
     playAllButton_->setVisible(canPlayAll);
+    sourceMenuButton_->hide();
     downloadAllButton_->hide(); // setDownloadAvailable() says, for a playlist that can be saved
     filterEdit_->clear();
     filterEdit_->show();
@@ -359,6 +377,7 @@ void PlaylistSheet::showRadio(const Playlist& station)
     radioHero_->show();
     headerInfo_->hide();
     playAllButton_->hide();
+    sourceMenuButton_->hide();
     downloadAllButton_->hide();
     filterEdit_->hide();
     pages_->hide(); // covered anyway; hidden so Tab doesn't wander into it
@@ -372,6 +391,7 @@ void PlaylistSheet::showSource(
     pages_->show();
     setHeader(name, description, QString(), name, iconPath, logoPath);
     playAllButton_->hide();
+    sourceMenuButton_->show();
     downloadAllButton_->hide();
     filterEdit_->hide();
     pages_->setCurrentWidget(sourcePanel_);

@@ -3,6 +3,7 @@
 #include <QItemSelectionModel>
 #include <QPainter>
 
+#include "AccentStrip.h"
 #include "NavItemDelegate.h"
 #include "SidebarModel.h"
 #include "Tokens.h"
@@ -24,6 +25,10 @@ void SidebarTreeView::drawRow(QPainter* painter, const QStyleOptionViewItem& opt
             painter->fillRect(band, Theme::hoverFill(chrome));
     }
     QTreeView::drawRow(painter, option, index);
+    // At the edge the row's page is at, over whatever the row painted there.
+    if (selectionModel() != nullptr && selectionModel()->isSelected(index))
+        Theme::paintAccentStrip(
+            painter, QRectF(0, option.rect.top(), viewport()->width(), option.rect.height()), Qt::RightEdge);
 }
 
 } // namespace Ui
