@@ -3896,6 +3896,34 @@ private slots:
             QTest::qWait(450);
             QVERIFY(picture->property("opened").toBool());
         }
+        // It goes in about the finger: what was under it stays under it.
+        {
+            auto* shown = findItem(picture->property("contentItem").value<QQuickItem*>(), QStringLiteral("fullScreenImage"));
+            const auto sceneRect = [shown] { return shown->mapRectToScene(shown->boundingRect()); };
+            const QRectF before = sceneRect();
+            const QPoint at(int(before.left() + before.width() * 0.25), int(before.top() + before.height() * 0.4));
+            tap(at);
+            QTest::qWait(110);
+            tap(at);
+            // On the way too, not only once it's there.
+            QTRY_VERIFY(picture->property("zoom").toReal() > 1.05);
+            const auto under = [&] {
+                const QRectF now = sceneRect();
+                return QPointF((at.x() - now.left()) / now.width(), (at.y() - now.top()) / now.height());
+            };
+            for (int i = 0; i < 6; ++i) {
+                QVERIFY2(std::abs(under().x() - 0.25) < 0.02, qPrintable(QString::number(under().x())));
+                QTest::qWait(40);
+            }
+            QTRY_COMPARE(picture->property("zoom").toReal(), 2.5);
+            QTest::qWait(450);
+            tap(at);
+            QTest::qWait(110);
+            tap(at);
+            QTRY_COMPARE(picture->property("zoom").toReal(), 1.0);
+            QTest::qWait(450);
+        }
+
         // Nothing under it answers: not a tap on it where the page has its
         // albums and its buttons, nor the one beside it that closes it.
         const int pages = depth();

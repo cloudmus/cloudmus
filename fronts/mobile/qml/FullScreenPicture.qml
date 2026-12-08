@@ -57,26 +57,41 @@ Popup {
     }
     function _fromMiddle(point) { return Qt.point(point.x - width / 2, point.y - height / 2) }
     onWidthChanged: _panTo(pan.x, pan.y)
-    ParallelAnimation {
+    // Going in or out, size and place as one: each a straight line of the same
+    // measure, so what's under the finger stays under it all the way.
+    property real _step: 1
+    property real _fromZoom: 1
+    property real _toZoom: 1
+    property point _fromPan
+    property point _toPan
+    on_StepChanged: {
+        if (!zooming.running)
+            return
+        zoom = _fromZoom + (_toZoom - _fromZoom) * _step
+        pan = Qt.point(_fromPan.x + (_toPan.x - _fromPan.x) * _step, _fromPan.y + (_toPan.y - _fromPan.y) * _step)
+    }
+    NumberAnimation {
         id: zooming
-        property alias zoomTo: zoomAnimation.to
-        property alias panTo: panAnimation.to
-        NumberAnimation { id: zoomAnimation; target: full; property: "zoom"; duration: Theme.durationPage; easing.type: Easing.OutCubic }
-        PropertyAnimation { id: panAnimation; target: full; property: "pan"; duration: Theme.durationPage; easing.type: Easing.OutCubic }
+        target: full; property: "_step"; from: 0; to: 1
+        duration: Theme.durationPage; easing.type: Easing.OutCubic
     }
 
     // Into `at`, or back to the whole of it.
     function _toggleZoom(at) {
         const before = zoom
-        const beforePan = pan
+        // Copies: a const of a point property would follow it as it changes.
+        const beforePan = Qt.point(pan.x, pan.y)
         const to = before > 1 ? 1 : 2.5
         const from = _fromMiddle(at)
         _zoomTo(to, from, from, before, beforePan)
-        const target = pan
+        const target = Qt.point(pan.x, pan.y)
         zoom = before
         pan = beforePan
-        zooming.zoomTo = to
-        zooming.panTo = target
+        zooming.stop()
+        _fromZoom = before
+        _fromPan = beforePan
+        _toZoom = to
+        _toPan = target
         zooming.restart()
     }
 
