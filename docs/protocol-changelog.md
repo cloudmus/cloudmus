@@ -5,6 +5,13 @@ Tracks changes to the CloudMus front/backend JSON-RPC protocol
 are additive/backward-compatible, MAJOR bumps change or remove existing
 meaning.
 
+## 2.4 — saved artists and albums
+
+- New `catalog.listSaved` and `catalog.setSaved` (§7.1, capabilities
+  `browse.savedArtists`, `browse.savedAlbums`): the artists and albums the user
+  saved at the service.
+- New optional `largeCoverUrl` of `Playlist` and `ArtistDetails` (§6).
+
 ## 2.3 — artists and albums
 
 - New `catalog.getArtist` (§7.1, capability `browse.artists`): an artist's

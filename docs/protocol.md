@@ -236,6 +236,7 @@ defaults, since the front does not assume any implicit capability.
 | `browse.editPlaylists` | bool | Optional (1.3+). `catalog.getTrackPlaylists` / `addToPlaylist` / `removeFromPlaylist` (§7.6) are supported on the source's `editable` playlists. |
 | `browse.artists` | bool | Optional (2.3+). `catalog.getArtist` (§7.1) takes an artist's non-empty `id`. |
 | `browse.albums` | bool | Optional (2.3+). `catalog.listTracks` (§7.1) takes a track's non-empty `album.id`. |
+| `browse.savedArtists`, `browse.savedAlbums` | bool | Optional (2.4+). The service keeps the artists / the albums the user saved: `catalog.listSaved`, `catalog.setSaved` (§7.1). |
 | `browse.search` | bool | `catalog.search` supported (reserved for future use; no method defined yet in v1 — see §13). |
 | `feedback.like` / `.dislike` / `.skip` | bool | Corresponding `feedback.*` methods (§7.4) are accepted. |
 | `feedback.played` | bool | Optional (1.19+). `feedback.played` (§7.4) is accepted: the source passes plays outside a radio on to the service's listening history. |
@@ -310,6 +311,7 @@ for a track that's only on a service.
   "sizeBytes": 356515840,          // optional (1.24+): how much its tracks' files take
   "coverIcon": "saved",            // optional (1.25+): a glyph over the generated cover
   "artists": [{"id": "719143", "name": "Aurolab"}],   // optional (2.3+): an album's
+  "largeCoverUrl": "https://...",  // optional (2.4+): the same picture, for a whole screen
   "year": 2019,                    // optional (2.3+): when the album came out
   "releaseType": "album",          // optional (2.3+): "album" | "single" | "compilation"
   "offer": {                       // optional (1.26+): a question asked before it's opened
@@ -385,6 +387,7 @@ run goes by what it saved of it.
   "id": "719143",
   "name": "Aurolab",
   "coverUrl": "https://...",       // optional: a photo
+  "largeCoverUrl": "https://...",  // optional (2.4+): the same photo, for a whole screen
   "description": "...",            // optional: plain text
   "genres": ["Electronic"],        // optional, to read
   "countries": ["Norway"],         // optional, to read
@@ -453,6 +456,8 @@ front never goes above what it caps itself.
 | `catalog.listPlaylists` | `{}` | `{"playlists": [Playlist, ...]}` | `browse.playlists \|\| browse.likedTracks \|\| browse.radio` |
 | `catalog.listTracks` | `{"playlistId": string, "cursor"?: string}` | `{"tracks": [Track, ...], "nextCursor"?: string, "playlist"?: Playlist}` | `browse.playlists` (`browse.albums` for an album) |
 | `catalog.getArtist` | `{"artistId": string}` | `ArtistDetails` | `browse.artists` |
+| `catalog.listSaved` | `{}` | `{"artists": [{"id", "name", "coverUrl"?}, ...], "albums": [Playlist, ...]}` | `browse.savedArtists \|\| browse.savedAlbums` |
+| `catalog.setSaved` | `{"kind": "artist" \| "album", "id": string, "saved": bool}` | `{}` | `browse.savedArtists` for an artist, `browse.savedAlbums` for an album |
 | `catalog.listLiked` | `{"cursor"?: string}` | `{"tracks": [Track, ...], "nextCursor"?: string}` | `browse.likedTracks` |
 | `catalog.startRadio` | `{"seed"?: string, "recentTrackIds"?: [string], "recentTracks"?: [RecentTrack]}` | `{"stationId": string, "initialTracks": [Track, ...]}` | `browse.radio` |
 
@@ -485,6 +490,12 @@ knows of the album is what the track says, so the result carries `playlist`:
 the album in full, with `kind: "album"`. The `id` of an artist's `albums` and
 `popular` (`catalog.getArtist`) is listed the same way. An unknown id fails
 with `1300`. An empty `id` of an artist or an album means there's nowhere to go.
+
+`catalog.listSaved` (2.4+) lists what the user saved at the service, the latest
+first, and `catalog.setSaved` saves an artist or an album there or takes it back;
+asking for what already is so is no error, so a front may send it late (§7.4,
+"Sent late"). For a kind the source has no capability for, a front keeps the
+user's own list.
 
 `cursor` is an **opaque string** — the front only ever passes back exactly
 what it last received in `nextCursor`; it has no structure a front is

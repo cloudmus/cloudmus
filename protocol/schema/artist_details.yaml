@@ -10,6 +10,7 @@ properties:
   name: {type: string}
   coverUrl: {type: string}          # optional; a photo
   description: {type: string}       # optional; plain text
+  largeCoverUrl: {type: string}     # optional (2.4+); the same photo to look at on a whole screen
   genres: {type: array, items: {type: string}}     # optional; to read, in the source's language
   countries: {type: array, items: {type: string}}  # optional; likewise
   listeners: {type: string}         # optional; how many listen, to read as it is: "29.1M"

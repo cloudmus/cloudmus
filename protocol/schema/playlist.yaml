@@ -27,6 +27,7 @@ properties:
         id: {type: string}
         name: {type: string}
       additionalProperties: false
+  largeCoverUrl: {type: string}     # optional (2.4+); coverUrl's picture to look at on a whole screen
   year: {type: integer}             # optional (2.3+); when the album came out
   releaseType: {type: string, enum: [album, single, compilation]}  # optional (2.3+); the kind of release
 additionalProperties: false
