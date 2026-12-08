@@ -3837,11 +3837,22 @@ private slots:
         QVERIFY(tracks->property("atYBeginning").toBool());
 
         // To the album, its track's sheet, and from there the artist again.
-        QMetaObject::invokeMethod(page, "albumRequested", Q_ARG(QString, QStringLiteral("album-1")));
+        // By its tile: a replica's row has only what the view has read of it.
+        QQuickItem* tile = nullptr;
+        QTRY_VERIFY((tile = findItem(page, QStringLiteral("albumTile"))) != nullptr);
+        QTRY_COMPARE(tile->property("text").toString(), QStringLiteral("The Album"));
+        QMetaObject::invokeMethod(tile, "clicked");
         QTRY_COMPARE(depth(), 3);
         QTRY_VERIFY(window->findChild<QQuickItem*>("playlistScreen1"));
         QTRY_COMPARE(core.playlistScreens().at(1).title(), QStringLiteral("The Album"));
         QTRY_COMPARE(core.playlistScreens().at(1).count(), 2);
+        // ...and on the page, not just in the core.
+        auto* albumPage = window->findChild<QQuickItem*>("playlistScreen1");
+        QTRY_VERIFY(albumPage->property("screen").value<QObject*>() != nullptr);
+        QTRY_COMPARE(albumPage->property("screen").value<QObject*>()->property("title").toString(),
+            QStringLiteral("The Album"));
+        auto* albumTracks = findItem(albumPage, QStringLiteral("playlistTracks"));
+        QTRY_COMPARE(albumTracks->property("count").toInt(), 2);
         QMetaObject::invokeMethod(backend.trackScreen(), "showOpenRowAt", Q_ARG(int, 1), Q_ARG(int, 0));
         QTRY_COMPARE(backend.trackScreen()->property("artistChoices").toList().size(), 1);
         QMetaObject::invokeMethod(sheet, "open");
@@ -3851,6 +3862,9 @@ private slots:
         QTRY_VERIFY(!sheet->property("visible").toBool());
         QTRY_VERIFY(window->findChild<QQuickItem*>("artistPage2"));
         QTRY_COMPARE(core.playlistScreens().artistAt(2).name(), QStringLiteral("The Artist"));
+        auto* again = window->findChild<QQuickItem*>("artistPage2");
+        QTRY_COMPARE(again->property("name").toString(), QStringLiteral("The Artist"));
+        QTRY_COMPARE(findItem(again, QStringLiteral("artistTracks"))->property("count").toInt(), 2);
 
         QMetaObject::invokeMethod(stack, "close");
         QTRY_VERIFY(core.playlistScreens().artistAt(2).name().isEmpty());

@@ -304,7 +304,8 @@ Page {
                                     required property var model
                                     checkable: false
                                     text: model.kind === "official" ? qsTr("Official site") : model.title || ""
-                                    onClicked: Qt.openUrlExternally(model.url)
+                                    readonly property string url: model.url || ""
+                                    onClicked: if (url !== "") Qt.openUrlExternally(url)
                                 }
                             }
                             Chip {
@@ -327,11 +328,15 @@ Page {
                             }
                             delegate: Tile {
                                 required property var model
+                                objectName: "albumTile"
                                 text: model.title || ""
                                 caption: model.subtitle || ""
                                 cover: model.coverUrl || ""
                                 coverIcon: "album"
-                                onClicked: page.albumRequested(model.playlistId)
+                                // Read ahead of the tap, as below: a replica's row
+                                // has nothing of a role till it has been asked for.
+                                readonly property string playlistId: model.playlistId || ""
+                                onClicked: if (playlistId !== "") page.albumRequested(playlistId)
                             }
                         }
                     }
@@ -352,7 +357,8 @@ Page {
                                 text: model.name || ""
                                 cover: model.coverUrl || ""
                                 coverIcon: "person"
-                                onClicked: page.similarRequested(model.artistId)
+                                readonly property string artistId: model.artistId || ""
+                                onClicked: if (artistId !== "") page.similarRequested(artistId)
                             }
                         }
                     }
