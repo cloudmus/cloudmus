@@ -316,7 +316,7 @@ qt_add_resources(cloudmus-mobile-ui "fonts" PREFIX "/fonts" FILES ${_fonts})
 # process on Android. After changing a text:
 # `cmake --build build --target update_translations`.
 set(_ts_files)
-foreach(_lang be de es fr it ru)
+foreach(_lang be de es fr it pt ru)
     list(APPEND _ts_files ${CMAKE_CURRENT_SOURCE_DIR}/translations/cloudmus_${_lang}.ts)
 endforeach()
 set(_tr_targets cloudmus-mobile-ui cloudmus-mobile-core cloudmus-core cloudmus-common)

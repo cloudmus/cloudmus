@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_title">Início de sessão para outro dispositivo</string>
+    <string name="phone_confirm">Um dispositivo da sua rede (%1$s) pede-lhe para iniciar sessão em %2$s no endereço %3$s. Terá acesso à conta em que iniciar sessão. Continue apenas se acabou de ler o código no seu próprio dispositivo.</string>
+    <string name="phone_sign_in">Iniciar sessão</string>
+    <string name="phone_cancel">Cancelar</string>
+    <string name="phone_close">Fechar</string>
+    <string name="phone_reaching">A contactar o outro dispositivo…</string>
+    <string name="phone_unreachable">Não é possível contactar o outro dispositivo. Ambos têm de estar na mesma rede: ligue-o, por exemplo, ao hotspot deste telemóvel e leia o código de novo.</string>
+    <string name="phone_expired">Este código já não é válido. Mostre um novo no outro dispositivo e leia-o.</string>
+    <string name="phone_sending">A enviar…</string>
+    <string name="phone_sent">Enviado. O outro dispositivo conclui o início de sessão.</string>
+    <string name="phone_send_failed">Não foi possível enviar o início de sessão para o outro dispositivo.</string>
+    <string name="phone_unfinished">O início de sessão não foi concluído.</string>
+    <string name="phone_page_open">Abrir no CloudMus</string>
+    <string name="phone_page_about">Inicia a sessão do outro dispositivo em %1$s. O CloudMus tem de estar instalado neste telemóvel.</string>
+    <string name="phone_page_download">Transferir o CloudMus</string>
+    <string name="phone_page_install">Não tem o CloudMus neste telemóvel? Transfira-o do outro dispositivo, instale-o e volte a esta página para o abrir.</string>
+    <string name="sign_in_waiting">A iniciar sessão em %1$s</string>
+    <string name="sign_in_waiting_text">Conclua o início de sessão no CloudMus Sign-in</string>
+    <string name="sign_in_channel">Início de sessão</string>
+</resources>
