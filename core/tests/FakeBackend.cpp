@@ -121,6 +121,39 @@ QJsonObject settingsDescription(const QJsonObject& values)
     };
 }
 
+QJsonObject album()
+{
+    return { { QStringLiteral("id"), QStringLiteral("album-1") }, { QStringLiteral("title"), QStringLiteral("The Album") },
+        { QStringLiteral("kind"), QStringLiteral("album") }, { QStringLiteral("trackCount"), 2 },
+        { QStringLiteral("year"), 2024 },
+        { QStringLiteral("artists"), QJsonArray { QJsonObject { { QStringLiteral("id"), QStringLiteral("artist-1") },
+            { QStringLiteral("name"), QStringLiteral("The Artist") } } } } };
+}
+
+QJsonObject artistDetails(const QString& artistId)
+{
+    const auto link = [](const QString& url) {
+        return QJsonObject { { QStringLiteral("title"), url }, { QStringLiteral("url"), url },
+            { QStringLiteral("kind"), QStringLiteral("official") } };
+    };
+    QJsonObject details { { QStringLiteral("id"), artistId },
+        { QStringLiteral("name"), artistId == QStringLiteral("artist-1") ? QStringLiteral("The Artist") : artistId },
+        { QStringLiteral("webUrl"), QStringLiteral("file:///artist") },
+        { QStringLiteral("genres"), QJsonArray { QStringLiteral("Electronic") } },
+        { QStringLiteral("countries"), QJsonArray { QStringLiteral("Norway") } },
+        { QStringLiteral("listeners"), QStringLiteral("100") },
+        { QStringLiteral("links"), QJsonArray { link(QStringLiteral("https://example.invalid/artist")),
+            link(QStringLiteral("javascript:alert(1)")), link(QStringLiteral("file:///artist")) } },
+        { QStringLiteral("albums"), QJsonArray { album() } },
+        { QStringLiteral("similar"), QJsonArray { QJsonObject { { QStringLiteral("id"), QStringLiteral("artist-2") },
+            { QStringLiteral("name"), QStringLiteral("Another Artist") } } } } };
+    if (artistId == QStringLiteral("artist-1"))
+        details.insert(QStringLiteral("popular"), QJsonObject { { QStringLiteral("id"), QStringLiteral("popular-1") },
+            { QStringLiteral("title"), QStringLiteral("Popular") }, { QStringLiteral("kind"), QStringLiteral("artistTracks") },
+            { QStringLiteral("trackCount"), 2 } });
+    return details;
+}
+
 QJsonObject capabilities()
 {
     QJsonObject caps = {
@@ -133,7 +166,9 @@ QJsonObject capabilities()
         { QStringLiteral("browse"),
             QJsonObject { { QStringLiteral("playlists"), true }, { QStringLiteral("likedTracks"), true },
                 { QStringLiteral("radio"), false }, { QStringLiteral("search"), false },
-                { QStringLiteral("editPlaylists"), true } } },
+                { QStringLiteral("editPlaylists"), true },
+                { QStringLiteral("artists"), !qEnvironmentVariableIsSet("CLOUDMUS_FAKE_NO_CATALOG_PAGES") },
+                { QStringLiteral("albums"), !qEnvironmentVariableIsSet("CLOUDMUS_FAKE_NO_CATALOG_PAGES") } } },
         { QStringLiteral("feedback"),
             QJsonObject { { QStringLiteral("like"), true }, { QStringLiteral("dislike"), true },
                 { QStringLiteral("skip"), false }, { QStringLiteral("played"), true } } },
@@ -197,6 +232,8 @@ int runFakeBackend()
     QJsonObject settingValues;
     QJsonValue slowDownloadRequestId;
     QString slowDownloadId;
+    QJsonValue heldArtistRequest;
+    bool failedArtistOnce = false;
     int skipCount = 0;
     int topUpCount = 0;
     // The feedback and playlist edits that reached it, in order — what a
@@ -214,6 +251,13 @@ int runFakeBackend()
             reply(id,
                 { { QStringLiteral("state"),
                     networkIsDown() ? QStringLiteral("offline") : QStringLiteral("online") } });
+            continue;
+        }
+        if (method == QStringLiteral("fake.releaseArtist")) {
+            if (!heldArtistRequest.isNull())
+                reply(heldArtistRequest, artistDetails(QStringLiteral("held")));
+            heldArtistRequest = QJsonValue();
+            reply(id, {});
             continue;
         }
         if (method == QStringLiteral("fake.received")) {
@@ -300,20 +344,46 @@ int runFakeBackend()
                         { QStringLiteral("parentId"), QStringLiteral("p1") } });
             }
             reply(id, { { QStringLiteral("playlists"), playlists } });
+        } else if (method == QStringLiteral("catalog.getArtist")) {
+            const QString artistId
+                = request.value(QStringLiteral("params")).toObject().value(QStringLiteral("artistId")).toString();
+            if (artistId == QStringLiteral("held")) {
+                heldArtistRequest = id;
+            } else if (artistId == QStringLiteral("retry") && !failedArtistOnce) {
+                failedArtistOnce = true;
+                replyError(id, 1300, QStringLiteral("artist lookup failed"));
+            } else {
+                reply(id, artistDetails(artistId));
+            }
         } else if (method == QStringLiteral("catalog.listTracks")) {
-            const auto track = [](const QString& trackId) {
-                return QJsonObject { { QStringLiteral("id"), trackId },
+            const QString playlistId
+                = request.value(QStringLiteral("params")).toObject().value(QStringLiteral("playlistId")).toString();
+            const bool albumTracks = playlistId == QStringLiteral("album-1");
+            const auto track = [albumTracks](const QString& trackId) {
+                QJsonObject result { { QStringLiteral("id"), trackId },
                     { QStringLiteral("title"), QStringLiteral("Track %1").arg(trackId) },
-                    { QStringLiteral("artists"), QJsonArray { } }, { QStringLiteral("durationMs"), 180000 } };
+                    { QStringLiteral("artists"), QJsonArray {} }, { QStringLiteral("durationMs"), 180000 } };
+                if (albumTracks) {
+                    result.insert(QStringLiteral("artists"),
+                        QJsonArray { QJsonObject { { QStringLiteral("id"), QStringLiteral("artist-1") },
+                            { QStringLiteral("name"), QStringLiteral("The Artist") } } });
+                    result.insert(QStringLiteral("album"), QJsonObject { { QStringLiteral("id"), QStringLiteral("album-1") },
+                        { QStringLiteral("title"), QStringLiteral("The Album") } });
+                }
+                return result;
             };
-            const bool blocked
-                = request.value(QStringLiteral("params")).toObject().value(QStringLiteral("playlistId")).toString()
-                == QStringLiteral("blocked-list");
-            reply(id,
-                { { QStringLiteral("tracks"),
-                    blocked ? QJsonArray { track(QStringLiteral("blocked-1")), track(QStringLiteral("blocked-2")),
-                                  track(QStringLiteral("blocked-3")) }
-                            : QJsonArray { track(QStringLiteral("t1")), track(QStringLiteral("t2")) } } });
+            QJsonObject result { { QStringLiteral("tracks"),
+                playlistId == QStringLiteral("blocked-list")
+                    ? QJsonArray { track(QStringLiteral("blocked-1")), track(QStringLiteral("blocked-2")),
+                        track(QStringLiteral("blocked-3")) }
+                    : QJsonArray { track(QStringLiteral("t1")), track(QStringLiteral("t2")) } } };
+            if (albumTracks) {
+                QJsonObject header = album();
+                header.insert(QStringLiteral("id"), QStringLiteral("changed-by-source"));
+                header.insert(QStringLiteral("kind"), QStringLiteral("playlist"));
+                result.insert(QStringLiteral("playlist"), header);
+            }
+            reply(id, result);
         } else if (method == QStringLiteral("catalog.listLiked")) {
             reply(id,
                 { { QStringLiteral("tracks"),

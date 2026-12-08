@@ -1,5 +1,7 @@
 #include "Sources.h"
 
+#include "PlaylistContext.h"
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -208,6 +210,10 @@ Rpc::Task<void> Sources::load(Rpc::RpcClient* client, bool quiet)
 
 bool Sources::toggleFavorite(const QString& sourceId, const QString& playlistId)
 {
+    const QList<Playlist> all = playlists(sourceId);
+    const auto it = std::find_if(all.cbegin(), all.cend(), [&](const Playlist& p) { return p.id == playlistId; });
+    if (it == all.cend() || !playlistIsListed(*it))
+        return false;
     QStringList favorites = model_.favoritesFor(sourceId);
     const bool removed = favorites.removeOne(playlistId);
     if (!removed)
@@ -217,9 +223,7 @@ bool Sources::toggleFavorite(const QString& sourceId, const QString& playlistId)
     emit sourceChanged(sourceId);
     if (!removed)
         return false;
-    const QList<Playlist> all = playlists(sourceId);
-    const auto it = std::find_if(all.cbegin(), all.cend(), [&](const Playlist& p) { return p.id == playlistId; });
-    return it != all.cend() && it->kind != QStringLiteral("playlist");
+    return it->kind != QStringLiteral("playlist");
 }
 
 void Sources::setCollapsed(const QString& nodeKey, bool collapsed)

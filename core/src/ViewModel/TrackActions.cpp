@@ -37,6 +37,38 @@ TrackActions::Available TrackActions::available(const QString& sourceId) const
     return result;
 }
 
+bool TrackActions::supportsBrowse(const QString& sourceId, const QString& capability) const
+{
+    const Rpc::RpcClient* client = sourceManager_.client(sourceId);
+    return client && client->capabilities().value(QStringLiteral("browse")).toObject().value(capability).toBool();
+}
+
+QList<Artist> TrackActions::artists(const QString& sourceId, const Track& track) const
+{
+    if (!supportsBrowse(sourceId, QStringLiteral("artists")))
+        return {};
+    QList<Artist> artists = track.artists;
+    artists.removeIf([](const Artist& artist) { return artist.id.isEmpty(); });
+    return artists;
+}
+
+std::optional<Playlist> TrackActions::album(const QString& sourceId, const Track& track) const
+{
+    if (!track.album || track.album->id.isEmpty() || !supportsBrowse(sourceId, QStringLiteral("albums")))
+        return std::nullopt;
+    Playlist album {};
+    album.id = track.album->id;
+    album.title = track.album->title;
+    album.coverUrl = track.album->coverUrl;
+    album.kind = QStringLiteral("album");
+    album.coverIcon = QStringLiteral("album");
+    QList<PlaylistArtist> artists;
+    for (const Artist& artist : track.artists)
+        artists.append(PlaylistArtist { artist.id, artist.name });
+    album.artists = artists;
+    return album;
+}
+
 bool TrackActions::canDownloadPlaylist(const QString& sourceId, const Playlist& playlist) const
 {
     if (!downloads_.isEnabled() || sourceId.isEmpty() || playlist.kind == QStringLiteral("radioStation"))

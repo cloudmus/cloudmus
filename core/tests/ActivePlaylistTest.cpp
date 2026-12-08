@@ -14,6 +14,9 @@
 #include "FakeBackend.h"
 #include "FakeUpstream.h"
 #include "Messages.h"
+#include "Downloads.h"
+#include "OpenArtist.h"
+#include "OpenPlaylist.h"
 #include "PlaybackController.h"
 #include "PlaybackHistory.h"
 #include "PlaylistEditing.h"
@@ -23,6 +26,7 @@
 #include "SourceSession.h"
 #include "Sources.h"
 #include "TestSupport.h"
+#include "TrackActions.h"
 #include "TrackCache.h"
 #include "TrackFetch.h"
 #include "TrackStates.h"
@@ -58,6 +62,123 @@ private slots:
         QCOMPARE(settings_->lastActivePlaylist().playlistId, QStringLiteral("p1"));
         QTRY_VERIFY(playback_->hasCurrentTrack());
         QCOMPARE(playback_->currentTrack().id, QStringLiteral("t1"));
+    }
+
+    void artistLoadsRetriesAndIgnoresAnOlderReply()
+    {
+        start();
+        ViewModel::OpenPlaylist popular(*sourceManager_, trackStates_, coverArtCache_, history_, *active_,
+            *editing_, messages_, *playlistTracks_);
+        ViewModel::OpenArtist artist(*sourceManager_, coverArtCache_, popular);
+        const QString fake = QStringLiteral("fake");
+        artist.open(fake, QStringLiteral("retry"), QStringLiteral("Placeholder"));
+        QVERIFY(artist.loading());
+        QCOMPARE(artist.details().name, QStringLiteral("Placeholder"));
+        QTRY_VERIFY(!artist.loading());
+        QVERIFY(!artist.error().isEmpty());
+        artist.retry();
+        QTRY_VERIFY(artist.hasDetails());
+        QVERIFY(artist.error().isEmpty());
+        QVERIFY(popular.rows().isEmpty());
+
+        artist.open(fake, QStringLiteral("held"), QStringLiteral("Held Artist"));
+        artist.open(fake, QStringLiteral("artist-1"), QStringLiteral("Track Artist"));
+        QTRY_COMPARE(popular.rows().size(), 2);
+        QCOMPARE(artist.details().name, QStringLiteral("The Artist"));
+        QCOMPARE(artist.details().links.size(), 1);
+        QCOMPARE(artist.details().links.first().url, QStringLiteral("https://example.invalid/artist"));
+        QVERIFY(!artist.details().webUrl);
+        QCOMPARE(artist.facts(), QStringLiteral("Electronic · Norway · 100"));
+        QSignalSpy changed(&artist, &ViewModel::OpenArtist::changed);
+        await(sourceManager_->client(fake)->callVoid(QStringLiteral("fake.releaseArtist"), {}, 5000));
+        QCOMPARE(changed.count(), 0);
+        QCOMPARE(artist.artistId(), QStringLiteral("artist-1"));
+        artist.close();
+        QVERIFY(popular.rows().isEmpty());
+    }
+
+    void trackNavigationNeedsBothIdsAndCapabilities_data()
+    {
+        QTest::addColumn<bool>("capabilities");
+        QTest::newRow("supported") << true;
+        QTest::newRow("unsupported") << false;
+    }
+
+    void trackNavigationNeedsBothIdsAndCapabilities()
+    {
+        QFETCH(bool, capabilities);
+        if (!capabilities)
+            qputenv("CLOUDMUS_FAKE_NO_CATALOG_PAGES", "1");
+        start();
+        qunsetenv("CLOUDMUS_FAKE_NO_CATALOG_PAGES");
+        ViewModel::Downloads downloads(*sourceManager_, *session_, trackStates_, coverArtCache_,
+            *settings_, messages_);
+        ViewModel::TrackActions actions(*sourceManager_, *playback_, *active_, downloads, *editing_);
+        const QString fake = QStringLiteral("fake");
+        Track item = track(QStringLiteral("t1"));
+        item.artists = { Artist { {}, QStringLiteral("No ID") },
+            Artist { QStringLiteral("a1"), QStringLiteral("Artist") } };
+        item.album = Album { {}, QStringLiteral("Album"), std::nullopt };
+        QCOMPARE(actions.artists(fake, item).size(), capabilities ? 1 : 0);
+        QVERIFY(!actions.album(fake, item));
+        item.album->id = QStringLiteral("album-1");
+        const auto album = actions.album(fake, item);
+        QCOMPARE(album.has_value(), capabilities);
+        if (album) {
+            QCOMPARE(album->id, item.album->id);
+            QCOMPARE(album->kind, QStringLiteral("album"));
+            QCOMPARE(album->coverIcon, std::optional<QString>(QStringLiteral("album")));
+        }
+    }
+
+    void albumHeaderAndTracksAreRefreshedAndRestored()
+    {
+        start();
+        const QString fake = QStringLiteral("fake");
+        Playlist album = playlist(QStringLiteral("album-1"));
+        album.kind = QStringLiteral("album");
+        {
+            ViewModel::OpenPlaylist open(*sourceManager_, trackStates_, coverArtCache_, history_, *active_,
+                *editing_, messages_, *playlistTracks_);
+            open.open(fake, album);
+            QTRY_COMPARE(open.context().playlist.title, QStringLiteral("The Album"));
+            QCOMPARE(open.context().playlist.id, album.id);
+            QCOMPARE(open.context().playlist.kind, album.kind);
+            QCOMPARE(open.context().playlist.year, std::optional<int>(2024));
+        }
+        QVERIFY(!sources_->toggleFavorite(fake, album.id));
+        QVERIFY(!sources_->isFavorite(fake, album.id));
+
+        Track saved = track(QStringLiteral("t2"));
+        active_->activate({ fake, album }, { { fake, saved } }, 0);
+        QTRY_COMPARE(settings_->lastActiveTrackId(), saved.id);
+
+        restartApp();
+        start(false);
+        QCOMPARE(active_->context().playlist.title, album.title);
+        QCOMPARE(active_->entries().size(), 1);
+        sourceManager_->startAll();
+        QTRY_COMPARE(active_->context().playlist.title, QStringLiteral("The Album"));
+        QCOMPARE(active_->context().playlist.id, album.id);
+        QCOMPARE(active_->context().playlist.kind, album.kind);
+        QTRY_COMPARE(active_->entries().size(), 2);
+        QTRY_VERIFY(playback_->hasCurrentTrack());
+        QCOMPARE(playback_->currentTrack().id, saved.id);
+    }
+
+    void deletedListedPlaylistDoesNotResume()
+    {
+        start();
+        const QString fake = QStringLiteral("fake");
+        const Playlist removed = playlist(QStringLiteral("removed"));
+        const Track saved = track(QStringLiteral("t2"));
+        active_->activate({ fake, removed }, { { fake, saved } }, 0);
+        QTRY_COMPARE(settings_->lastActiveTrackId(), saved.id);
+
+        restartApp();
+        start();
+        QVERIFY(!playback_->hasQueue());
+        QCOMPARE(active_->entries().size(), 1);
     }
 
     void theLastActivePlaylistComesBackOnceItsSourceListsIt()
@@ -531,11 +652,9 @@ private slots:
         Playlist station = playlist(QStringLiteral("wave"));
         station.kind = QStringLiteral("radioStation");
         active_->setContext({ QStringLiteral("fake"), station });
-        Track first;
-        first.id = QStringLiteral("old-1");
+        Track first = track(QStringLiteral("old-1"));
         first.title = QStringLiteral("Old track 1");
-        Track second;
-        second.id = QStringLiteral("old-2");
+        Track second = track(QStringLiteral("old-2"));
         second.title = QStringLiteral("Old track 2");
         playback_->startRadio(QStringLiteral("fake"), QStringLiteral("old-station"), { first, second });
         QTRY_VERIFY(playback_->hasCurrentTrack());
@@ -869,7 +988,7 @@ private:
 
     static Playlist playlist(const QString& id)
     {
-        Playlist p;
+        Playlist p {};
         p.id = id;
         p.title = id;
         p.kind = QStringLiteral("playlist");

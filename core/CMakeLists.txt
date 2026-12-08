@@ -138,6 +138,7 @@ add_library(cloudmus-core STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/Sources.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/ActivePlaylist.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/ActiveTracks.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/OpenArtist.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/OpenPlaylist.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/TrackActions.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/TrackFilterModel.cpp

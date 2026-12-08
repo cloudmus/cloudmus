@@ -39,6 +39,8 @@ public:
         ActivePlaylist& activePlaylist, Downloads& downloads, App::PlaylistEditing& playlistEditing,
         QObject* parent = nullptr);
 
+    QList<Artist> artists(const QString& sourceId, const Track& track) const;
+    std::optional<Playlist> album(const QString& sourceId, const Track& track) const;
     Available available(const QString& sourceId) const;
     // Whether a whole playlist can be saved: not a station, downloads on.
     bool canDownloadPlaylist(const QString& sourceId, const Playlist& playlist) const;
@@ -51,6 +53,7 @@ public:
     void startRadio(const QString& sourceId, const Track& track, const QString& title);
 
 private:
+    bool supportsBrowse(const QString& sourceId, const QString& capability) const;
     Rpc::SourceManager& sourceManager_;
     Playback::PlaybackController& playback_;
     ActivePlaylist& activePlaylist_;

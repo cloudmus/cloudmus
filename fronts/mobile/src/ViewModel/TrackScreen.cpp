@@ -107,6 +107,32 @@ void TrackScreen::showOpenRowAt(int depth, int filteredRow)
     show(tracks.sourceIdAt(row), tracks.trackAt(row), [&playlist, row] { playlist.open().playRow(row); });
 }
 
+QVariantList TrackScreen::artistChoices() const
+{
+    QVariantList choices;
+    for (const Artist& artist : core_.trackActions().artists(sourceId_, track_))
+        choices.append(QVariantMap { { QStringLiteral("id"), artist.id }, { QStringLiteral("name"), artist.name } });
+    return choices;
+}
+
+bool TrackScreen::canOpenAlbum() const { return core_.trackActions().album(sourceId_, track_).has_value(); }
+
+void TrackScreen::openArtist(int depth, const QString& artistId)
+{
+    for (const Artist& artist : core_.trackActions().artists(sourceId_, track_)) {
+        if (artist.id == artistId) {
+            playlistScreens_.openArtist(depth, sourceId_, artist.id, artist.name);
+            return;
+        }
+    }
+}
+
+void TrackScreen::openAlbum(int depth)
+{
+    if (const auto album = core_.trackActions().album(sourceId_, track_))
+        playlistScreens_.openAlbum(depth, sourceId_, *album);
+}
+
 void TrackScreen::showPlaying()
 {
     const NowPlaying& now = core_.nowPlaying();
@@ -232,6 +258,8 @@ void TrackScreen::announceState()
 void TrackScreen::announce()
 {
     emit titleChanged();
+    emit artistChoicesChanged();
+    emit canOpenAlbumChanged();
     emit artistChanged();
     emit albumChanged();
     emit durationMsChanged();

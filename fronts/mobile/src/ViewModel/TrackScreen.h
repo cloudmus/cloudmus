@@ -25,6 +25,8 @@ class PlaylistScreens;
 // then the sheet opens on what these say.
 class TrackScreen : public QObject {
     Q_OBJECT
+    Q_PROPERTY(QVariantList artistChoices READ artistChoices NOTIFY artistChoicesChanged)
+    Q_PROPERTY(bool canOpenAlbum READ canOpenAlbum NOTIFY canOpenAlbumChanged)
     Q_PROPERTY(QString title READ title NOTIFY titleChanged)
     Q_PROPERTY(QString artist READ artist NOTIFY artistChanged)
     Q_PROPERTY(QString album READ album NOTIFY albumChanged)
@@ -57,6 +59,8 @@ public:
 
     RowsModel& playlistRows() { return playlistRows_; }
 
+    QVariantList artistChoices() const;
+    bool canOpenAlbum() const;
     QString title() const { return track_.title; }
     QString artist() const;
     QString album() const { return track_.album ? track_.album->title : QString(); }
@@ -89,6 +93,8 @@ public slots:
     // ...of the playlist page at `depth` of the stack.
     void showOpenRowAt(int depth, int filteredRow);
     void showPlaying();
+    void openArtist(int depth, const QString& artistId);
+    void openAlbum(int depth);
 
     void play();
     void playNext();
@@ -105,6 +111,8 @@ public slots:
 
 signals:
     void titleChanged();
+    void artistChoicesChanged();
+    void canOpenAlbumChanged();
     void artistChanged();
     void albumChanged();
     void locationChanged();

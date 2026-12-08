@@ -372,7 +372,8 @@ so the user can change them later where the source's settings are. A front
 that can't ask — a car's media browser — leaves such a playlist out; one that
 doesn't know `offer` opens it as any other.
 
-`kind: "album"` and `kind: "artistTracks"` (2.3+, an artist's popular tracks)
+`kind: "album"` and `kind: "artistTracks"` (2.3+, an artist's popular tracks,
+titled with their name)
 are never in `catalog.listPlaylists`: a front comes to them from a track or an
 artist. They are listed with `catalog.listTracks` and play like a regular
 playlist, but can't be a favorite, and a front that restores one on its next

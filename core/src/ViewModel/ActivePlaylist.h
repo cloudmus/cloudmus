@@ -83,6 +83,7 @@ public:
 
     // Makes `context` active without touching playback.
     void setContext(const PlaylistContext& context);
+    void refreshHeader(const PlaylistContext& context);
     void playLocalInput(const Track& track, const QString& url, bool persistent);
     void reportLocalInputError();
     // Makes `context` active and plays `entries` from `startIndex` (History

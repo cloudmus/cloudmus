@@ -5,6 +5,7 @@
 #include <QString>
 
 #include "Models.h"
+#include "OpenArtist.h"
 #include "OpenPlaylist.h"
 #include "PlaylistContext.h"
 
@@ -47,6 +48,7 @@ public:
         None,
         Playlist, // context() — a source's playlist or History
         Source, // sourceId()
+        Artist, // artist()
     };
 
     using Row = OpenPlaylist::Row;
@@ -65,6 +67,11 @@ public:
 
     void openPlaylist(const QString& sourceId, const Playlist& playlist);
     void openHistory();
+    void openArtist(const QString& sourceId, const QString& artistId, const QString& name);
+    void openAlbum(const QString& sourceId, const Playlist& album);
+    OpenArtist& artist() { return artist_; }
+    const OpenArtist& artist() const { return artist_; }
+    void back();
     void openSource(const QString& sourceId);
     void close();
     // The source deleted these tracks: they leave the open playlist.
@@ -83,9 +90,20 @@ public:
 signals:
     void pageChanged();
     void rowsChanged();
+    void headerChanged();
     void loadingChanged(bool loading);
 
 private:
+    struct PreviousPage {
+        Page page;
+        QString sourceId;
+        PlaylistContext context;
+        ArtistDetails artist;
+        bool hasArtistDetails;
+    };
+
+    void pushPage();
+    void showPlaylist(const PlaylistContext& context);
     void setPage(Page page, const QString& sourceId);
     void remember();
     void restoreFrom(const QString& sourceId, const QList<Playlist>& playlists);
@@ -94,6 +112,8 @@ private:
     ActivePlaylist& activePlaylist_;
 
     OpenPlaylist open_;
+    OpenArtist artist_;
+    QList<PreviousPage> backStack_;
     Page page_ = Page::None;
     QString sourceId_;
     // The last run's selection (a selectionKey()), until restored or

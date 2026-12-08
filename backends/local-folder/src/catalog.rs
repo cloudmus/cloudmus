@@ -704,9 +704,9 @@ fn credited(info: &metadata::Metadata, name: &str) -> bool {
     info.artists.iter().any(|artist| artist == name)
 }
 
-fn popular(name: &str, count: usize, tr: &impl Fn(&str) -> String) -> Value {
+fn popular(name: &str, count: usize) -> Value {
     json!({
-        "id": format!("{ARTIST_PREFIX}{name}"), "title": tr("Popular tracks"),
+        "id": format!("{ARTIST_PREFIX}{name}"), "title": name,
         "trackCount": count, "kind": "artistTracks"
     })
 }
@@ -732,7 +732,7 @@ pub fn artist(name: &str, tr: impl Fn(&str) -> String) -> Option<Value> {
         .collect();
     Some(json!({
         "id": name, "name": name, "albums": releases,
-        "links": [], "similar": [], "popular": popular(name, count, &tr)
+        "links": [], "similar": [], "popular": popular(name, count)
     }))
 }
 
@@ -748,7 +748,7 @@ pub fn tracks(id: &str, tr: impl Fn(&str) -> String) -> Option<Value> {
             .map(|(track, _)| track.track())
             .collect();
         if !tracks.is_empty() || tagged.iter().any(|(_, info)| info.album_artist == name && !info.album.is_empty()) {
-            return Some(json!({"playlist": popular(name, tracks.len(), &tr), "tracks": tracks}));
+            return Some(json!({"playlist": popular(name, tracks.len()), "tracks": tracks}));
         }
     }
     let albums = albums(&tagged);

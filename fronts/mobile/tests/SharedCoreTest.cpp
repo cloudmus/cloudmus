@@ -624,6 +624,9 @@ private slots:
         QSignalSpy reset(&screen.folderRows(), &QAbstractItemModel::modelReset);
         QSignalSpy changed(&screen.folderRows(), &QAbstractItemModel::dataChanged);
         core.playlistScreens().openFolder(last, child.id);
+        QCOMPARE(screen.open().context().playlist.id, parent.id);
+        QCOMPARE(reset.count(), 0);
+        screen.openPlaylist(fake, child.id);
         QCOMPARE(screen.folderRows().rowCount(), 1);
         QCOMPARE(reset.count(), 1);
         QCOMPARE(changed.count(), 0);
@@ -2520,6 +2523,65 @@ private slots:
             QStringLiteral("fake"), QStringLiteral("t2"), false, /*announce=*/false));
         Tests::await(core.nowPlaying().setTrackDisliked(
             QStringLiteral("fake"), QStringLiteral("t1"), false, /*announce=*/false));
+    }
+
+    void artistAndAlbumScreensOverRemoteObjects()
+    {
+        QTemporaryDir dir;
+        App::MobileCore core({ dir.filePath("core.ini") });
+        Remote::Host host(core, dir.filePath("core.sock"));
+        Ui::Backend backend(dir.filePath("core.sock"));
+        QTRY_VERIFY(backend.ready());
+        const QString fake = QStringLiteral("fake");
+        QTRY_COMPARE(core.core().sources().playlists(fake).size(), 2);
+
+        QSignalSpy levels(&backend, &Ui::Backend::levelsRevisionChanged);
+        QVERIFY(!backend.artistScreenAt(0));
+        QTRY_VERIFY(backend.artistScreenAt(0));
+        QVERIFY(levels.count() > 0);
+        auto* artist = backend.artistScreenAt(0);
+        QVERIFY(QMetaObject::invokeMethod(backend.playlistScreens(), "openArtist", Q_ARG(int, 0),
+            Q_ARG(QString, fake), Q_ARG(QString, QStringLiteral("artist-1")),
+            Q_ARG(QString, QStringLiteral("Track Artist"))));
+        QTRY_COMPARE(artist->property("name").toString(), QStringLiteral("The Artist"));
+        QTRY_COMPARE(artist->property("facts").toString(), QStringLiteral("Electronic · Norway · 100"));
+        QTRY_COMPARE(artist->property("albumCount").toInt(), 1);
+        QTRY_COMPARE(backend.artistAlbumsAt(0)->rowCount(), 1);
+        QTRY_COMPARE(backend.artistSimilarAt(0)->rowCount(), 1);
+        QTRY_COMPARE(backend.artistLinksAt(0)->rowCount(), 1);
+        QTRY_COMPARE(backend.openTracksAt(0)->rowCount(), 2);
+
+        QVERIFY(QMetaObject::invokeMethod(backend.playlistScreens(), "openArtistAlbum", Q_ARG(int, 0),
+            Q_ARG(QString, QStringLiteral("album-1")), Q_ARG(int, 1)));
+        QTRY_VERIFY(backend.playlistScreenAt(1));
+        auto* album = backend.playlistScreenAt(1);
+        QTRY_COMPARE(album->property("subtitle").toString(), QStringLiteral("The Artist · 2024"));
+        QVERIFY(!album->property("isListed").toBool());
+        QTRY_COMPARE(backend.openTracksAt(1)->rowCount(), 2);
+        auto* track = backend.trackScreen();
+        QVERIFY(QMetaObject::invokeMethod(track, "showOpenRowAt", Q_ARG(int, 1), Q_ARG(int, 0)));
+        QTRY_COMPARE(track->property("artistChoices").toList().size(), 1);
+        QVERIFY(track->property("canOpenAlbum").toBool());
+        QVERIFY(QMetaObject::invokeMethod(track, "openArtist", Q_ARG(int, 2),
+            Q_ARG(QString, QStringLiteral("artist-1"))));
+        QTRY_VERIFY(backend.artistScreenAt(2));
+        QTRY_COMPARE(backend.artistScreenAt(2)->property("name").toString(), QStringLiteral("The Artist"));
+        QCOMPARE(artist->property("name").toString(), QStringLiteral("The Artist"));
+        QCOMPARE(album->property("title").toString(), QStringLiteral("The Album"));
+
+        const int maxDepth = ViewModel::PlaylistScreens::kLevels;
+        QVERIFY(backend.canOpen(maxDepth - 1));
+        QVERIFY(!backend.canOpen(maxDepth));
+        auto& screens = core.playlistScreens();
+        screens.openSimilar(0, QStringLiteral("artist-2"), maxDepth - 1);
+        QTRY_COMPARE(screens.artistAt(maxDepth - 1).name(), QStringLiteral("artist-2"));
+        screens.openArtist(maxDepth, fake, QStringLiteral("artist-1"), QStringLiteral("Replaced"));
+        screens.openArtistAlbum(0, QStringLiteral("album-1"), maxDepth);
+        screens.close(maxDepth);
+        QCOMPARE(screens.artistAt(maxDepth - 1).name(), QStringLiteral("artist-2"));
+        QVERIFY(!backend.artistScreenAt(maxDepth));
+        screens.close(maxDepth - 1);
+        QVERIFY(screens.artistAt(maxDepth - 1).name().isEmpty());
     }
 
     // A playlist opened to look at, through a replica: its rows, the filter,

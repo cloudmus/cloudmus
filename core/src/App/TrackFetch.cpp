@@ -116,21 +116,30 @@ std::optional<QVector<Playback::QueueEntry>> cachedTracks(const PlaylistTrackCac
     return entries;
 }
 
-Rpc::Task<QVector<Playback::QueueEntry>> fetchTracks(Rpc::SourceManager& sourceManager,
+Rpc::Task<FetchedTracks> fetchTracks(Rpc::SourceManager& sourceManager,
     Library::TrackStates& trackStates, Covers::CoverArtCache& coverArtCache, QString sourceId, Playlist playlist,
     const PlaylistTrackCache* cache)
 {
-    QVector<Playback::QueueEntry> entries;
+    FetchedTracks fetched;
+    QVector<Playback::QueueEntry>& entries = fetched.entries;
+    coverArtCache.assignSource(sourceId, playlist.coverUrl.value_or(QString()));
     Rpc::RpcClient* client = sourceManager.client(sourceId);
     if (client == nullptr)
-        co_return entries;
+        co_return fetched;
     QList<Track> tracks;
     if (playlist.kind == QStringLiteral("liked")) {
         ListLikedParams params { std::nullopt };
         tracks = (co_await Rpc::catalogListLiked(*client, params)).tracks;
     } else {
         ListTracksParams params { playlist.id, std::nullopt };
-        tracks = (co_await Rpc::catalogListTracks(*client, params)).tracks;
+        ListTracksResult result = co_await Rpc::catalogListTracks(*client, params);
+        tracks = std::move(result.tracks);
+        if (result.playlist) {
+            result.playlist->id = playlist.id;
+            result.playlist->kind = playlist.kind;
+            coverArtCache.assignSource(sourceId, result.playlist->coverUrl.value_or(QString()));
+            fetched.playlist = std::move(result.playlist);
+        }
     }
     trackStates.observe(sourceId, tracks);
     coverArtCache.assignSource(sourceId, tracks);
@@ -139,7 +148,7 @@ Rpc::Task<QVector<Playback::QueueEntry>> fetchTracks(Rpc::SourceManager& sourceM
         entries.append(Playback::QueueEntry { sourceId, track });
     if (cache != nullptr)
         cache->save(sourceId, playlist.id, entries);
-    co_return entries;
+    co_return fetched;
 }
 
 } // namespace App

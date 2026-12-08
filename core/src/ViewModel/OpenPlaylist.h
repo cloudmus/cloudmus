@@ -77,10 +77,11 @@ public:
 
 signals:
     void rowsChanged();
+    void headerChanged();
     void loadingChanged(bool loading);
 
 private:
-    Rpc::Task<void> fetch(PlaylistContext context);
+    Rpc::Task<void> fetch(PlaylistContext context, quint64 revision);
     void applyEdit(const QString& sourceId, const Track& track, const QString& playlistId, bool added, int trackCount);
 
     Rpc::SourceManager& sourceManager_;
@@ -93,6 +94,7 @@ private:
 
     PlaylistContext context_;
     QList<Row> rows_;
+    quint64 revision_ = 0;
     bool loading_ = false;
 };
 

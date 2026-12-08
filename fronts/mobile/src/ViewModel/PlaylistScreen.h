@@ -20,6 +20,8 @@ namespace ViewModel {
 // plain types and filtered rows that a replica can carry.
 class PlaylistScreen : public QObject {
     Q_OBJECT
+    Q_PROPERTY(QString subtitle READ subtitle NOTIFY subtitleChanged)
+    Q_PROPERTY(bool isListed READ isListed NOTIFY isListedChanged)
     Q_PROPERTY(QString title READ title NOTIFY titleChanged)
     Q_PROPERTY(int count READ count NOTIFY countChanged)
     // How much the playlist's files take, "" when the source doesn't say.
@@ -55,6 +57,14 @@ public:
     PlaylistEntries& entries() { return entries_; }
     int folderCount() const { return folders_.rowCount(); }
 
+    QString subtitle() const { return albumSubtitle(open_.context().playlist); }
+    bool isListed() const
+    {
+        return open_.context().isValid() && !isHistory() && playlistIsListed(open_.context().playlist);
+    }
+    void openAlbum(const QString& sourceId, const Playlist& album);
+    void prepareOpen();
+
     QString title() const;
     int count() const { return int(open_.rows().size()); }
     QString sizeText() const;
@@ -88,6 +98,8 @@ public slots:
 
 signals:
     void titleChanged();
+    void subtitleChanged();
+    void isListedChanged();
     void countChanged();
     void sizeTextChanged();
     void coverUrlChanged();

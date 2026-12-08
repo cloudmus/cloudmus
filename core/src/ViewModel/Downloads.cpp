@@ -301,10 +301,10 @@ Rpc::Task<void> Downloads::run(int jobId)
 
     if (find(jobId)->isPlaylist) {
         try {
-            const QVector<Playback::QueueEntry> entries = co_await App::fetchTracks(
+            const App::FetchedTracks fetched = co_await App::fetchTracks(
                 sourceManager_, trackStates_, coverArtCache_, sourceId, playlists_.value(jobId));
             if (Job* job = find(jobId)) {
-                for (const Playback::QueueEntry& entry : entries)
+                for (const Playback::QueueEntry& entry : fetched.entries)
                     job->tracks.append(entry.track);
             }
         } catch (const std::exception& e) {

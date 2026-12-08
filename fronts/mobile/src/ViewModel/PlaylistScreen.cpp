@@ -22,6 +22,7 @@ PlaylistScreen::PlaylistScreen(App::Core& core, QObject* parent)
     filter_.setSourceModel(&tracks_);
 
     connect(&open_, &OpenPlaylist::rowsChanged, this, &PlaylistScreen::refill);
+    connect(&open_, &OpenPlaylist::headerChanged, this, &PlaylistScreen::announce);
     connect(&open_, &OpenPlaylist::loadingChanged, this, &PlaylistScreen::loadingChanged);
     connect(&core.nowPlaying(), &NowPlaying::trackChanged, this, &PlaylistScreen::markCurrent);
     connect(&core.sources(), &Sources::sourceChanged, this, &PlaylistScreen::announce);
@@ -63,7 +64,7 @@ QString PlaylistScreen::coverIcon() const
 bool PlaylistScreen::isFavorite() const
 {
     const PlaylistContext& context = open_.context();
-    return !context.isHistory && core_.sources().isFavorite(context.sourceId, context.playlist.id);
+    return isListed() && core_.sources().isFavorite(context.sourceId, context.playlist.id);
 }
 
 bool PlaylistScreen::canDownload() const
@@ -120,24 +121,30 @@ void PlaylistScreen::show(const QString& sourceId, const QString& playlistId)
         playlists.cbegin(), playlists.cend(), [&](const Playlist& playlist) { return playlist.id == playlistId; });
     if (it == playlists.cend())
         return;
+    openAlbum(sourceId, *it);
+}
+
+void PlaylistScreen::prepareOpen()
+{
     filter_.setNeedle(QString());
     folderNeedle_.clear();
-    open_.open(sourceId, *it);
-    announce();
+}
+
+void PlaylistScreen::openAlbum(const QString& sourceId, const Playlist& album)
+{
+    prepareOpen();
+    open_.open(sourceId, album);
 }
 
 void PlaylistScreen::openHistory()
 {
-    filter_.setNeedle(QString());
-    folderNeedle_.clear();
+    prepareOpen();
     open_.openHistory();
-    announce();
 }
 
 void PlaylistScreen::close()
 {
     open_.close();
-    announce();
 }
 
 void PlaylistScreen::playRow(int row) { open_.playRow(filter_.sourceRow(row)); }
@@ -155,7 +162,7 @@ void PlaylistScreen::setFilter(const QString& text)
 void PlaylistScreen::toggleFavorite()
 {
     const PlaylistContext& context = open_.context();
-    if (!context.isHistory)
+    if (isListed())
         core_.sources().toggleFavorite(context.sourceId, context.playlist.id);
 }
 
@@ -211,6 +218,8 @@ void PlaylistScreen::markCurrent()
 void PlaylistScreen::announce()
 {
     emit titleChanged();
+    emit subtitleChanged();
+    emit isListedChanged();
     emit countChanged();
     emit sizeTextChanged();
     emit coverUrlChanged();

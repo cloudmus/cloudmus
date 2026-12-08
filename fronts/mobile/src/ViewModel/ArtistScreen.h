@@ -1,0 +1,77 @@
+#pragma once
+
+#include <QObject>
+
+#include "OpenArtist.h"
+#include "RowsModel.h"
+
+namespace App {
+class Core;
+}
+
+namespace ViewModel {
+
+class PlaylistScreen;
+
+class ArtistScreen : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QString name READ name NOTIFY nameChanged)
+    Q_PROPERTY(QString coverUrl READ coverUrl NOTIFY coverUrlChanged)
+    Q_PROPERTY(QString description READ description NOTIFY descriptionChanged)
+    Q_PROPERTY(QString facts READ facts NOTIFY factsChanged)
+    Q_PROPERTY(QString webUrl READ webUrl NOTIFY webUrlChanged)
+    Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
+    Q_PROPERTY(bool failed READ failed NOTIFY failedChanged)
+    Q_PROPERTY(QString errorText READ errorText NOTIFY errorTextChanged)
+    Q_PROPERTY(int albumCount READ albumCount NOTIFY albumCountChanged)
+    Q_PROPERTY(int similarCount READ similarCount NOTIFY similarCountChanged)
+    Q_PROPERTY(int linkCount READ linkCount NOTIFY linkCountChanged)
+
+public:
+    ArtistScreen(App::Core& core, PlaylistScreen& playlist, QObject* parent = nullptr);
+
+    OpenArtist& open() { return open_; }
+    RowsModel& albumRows() { return albums_; }
+    RowsModel& similarRows() { return similar_; }
+    RowsModel& linkRows() { return links_; }
+
+    QString name() const { return open_.details().name; }
+    QString coverUrl() const;
+    QString description() const { return open_.details().description.value_or(QString()); }
+    QString facts() const { return open_.facts(); }
+    QString webUrl() const { return open_.details().webUrl.value_or(QString()); }
+    bool loading() const { return open_.loading(); }
+    bool failed() const { return !open_.error().isEmpty(); }
+    QString errorText() const { return open_.error(); }
+    int albumCount() const { return albums_.rowCount(); }
+    int similarCount() const { return similar_.rowCount(); }
+    int linkCount() const { return links_.rowCount(); }
+
+public slots:
+    void retry() { open_.retry(); }
+
+signals:
+    void nameChanged();
+    void descriptionChanged();
+    void factsChanged();
+    void webUrlChanged();
+    void loadingChanged();
+    void failedChanged();
+    void errorTextChanged();
+    void albumCountChanged();
+    void similarCountChanged();
+    void linkCountChanged();
+    void coverUrlChanged();
+
+private:
+    QString localCoverUrl(const QString& url) const;
+    void rebuildCovers();
+
+    App::Core& core_;
+    OpenArtist open_;
+    RowsModel albums_;
+    RowsModel similar_;
+    RowsModel links_;
+};
+
+} // namespace ViewModel

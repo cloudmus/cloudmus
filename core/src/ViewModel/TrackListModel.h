@@ -6,9 +6,10 @@
 #include <QHash>
 #include <QLocale>
 #include <QString>
+#include <QStringList>
 #include <QVector>
 
-#include "Models.h"
+#include "PlaylistContext.h"
 
 namespace Covers {
 class CoverArtCache;
@@ -51,6 +52,23 @@ inline QString playlistCountText(const Playlist& playlist)
     return size.isEmpty() ? count : count + QStringLiteral(" · ") + size;
 }
 
+inline QString albumSubtitle(const Playlist& playlist)
+{
+    QStringList names;
+    if (playlist.artists) {
+        for (const PlaylistArtist& artist : *playlist.artists) {
+            if (!artist.name.isEmpty())
+                names.append(artist.name);
+        }
+    }
+    QStringList parts;
+    if (!names.isEmpty())
+        parts.append(names.join(QStringLiteral(", ")));
+    if (playlist.year)
+        parts.append(QString::number(*playlist.year));
+    return parts.join(QStringLiteral(" · "));
+}
+
 // The glyph over a playlist's generated cover: the one its source names
 // (Playlist.coverIcon), else one for its kind — a plain aura alone looked like
 // a cover that hadn't loaded. Names beyond the protocol's (`playlist`,
@@ -63,6 +81,10 @@ inline QString playlistCoverIcon(const Playlist& playlist)
         return QStringLiteral("liked");
     if (playlist.kind == QLatin1String("radioStation"))
         return QStringLiteral("wave");
+    if (playlist.kind == QLatin1String("album"))
+        return QStringLiteral("album");
+    if (playlist.kind == QLatin1String("artistTracks"))
+        return QStringLiteral("person");
     return QStringLiteral("playlist");
 }
 
@@ -77,6 +99,7 @@ inline QString coverIconSymbol(const QString& coverIcon)
         { QStringLiteral("device"), QStringLiteral("smartphone") },
         { QStringLiteral("folder"), QStringLiteral("folder") },
         { QStringLiteral("album"), QStringLiteral("album") },
+        { QStringLiteral("person"), QStringLiteral("person") },
         { QStringLiteral("playlist"), QStringLiteral("playlist_play") },
         { QStringLiteral("liked"), QStringLiteral("favorite") },
         { QStringLiteral("history"), QStringLiteral("history") },

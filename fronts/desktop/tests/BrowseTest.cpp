@@ -98,6 +98,54 @@ private slots:
         QCOMPARE(browse_->context().playlist.id, QStringLiteral("p2"));
     }
 
+    void artistAndAlbumGoBackInOrderWithoutReplacingSidebarSelection()
+    {
+        start();
+        const QString fake = QStringLiteral("fake");
+        browse_->openSource(fake);
+        browse_->openArtist(fake, QStringLiteral("artist-1"), QStringLiteral("Track Artist"));
+        QCOMPARE(browse_->page(), ViewModel::Browse::Page::Artist);
+        QCOMPARE(browse_->artist().details().name, QStringLiteral("Track Artist"));
+        QTRY_COMPARE(browse_->rows().size(), 2);
+        const Playlist album = browse_->artist().details().albums.first();
+        browse_->openAlbum(fake, album);
+        QCOMPARE(browse_->page(), ViewModel::Browse::Page::Playlist);
+        QVERIFY(browse_->selectionKey().isEmpty());
+        browse_->openArtist(fake, QStringLiteral("artist-2"), QStringLiteral("Another Artist"));
+        QVERIFY(browse_->selectionKey().isEmpty());
+        QCOMPARE(settings_->sidebarSelection(), QStringLiteral("source:fake"));
+
+        browse_->back();
+        QCOMPARE(browse_->context().playlist.id, album.id);
+        browse_->back();
+        QCOMPARE(browse_->page(), ViewModel::Browse::Page::Artist);
+        QCOMPARE(browse_->artist().details().name, QStringLiteral("The Artist"));
+        QVERIFY(!browse_->artist().loading());
+        browse_->back();
+        QCOMPARE(browse_->page(), ViewModel::Browse::Page::Source);
+        browse_->back();
+        QCOMPARE(browse_->page(), ViewModel::Browse::Page::None);
+    }
+
+    void sidebarOpeningAndSourceRemovalPruneArtistNavigation()
+    {
+        start();
+        const QString fake = QStringLiteral("fake");
+        browse_->openSource(fake);
+        browse_->openArtist(fake, QStringLiteral("artist-1"), QStringLiteral("Artist"));
+        browse_->openHistory();
+        browse_->back();
+        QCOMPARE(browse_->page(), ViewModel::Browse::Page::None);
+
+        browse_->openHistory();
+        browse_->openSource(fake);
+        browse_->openArtist(fake, QStringLiteral("artist-1"), QStringLiteral("Artist"));
+        emit sourceManager_->sourceStopped(fake);
+        QCOMPARE(browse_->page(), ViewModel::Browse::Page::None);
+        browse_->back();
+        QCOMPARE(browse_->page(), ViewModel::Browse::Page::None);
+    }
+
     void aSourcesPageClosesWhenTheSourceGoesAway()
     {
         start();
@@ -123,7 +171,7 @@ private slots:
 private:
     static Playlist playlist(const QString& id)
     {
-        Playlist p;
+        Playlist p {};
         p.id = id;
         p.title = id;
         p.kind = QStringLiteral("playlist");

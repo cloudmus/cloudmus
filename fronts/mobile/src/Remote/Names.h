@@ -21,6 +21,10 @@ inline const QString playlistScreen = QStringLiteral("PlaylistScreen");
 inline const QString openTracks = QStringLiteral("OpenTracks");
 inline const QString openFolders = QStringLiteral("OpenFolders");
 inline const QString openEntries = QStringLiteral("OpenEntries");
+inline const QString artistScreen = QStringLiteral("ArtistScreen");
+inline const QString artistAlbums = QStringLiteral("ArtistAlbums");
+inline const QString artistSimilar = QStringLiteral("ArtistSimilar");
+inline const QString artistLinks = QStringLiteral("ArtistLinks");
 inline const QString playlistScreens = QStringLiteral("PlaylistScreens");
 // How many levels of Playlist pages there are (ViewModel::PlaylistScreens).
 inline constexpr int playlistLevels = 8;

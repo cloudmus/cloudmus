@@ -6,6 +6,11 @@
 
 namespace ViewModel {
 
+inline bool playlistIsListed(const Playlist& playlist)
+{
+    return playlist.kind != QStringLiteral("album") && playlist.kind != QStringLiteral("artistTracks");
+}
+
 // A playlist as the app shows it: one of a source's, or History. What the
 // main area has active (ViewModel::ActivePlaylist) and what the sheet has
 // open are both one of these.

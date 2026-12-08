@@ -50,6 +50,11 @@ Host::Host(App::MobileCore& core, const QString& socketPath, QObject* parent)
         offerRows(playlist.folderRows(), Names::atDepth(Names::openFolders, depth));
         host_.enableRemoting(&playlist.entries(), Names::atDepth(Names::openEntries, depth),
             playlist.entries().roleNames().keys().toVector());
+        ViewModel::ArtistScreen& artist = core.playlistScreens().artistAt(depth);
+        host_.enableRemoting(&artist, Names::atDepth(Names::artistScreen, depth));
+        offerRows(artist.albumRows(), Names::atDepth(Names::artistAlbums, depth));
+        offerRows(artist.similarRows(), Names::atDepth(Names::artistSimilar, depth));
+        offerRows(artist.linkRows(), Names::atDepth(Names::artistLinks, depth));
     }
     host_.enableRemoting(&core.trackScreen(), Names::trackScreen);
     offerRows(core.trackScreen().playlistRows(), Names::trackPlaylists);
