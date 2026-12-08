@@ -309,11 +309,11 @@ NowPlayingBar::NowPlayingBar(QWidget* parent)
     connect(likeButton_, &QPushButton::clicked, this, &NowPlayingBar::likeClicked);
     connect(dislikeButton_, &QPushButton::clicked, this, &NowPlayingBar::dislikeClicked);
     connect(downloadButton_, &QPushButton::clicked, this,
-        [this]() { emit downloadClicked(downloadButton_->mapToGlobal(QPoint(0, 0))); });
+        [this]() { emit downloadClicked(downloadButton_); });
     playlistsButton_ = new IconHoverButton(QStringLiteral("playlist_add"), IconHoverButton::Scheme::Neutral, this);
     playlistsButton_->setToolTip(tr("Add to playlist"));
     connect(playlistsButton_, &QPushButton::clicked, this,
-        [this]() { emit playlistsClicked(playlistsButton_->mapToGlobal(playlistsButton_->rect().bottomLeft())); });
+        [this]() { emit playlistsClicked(playlistsButton_); });
     // Nothing loaded yet at construction — setTrackAvailable()/
     // setQueueAvailable()/setTrackWebUrl() (driven by PlaybackController's
     // own state, see MainWindow) enable these once there's something to

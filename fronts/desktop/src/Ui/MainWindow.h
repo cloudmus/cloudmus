@@ -161,13 +161,13 @@ private:
     // `reopenAt`, re-pops the menu there once filled (it grew, and has to
     // stay on screen). Used by the toolbar button and the context menu.
     Rpc::Task<void> fillPlaylistsMenuAsync(
-        QPointer<QMenu> menu, QString sourceId, Track track, std::optional<QPoint> reopenAt = std::nullopt);
+        QPointer<QMenu> menu, QString sourceId, Track track, QPointer<QWidget> reopenAt = { });
     // A playlist's check box toggled: `box` is disabled while the request
     // runs and unchecked back on failure.
     Rpc::Task<void> setTrackInPlaylistAsync(
         QString sourceId, Track track, Playlist playlist, bool add, QPointer<QCheckBox> box);
     // The toolbar button's menu for the playing track.
-    void showPlaylistsMenu(QPoint anchor);
+    void showPlaylistsMenu(QWidget* button);
 
     void showAboutDialog();
     // `openAt`: a Settings::Page::id() to open the dialog on.
@@ -222,7 +222,7 @@ private:
     // hero/capabilities, which setSource() already established once and
     // don't change afterward.
     // The menu in the header of a source's page.
-    void showSourceMenu(const QPoint& topRight);
+    void showSourceMenu(QWidget* button);
     void refreshAuthSection(const QString& sourceId, const Rpc::AuthStates::State& state);
 
     Rpc::SourceManager& sourceManager_;

@@ -2,7 +2,6 @@
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
-#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QHash>
 #include <QLabel>
@@ -11,7 +10,6 @@
 #include <QPainterPath>
 #include <QPropertyAnimation>
 #include <QPushButton>
-#include <QScreen>
 #include <QScrollArea>
 #include <QVBoxLayout>
 
@@ -27,6 +25,7 @@
 #include "Radius.h"
 #include "Shadow.h"
 #include "Spacing.h"
+#include "Style.h"
 #include "Tokens.h"
 #include "Typography.h"
 
@@ -385,9 +384,9 @@ void DownloadsPanel::applyRefresh()
         place();
 }
 
-void DownloadsPanel::popup(const QPoint& anchor)
+void DownloadsPanel::popup(QWidget* button)
 {
-    anchor_ = anchor;
+    button_ = button;
     adjustSize();
     place();
 #ifdef Q_OS_WIN
@@ -421,14 +420,10 @@ void DownloadsPanel::popup(const QPoint& anchor)
 
 void DownloadsPanel::place()
 {
-    // Its visible panel's bottom-left just above the button's top-left.
-    QPoint pos(anchor_.x() - shadowMargin(), anchor_.y() - height() + shadowMargin() - Theme::Spacing::space1);
-    if (const QScreen* screen = QGuiApplication::screenAt(anchor_)) {
-        const QRect avail = screen->availableGeometry();
-        pos.setX(qBound(avail.left() - shadowMargin(), pos.x(), avail.right() - width() + shadowMargin()));
-        pos.setY(qMax(avail.top() - shadowMargin(), pos.y()));
-    }
-    move(pos);
+    if (!button_)
+        return;
+    const int margin = shadowMargin();
+    move(Theme::dropRect(button_, size() - QSize(2 * margin, 2 * margin)).topLeft() - QPoint(margin, margin));
 }
 
 void DownloadsPanel::paintEvent(QPaintEvent*)

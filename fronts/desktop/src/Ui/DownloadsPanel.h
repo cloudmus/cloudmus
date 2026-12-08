@@ -1,7 +1,7 @@
 #pragma once
 
 #include <QList>
-#include <QPoint>
+#include <QPointer>
 #include <QRect>
 #include <QWidget>
 
@@ -31,8 +31,8 @@ class DownloadsPanel : public QWidget {
 public:
     DownloadsPanel(ViewModel::Downloads& downloads, ViewModel::NowPlaying& nowPlaying, QWidget* parent = nullptr);
 
-    // Opens above `anchor` (the button's top-left, global).
-    void popup(const QPoint& anchor);
+    // Opens from `button`, as menus do (Theme::dropRect()).
+    void popup(QWidget* button);
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -43,7 +43,7 @@ protected:
 private:
     void refresh();
     void applyRefresh();
-    // Above anchor_, kept on screen — again whenever it grows or shrinks.
+    // At button_, kept on screen — again whenever it grows or shrinks.
     void place();
 
     AmbientTicker* refreshTicker_ = nullptr;
@@ -52,7 +52,7 @@ private:
     QPushButton* saveCurrentButton_ = nullptr;
     QScrollArea* scroll_ = nullptr;
     QWidget* rows_ = nullptr;
-    QPoint anchor_;
+    QPointer<QWidget> button_;
 #ifdef Q_OS_WIN
     // Fades the whole window in and out: Windows doesn't animate a popup
     // the way Linux compositors do, and it would just pop in and vanish.

@@ -90,6 +90,8 @@ bool isSidebarTree(const QWidget* widget) { return widget && widget->inherits("U
 
 // Where popupMenu() keeps a menu's anchor, in global coordinates.
 constexpr char kMenuAnchorProperty[] = "cloudmusMenuAnchor";
+// The button it opened a menu from.
+constexpr char kMenuButtonProperty[] = "cloudmusMenuButton";
 
 QPainterPath roundedPath(const QRectF& rect, qreal radius)
 {
@@ -159,8 +161,46 @@ void placeSubmenu(QMenu* menu, const QMenu* parentMenu)
     }
 }
 
+// The button `menu` opens from, if any: the one popupMenu() recorded, or the
+// QToolButton it's set on.
+QWidget* menuButton(const QMenu* menu)
+{
+    if (auto* button = qobject_cast<QWidget*>(menu->property(kMenuButtonProperty).value<QObject*>()))
+        return button;
+    auto* button = qobject_cast<QToolButton*>(menu->parentWidget());
+    return button && button->menu() == menu ? button : nullptr;
+}
+
+// Places a button's menu (window already sized): its visible panel at
+// dropRect().
+void placeButtonMenu(QMenu* menu, const QWidget* button)
+{
+    const int margin = menuShadowMargin();
+    const QRect panel = dropRect(button, menuPanelRect(menu->rect()).size());
+    const QRect at(button->mapToGlobal(QPoint(0, 0)), button->size());
+    menu->move(panel.topLeft() - QPoint(margin, margin));
+
+    // Wayland, as in placeSubmenu(): the same spot for the compositor, from
+    // an anchor rect around the button such that a side it flips (no room on
+    // the screen) gets the same gap.
+    if (QWindow* window = menu->windowHandle()) {
+        constexpr int kGap = Spacing::space1;
+        const bool below = panel.top() > at.top();
+        const bool leftAligned = panel.left() >= at.left();
+        const QPoint topLeft = button->mapTo(button->window(), QPoint(-margin, margin - kGap));
+        const QRect anchor(
+            topLeft, QSize(button->width() + 2 * margin, qMax(1, button->height() + 2 * (kGap - margin))));
+        const Qt::Edge side = below ? Qt::BottomEdge : Qt::TopEdge;
+        window->setProperty("_q_waylandPopupAnchorRect", anchor);
+        window->setProperty("_q_waylandPopupAnchor",
+            QVariant::fromValue(Qt::Edges(side | (leftAligned ? Qt::LeftEdge : Qt::RightEdge))));
+        window->setProperty("_q_waylandPopupGravity",
+            QVariant::fromValue(Qt::Edges(side | (leftAligned ? Qt::RightEdge : Qt::LeftEdge))));
+    }
+}
+
 // The anchor Qt placed `menu` against, in global coordinates: the point
-// popupMenu() recorded, or the QToolButton the menu drops from. Else the
+// popupMenu() recorded. Else the
 // cursor — menus Qt pops up itself (QLineEdit's, the tray icon's) open
 // where it was clicked.
 QRect menuAnchor(const QMenu* menu)
@@ -168,8 +208,6 @@ QRect menuAnchor(const QMenu* menu)
     const QVariant recorded = menu->property(kMenuAnchorProperty);
     if (recorded.isValid())
         return recorded.toRect();
-    if (const auto* button = qobject_cast<const QToolButton*>(menu->parentWidget()); button && button->menu() == menu)
-        return QRect(button->mapToGlobal(QPoint(0, 0)), button->size());
     return QRect(QCursor::pos(), QSize(1, 1));
 }
 
@@ -622,8 +660,9 @@ bool CloudMusStyle::eventFilter(QObject* watched, QEvent* event)
         // fixed up-left shift put an upward-flipped menu two margins above
         // its button.
         //
-        // A submenu is placed from scratch instead (see placeSubmenu()):
-        // Qt put it by the parent's item, not at a point of the caller's.
+        // A submenu or a button's menu is placed from scratch instead (see
+        // placeSubmenu(), placeButtonMenu()): Qt put it by the parent's item
+        // or the button, not at a point of the caller's.
         //
         // The size is put back after the move: a menu made at startup (the
         // menu button's) can still think it's on the screen it was made on,
@@ -635,6 +674,8 @@ bool CloudMusStyle::eventFilter(QObject* watched, QEvent* event)
             const auto* parentMenu = qobject_cast<const QMenu*>(menu->parentWidget());
             if (parentMenu && parentMenu->isVisible() && parentMenu->actions().contains(menu->menuAction()))
                 placeSubmenu(menu, parentMenu);
+            else if (const QWidget* button = menuButton(menu))
+                placeButtonMenu(menu, button);
             else
                 menu->move(menu->pos() + anchorShift(menu));
             if (menu->size() != size)
@@ -648,6 +689,34 @@ void popupMenu(QMenu* menu, const QPoint& globalPos)
 {
     menu->setProperty(kMenuAnchorProperty, QRect(globalPos, QSize(1, 1)));
     menu->popup(globalPos);
+}
+
+void popupMenu(QMenu* menu, QWidget* button)
+{
+    menu->setProperty(kMenuButtonProperty, QVariant::fromValue<QObject*>(button));
+    const bool open = menu->isVisible();
+    const int margin = menuShadowMargin();
+    const QRect panel = dropRect(button, menuPanelRect(QRect(QPoint(0, 0), menu->sizeHint())).size());
+    menu->popup(panel.topLeft() - QPoint(margin, margin));
+    if (open) // no Show event to place it on
+        placeButtonMenu(menu, button);
+}
+
+QRect dropRect(const QWidget* button, const QSize& panel)
+{
+    constexpr int kGap = Spacing::space1;
+    const QRect at(button->mapToGlobal(QPoint(0, 0)), button->size());
+    const QRect window(button->window()->mapToGlobal(QPoint(0, 0)), button->window()->size());
+    QRect rect(QPoint(at.left(), at.bottom() + 1 + kGap), panel);
+    if (rect.right() > window.right())
+        rect.moveRight(at.right());
+    if (rect.bottom() > window.bottom() && at.top() - window.top() > window.bottom() - at.bottom())
+        rect.moveBottom(at.top() - 1 - kGap);
+    // On the screen whatever the window.
+    const QRect screen = button->screen()->availableGeometry();
+    rect.moveLeft(qMax(screen.left(), qMin(rect.left(), screen.right() + 1 - rect.width())));
+    rect.moveTop(qMax(screen.top(), qMin(rect.top(), screen.bottom() + 1 - rect.height())));
+    return rect;
 }
 
 } // namespace Theme

@@ -214,10 +214,7 @@ PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
     sourceMenuButton_->setFixedSize(Theme::Metrics::iconButtonSize, Theme::Metrics::iconButtonSize);
     sourceMenuButton_->setIconSize(QSize(Theme::Metrics::iconGlyphSize, Theme::Metrics::iconGlyphSize));
     sourceMenuButton_->hide();
-    connect(sourceMenuButton_, &QToolButton::clicked, this, [this]() {
-        emit sourceMenuRequested(sourceMenuButton_->mapToGlobal(
-            QPoint(sourceMenuButton_->width(), sourceMenuButton_->height() + Theme::Spacing::space1)));
-    });
+    connect(sourceMenuButton_, &QToolButton::clicked, this, [this]() { emit sourceMenuRequested(sourceMenuButton_); });
 
     auto* headerRow = new QHBoxLayout;
     headerRow->setSpacing(Theme::Spacing::space3);

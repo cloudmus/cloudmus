@@ -84,8 +84,8 @@ signals:
     void trackContextMenuRequested(int row, const QPoint& globalPos);
     void playAllClicked();
     void downloadAllClicked();
-    // A backend's page: its menu is wanted, its top right corner here.
-    void sourceMenuRequested(const QPoint& globalPos);
+    // A backend's page: its menu is wanted, from this button.
+    void sourceMenuRequested(QWidget* button);
     void closeRequested();
     // The slide-out animation finished (not emitted by a no-op dismiss()).
     void dismissed();

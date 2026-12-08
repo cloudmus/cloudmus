@@ -7,6 +7,8 @@
 class QAbstractItemView;
 class QMenu;
 class QPoint;
+class QRect;
+class QSize;
 class QStyleOptionMenuItem;
 class QTreeView;
 class QVariantAnimation;
@@ -96,5 +98,13 @@ private:
 // or left when there's no room) and place the panel, not its shadow
 // margin, right at it. Use for every menu popped up at a point.
 void popupMenu(QMenu* menu, const QPoint& globalPos);
+// From a button: its panel at dropRect(). Again for a menu already open, once
+// it has changed size. A QToolButton's own menu (setMenu()) goes there too.
+void popupMenu(QMenu* menu, QWidget* button);
+
+// Where a panel (without its shadow) that a button opens goes, in global
+// coordinates: a small gap under the button, left edges in line; over it, or
+// right edges in line, if that would stick out of the window.
+QRect dropRect(const QWidget* button, const QSize& panel);
 
 } // namespace Theme

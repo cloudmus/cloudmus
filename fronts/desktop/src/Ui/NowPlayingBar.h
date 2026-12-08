@@ -142,12 +142,9 @@ signals:
     // separately track "was it liked before."
     void likeClicked(bool liked);
     void dislikeClicked(bool disliked);
-    // `anchor`: the button's top-left, global — where the downloads panel
-    // opens up from.
-    void downloadClicked(QPoint anchor);
-    // `anchor`: global position (the button's bottom-left) to open the
-    // playlists menu at.
-    void playlistsClicked(QPoint anchor);
+    // `button`: what the downloads panel, or the playlists menu, opens from.
+    void downloadClicked(QWidget* button);
+    void playlistsClicked(QWidget* button);
 
 private:
     void updatePlayAvailability();

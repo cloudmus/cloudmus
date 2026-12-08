@@ -746,9 +746,9 @@ void MainWindow::bindNowPlaying()
     connect(nowPlayingBar_, &NowPlayingBar::dislikeClicked, &nowPlaying_, &NowPlaying::setDisliked);
     // Downloads under way: the button opens their panel; otherwise it
     // saves the playing track.
-    connect(nowPlayingBar_, &NowPlayingBar::downloadClicked, this, [this](QPoint anchor) {
+    connect(nowPlayingBar_, &NowPlayingBar::downloadClicked, this, [this](QWidget* button) {
         if (downloads_.isActive())
-            (new DownloadsPanel(downloads_, nowPlaying_, this))->popup(anchor);
+            (new DownloadsPanel(downloads_, nowPlaying_, this))->popup(button);
         else
             nowPlaying_.download();
     });
@@ -1016,7 +1016,7 @@ void MainWindow::refreshAuthSection(const QString& sourceId, const Rpc::AuthStat
     }
 }
 
-void MainWindow::showSourceMenu(const QPoint& topRight)
+void MainWindow::showSourceMenu(QWidget* button)
 {
     if (browse_.page() != ViewModel::Browse::Page::Source)
         return;
@@ -1035,7 +1035,7 @@ void MainWindow::showSourceMenu(const QPoint& topRight)
         menu->addAction(Theme::icon(QStringLiteral("logout"), Theme::IconColor::Ink, 16), tr("Sign out"), this,
             [this, sourceId]() { sourcePage_.signOut(sourceId); });
     }
-    Theme::popupMenu(menu, topRight - QPoint(menu->sizeHint().width(), 0));
+    Theme::popupMenu(menu, button);
 }
 
 void MainWindow::onSourceChanged(const QString& sourceId)
@@ -1544,18 +1544,18 @@ void MainWindow::hideToTray()
     hide();
 }
 
-void MainWindow::showPlaylistsMenu(QPoint anchor)
+void MainWindow::showPlaylistsMenu(QWidget* button)
 {
     if (!nowPlaying_.hasTrack())
         return;
     auto* menu = new QMenu(this);
     menu->setAttribute(Qt::WA_DeleteOnClose);
-    fillPlaylistsMenuAsync(menu, nowPlaying_.sourceId(), nowPlaying_.track(), anchor).detach();
-    Theme::popupMenu(menu, anchor);
+    fillPlaylistsMenuAsync(menu, nowPlaying_.sourceId(), nowPlaying_.track(), button).detach();
+    Theme::popupMenu(menu, button);
 }
 
 Rpc::Task<void> MainWindow::fillPlaylistsMenuAsync(
-    QPointer<QMenu> menu, QString sourceId, Track track, std::optional<QPoint> reopenAt)
+    QPointer<QMenu> menu, QString sourceId, Track track, QPointer<QWidget> reopenAt)
 {
     const auto showNote = [&menu](const QString& text) {
         menu->clear();
@@ -1592,7 +1592,7 @@ Rpc::Task<void> MainWindow::fillPlaylistsMenuAsync(
         });
     }
     if (reopenAt && menu->isVisible())
-        Theme::popupMenu(menu, *reopenAt); // grew past "Loading…" — keep it on screen
+        Theme::popupMenu(menu, reopenAt); // grew past "Loading…" — keep it on screen
 }
 
 Rpc::Task<void> MainWindow::setTrackInPlaylistAsync(

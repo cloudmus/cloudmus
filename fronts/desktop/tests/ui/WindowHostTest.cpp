@@ -217,7 +217,9 @@ private slots:
         QTRY_COMPARE(core.downloads().jobs().first().received, qint64(50));
 
         auto* panel = new Ui::DownloadsPanel(core.downloads(), core.nowPlaying());
-        panel->popup(QPoint(400, 600));
+        QWidget button;
+        button.resize(36, 36);
+        panel->popup(&button);
         QTRY_VERIFY(panel->isVisible());
         QVERIFY(panel->height() > 100);
         // A look at it, for whoever runs this with CLOUDMUS_TEST_SNAPSHOTS
