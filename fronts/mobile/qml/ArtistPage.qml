@@ -269,9 +269,20 @@ Page {
                                 objectName: "artistDescriptionText"
                                 width: parent.width
                                 readOnly: true
-                                // A finger drawn over it scrolls the page; holding
-                                // it selects, as Android's own texts do.
-                                selectByMouse: Qt.platform.os !== "android"
+                                // A finger drawn over it scrolls the page, which a
+                                // text that selects by it wouldn't let happen: it
+                                // takes to selecting once the finger has stayed, a
+                                // moment before Android makes that a long press.
+                                property bool holding: false
+                                selectByMouse: Qt.platform.os !== "android" || holding || selectedText !== ""
+                                // Kept as the menu to copy it comes; Main takes it
+                                // back at a press elsewhere.
+                                persistentSelection: true
+                                TapHandler {
+                                    longPressThreshold: 0.25
+                                    onLongPressed: descriptionText.holding = true
+                                    onPressedChanged: if (pressed) descriptionText.holding = false
+                                }
                                 text: page.artist !== null && page.artist.description ? page.artist.description : ""
                                 textFormat: TextEdit.PlainText
                                 wrapMode: TextEdit.Wrap

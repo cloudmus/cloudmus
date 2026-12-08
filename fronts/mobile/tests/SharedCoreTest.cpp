@@ -3845,6 +3845,22 @@ private slots:
         filter->setProperty("text", QStringLiteral("nothing like it"));
         auto* nothing = findItem(page, QStringLiteral("artistNothingFound"));
         QTRY_VERIFY(nothing->isVisible());
+        // A photo over the screen: two taps go in and out, one goes back.
+        auto* picture = page->findChild<QObject*>("headerPicture");
+        QVERIFY(picture);
+        QMetaObject::invokeMethod(picture, "open");
+        QTRY_VERIFY(picture->property("opened").toBool());
+        const QPoint middle(window->width() / 2, window->height() / 2);
+        QTest::mouseDClick(window, Qt::LeftButton, { }, middle);
+        QTRY_COMPARE(picture->property("zoom").toReal(), 2.5);
+        QVERIFY(picture->property("opened").toBool());
+        QTest::qWait(500);
+        QTest::mouseDClick(window, Qt::LeftButton, { }, middle);
+        QTRY_COMPARE(picture->property("zoom").toReal(), 1.0);
+        QTest::qWait(500);
+        QTest::mouseClick(window, Qt::LeftButton, { }, middle);
+        QTRY_VERIFY(!picture->property("visible").toBool());
+
         // Emptied with its cross.
         auto* clear = findItem(filter, QStringLiteral("clearFilter"));
         QVERIFY(clear->isVisible());

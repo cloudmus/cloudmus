@@ -65,6 +65,21 @@ Popup {
         PropertyAnimation { id: panAnimation; target: full; property: "pan"; duration: Theme.durationPage; easing.type: Easing.OutCubic }
     }
 
+    // Into `at`, or back to the whole of it.
+    function _toggleZoom(at) {
+        const before = zoom
+        const beforePan = pan
+        const to = before > 1 ? 1 : 2.5
+        const from = _fromMiddle(at)
+        _zoomTo(to, from, from, before, beforePan)
+        const target = pan
+        zoom = before
+        pan = beforePan
+        zooming.zoomTo = to
+        zooming.panTo = target
+        zooming.restart()
+    }
+
     function keepAwake(on) {
         if (on === _awake || !full.screenKeeper)
             return
@@ -182,61 +197,73 @@ Popup {
                 Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
             }
         }
-        // One tap goes back, two go in; told apart only where there's the two.
-        TapHandler {
-            id: tap
-            exclusiveSignals: full.zoomable ? TapHandler.SingleTap | TapHandler.DoubleTap : TapHandler.NotExclusive
-            onSingleTapped: full.close()
-            onDoubleTapped: (point) => {
-                if (!full.zoomable)
-                    return
-                const to = full.zoom > 1 ? 1 : 2.5
-                const at = full._fromMiddle(point.position)
-                const before = full.zoom
-                const pan = full.pan
-                full._zoomTo(to, at, at, before, pan)
-                const target = full.pan
-                full.zoom = before
-                full.pan = pan
-                zooming.zoomTo = to
-                zooming.panTo = target
-                zooming.restart()
-            }
-        }
-        PinchHandler {
-            target: null
+        // Two fingers: larger and smaller about the point between them, moved
+        // with it.
+        PinchArea {
+            anchors.fill: parent
             enabled: full.zoomable
             property real fromZoom: 1
             property point fromPan
             property point fromPoint
-            onActiveChanged: {
-                if (!active)
-                    return
+            onPinchStarted: (pinch) => {
                 zooming.stop()
+                single.stop()
                 fromZoom = full.zoom
                 fromPan = full.pan
-                fromPoint = full._fromMiddle(centroid.position)
+                fromPoint = full._fromMiddle(pinch.center)
             }
-            function follow() {
-                if (active)
-                    full._zoomTo(fromZoom * activeScale, fromPoint, full._fromMiddle(centroid.position), fromZoom, fromPan)
+            // Not as a finger lifts: the middle jumps to the one that's left.
+            onPinchUpdated: (pinch) => {
+                if (pinch.pointCount >= 2)
+                    full._zoomTo(fromZoom * pinch.scale, fromPoint, full._fromMiddle(pinch.center), fromZoom, fromPan)
             }
-            onActiveScaleChanged: follow()
-            onCentroidChanged: follow()
+            // One finger: moves it about, closes it, goes in or out.
+            MouseArea {
+                objectName: "fullScreenTouch"
+                anchors.fill: parent
+                property point pressedAt
+                property point pressedPan
+                property bool dragged: false
+                onPressed: (mouse) => {
+                    zooming.stop()
+                    pressedAt = Qt.point(mouse.x, mouse.y)
+                    pressedPan = full.pan
+                    dragged = false
+                }
+                onPositionChanged: (mouse) => {
+                    const dx = mouse.x - pressedAt.x
+                    const dy = mouse.y - pressedAt.y
+                    if (!dragged && Math.abs(dx) + Math.abs(dy) < Qt.styleHints.startDragDistance)
+                        return
+                    dragged = true
+                    single.stop()
+                    if (full.zoom > 1)
+                        full._panTo(pressedPan.x + dx, pressedPan.y + dy)
+                }
+                onClicked: {
+                    if (dragged)
+                        return
+                    if (full.zoomable)
+                        single.restart()
+                    else
+                        full.close()
+                }
+                onDoubleClicked: (mouse) => {
+                    if (!full.zoomable)
+                        return
+                    single.stop()
+                    // Its release is not a tap of its own.
+                    dragged = true
+                    full._toggleZoom(Qt.point(mouse.x, mouse.y))
+                }
+            }
         }
-        DragHandler {
-            target: null
-            enabled: full.zoomable && full.zoom > 1
-            maximumPointCount: 1
-            property point fromPan
-            onActiveChanged: {
-                if (!active)
-                    return
-                zooming.stop()
-                fromPan = full.pan
-            }
-            // The zero as the finger lifts isn't a move.
-            onActiveTranslationChanged: if (active) full._panTo(fromPan.x + activeTranslation.x, fromPan.y + activeTranslation.y)
+        // A tap closes once it's clear there's no second one: the shortest wait
+        // a double tap can still be made in.
+        Timer {
+            id: single
+            interval: 220
+            onTriggered: full.close()
         }
     }
 }
