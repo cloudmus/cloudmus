@@ -78,12 +78,24 @@ Page {
                 anchors.fill: parent
                 anchors.margins: Theme.dp(8)
                 spacing: Theme.dp(10)
-                IconButton {
-                    objectName: "artistBack"
-                    Layout.alignment: Qt.AlignTop
-                    iconName: "arrow_back"
-                    color: "#FFFFFF"
-                    onClicked: page.closeRequested()
+                ColumnLayout {
+                    Layout.fillHeight: true
+                    spacing: 0
+                    IconButton {
+                        objectName: "artistBack"
+                        iconName: "arrow_back"
+                        color: "#FFFFFF"
+                        onClicked: page.closeRequested()
+                    }
+                    Item { Layout.fillHeight: true }
+                    // Here the name and what's under it have the width.
+                    IconButton {
+                        objectName: "artistStar"
+                        visible: page.artist !== null && page.artist.canSave === true
+                        iconName: page.artist !== null && page.artist.isSaved === true ? "star" : "star_border"
+                        color: "#FFFFFF"
+                        onClicked: page.artist.toggleSaved()
+                    }
                 }
                 Cover {
                     id: headerCover
@@ -91,6 +103,8 @@ Page {
                     Layout.preferredWidth: Theme.dp(104)
                     Layout.preferredHeight: Theme.dp(104)
                     crop: true
+                    // The one over the screen is this one, moved.
+                    opacity: headerPicture.away ? 0 : 1
                     TapHandler {
                         enabled: headerCover.source !== ""
                         onTapped: {
@@ -102,6 +116,8 @@ Page {
                         id: headerPicture
                         objectName: "headerPicture"
                         origin: headerCover
+                        originRadius: headerCover.radius
+                        zoomable: true
                         picture: headerCover.source
                         largePicture: page.artist !== null && page.artist.largeCoverUrl ? page.artist.largeCoverUrl : ""
                     }
@@ -150,17 +166,9 @@ Page {
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSmall
                         elide: Text.ElideRight
-                        maximumLineCount: 2
+                        maximumLineCount: 3
                         wrapMode: Text.Wrap
                     }
-                }
-                IconButton {
-                    objectName: "artistStar"
-                    visible: page.artist !== null && page.artist.canSave === true
-                    iconName: page.artist !== null && page.artist.isSaved === true ? "star" : "star_border"
-                    size: Theme.dp(40)
-                    color: "#FFFFFF"
-                    onClicked: page.artist.toggleSaved()
                 }
                 IconButton {
                     objectName: "artistPlay"
@@ -178,21 +186,11 @@ Page {
             Layout.fillWidth: true
             implicitHeight: Theme.barHeight
             color: Theme.surface100
-            TextField {
+            FilterField {
                 id: filter
                 objectName: "artistFilter"
                 anchors.fill: parent
                 anchors.margins: Theme.dp(8)
-                selectionColor: Theme.accent
-                selectedTextColor: Theme.inkOnAccent
-                cursorDelegate: TextCursor { }
-                placeholderText: qsTr("Filter by title, artist or album")
-                placeholderTextColor: Theme.inkTertiary
-                color: Theme.ink
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
-                inputMethodHints: Qt.ImhNoPredictiveText
-                background: Rectangle { radius: Theme.radius; color: Theme.surface200 }
                 onTextChanged: {
                     if (page.artist === null)
                         return
@@ -271,8 +269,9 @@ Page {
                                 objectName: "artistDescriptionText"
                                 width: parent.width
                                 readOnly: true
-                                selectByMouse: true
-                                persistentSelection: true
+                                // A finger drawn over it scrolls the page; holding
+                                // it selects, as Android's own texts do.
+                                selectByMouse: Qt.platform.os !== "android"
                                 text: page.artist !== null && page.artist.description ? page.artist.description : ""
                                 textFormat: TextEdit.PlainText
                                 wrapMode: TextEdit.Wrap

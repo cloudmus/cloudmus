@@ -151,6 +151,31 @@ ApplicationWindow {
         color: Theme.surface100
     }
 
+    // A press anywhere takes back what's selected in a text, as everywhere on
+    // Android: Qt's own texts only do it for a press on themselves, and one
+    // that's just for reading not even then.
+    Item {
+        parent: window.contentItem
+        anchors.fill: parent
+        z: 10000
+        // Sees every press and keeps none.
+        PointHandler {
+            objectName: "deselecting"
+            onActiveChanged: if (active) window.deselect(point.scenePosition)
+        }
+    }
+    function deselect(at) {
+        const item = window.activeFocusItem
+        if (!item || item.deselect === undefined || !item.selectedText)
+            return
+        const inside = item.contains(item.mapFromItem(null, at.x, at.y))
+        if (inside && item.readOnly !== true)
+            return
+        item.deselect()
+        if (item.readOnly === true)
+            item.focus = false
+    }
+
     StackView {
         id: stack
         parent: pages
@@ -353,7 +378,8 @@ ApplicationWindow {
     // Something held: on the clipboard, and said so.
     function copy(text) {
         window.platform.copyText(text)
-        appToast.show(qsTr("Copied: %1").arg(text))
+        if (!window.platform.showsCopied)
+            appToast.show(qsTr("Copied: %1").arg(text))
     }
     // The depth of the next page of a playlist or an artist: how many there are.
     function catalogDepth() {

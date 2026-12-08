@@ -5,6 +5,7 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFutureWatcher>
+#include <QCoreApplication>
 #include <QGuiApplication>
 #include <QLoggingCategory>
 #include <QProcess>
@@ -310,6 +311,15 @@ void Platform::limitAccessibility()
 }
 
 void Platform::copyText(const QString& text) const { QGuiApplication::clipboard()->setText(text); }
+
+bool Platform::showsCopied() const
+{
+#ifdef Q_OS_ANDROID
+    return QNativeInterface::QAndroidApplication::sdkVersion() >= 33;
+#else
+    return false;
+#endif
+}
 
 void Platform::runPythonProbe()
 {

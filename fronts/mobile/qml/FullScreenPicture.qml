@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import QtQuick.Controls.Basic
 
 // A picture grown out of its place on a page (`origin`, a square in its middle)
@@ -13,6 +14,13 @@ Popup {
     property size pictureSize: Qt.size(0, 0)
     // The same picture, larger, once it's at hand.
     property string largePicture
+    // How round its place is.
+    property real originRadius: 0
+    // Two fingers make it larger and smaller, one moves it about, a double tap
+    // goes between the two.
+    property bool zoomable: false
+    // It's there to be seen instead of the one in its place.
+    readonly property bool away: visible && image.status === Image.Ready
     // For a camera: the screen stays on, at full brightness (Ui::Platform).
     property QtObject screenKeeper: null
 
@@ -27,6 +35,35 @@ Popup {
     readonly property real _targetWidth: Math.max(0, Math.min(_roomWidth - Theme.padding * 2,
         (_roomHeight - Theme.padding * 2) * _aspect))
     readonly property real _targetHeight: _targetWidth / _aspect
+
+    // How much larger than fits the screen, and moved from its middle.
+    property real zoom: 1
+    property point pan: Qt.point(0, 0)
+    readonly property real _maxZoom: 6
+    // Going back into its place, it goes back to its size too.
+    readonly property real _zoom: 1 + (zoom - 1) * progress
+
+    // To `zoom`, with what was at `from` (from the screen's middle) now at `to`.
+    function _zoomTo(zoom, from, to, oldZoom, oldPan) {
+        const next = Math.max(1, Math.min(_maxZoom, zoom))
+        full.zoom = next
+        _panTo(to.x - (from.x - oldPan.x) * next / oldZoom, to.y - (from.y - oldPan.y) * next / oldZoom)
+    }
+    // No further than its edges.
+    function _panTo(x, y) {
+        const roomX = Math.max(0, (_targetWidth * zoom - width) / 2)
+        const roomY = Math.max(0, (_targetHeight * zoom - height) / 2)
+        pan = Qt.point(Math.max(-roomX, Math.min(roomX, x)), Math.max(-roomY, Math.min(roomY, y)))
+    }
+    function _fromMiddle(point) { return Qt.point(point.x - width / 2, point.y - height / 2) }
+    onWidthChanged: _panTo(pan.x, pan.y)
+    ParallelAnimation {
+        id: zooming
+        property alias zoomTo: zoomAnimation.to
+        property alias panTo: panAnimation.to
+        NumberAnimation { id: zoomAnimation; target: full; property: "zoom"; duration: Theme.durationPage; easing.type: Easing.OutCubic }
+        PropertyAnimation { id: panAnimation; target: full; property: "pan"; duration: Theme.durationPage; easing.type: Easing.OutCubic }
+    }
 
     function keepAwake(on) {
         if (on === _awake || !full.screenKeeper)
@@ -53,6 +90,9 @@ Popup {
     closePolicy: Popup.CloseOnEscape
 
     onAboutToShow: {
+        zooming.stop()
+        zoom = 1
+        pan = Qt.point(0, 0)
         from = _place()
         keepAwake(true)
     }
@@ -82,36 +122,121 @@ Popup {
         opacity: full.progress * 0.94
     }
     contentItem: Item {
-        Image {
-            id: image
+        Item {
+            id: frame
             objectName: "fullScreenImage"
             readonly property real toX: Theme.insetLeft + (full._roomWidth - full._targetWidth) / 2
             readonly property real toY: Theme.insetTop + (full._roomHeight - full._targetHeight) / 2
-            x: full.from.x + (toX - full.from.x) * full.progress
-            y: full.from.y + (toY - full.from.y) * full.progress
+            x: full.from.x + (toX - full.from.x) * full.progress + full.pan.x * full.progress
+            y: full.from.y + (toY - full.from.y) * full.progress + full.pan.y * full.progress
             width: full.from.width + (full._targetWidth - full.from.width) * full.progress
             height: full.from.height + (full._targetHeight - full.from.height) * full.progress
-            // Filling its square place, the whole of it once there. One of a
-            // size of its own is square, and cached under how it's filled: as
-            // the page has it.
-            fillMode: full.pictureSize.width > 0 ? Image.Stretch : Image.PreserveAspectCrop
-            source: full.picture
-            sourceSize: full.pictureSize.width > 0 ? full.pictureSize : undefined
-            asynchronous: true
-            mipmap: true
+            scale: full._zoom
+
+            // The part of the picture that fills the frame: the middle of it in
+            // a square place, all of it over the screen.
+            readonly property real _shape: height > 0 ? width / height : 1
+            readonly property size part: full._aspect > _shape ? Qt.size(_shape / full._aspect, 1)
+                                                               : Qt.size(1, full._aspect / _shape)
+
+            component Picture: Item {
+                id: shown
+                required property Image picture
+                anchors.fill: parent
+                visible: GraphicsInfo.api !== GraphicsInfo.Software && picture.status === Image.Ready && opacity > 0
+                ShaderEffect {
+                    anchors.fill: parent
+                    property var source: shown.picture
+                    property real radius: full.originRadius * (1 - full.progress)
+                    property size size: Qt.size(width, height)
+                    property size part: frame.part
+                    fragmentShader: "qrc:/shaders/picture.frag.qsb"
+                }
+            }
+            Image {
+                id: image
+                anchors.fill: parent
+                // Without a GPU it's drawn as it is, its corners square.
+                visible: GraphicsInfo.api === GraphicsInfo.Software
+                // One of a size of its own is square, and cached under how it's
+                // filled: as the page has it.
+                fillMode: full.pictureSize.width > 0 ? Image.Stretch : Image.PreserveAspectCrop
+                source: full.picture
+                sourceSize: full.pictureSize.width > 0 ? full.pictureSize : undefined
+                asynchronous: true
+                mipmap: true
+            }
+            Image {
+                id: largeImage
+                anchors.fill: parent
+                visible: GraphicsInfo.api === GraphicsInfo.Software && status === Image.Ready
+                fillMode: Image.PreserveAspectCrop
+                source: full.visible ? full.largePicture : ""
+                asynchronous: true
+                mipmap: true
+            }
+            Picture { picture: image }
+            Picture {
+                picture: largeImage
+                opacity: largeImage.status === Image.Ready ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
+            }
         }
-        Image {
-            anchors.fill: image
-            fillMode: Image.PreserveAspectCrop
-            source: full.visible ? full.largePicture : ""
-            asynchronous: true
-            mipmap: true
-            opacity: status === Image.Ready ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
+        // One tap goes back, two go in; told apart only where there's the two.
+        TapHandler {
+            id: tap
+            exclusiveSignals: full.zoomable ? TapHandler.SingleTap | TapHandler.DoubleTap : TapHandler.NotExclusive
+            onSingleTapped: full.close()
+            onDoubleTapped: (point) => {
+                if (!full.zoomable)
+                    return
+                const to = full.zoom > 1 ? 1 : 2.5
+                const at = full._fromMiddle(point.position)
+                const before = full.zoom
+                const pan = full.pan
+                full._zoomTo(to, at, at, before, pan)
+                const target = full.pan
+                full.zoom = before
+                full.pan = pan
+                zooming.zoomTo = to
+                zooming.panTo = target
+                zooming.restart()
+            }
         }
-        MouseArea {
-            anchors.fill: parent
-            onClicked: full.close()
+        PinchHandler {
+            target: null
+            enabled: full.zoomable
+            property real fromZoom: 1
+            property point fromPan
+            property point fromPoint
+            onActiveChanged: {
+                if (!active)
+                    return
+                zooming.stop()
+                fromZoom = full.zoom
+                fromPan = full.pan
+                fromPoint = full._fromMiddle(centroid.position)
+            }
+            function follow() {
+                if (active)
+                    full._zoomTo(fromZoom * activeScale, fromPoint, full._fromMiddle(centroid.position), fromZoom, fromPan)
+            }
+            onActiveScaleChanged: follow()
+            onCentroidChanged: follow()
+        }
+        DragHandler {
+            target: null
+            enabled: full.zoomable && full.zoom > 1
+            maximumPointCount: 1
+            property point fromPan
+            onActiveChanged: {
+                if (!active)
+                    return
+                zooming.stop()
+                fromPan = full.pan
+            }
+            // The zero as the finger lifts isn't a move.
+            onActiveTranslationChanged: if (active) full._panTo(fromPan.x + activeTranslation.x, fromPan.y + activeTranslation.y)
         }
     }
 }

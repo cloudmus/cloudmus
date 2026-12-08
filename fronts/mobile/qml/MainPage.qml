@@ -572,10 +572,7 @@ Page {
                 clip: true
                 color: Theme.surface100
             }
-            TextField {
-                selectionColor: Theme.accent
-                selectedTextColor: Theme.inkOnAccent
-                cursorDelegate: TextCursor { }
+            FilterField {
                 id: filterField
                 objectName: "mainFilter"
                 parent: page.wide ? filterInBar : filterUnderBar
@@ -585,13 +582,6 @@ Page {
                 anchors.bottom: parent.bottom
                 anchors.margins: page.wide ? 0 : Theme.dp(8)
                 height: Theme.barHeight - Theme.dp(16)
-                placeholderText: qsTr("Filter by title, artist or album")
-                placeholderTextColor: Theme.inkTertiary
-                color: Theme.ink
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
-                inputMethodHints: Qt.ImhNoPredictiveText
-                background: Rectangle { radius: Theme.radius; color: Theme.surface200 }
                 onTextChanged: if (page.backend.mainScreen) page.backend.mainScreen.setFilter(text)
             }
 

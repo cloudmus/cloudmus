@@ -3845,6 +3845,20 @@ private slots:
         filter->setProperty("text", QStringLiteral("nothing like it"));
         auto* nothing = findItem(page, QStringLiteral("artistNothingFound"));
         QTRY_VERIFY(nothing->isVisible());
+        // Emptied with its cross.
+        auto* clear = findItem(filter, QStringLiteral("clearFilter"));
+        QVERIFY(clear->isVisible());
+        QMetaObject::invokeMethod(clear, "clicked");
+        QCOMPARE(filter->property("text").toString(), QString());
+        QVERIFY(!clear->isVisible());
+        QTRY_COMPARE(artist0->property("similarCount").toInt(), 1);
+        // A text's selection goes with a press anywhere else.
+        filter->setProperty("text", QStringLiteral("selected"));
+        QMetaObject::invokeMethod(filter, "forceActiveFocus");
+        QMetaObject::invokeMethod(filter, "selectAll");
+        QCOMPARE(filter->property("selectedText").toString(), QStringLiteral("selected"));
+        QTest::mouseClick(window, Qt::LeftButton, { }, QPoint(5, window->height() / 2));
+        QTRY_COMPARE(filter->property("selectedText").toString(), QString());
         filter->setProperty("text", QString());
         QTRY_COMPARE(artist0->property("similarCount").toInt(), 1);
         // Its star saves it, for the Library to list.

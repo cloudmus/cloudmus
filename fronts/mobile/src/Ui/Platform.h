@@ -16,6 +16,7 @@ namespace Ui {
 // and license for the About page.
 class Platform : public QObject {
     Q_OBJECT
+    Q_PROPERTY(bool showsCopied READ showsCopied CONSTANT)
     Q_PROPERTY(QString logDirectory READ logDirectory CONSTANT)
     // Where a file manager finds the log (the shared Download folder on
     // Android); empty when it isn't copied anywhere.
@@ -180,6 +181,8 @@ public:
     // user (where it went, or what went wrong).
     Q_INVOKABLE QString exportLogs() const;
     Q_INVOKABLE void copyText(const QString& text) const;
+    // The system itself shows what was copied (Android 13 on).
+    bool showsCopied() const;
     // While on, the screen doesn't go dark and is at its brightest: for
     // something another device's camera reads (QrCode.qml).
     Q_INVOKABLE void setScreenAwake(bool on) const;

@@ -108,10 +108,7 @@ Page {
                 }
             }
 
-            TextField {
-                selectionColor: Theme.accent
-                selectedTextColor: Theme.inkOnAccent
-                cursorDelegate: TextCursor { }
+            FilterField {
                 id: search
                 Layout.fillWidth: true
                 Layout.leftMargin: Theme.padding
@@ -119,10 +116,6 @@ Page {
                 Layout.bottomMargin: Theme.dp(8)
                 implicitHeight: Theme.touch
                 placeholderText: qsTr("Search")
-                placeholderTextColor: Theme.inkTertiary
-                color: Theme.ink
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
                 background: Rectangle {
                     radius: Theme.radius
                     color: Theme.surface200

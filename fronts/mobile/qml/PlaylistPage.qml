@@ -190,6 +190,8 @@ Page {
                     source: page.screen ? page.screen.coverUrl : ""
                     icon: page.screen ? page.screen.coverIcon : ""
                     seed: page.screen ? page.screen.title : ""
+                    // The one over the screen is this one, moved.
+                    opacity: headerPicture.away ? 0 : 1
                     // A picture of its own opens over the screen.
                     TapHandler {
                         enabled: headerCover.source !== ""
@@ -202,6 +204,8 @@ Page {
                         id: headerPicture
                         objectName: "headerPicture"
                         origin: headerCover
+                        originRadius: headerCover.radius
+                        zoomable: true
                         picture: headerCover.source
                         largePicture: page.screen && page.screen.largeCoverUrl ? page.screen.largeCoverUrl : ""
                     }
@@ -278,8 +282,9 @@ Page {
                             }
                         }
                         visible: page.screen && !page.screen.isRadio
-                        text: page.screen ? (page.screen.subtitle ? page.screen.subtitle + " · " : "")
-                              + qsTr("%1 tracks").arg(page.screen.count)
+                        // An album's artist and year; there's no room for both.
+                        text: page.screen && page.screen.subtitle ? page.screen.subtitle
+                            : page.screen ? qsTr("%1 tracks").arg(page.screen.count)
                               + (page.screen.sizeText ? " · " + page.screen.sizeText : "") : ""
                         color: "#D9FFFFFF"
                         font.family: Theme.fontFamily
@@ -358,21 +363,11 @@ Page {
             visible: page.screen && !page.screen.isRadio
             implicitHeight: Theme.barHeight
             color: Theme.surface100
-            TextField {
-                selectionColor: Theme.accent
-                selectedTextColor: Theme.inkOnAccent
-                cursorDelegate: TextCursor { }
+            FilterField {
                 id: filter
                 objectName: "filter"
                 anchors.fill: parent
                 anchors.margins: Theme.dp(8)
-                placeholderText: qsTr("Filter by title, artist or album")
-                placeholderTextColor: Theme.inkTertiary
-                color: Theme.ink
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
-                inputMethodHints: Qt.ImhNoPredictiveText
-                background: Rectangle { radius: Theme.radius; color: Theme.surface200 }
                 onTextChanged: page.screen.setFilter(text)
             }
         }

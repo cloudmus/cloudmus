@@ -965,7 +965,8 @@ Item {
         Spinner {
             anchors.fill: parent
             anchors.margins: -Theme.dp(4)
-            opacity: panel._fullOnly
+            // Not while the button goes between the two sizes.
+            opacity: Math.max(panel._fullOnly, panel._miniOnly)
             running: panel.nowPlaying && panel.nowPlaying.loading === true
             // Around the accent button, in what stands out from it.
             color: panel.inkColor
