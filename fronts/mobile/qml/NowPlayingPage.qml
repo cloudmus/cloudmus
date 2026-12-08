@@ -21,6 +21,7 @@ Item {
     signal openRequested()
     signal closeRequested()
     signal trackMenuRequested()
+    signal artistRequested()
     // A finger moving it: where it'd be now (0 .. 1); let go, at what speed
     // upwards, and whether it had been open when it was taken.
     signal dragged(real progress)
@@ -235,6 +236,7 @@ Item {
                 swipeEnabled: page.swipeEnabled && page.progress >= 1 && !swipe.active
                 neighbors: page.backend.mainScreen
                 swipeSurface: surface
+                onArtistRequested: page.artistRequested()
                 preloadFractions: page.backend.mainScreen ? page.backend.mainScreen.preloadFractions : []
                 // In the header; shuffle and repeat are right of the title.
                 showMenu: false

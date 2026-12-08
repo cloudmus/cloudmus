@@ -45,6 +45,8 @@ Item {
     // the list that says so is folded away. Empty: nothing is shown.
     property string playlistTitle
     signal menuRequested()
+    // The artist tapped: a link while there's a page to go to (neighbors).
+    signal artistRequested()
     // How far the tracks after this one have got (PreloadCells).
     property var preloadFractions: []
     property color inkColor: overAura ? "#FFFFFF" : Theme.ink
@@ -712,6 +714,9 @@ Item {
                             title: panel.nowPlaying ? panel.nowPlaying.title : ""
                             artist: panel.nowPlaying ? panel.nowPlaying.artist : ""
                             direction: panel._textDirection
+                            artistLink: panel.collapse <= 0 && panel.neighbors !== null
+                                && panel.neighbors.playingArtists !== undefined && panel.neighbors.playingArtists.length > 0
+                            onArtistTapped: panel.artistRequested()
                             titleColor: panel.inkColor
                             artistColor: panel.inkSecondaryColor
                             titleSize: Math.round(panel._titleSizeAt(1))

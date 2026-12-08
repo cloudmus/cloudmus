@@ -30,6 +30,8 @@ class MainScreen : public QObject {
 
     // Where swiping the track panel would go, and what to show coming in. Without
     // a next one a station can still go on: its next one is fetched on going there.
+    // The playing track's artists that have a page to go to: {id, name}.
+    Q_PROPERTY(QVariantList playingArtists READ playingArtists NOTIFY playingArtistsChanged)
     Q_PROPERTY(bool canGoNext READ canGoNext NOTIFY canGoNextChanged)
     Q_PROPERTY(QString nextCoverUrl READ nextCoverUrl NOTIFY nextCoverUrlChanged)
     Q_PROPERTY(QString nextSeed READ nextSeed NOTIFY nextSeedChanged)
@@ -53,6 +55,7 @@ public:
     bool checkingConnection() const;
     QString spaceWarning() const;
     QVariantList preloadFractions() const;
+    QVariantList playingArtists() const;
     bool canGoNext() const { return next_.exists || radioGoesOn(); }
     QString nextCoverUrl() const { return next_.coverUrl; }
     QString nextSeed() const { return next_.seed; }
@@ -80,6 +83,7 @@ signals:
     void checkingConnectionChanged();
     void spaceWarningChanged();
     void preloadFractionsChanged();
+    void playingArtistsChanged();
     // Playback went on to another track, in this row of the filtered ones (-1:
     // not among them). Only then, for a view to go to it: a row that merely
     // moved isn't news.

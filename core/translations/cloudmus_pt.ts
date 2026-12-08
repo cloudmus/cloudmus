@@ -275,6 +275,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Álbum</translation>
     </message>
     <message>
+        <source>Albums and singles</source>
+        <translation>Álbuns e singles</translation>
+    </message>
+    <message>
         <source>All</source>
         <translation>Todas</translation>
     </message>
@@ -329,6 +333,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
     <message>
         <source>Applies after the app restarts.</source>
         <translation>Aplica-se após reiniciar a aplicação.</translation>
+    </message>
+    <message>
+        <source>Artist page</source>
+        <translation>Página do artista</translation>
     </message>
     <message>
         <source>Authors</source>
@@ -836,6 +844,18 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Os atalhos globais funcionam em qualquer janela.</translation>
     </message>
     <message>
+        <source>Go to album</source>
+        <translation>Ir para o álbum</translation>
+    </message>
+    <message>
+        <source>Go to artist</source>
+        <translation>Ir para o artista</translation>
+    </message>
+    <message>
+        <source>Go to artist: %1</source>
+        <translation>Ir para o artista: %1</translation>
+    </message>
+    <message>
         <source>Hide</source>
         <translation>Ocultar</translation>
     </message>
@@ -1162,6 +1182,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Desativada agora: o dispositivo não está a poupar energia.</translation>
     </message>
     <message>
+        <source>Official site</source>
+        <translation>Site oficial</translation>
+    </message>
+    <message>
         <source>Offline too</source>
         <translation>Também offline</translation>
     </message>
@@ -1308,6 +1332,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>Plays the music</source>
         <translation>Toca a música</translation>
+    </message>
+    <message>
+        <source>Popular tracks</source>
+        <translation>Faixas populares</translation>
     </message>
     <message>
         <source>Port</source>
@@ -1575,6 +1603,14 @@ Concorda em usar as transferências apenas desta forma?</translation>
         <translation>Mostrar uma notificação quando a faixa muda</translation>
     </message>
     <message>
+        <source>Show less</source>
+        <translation>Mostrar menos</translation>
+    </message>
+    <message>
+        <source>Show more</source>
+        <translation>Mostrar mais</translation>
+    </message>
+    <message>
         <source>Show or hide the player</source>
         <translation>Mostrar ou ocultar o leitor</translation>
     </message>
@@ -1639,6 +1675,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
         <translation>Inicia a sessão neste dispositivo, no navegador do CloudMus Sign-in.</translation>
     </message>
     <message>
+        <source>Similar artists</source>
+        <translation>Artistas semelhantes</translation>
+    </message>
+    <message>
         <source>Skip</source>
         <translation>Ignorar</translation>
     </message>
@@ -1657,6 +1697,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>Source</source>
         <translation>Fonte</translation>
+    </message>
+    <message>
+        <source>Source unavailable</source>
+        <translation>Fonte indisponível</translation>
     </message>
     <message>
         <source>Sources</source>

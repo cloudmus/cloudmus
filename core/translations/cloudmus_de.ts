@@ -275,6 +275,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Album</translation>
     </message>
     <message>
+        <source>Albums and singles</source>
+        <translation>Alben und Singles</translation>
+    </message>
+    <message>
         <source>All</source>
         <translation>Alle</translation>
     </message>
@@ -329,6 +333,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
     <message>
         <source>Applies after the app restarts.</source>
         <translation>Gilt nach dem Neustart der App.</translation>
+    </message>
+    <message>
+        <source>Artist page</source>
+        <translation>Künstlerseite</translation>
     </message>
     <message>
         <source>Authors</source>
@@ -836,6 +844,18 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Globale Tastenkürzel funktionieren in jedem Fenster.</translation>
     </message>
     <message>
+        <source>Go to album</source>
+        <translation>Zum Album</translation>
+    </message>
+    <message>
+        <source>Go to artist</source>
+        <translation>Zum Künstler</translation>
+    </message>
+    <message>
+        <source>Go to artist: %1</source>
+        <translation>Zum Künstler: %1</translation>
+    </message>
+    <message>
         <source>Hide</source>
         <translation>Ausblenden</translation>
     </message>
@@ -1162,6 +1182,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Jetzt aus: Das Gerät spart keinen Strom.</translation>
     </message>
     <message>
+        <source>Official site</source>
+        <translation>Offizielle Website</translation>
+    </message>
+    <message>
         <source>Offline too</source>
         <translation>Auch offline</translation>
     </message>
@@ -1308,6 +1332,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>Plays the music</source>
         <translation>Spielt die Musik ab</translation>
+    </message>
+    <message>
+        <source>Popular tracks</source>
+        <translation>Beliebte Titel</translation>
     </message>
     <message>
         <source>Port</source>
@@ -1575,6 +1603,14 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Benachrichtigung beim Titelwechsel anzeigen</translation>
     </message>
     <message>
+        <source>Show less</source>
+        <translation>Weniger anzeigen</translation>
+    </message>
+    <message>
+        <source>Show more</source>
+        <translation>Mehr anzeigen</translation>
+    </message>
+    <message>
         <source>Show or hide the player</source>
         <translation>Player ein- oder ausblenden</translation>
     </message>
@@ -1639,6 +1675,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Anmeldung auf diesem Gerät, im Browser von CloudMus Sign-in.</translation>
     </message>
     <message>
+        <source>Similar artists</source>
+        <translation>Ähnliche Künstler</translation>
+    </message>
+    <message>
         <source>Skip</source>
         <translation>Überspringen</translation>
     </message>
@@ -1657,6 +1697,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>Source</source>
         <translation>Quelle</translation>
+    </message>
+    <message>
+        <source>Source unavailable</source>
+        <translation>Quelle nicht verfügbar</translation>
     </message>
     <message>
         <source>Sources</source>

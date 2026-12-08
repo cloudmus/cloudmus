@@ -41,6 +41,8 @@ Page {
     // The update pointed at beside the bar's other icons (UpdatePage).
     signal updateRequested()
     signal trackMenuRequested()
+    // The playing track's artist tapped.
+    signal artistRequested()
 
     readonly property QtObject nowPlaying: backend.nowPlaying
     readonly property QtObject playlist: backend.playlist
@@ -383,6 +385,7 @@ Page {
                 glassLayer: glassLayer
                 glassBehind: [heroAura, hero]
                 swipeSurface: hero
+                onArtistRequested: page.artistRequested()
                 neighbors: page.backend.mainScreen
                 playlistTitle: page.playlist && page.playlist.title ? page.playlist.title : ""
                 preloadFractions: page.backend.mainScreen ? page.backend.mainScreen.preloadFractions : []

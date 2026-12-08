@@ -21,6 +21,8 @@ Page {
     // each subfolder one more. Each depth has a screen of its own, so a page
     // under another keeps its rows and its place in them.
     property int depth: 0
+    // ...as an artist's page is (Main's catalogDepth()).
+    readonly property bool catalogPage: true
     readonly property QtObject screen: {
         backend.levelsRevision
         return backend.playlistScreenAt(page.depth)
@@ -99,7 +101,7 @@ Page {
     }
 
     readonly property bool loading: page.screen !== null && page.screen.loading === true
-    readonly property bool canStar: page.screen !== null && page.screen.isHistory === false
+    readonly property bool canStar: page.screen !== null && page.screen.isListed === true
     readonly property bool canDownload: page.screen !== null && page.screen.canDownload === true
     readonly property bool downloading: page.screen !== null && page.screen.downloading === true
     // Without any of them (History), none of the room they'd take.
@@ -218,11 +220,13 @@ Page {
                     ShadowText {
                         Layout.fillWidth: true
                         visible: page.screen && !page.screen.isRadio
-                        text: page.screen ? qsTr("%1 tracks").arg(page.screen.count)
+                        text: page.screen ? (page.screen.subtitle ? page.screen.subtitle + " · " : "")
+                              + qsTr("%1 tracks").arg(page.screen.count)
                               + (page.screen.sizeText ? " · " + page.screen.sizeText : "") : ""
                         color: "#D9FFFFFF"
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSmall
+                        elide: Text.ElideRight
                     }
                     // On a phone held upright the row has no room for them
                     // beside the title: they go under it.
@@ -353,6 +357,8 @@ Page {
                         leftPadding: Theme.padding
                         rightPadding: Theme.dp(8)
                         onClicked: {
+                            if (!page.backend.canOpen(page.depth + 1))
+                                return
                             page.backend.playlistScreens.openFolder(page.depth, entry.model.playlistId)
                             page.folderRequested(page.depth + 1)
                         }

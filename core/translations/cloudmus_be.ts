@@ -280,6 +280,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Альбом</translation>
     </message>
     <message>
+        <source>Albums and singles</source>
+        <translation>Альбомы і сінглы</translation>
+    </message>
+    <message>
         <source>All</source>
         <translation>Усе</translation>
     </message>
@@ -334,6 +338,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Applies after the app restarts.</source>
         <translation>Прыменіцца пасля перазапуску праграмы.</translation>
+    </message>
+    <message>
+        <source>Artist page</source>
+        <translation>Старонка выканаўцы</translation>
     </message>
     <message>
         <source>Authors</source>
@@ -844,6 +852,18 @@ You can try again later or download the new version yourself.</source>
         <translation>Глабальныя спалучэнні працуюць у любым акне.</translation>
     </message>
     <message>
+        <source>Go to album</source>
+        <translation>Перайсці да альбома</translation>
+    </message>
+    <message>
+        <source>Go to artist</source>
+        <translation>Перайсці да выканаўцы</translation>
+    </message>
+    <message>
+        <source>Go to artist: %1</source>
+        <translation>Перайсці да выканаўцы: %1</translation>
+    </message>
+    <message>
         <source>Hide</source>
         <translation>Схаваць</translation>
     </message>
@@ -1170,6 +1190,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Зараз выключана: прылада не эканоміць зарад.</translation>
     </message>
     <message>
+        <source>Official site</source>
+        <translation>Афіцыйны сайт</translation>
+    </message>
+    <message>
         <source>Offline too</source>
         <translation>І без сеткі</translation>
     </message>
@@ -1316,6 +1340,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Plays the music</source>
         <translation>Грае музыку</translation>
+    </message>
+    <message>
+        <source>Popular tracks</source>
+        <translation>Папулярныя трэкі</translation>
     </message>
     <message>
         <source>Port</source>
@@ -1583,6 +1611,14 @@ Do you agree to use downloads only this way?</source>
         <translation>Паказваць апавяшчэнне пры змене трэка</translation>
     </message>
     <message>
+        <source>Show less</source>
+        <translation>Згарнуць</translation>
+    </message>
+    <message>
+        <source>Show more</source>
+        <translation>Паказаць цалкам</translation>
+    </message>
+    <message>
         <source>Show or hide the player</source>
         <translation>Паказаць або схаваць плэер</translation>
     </message>
@@ -1647,6 +1683,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Уваход на гэтай прыладзе, у браўзеры CloudMus Sign-in.</translation>
     </message>
     <message>
+        <source>Similar artists</source>
+        <translation>Падобныя выканаўцы</translation>
+    </message>
+    <message>
         <source>Skip</source>
         <translation>Прапусціць</translation>
     </message>
@@ -1665,6 +1705,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Source</source>
         <translation>Крыніца</translation>
+    </message>
+    <message>
+        <source>Source unavailable</source>
+        <translation>Крыніца недаступная</translation>
     </message>
     <message>
         <source>Sources</source>

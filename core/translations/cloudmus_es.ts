@@ -275,6 +275,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Álbum</translation>
     </message>
     <message>
+        <source>Albums and singles</source>
+        <translation>Álbumes y sencillos</translation>
+    </message>
+    <message>
         <source>All</source>
         <translation>Todas</translation>
     </message>
@@ -329,6 +333,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
     <message>
         <source>Applies after the app restarts.</source>
         <translation>Se aplica al reiniciar la aplicación.</translation>
+    </message>
+    <message>
+        <source>Artist page</source>
+        <translation>Página del artista</translation>
     </message>
     <message>
         <source>Authors</source>
@@ -836,6 +844,18 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Los atajos globales funcionan en cualquier ventana.</translation>
     </message>
     <message>
+        <source>Go to album</source>
+        <translation>Ir al álbum</translation>
+    </message>
+    <message>
+        <source>Go to artist</source>
+        <translation>Ir al artista</translation>
+    </message>
+    <message>
+        <source>Go to artist: %1</source>
+        <translation>Ir al artista: %1</translation>
+    </message>
+    <message>
         <source>Hide</source>
         <translation>Ocultar</translation>
     </message>
@@ -1162,6 +1182,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Desactivado ahora: el dispositivo no ahorra energía.</translation>
     </message>
     <message>
+        <source>Official site</source>
+        <translation>Sitio oficial</translation>
+    </message>
+    <message>
         <source>Offline too</source>
         <translation>También sin conexión</translation>
     </message>
@@ -1308,6 +1332,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Plays the music</source>
         <translation>Reproduce la música</translation>
+    </message>
+    <message>
+        <source>Popular tracks</source>
+        <translation>Canciones populares</translation>
     </message>
     <message>
         <source>Port</source>
@@ -1575,6 +1603,14 @@ Do you agree to use downloads only this way?</source>
         <translation>Mostrar una notificación al cambiar de pista</translation>
     </message>
     <message>
+        <source>Show less</source>
+        <translation>Mostrar menos</translation>
+    </message>
+    <message>
+        <source>Show more</source>
+        <translation>Mostrar más</translation>
+    </message>
+    <message>
         <source>Show or hide the player</source>
         <translation>Mostrar u ocultar el reproductor</translation>
     </message>
@@ -1639,6 +1675,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Inicia sesión en este dispositivo, en el navegador de CloudMus Sign-in.</translation>
     </message>
     <message>
+        <source>Similar artists</source>
+        <translation>Artistas similares</translation>
+    </message>
+    <message>
         <source>Skip</source>
         <translation>Omitir</translation>
     </message>
@@ -1657,6 +1697,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Source</source>
         <translation>Fuente</translation>
+    </message>
+    <message>
+        <source>Source unavailable</source>
+        <translation>Fuente no disponible</translation>
     </message>
     <message>
         <source>Sources</source>

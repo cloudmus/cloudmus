@@ -280,6 +280,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Альбом</translation>
     </message>
     <message>
+        <source>Albums and singles</source>
+        <translation>Альбомы и синглы</translation>
+    </message>
+    <message>
         <source>All</source>
         <translation>Все</translation>
     </message>
@@ -334,6 +338,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Applies after the app restarts.</source>
         <translation>Применится после перезапуска приложения.</translation>
+    </message>
+    <message>
+        <source>Artist page</source>
+        <translation>Страница исполнителя</translation>
     </message>
     <message>
         <source>Authors</source>
@@ -844,6 +852,18 @@ You can try again later or download the new version yourself.</source>
         <translation>Глобальные сочетания работают в любом окне.</translation>
     </message>
     <message>
+        <source>Go to album</source>
+        <translation>Перейти к альбому</translation>
+    </message>
+    <message>
+        <source>Go to artist</source>
+        <translation>Перейти к исполнителю</translation>
+    </message>
+    <message>
+        <source>Go to artist: %1</source>
+        <translation>Перейти к исполнителю: %1</translation>
+    </message>
+    <message>
         <source>Hide</source>
         <translation>Скрыть</translation>
     </message>
@@ -1170,6 +1190,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Сейчас выключено: устройство не экономит заряд.</translation>
     </message>
     <message>
+        <source>Official site</source>
+        <translation>Официальный сайт</translation>
+    </message>
+    <message>
         <source>Offline too</source>
         <translation>И без сети</translation>
     </message>
@@ -1316,6 +1340,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Plays the music</source>
         <translation>Играет музыку</translation>
+    </message>
+    <message>
+        <source>Popular tracks</source>
+        <translation>Популярные треки</translation>
     </message>
     <message>
         <source>Port</source>
@@ -1583,6 +1611,14 @@ Do you agree to use downloads only this way?</source>
         <translation>Показывать уведомление при смене трека</translation>
     </message>
     <message>
+        <source>Show less</source>
+        <translation>Свернуть</translation>
+    </message>
+    <message>
+        <source>Show more</source>
+        <translation>Показать полностью</translation>
+    </message>
+    <message>
         <source>Show or hide the player</source>
         <translation>Показать или скрыть плеер</translation>
     </message>
@@ -1647,6 +1683,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Вход на этом устройстве, в браузере CloudMus Sign-in.</translation>
     </message>
     <message>
+        <source>Similar artists</source>
+        <translation>Похожие исполнители</translation>
+    </message>
+    <message>
         <source>Skip</source>
         <translation>Пропустить</translation>
     </message>
@@ -1665,6 +1705,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Source</source>
         <translation>Источник</translation>
+    </message>
+    <message>
+        <source>Source unavailable</source>
+        <translation>Источник недоступен</translation>
     </message>
     <message>
         <source>Sources</source>

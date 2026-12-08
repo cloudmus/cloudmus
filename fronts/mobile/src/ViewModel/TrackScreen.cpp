@@ -4,6 +4,7 @@
 
 #include <algorithm>
 
+#include "ArtistRows.h"
 #include "Core.h"
 #include "MainScreen.h"
 #include "PlaylistScreens.h"
@@ -109,10 +110,7 @@ void TrackScreen::showOpenRowAt(int depth, int filteredRow)
 
 QVariantList TrackScreen::artistChoices() const
 {
-    QVariantList choices;
-    for (const Artist& artist : core_.trackActions().artists(sourceId_, track_))
-        choices.append(QVariantMap { { QStringLiteral("id"), artist.id }, { QStringLiteral("name"), artist.name } });
-    return choices;
+    return artistRows(core_.trackActions().artists(sourceId_, track_));
 }
 
 bool TrackScreen::canOpenAlbum() const { return core_.trackActions().album(sourceId_, track_).has_value(); }

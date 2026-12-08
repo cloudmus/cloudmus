@@ -7,6 +7,7 @@
 #include "PlaybackController.h"
 #include "Preload.h"
 
+#include "ArtistRows.h"
 #include "Core.h"
 
 namespace ViewModel {
@@ -35,6 +36,14 @@ MainScreen::MainScreen(App::Core& core, QObject* parent)
     connect(&core.activePlaylist(), &ActivePlaylist::contextChanged, this, &MainScreen::readDownload);
     connect(&core.sources(), &Sources::sourceChanged, this, &MainScreen::readDownload);
     readDownload();
+    connect(&core.nowPlaying(), &NowPlaying::trackChanged, this, &MainScreen::playingArtistsChanged);
+    connect(&core.sources(), &Sources::sourceChanged, this, &MainScreen::playingArtistsChanged);
+}
+
+QVariantList MainScreen::playingArtists() const
+{
+    const NowPlaying& now = core_.nowPlaying();
+    return now.hasTrack() ? artistRows(core_.trackActions().artists(now.sourceId(), now.track())) : QVariantList();
 }
 
 void MainScreen::downloadPlaylist()

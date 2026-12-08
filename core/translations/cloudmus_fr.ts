@@ -275,6 +275,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Album</translation>
     </message>
     <message>
+        <source>Albums and singles</source>
+        <translation>Albums et singles</translation>
+    </message>
+    <message>
         <source>All</source>
         <translation>Toutes</translation>
     </message>
@@ -329,6 +333,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
     <message>
         <source>Applies after the app restarts.</source>
         <translation>S’applique au redémarrage de l’application.</translation>
+    </message>
+    <message>
+        <source>Artist page</source>
+        <translation>Page de l’artiste</translation>
     </message>
     <message>
         <source>Authors</source>
@@ -836,6 +844,18 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Les raccourcis globaux fonctionnent dans toute fenêtre.</translation>
     </message>
     <message>
+        <source>Go to album</source>
+        <translation>Aller à l’album</translation>
+    </message>
+    <message>
+        <source>Go to artist</source>
+        <translation>Aller à l’artiste</translation>
+    </message>
+    <message>
+        <source>Go to artist: %1</source>
+        <translation>Aller à l’artiste : %1</translation>
+    </message>
+    <message>
         <source>Hide</source>
         <translation>Masquer</translation>
     </message>
@@ -1162,6 +1182,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Désactivé : l’appareil n’économise pas l’énergie.</translation>
     </message>
     <message>
+        <source>Official site</source>
+        <translation>Site officiel</translation>
+    </message>
+    <message>
         <source>Offline too</source>
         <translation>Même hors ligne</translation>
     </message>
@@ -1308,6 +1332,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
     <message>
         <source>Plays the music</source>
         <translation>Joue la musique</translation>
+    </message>
+    <message>
+        <source>Popular tracks</source>
+        <translation>Titres populaires</translation>
     </message>
     <message>
         <source>Port</source>
@@ -1575,6 +1603,14 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
         <translation>Afficher une notification quand la piste change</translation>
     </message>
     <message>
+        <source>Show less</source>
+        <translation>Afficher moins</translation>
+    </message>
+    <message>
+        <source>Show more</source>
+        <translation>Afficher plus</translation>
+    </message>
+    <message>
         <source>Show or hide the player</source>
         <translation>Afficher ou masquer le lecteur</translation>
     </message>
@@ -1639,6 +1675,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
         <translation>Connexion sur cet appareil, dans le navigateur de CloudMus Sign-in.</translation>
     </message>
     <message>
+        <source>Similar artists</source>
+        <translation>Artistes similaires</translation>
+    </message>
+    <message>
         <source>Skip</source>
         <translation>Passer</translation>
     </message>
@@ -1657,6 +1697,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
     <message>
         <source>Source</source>
         <translation>Source</translation>
+    </message>
+    <message>
+        <source>Source unavailable</source>
+        <translation>Source indisponible</translation>
     </message>
     <message>
         <source>Sources</source>

@@ -23,7 +23,7 @@ Rectangle {
     property string fallbackIcon
     readonly property string _glyph: ({
         wave: "radio", saved: "file_download", device: "smartphone", folder: "folder", album: "album",
-        playlist: "playlist_play", liked: "favorite", history: "history"
+        playlist: "playlist_play", liked: "favorite", history: "history", person: "person"
     })[icon] || fallbackIcon
     // An accent line around it, for the one that's active.
     property bool outlined: false

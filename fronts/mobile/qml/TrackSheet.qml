@@ -13,6 +13,9 @@ Popup {
     property QtObject backend
     // For the notification's permission, asked as a track is saved.
     property QtObject platform: null
+    // To a page of the track's artist, or of its album.
+    signal artistRequested(string artistId)
+    signal albumRequested()
     // What it's glass over.
     property Item behind
     readonly property QtObject track: backend ? backend.trackScreen : null
@@ -275,6 +278,9 @@ Popup {
         property alias value: fact.text
         // A long one (a path) goes on over more lines, not cut off.
         property bool wraps: false
+        // It leads somewhere.
+        property bool link: false
+        signal activated()
         visible: fact.text !== ""
         Layout.fillWidth: true
         Text {
@@ -288,9 +294,29 @@ Popup {
             id: fact
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignRight
-            color: Theme.inkSecondary
+            color: parent.link ? Theme.accent : Theme.inkSecondary
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall
+            AbstractButton {
+                id: factButton
+                anchors.right: parent.right
+                anchors.rightMargin: -Theme.dp(8)
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(fact.width, fact.contentWidth) + Theme.dp(16)
+                height: fact.height + Theme.dp(12)
+                visible: fact.parent.link
+                focusPolicy: Qt.NoFocus
+                onClicked: fact.parent.activated()
+                background: Item {
+                    Ripple {
+                        radius: Theme.radius
+                        pressed: factButton.pressed
+                        pressX: factButton.pressX
+                        pressY: factButton.pressY
+                        color: Theme.accent
+                    }
+                }
+            }
             wrapMode: parent.wraps ? Text.WrapAtWordBoundaryOrAnywhere : Text.NoWrap
             maximumLineCount: parent.wraps ? 4 : 1
             elide: Text.ElideRight
@@ -491,7 +517,13 @@ Popup {
                 Layout.topMargin: Theme.dp(8)
                 Layout.bottomMargin: Theme.dp(8)
                 spacing: Theme.dp(2)
-                Fact { label: qsTr("Album"); value: sheet.track ? sheet.track.album : "" }
+                Fact {
+                    objectName: "albumFact"
+                    label: qsTr("Album")
+                    value: sheet.track ? sheet.track.album : ""
+                    link: sheet.track !== null && sheet.track.canOpenAlbum === true
+                    onActivated: sheet.albumRequested()
+                }
                 Fact {
                     label: qsTr("Duration")
                     value: sheet.track && sheet.track.durationMs > 0 ? Theme.formatTime(sheet.track.durationMs) : ""
@@ -554,6 +586,24 @@ Popup {
                             sheet.choosingPlaylist = true
                             sheet.track.loadPlaylists()
                         }
+                    }
+                    Repeater {
+                        model: sheet.track && sheet.track.artistChoices ? sheet.track.artistChoices : []
+                        Action {
+                            required property var modelData
+                            objectName: "goToArtist"
+                            iconName: "person"
+                            text: sheet.track.artistChoices.length > 1 ? qsTr("Go to artist: %1").arg(modelData.name)
+                                                                       : qsTr("Go to artist")
+                            onClicked: sheet.artistRequested(modelData.id)
+                        }
+                    }
+                    Action {
+                        objectName: "goToAlbum"
+                        visible: sheet.track && sheet.track.canOpenAlbum === true
+                        iconName: "album"
+                        text: qsTr("Go to album")
+                        onClicked: sheet.albumRequested()
                     }
                     Action {
                         visible: sheet.track && sheet.track.canLike === true

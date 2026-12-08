@@ -104,6 +104,7 @@ target_sources(cloudmus-mobile-core PRIVATE
     src/ViewModel/PlaylistScreens.h
     src/ViewModel/PulseScreen.cpp
     src/ViewModel/PulseScreen.h
+    src/ViewModel/ArtistRows.h
     src/ViewModel/ArtistScreen.cpp
     src/ViewModel/ArtistScreen.h
     src/ViewModel/TrackScreen.cpp
@@ -221,6 +222,7 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/MarqueeText.qml
         qml/OfflineBadge.qml
         qml/PowerSaverBadge.qml
+        qml/ArtistPage.qml
         qml/PlaylistPage.qml
         qml/PreloadCells.qml
         qml/PulsingLogo.qml

@@ -247,6 +247,7 @@ ApplicationWindow {
             onOpenRequested: nowPlayingSheet.open()
             onCloseRequested: nowPlayingSheet.close()
             onTrackMenuRequested: trackSheet.open()
+            onArtistRequested: window.openPlayingArtist()
             onDragged: (share) => nowPlayingSheet.follow(share)
             onDragEnded: (velocity, fromOpen) => nowPlayingSheet.settleAfterDrag(velocity, fromOpen)
         }
@@ -273,6 +274,7 @@ ApplicationWindow {
             onIntroRequested: window.onboardingOpen = true
             onLibraryRequested: window.openLibrary()
             onTrackMenuRequested: trackSheet.open()
+            onArtistRequested: window.openPlayingArtist()
             Component.onCompleted: window.mainPageItem = this
         }
     }
@@ -306,6 +308,66 @@ ApplicationWindow {
             onTrackMenuRequested: trackSheet.open()
             onDownloadsRequested: window.openDownloads()
         }
+    }
+    Component {
+        id: artistPage
+        ArtistPage {
+            objectName: "artistPage" + depth
+            onCloseRequested: stack.close()
+            onTrackMenuRequested: trackSheet.open()
+            onAlbumRequested: (albumId) => {
+                const at = window.catalogDepth()
+                if (!window.backend.canOpen(at))
+                    return
+                window.backend.playlistScreens.openArtistAlbum(depth, albumId, at)
+                stack.open(playlistPage, { depth: at })
+            }
+            onSimilarRequested: (artistId) => {
+                const at = window.catalogDepth()
+                if (!window.backend.canOpen(at))
+                    return
+                window.backend.playlistScreens.openSimilar(depth, artistId, at)
+                stack.open(artistPage, { depth: at })
+            }
+        }
+    }
+    // The depth of the next page of a playlist or an artist: how many there are.
+    function catalogDepth() {
+        let pages = 0
+        for (let i = 0; i < stack.depth; ++i) {
+            const item = stack.get(i)
+            if (item && item.catalogPage === true)
+                ++pages
+        }
+        return pages
+    }
+    // To the artist or the album of the track the sheet has.
+    function openTrackArtist(artistId) {
+        const at = catalogDepth()
+        if (!backend.canOpen(at))
+            return
+        backend.trackScreen.openArtist(at, artistId)
+        trackSheet.close()
+        nowPlayingSheet.close()
+        stack.open(artistPage, { depth: at })
+    }
+    function openTrackAlbum() {
+        const at = catalogDepth()
+        if (!backend.canOpen(at))
+            return
+        backend.trackScreen.openAlbum(at)
+        trackSheet.close()
+        nowPlayingSheet.close()
+        stack.open(playlistPage, { depth: at })
+    }
+    // The playing track's artist; of several, the sheet lists them.
+    function openPlayingArtist() {
+        const artists = backend.mainScreen.playingArtists
+        backend.trackScreen.showPlaying()
+        if (artists.length === 1)
+            openTrackArtist(artists[0].id)
+        else
+            trackSheet.open()
     }
     // Now Playing's background, ready before it's asked for: drawing one takes a
     // moment, and it would come only once the page had risen. Kept current with
@@ -389,6 +451,8 @@ ApplicationWindow {
     TrackSheet {
         id: trackSheet
         objectName: "trackSheet"
+        onArtistRequested: (artistId) => window.openTrackArtist(artistId)
+        onAlbumRequested: window.openTrackAlbum()
         behind: pages
         backend: window.backend
         platform: window.platform

@@ -3788,6 +3788,79 @@ private slots:
         QCOMPARE(core.playlistScreens().at(0).title(), QStringLiteral("First"));
     }
 
+    // From a track to its artist, their album, and to the artist again: each a
+    // page over the last, and back through them.
+    void artistAndAlbumPages()
+    {
+        QTemporaryDir dir;
+        App::MobileCore core({ dir.filePath("core.ini") });
+        Remote::Host host(core, dir.filePath("core.sock"));
+        Ui::Backend backend(dir.filePath("core.sock"));
+        Ui::Platform platform(dir.path());
+        QTRY_VERIFY_WITH_TIMEOUT(backend.ready(), 5000);
+        QTRY_COMPARE(core.core().sources().playlists(QStringLiteral("fake")).size(), 2);
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("aura"), new Ui::AuraImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new Ui::CoverImageProvider);
+        engine.setInitialProperties({
+            { "backend", QVariant::fromValue<QObject*>(&backend) },
+            { "platform", QVariant::fromValue<QObject*>(&platform) },
+        });
+        engine.loadFromModule("Cloudmus.Mobile", "Main");
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(420, 860);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(startScreenGone(window));
+        auto* stack = window->findChild<QQuickItem*>("stack");
+        auto* sheet = window->findChild<QObject*>("trackSheet");
+        const auto depth = [stack] { return stack->property("depth").toInt(); };
+
+        // An album's track plays: its artist is a tap away.
+        Playlist album {};
+        album.id = QStringLiteral("album-1");
+        album.kind = QStringLiteral("album");
+        core.core().activePlaylist().activateAndPlay(QStringLiteral("fake"), album).detach();
+        QTRY_COMPARE(backend.mainScreen()->property("playingArtists").toList().size(), 1);
+        QMetaObject::invokeMethod(window, "openPlayingArtist");
+        QTRY_COMPARE(depth(), 2);
+        auto* page = window->findChild<QQuickItem*>("artistPage0");
+        QVERIFY(page);
+        QTRY_COMPARE(page->property("name").toString(), QStringLiteral("The Artist"));
+        auto* tracks = findItem(page, QStringLiteral("artistTracks"));
+        QVERIFY(tracks);
+        QTRY_COMPARE(tracks->property("count").toInt(), 2);
+        // What comes in above the tracks leaves the page at its top.
+        QTRY_VERIFY(tracks->property("headerItem").value<QQuickItem*>()->height() > 100);
+        QTest::qWait(600);
+        QVERIFY(tracks->property("atYBeginning").toBool());
+
+        // To the album, its track's sheet, and from there the artist again.
+        QMetaObject::invokeMethod(page, "albumRequested", Q_ARG(QString, QStringLiteral("album-1")));
+        QTRY_COMPARE(depth(), 3);
+        QTRY_VERIFY(window->findChild<QQuickItem*>("playlistScreen1"));
+        QTRY_COMPARE(core.playlistScreens().at(1).title(), QStringLiteral("The Album"));
+        QTRY_COMPARE(core.playlistScreens().at(1).count(), 2);
+        QMetaObject::invokeMethod(backend.trackScreen(), "showOpenRowAt", Q_ARG(int, 1), Q_ARG(int, 0));
+        QTRY_COMPARE(backend.trackScreen()->property("artistChoices").toList().size(), 1);
+        QMetaObject::invokeMethod(sheet, "open");
+        QTRY_VERIFY(sheet->property("opened").toBool());
+        QMetaObject::invokeMethod(sheet, "artistRequested", Q_ARG(QString, QStringLiteral("artist-1")));
+        QTRY_COMPARE(depth(), 4);
+        QTRY_VERIFY(!sheet->property("visible").toBool());
+        QTRY_VERIFY(window->findChild<QQuickItem*>("artistPage2"));
+        QTRY_COMPARE(core.playlistScreens().artistAt(2).name(), QStringLiteral("The Artist"));
+
+        QMetaObject::invokeMethod(stack, "close");
+        QTRY_VERIFY(core.playlistScreens().artistAt(2).name().isEmpty());
+        QMetaObject::invokeMethod(stack, "close");
+        QTRY_VERIFY(core.playlistScreens().at(1).title().isEmpty());
+        QCOMPARE(depth(), 2);
+        QCOMPARE(page->property("name").toString(), QStringLiteral("The Artist"));
+        QCOMPARE(tracks->property("count").toInt(), 2);
+    }
+
     // A folder with hundreds of subfolders: they and its tracks are one lazy
     // list, so the page builds only the rows in view (a Repeater built every
     // one at once, and the page hitched as it opened).
