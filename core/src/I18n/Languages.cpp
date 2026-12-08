@@ -13,6 +13,7 @@ const QList<Language>& supportedLanguages()
         { QStringLiteral("es"), QStringLiteral("Español") },
         { QStringLiteral("fr"), QStringLiteral("Français") },
         { QStringLiteral("it"), QStringLiteral("Italiano") },
+        { QStringLiteral("pt"), QStringLiteral("Português") },
         { QStringLiteral("ru"), QStringLiteral("Русский") },
     };
     return languages;

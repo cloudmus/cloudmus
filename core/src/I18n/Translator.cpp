@@ -44,10 +44,12 @@ void Translator::setLanguage(const QString& setting)
         else
             qCWarning(lcI18n) << "no catalog for" << code << "in" << resourcePrefix_;
         // Qt's own catalog: from its installation, else one shipped with
-        // the app next to ours (Windows builds, say). Belarusian has none.
-        if (qtTranslator_.load(
-                QStringLiteral("qtbase_%1.qm").arg(code), QLibraryInfo::path(QLibraryInfo::TranslationsPath))
-            || qtTranslator_.load(QStringLiteral("qtbase_%1.qm").arg(code), resourcePrefix_))
+        // the app next to ours (Windows builds, say). Belarusian has none;
+        // Portuguese only Brazil's, whose buttons read the same.
+        const QString qtCatalog
+            = QStringLiteral("qtbase_%1.qm").arg(code == QLatin1String("pt") ? QStringLiteral("pt_BR") : code);
+        if (qtTranslator_.load(qtCatalog, QLibraryInfo::path(QLibraryInfo::TranslationsPath))
+            || qtTranslator_.load(qtCatalog, resourcePrefix_))
             QCoreApplication::installTranslator(&qtTranslator_);
     }
     QLocale::setDefault(QLocale(code));

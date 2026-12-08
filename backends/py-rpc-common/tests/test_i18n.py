@@ -32,11 +32,11 @@ def test_fallback_chain_and_english_default():
 
 
 def test_the_common_texts_are_under_a_backends_own():
-    tr = Translator({"ru": {"Quality": "Своё"}, "pt": {}})
+    tr = Translator({"ru": {"Quality": "Своё"}, "ja": {}})
     tr.set_locale("ru")
     assert tr.tr("unknown setting") == COMMON["ru"]["unknown setting"]
     assert tr.tr("Quality") == "Своё"
-    tr.set_locale("pt")
+    tr.set_locale("ja")  # one the common texts aren't in
     assert tr.tr("unknown setting") == "unknown setting"
     assert all(set(c) == set(COMMON["ru"]) for c in COMMON.values())
 

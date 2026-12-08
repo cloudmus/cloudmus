@@ -529,13 +529,14 @@ elseif(APPLE)
 endif()
 # Qt's own catalogs (the Ok/Cancel/Yes/No of its stock dialogs) are embedded
 # next to ours (core/common): a bundled Qt (AppImage) may ship none, and
-# I18n::Translator falls back to :/i18n. Belarusian has no Qt catalog.
+# I18n::Translator falls back to :/i18n. Belarusian has no Qt catalog,
+# Portuguese only Brazil's.
 # The path is relative to the prefix, except where a distro (nixpkgs) ships
 # the catalogs as a separate package and gives it absolute.
 cmake_path(ABSOLUTE_PATH QT6_INSTALL_TRANSLATIONS
     BASE_DIRECTORY "${QT6_INSTALL_PREFIX}" OUTPUT_VARIABLE _qt_tr_dir)
 set(_qt_tr_files)
-foreach(_lang de es fr it ru)
+foreach(_lang de es fr it pt_BR ru)
     if(EXISTS "${_qt_tr_dir}/qtbase_${_lang}.qm")
         list(APPEND _qt_tr_files "${_qt_tr_dir}/qtbase_${_lang}.qm")
     else()

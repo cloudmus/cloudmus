@@ -56,7 +56,7 @@ private slots:
         codes.sort();
         QCOMPARE(codes,
             (QStringList { QStringLiteral("be"), QStringLiteral("de"), QStringLiteral("en"), QStringLiteral("es"),
-                QStringLiteral("fr"), QStringLiteral("it"), QStringLiteral("ru") }));
+                QStringLiteral("fr"), QStringLiteral("it"), QStringLiteral("pt"), QStringLiteral("ru") }));
     }
 
     void theTranslatorSetsTheLocaleAndAnnouncesTheChange()

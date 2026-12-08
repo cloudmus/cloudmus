@@ -38,7 +38,7 @@ def test_languages_have_the_same_entries():
     assert {lang: set(c) for lang, c in CATALOGS.items()} == {
         lang: set(CATALOGS["ru"]) for lang in CATALOGS
     }
-    assert sorted(CATALOGS) == ["be", "de", "es", "fr", "it", "ru"]
+    assert sorted(CATALOGS) == ["be", "de", "es", "fr", "it", "pt", "ru"]
 
 
 def test_server_switches_language():

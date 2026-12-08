@@ -39,7 +39,7 @@ set_target_properties(cloudmus-common PROPERTIES POSITION_INDEPENDENT_CODE ON)
 # under :/i18n, where I18n::Translator looks. After changing a text:
 # `cmake --build build --target update_translations`. Expects Qt6 LinguistTools.
 set(_ts_files)
-foreach(_lang be de es fr it ru)
+foreach(_lang be de es fr it pt ru)
     list(APPEND _ts_files ${CMAKE_CURRENT_SOURCE_DIR}/../translations/cloudmus_${_lang}.ts)
 endforeach()
 qt_add_lrelease(LRELEASE_TARGET cloudmus-common-lrelease TS_FILES ${_ts_files}
