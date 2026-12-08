@@ -17,6 +17,7 @@ from textual.widgets import Footer, Header, Label, ListItem, ListView, Static
 
 from .playback_engine import PlaybackEngine, QueueEntry
 from . import session
+from .rpc_client import TRACK_LIST_TIMEOUT
 from .sign_in import SignInScreen
 from .source_manager import BACKEND_UNAVAILABLE, SourceManager
 
@@ -397,9 +398,11 @@ class PlayerApp(App):
         self.notify(f"Loading “{label}”...", timeout=3)
         try:
             if item.kind == "likes":
-                result = await client.request("catalog.listLiked", {})
+                result = await client.request("catalog.listLiked", {}, timeout=TRACK_LIST_TIMEOUT)
             else:
-                result = await client.request("catalog.listTracks", {"playlistId": item.payload["id"]})
+                result = await client.request(
+                    "catalog.listTracks", {"playlistId": item.payload["id"]}, timeout=TRACK_LIST_TIMEOUT
+                )
         except Exception as e:
             self.notify(f"Failed to load “{label}”: {e}", severity="error", timeout=6)
             return False

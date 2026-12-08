@@ -438,7 +438,8 @@ above is true, not only `browse.playlists`.
   wrapper does three sequential calls per `listPlaylists`, the last one a
   scan of the home feed for the account's personal mixes).
 - `catalog.listTracks` and `catalog.listLiked`: recommended client-side
-  timeout **30 seconds** — the first `listTracks` of a large local-folder
+  timeout **60 seconds** — a long playlist may come from the service page by
+  page (youtube-music: 100 tracks at a time), and the first `listTracks` of a large local-folder
   playlist reads music tags for every file, and on a slow fresh Windows
   install that alone can cross a ~5s budget (it used to surface as a
   spurious "request timed out", same fix as the listPlaylists bump above;

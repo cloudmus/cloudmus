@@ -176,11 +176,14 @@ class _FakeClient:
     def get_home(self, limit=3):
         return self._home
 
-    def get_library_playlists(self):
-        return self._library_playlists
+    def get_library_playlists(self, limit=25):
+        return self._library_playlists[:limit]
 
-    def get_liked_songs(self):
-        return {"tracks": self._liked_tracks}
+    def get_liked_songs(self, limit=100):
+        return {"tracks": self._liked_tracks[:limit], "trackCount": len(self._liked_tracks)}
+
+    def get_playlist(self, playlist_id, limit=100):
+        return {"tracks": self._liked_tracks[:limit]}
 
 
 @pytest.mark.asyncio
@@ -224,6 +227,27 @@ async def test_list_playlists_omits_mixes_when_get_home_fails():
     client = _FailingHomeClient(home=None, library_playlists=[], liked_tracks=[])
     result = await catalog.list_playlists(client)  # must not raise
     assert all(p["kind"] != "radioStation" for p in result["playlists"])
+
+
+@pytest.mark.asyncio
+async def test_long_lists_are_whole():
+    client = _FakeClient(
+        home=[],
+        library_playlists=[{"playlistId": f"PL{i}", "title": "t", "count": 1} for i in range(40)],
+        liked_tracks=[_song(videoId=f"v{i}") for i in range(575)],
+    )
+    assert len((await catalog.list_tracks(client, "PL1"))["tracks"]) == 575
+    assert len((await catalog.list_liked(client))["tracks"]) == 575
+    playlists = (await catalog.list_playlists(client))["playlists"]
+    assert len(playlists) == 41
+    assert playlists[0]["trackCount"] == 575
+
+
+@pytest.mark.asyncio
+async def test_generated_lists_are_limited():
+    client = _FakeClient(home=[], library_playlists=[], liked_tracks=[_song(videoId=f"v{i}") for i in range(575)])
+    for playlist_id in (MIX1, "RDAMVMxyz"):
+        assert len((await catalog.list_tracks(client, playlist_id))["tracks"]) == catalog.RADIO_TRACKS
 
 
 # --- editing playlists ---

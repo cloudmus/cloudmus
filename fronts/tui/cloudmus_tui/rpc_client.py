@@ -22,6 +22,8 @@ NotificationHandler = Callable[[str, dict[str, Any]], None]
 
 DEFAULT_TIMEOUT = 5.0
 DOWNLOAD_TIMEOUT = 60.0
+# A long playlist comes to the backend page by page.
+TRACK_LIST_TIMEOUT = 60.0
 STDERR_TAIL_LINES = 50
 
 

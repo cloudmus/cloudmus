@@ -28,6 +28,10 @@ YT_LIKED_PLAYLIST_ID = "LM"
 # ("RDCLAK5uy_...") and track/artist radios ("RDAMVM...", "RDAT...") on
 # the same shelves don't have it.
 MIX_ID_PREFIX = "RDTMAK5uy_"
+# Every generated list: the mixes above and the radios saved to the library.
+# These may go on without end.
+RADIO_ID_PREFIX = "RD"
+RADIO_TRACKS = 100
 # Enough shelves to reach every mix shelf — they're spread down to about
 # the sixth; get_home() pages in batches, so this costs about as much as 10.
 HOME_SHELVES = 20
@@ -159,9 +163,10 @@ def _available_tracks(songs: list[dict]) -> list[dict]:
 
 async def list_playlists(client: YTMusic) -> dict:
     def fetch() -> tuple[list[dict], int, list[dict]]:
-        real_playlists = client.get_library_playlists() or []
-        liked = client.get_liked_songs()
-        liked_count = len(_available_tracks(liked.get("tracks") or []))
+        real_playlists = client.get_library_playlists(limit=None) or []
+        liked = client.get_liked_songs(limit=1)
+        # Only the first songs are here: the count is the one the page names.
+        liked_count = _as_int(liked.get("trackCount")) or len(_available_tracks(liked.get("tracks") or []))
         try:
             mixes = _find_mixes(client.get_home(limit=HOME_SHELVES))
         except Exception:
@@ -187,7 +192,8 @@ async def list_tracks(client: YTMusic, playlist_id: str) -> dict:
         return await list_liked(client)
 
     def fetch() -> dict:
-        return client.get_playlist(playlist_id)
+        limit = RADIO_TRACKS if playlist_id.startswith(RADIO_ID_PREFIX) else None
+        return client.get_playlist(playlist_id, limit=limit)
 
     try:
         playlist = await asyncio.to_thread(fetch)
@@ -199,7 +205,7 @@ async def list_tracks(client: YTMusic, playlist_id: str) -> dict:
 
 async def list_liked(client: YTMusic) -> dict:
     def fetch() -> dict:
-        return client.get_liked_songs()
+        return client.get_liked_songs(limit=None)
 
     liked = await asyncio.to_thread(fetch)
     songs = _available_tracks(liked.get("tracks") or [])

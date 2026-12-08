@@ -188,7 +188,7 @@ async def test_saved_track_is_visible_at_startup(tmp_path):
         assert tracks_view.children[35].region.overlaps(tracks_view.scrollable_content_region)
 
         class PlaylistClient:
-            async def request(self, method, params):
+            async def request(self, method, params, timeout=None):
                 assert method == "catalog.listTracks"
                 return {"tracks": tracks}
 
@@ -230,7 +230,7 @@ async def test_dynamic_playlist_tracks_survive_restart(tmp_path):
         assert restored.playback_engine.queue == []
 
         class RadioClient:
-            async def request(self, method, params):
+            async def request(self, method, params, timeout=None):
                 assert method == "catalog.startRadio"
                 assert params == {"seed": "wave"}
                 return {"stationId": "new-station", "initialTracks": [{"id": "fresh", "title": "Fresh"}]}

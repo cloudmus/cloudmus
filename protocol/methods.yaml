@@ -59,8 +59,10 @@ methods:
     # playlist on first request (a several-second job on a big folder,
     # worse over wine/Windows), and a bumpy first page of a slow stream
     # catalog is no better. Generous like listPlaylists — the backends
-    # answer these promptly once warm. Same rationale for listLiked.
-    timeoutMs: 30000
+    # answer these promptly once warm. A playlist of thousands that the
+    # service gives out page by page takes longer still. Same rationale for
+    # listLiked.
+    timeoutMs: 60000
 
   catalog.listLiked:
     requiresCapability: browse.likedTracks
@@ -77,7 +79,7 @@ methods:
     # Same rationale as catalog.listTracks: a cold liked-list on a slow
     # disk can take several seconds to assemble, and the front only
     # surfaces the error when it truly hangs.
-    timeoutMs: 30000
+    timeoutMs: 60000
 
   catalog.startRadio:
     requiresCapability: browse.radio
