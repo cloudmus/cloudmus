@@ -225,6 +225,31 @@ Rpc::Task<void> Sources::load(Rpc::RpcClient* client, bool quiet)
     emit playlistsLoaded(sourceId, playlists);
 }
 
+QList<Playlist> Sources::favoritePlaylists(const QString& sourceId) const
+{
+    const QList<Playlist> all = playlists(sourceId);
+    QList<Playlist> favorites;
+    for (const QString& id : model_.favoritesFor(sourceId)) {
+        const auto it = std::find_if(all.cbegin(), all.cend(), [&](const Playlist& p) { return p.id == id; });
+        if (it != all.cend())
+            favorites.append(*it);
+    }
+    return favorites;
+}
+
+QList<Playlist> Sources::otherPlaylists(const QString& sourceId) const
+{
+    const QList<Playlist> all = playlists(sourceId);
+    QList<Playlist> others;
+    for (const Playlist& playlist : all) {
+        const bool inside = playlist.parentId
+            && std::any_of(all.cbegin(), all.cend(), [&](const Playlist& p) { return p.id == *playlist.parentId; });
+        if (!inside && !isFavorite(sourceId, playlist.id))
+            others.append(playlist);
+    }
+    return others;
+}
+
 bool Sources::toggleFavorite(const QString& sourceId, const QString& playlistId)
 {
     const QList<Playlist> all = playlists(sourceId);

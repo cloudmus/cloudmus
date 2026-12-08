@@ -127,6 +127,7 @@ private:
         QRect rect;
         Qt::Alignment align; // horizontal
         int maxLines; // wrapped, the last line elided — see TextLayout
+        QString icon; // a symbol before its first line; empty: none
     };
     void applyContent(const Content& content);
     void setTrack(const Track& track, bool showPlayButton);
@@ -147,13 +148,18 @@ private:
     void relayout();
     // How tall the wrapped texts are, with the space under each.
     int textsHeight(int availWidth) const;
+    int subtitleHeight(int availWidth) const;
+    int albumHeight(int availWidth) const;
+    // What's left of the width beside a link's icon.
+    static int linkTextWidth(int availWidth);
     // Where the link's text is drawn; empty if it isn't one now.
     QRect linkRect(Link link) const;
     Link linkAt(const QPoint& pos) const;
     void setHoveredLink(Link link);
     // Swaps `layer` to `text` with a crossfade — or leaves it alone if it
     // already shows exactly that text. Geometry is filled in by relayout().
-    static void setTextLayer(LayerTransition<TextLayer>& layer, const QString& text);
+    static void setTextLayer(
+        LayerTransition<TextLayer>& layer, const QString& text, const QString& icon = QString());
 
     Covers::CoverArtCache* coverCache_;
 
@@ -186,6 +192,7 @@ private:
 
     QFont titleFont_;
     QFont subtitleFont_;
+    QFont linkFont_; // a track's artists and album
 
     QString titleText_;
     QString subtitleText_;

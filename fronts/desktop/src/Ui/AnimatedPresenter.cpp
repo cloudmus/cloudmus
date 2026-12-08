@@ -44,8 +44,12 @@ private:
 AnimatedPresenter::AnimatedPresenter(QWidget* target, TransitionEffect enter, TransitionEffect exit)
     : QObject(target)
     , target_(target)
+    , enter_(enter)
+    , exit_(exit)
 {
     canvas_ = new Canvas(target->parentWidget(), [this](QPainter& painter) {
+        if (backdrop_.isValid())
+            painter.fillRect(canvas_->rect(), backdrop_);
         const QPointF center = QRectF(canvas_->rect()).center();
         layers_->forEach([&](const QPixmap& pixmap, const LayerState& state) {
             painter.save();
@@ -91,11 +95,29 @@ void AnimatedPresenter::present(bool animate)
     layers_->show(shot);
 }
 
+void AnimatedPresenter::presentOver(
+    const QPixmap& previous, const TransitionEffect& enter, const TransitionEffect& exit, const QColor& backdrop)
+{
+    if (presented_)
+        return;
+    presented_ = true;
+    backdrop_ = backdrop;
+    layers_->setEffects(enter, exit);
+    layers_->show(previous, /*animate=*/false);
+    const QPixmap shot = snapshot();
+    canvas_->setGeometry(target_->geometry());
+    canvas_->show();
+    canvas_->raise();
+    layers_->show(shot);
+}
+
 void AnimatedPresenter::dismiss()
 {
     if (!presented_)
         return;
     presented_ = false;
+    backdrop_ = QColor();
+    layers_->setEffects(enter_, exit_);
     // Still entering: its snapshot is already the current layer. Fully
     // presented: the live widget may have changed since (filter typed,
     // list scrolled) — refresh the layer from it before it leaves.
@@ -114,6 +136,8 @@ void AnimatedPresenter::dismiss()
 
 void AnimatedPresenter::settle()
 {
+    backdrop_ = QColor();
+    layers_->setEffects(enter_, exit_);
     canvas_->hide();
     if (presented_) {
         target_->show();

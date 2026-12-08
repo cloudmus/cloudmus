@@ -5,8 +5,6 @@
 #include <QString>
 #include <QWidget>
 
-#include <functional>
-
 #include "AuthStates.h"
 #include "BrowserSignIn.h"
 #include "Models.h"
@@ -29,6 +27,7 @@ namespace Ui {
 class AuthCard;
 class CapabilityTags;
 class Card;
+class FlowLayout;
 
 // A backend's page, shown in PlaylistSheet (which supplies the header:
 // back button, icon, name, description — see PlaylistSheet::showSource()).
@@ -36,8 +35,8 @@ class Card;
 //  - STATUS: "Connected", or the auth card (prompt / error + Retry) while
 //    there's something to act on — showPrompt()/showError()/clearAuthSection().
 //  - FEATURES: capability chips.
-//  - PLAYLISTS: this source's playlists (click opens one; the star puts
-//    one in the sidebar or takes it out), with Refresh.
+//  - the favorite playlists, saved artists and saved albums as tiles, and the
+//    rest of the playlists as rows, whose star makes one a favorite.
 //
 // MainWindow caches auth state per source itself (see
 // MainWindow::SourceAuthState) and calls setSource() once per selection,
@@ -56,11 +55,9 @@ public:
     void setSource(const QString& sourceId, const QString& sourceName, const QJsonObject& capabilities);
     // `loading`: a fetch is in flight — shown instead of "No playlists"
     // while the list is still empty.
-    void setPlaylists(const QList<Playlist>& playlists, bool loading);
-    // Whether a playlist is a sidebar favorite (ViewModel::SidebarModel::isFavorite()),
-    // asked at paint time; call favoritesChanged() when the answer changes.
-    void setFavoriteCheck(std::function<bool(const QString& sourceId, const QString& playlistId)> check);
-    void favoritesChanged();
+    // `favorites` as tiles, `others` as rows under them.
+    void setPlaylists(const QList<Playlist>& favorites, const QList<Playlist>& others, bool loading);
+    void setSaved(const QList<SavedArtist>& artists, const QList<Playlist>& albums);
 
     // The source isn't signed in to: how to, and what it will have to use, in
     // place of the playlists.
@@ -74,20 +71,36 @@ signals:
     void retryRequested(QString sourceId);
     void browserRequested(QString sourceId);
     void playlistActivated(QString sourceId, Playlist playlist);
+    void artistActivated(QString sourceId, QString artistId, QString name);
+    void albumActivated(QString sourceId, Playlist album);
     void favoriteToggled(QString sourceId, QString playlistId);
 
 private:
+    // A titled grid of tiles; not there while it's empty.
+    struct Grid {
+        QWidget* box = nullptr;
+        FlowLayout* flow = nullptr;
+    };
+    Grid addGrid(const QString& title, QWidget* column);
+    static void empty(const Grid& grid);
     void refreshPlaylistsSection();
 
     QString currentSourceId_;
 
     Card* capabilitiesCard_ = nullptr;
     CapabilityTags* capabilityTags_ = nullptr;
+    Covers::CoverArtCache* coverCache_;
+    Grid favoritesGrid_;
+    Grid artistsGrid_;
+    Grid albumsGrid_;
+    QWidget* othersTitle_ = nullptr;
     QWidget* playlistRows_ = nullptr;
     QWidget* playlistsHint_ = nullptr;
-    QList<Playlist> playlists_;
+    QList<Playlist> favorites_;
+    QList<Playlist> others_;
+    QList<SavedArtist> artists_;
+    QList<Playlist> albums_;
     bool playlistsLoading_ = false;
-    std::function<bool(const QString&, const QString&)> favoriteCheck_;
 
     AuthCard* authCard_ = nullptr;
 };

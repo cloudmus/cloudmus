@@ -289,6 +289,7 @@ add_library(cloudmus-ui STATIC
     src/Ui/FlowLayout.cpp
     src/Ui/CopyButton.cpp
     src/Ui/PictureOverlay.cpp
+    src/Ui/PictureTile.cpp
     src/Ui/QrCodeView.cpp
     src/Ui/MiniHtml.cpp
     src/Ui/ToastNotifier.cpp

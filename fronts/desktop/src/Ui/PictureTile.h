@@ -1,0 +1,46 @@
+#pragma once
+
+#include <QAbstractButton>
+#include <QPixmap>
+
+class QVariantAnimation;
+
+namespace Covers {
+class CoverArtCache;
+}
+
+namespace Ui {
+
+// An album or a playlist (a cover, its title, a caption), or an artist (a
+// round photo, the name), of a grid of them. Its picture fills its place and
+// fades in as it comes.
+class PictureTile : public QAbstractButton {
+    Q_OBJECT
+
+public:
+    // The room around the picture, where the highlight goes: a grid reaches out
+    // by this for its pictures to line up with what's around it.
+    static constexpr int padding = 8; // Theme::Spacing::space2
+
+    // `symbol`: the icon over a generated cover, when there's no `url`.
+    PictureTile(Covers::CoverArtCache* coverCache, const QString& title, const QString& caption, const QString& url,
+        const QString& symbol, bool round, QWidget* parent);
+
+    QSize sizeHint() const override;
+
+protected:
+    void paintEvent(QPaintEvent* event) override;
+
+private:
+    Covers::CoverArtCache* coverCache_;
+    QString caption_;
+    QString url_;
+    QString symbol_;
+    bool round_;
+    QPixmap generated_;
+    QVariantAnimation* fade_;
+    // Shown without its picture so far, which then comes with a fade.
+    bool waiting_ = false;
+};
+
+} // namespace Ui

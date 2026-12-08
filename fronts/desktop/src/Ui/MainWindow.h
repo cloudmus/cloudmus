@@ -243,6 +243,10 @@ private:
     // The sheet's page for a source (every source gets one, not just ones
     // with an auth problem — see SourcePanel's class doc).
     void showSourcePage(const QString& sourceId, PlaylistSheet* sheet);
+    // The source with a page open, on top or under others; empty if none.
+    QString shownSource() const;
+    // Its page's playlists, and the artists and albums saved there.
+    void showSourceLists();
     // Shared by showSourcePage() and updateSourceAuthIndicator()'s
     // live-refresh path: paints just sourcePanel_'s auth section (prompt /
     // error+Retry / hidden) from the given state — never touches the

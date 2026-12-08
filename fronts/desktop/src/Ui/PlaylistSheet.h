@@ -94,6 +94,9 @@ public:
     QListView* trackView() const { return trackView_; }
 
     void present();
+    // In the place of `previous`, another source's page, going the way the
+    // sidebar does: down (1) or up (-1).
+    void presentInPlaceOf(PlaylistSheet* previous, int direction);
     void dismiss();
     bool isPresented() const;
 

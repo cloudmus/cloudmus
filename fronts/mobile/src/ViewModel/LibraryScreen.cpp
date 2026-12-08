@@ -446,28 +446,14 @@ void LibraryScreen::rebuild()
     // Another source needs new delegates: their covers otherwise keep the
     // previous source's pictures while the new ones load.
     const bool sourceChanged = currentSourceId_ != announcedSourceId_;
-    const QList<Playlist> playlists = sources_.playlists(currentSourceId_);
     QList<QVariantHash> favorites;
-    // In the user's order.
-    for (const QString& id : model.favoritesFor(currentSourceId_)) {
-        const auto it = std::find_if(
-            playlists.cbegin(), playlists.cend(), [&](const Playlist& playlist) { return playlist.id == id; });
-        if (it != playlists.cend())
-            favorites.append(playlistRow(*it));
-    }
+    for (const Playlist& playlist : sources_.favoritePlaylists(currentSourceId_))
+        favorites.append(playlistRow(playlist));
     favoriteRows_.setRows(favorites, sourceChanged);
     QList<QVariantHash> others;
-    const auto listed = [&playlists](const QString& id) {
-        return std::any_of(
-            playlists.cbegin(), playlists.cend(), [&id](const Playlist& playlist) { return playlist.id == id; });
-    };
-    for (const Playlist& playlist : playlists) {
-        // One inside another is on its parent's page (PlaylistScreen::folderRows()).
-        if (playlist.parentId && listed(*playlist.parentId))
-            continue;
-        if (!sources_.isFavorite(currentSourceId_, playlist.id))
-            others.append(playlistRow(playlist));
-    }
+    // One inside another is on its parent's page (PlaylistScreen::folderRows()).
+    for (const Playlist& playlist : sources_.otherPlaylists(currentSourceId_))
+        others.append(playlistRow(playlist));
     otherRows_.setRows(others, sourceChanged);
     QList<QVariantHash> savedArtists;
     QList<QVariantHash> savedAlbums;

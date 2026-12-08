@@ -1,6 +1,7 @@
 #include "SourcePanel.h"
 
 #include <QHBoxLayout>
+#include <QMenu>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -11,16 +12,19 @@
 #include "CapabilityTags.h"
 #include "Card.h"
 #include "CoverArtCache.h"
+#include "FlowLayout.h"
 #include "GeneratedCoverArt.h"
 #include "Icons.h"
 #include "Models.h"
 #include "OverlayScrollBar.h"
+#include "PictureTile.h"
 #include "Radius.h"
 #include "ScrollEdgeFade.h"
 #include "SectionTitle.h"
 #include "SmoothScroller.h"
 #include "SourcePage.h"
 #include "Spacing.h"
+#include "Style.h"
 #include "TabOrder.h"
 #include "Tokens.h"
 #include "TrackListModel.h"
@@ -32,13 +36,18 @@ using ViewModel::playlistCountText;
 using ViewModel::TrackListModel;
 
 namespace {
-constexpr int kColumnMaxWidth = 640;
 constexpr int kPlaylistRowHeight = 44;
 constexpr int kPlaylistThumb = 32;
 constexpr int kStarSide = 18;
 
 // Small self-painted pieces — painted with the current Theme::palette()
 // at paint time (no QSS), like the rest of the app's custom widgets.
+
+// "N tracks" / "Radio".
+QString caption(const Playlist& p)
+{
+    return p.kind == QStringLiteral("radioStation") ? QObject::tr("Radio") : playlistCountText(p);
+}
 
 // A line of secondary text, optionally led by a glyph.
 class HintLine : public QWidget {
@@ -80,8 +89,7 @@ private:
 
 // The source's playlists as clickable rows: cover thumbnail, title and a
 // "N tracks" / "Radio" caption; hover highlight like the track lists. A
-// star at the right edge — filled on favorites, an outline on the hovered
-// row otherwise — toggles whether the sidebar lists it.
+// star at the right edge of the hovered one makes it a favorite.
 class PlaylistRows : public QWidget {
 public:
     PlaylistRows(Covers::CoverArtCache* coverCache, QWidget* parent)
@@ -103,7 +111,6 @@ public:
 
     std::function<void(const Playlist&)> onActivated;
     std::function<void(const Playlist&)> onFavoriteToggled;
-    std::function<bool(const Playlist&)> isFavorite;
 
 protected:
     void paintEvent(QPaintEvent*) override
@@ -149,16 +156,12 @@ protected:
                         QRect(thumb.center().x() - side / 2 + 1, thumb.center().y() - side / 2 + 1, side, side));
             }
 
-            const bool favorite = isFavorite && isFavorite(p);
-            if (favorite || i == hovered_) {
+            if (i == hovered_) {
                 const QRect star = starRect(row);
                 const QRect glyph(
                     star.center().x() - kStarSide / 2 + 1, star.center().y() - kStarSide / 2 + 1, kStarSide, kStarSide);
-                const bool starHovered = i == hovered_ && starHovered_;
-                Theme::icon(favorite ? QStringLiteral("star") : QStringLiteral("star_border"),
-                    favorite ? Theme::IconColor::Accent
-                             : (starHovered ? Theme::IconColor::Ink : Theme::IconColor::InkTertiary),
-                    kStarSide)
+                Theme::icon(QStringLiteral("star_border"),
+                    starHovered_ ? Theme::IconColor::Ink : Theme::IconColor::InkTertiary, kStarSide)
                     .paint(&painter, glyph);
             }
 
@@ -183,9 +186,7 @@ protected:
         const bool onStar = row >= 0 && starRect(rowRect(row)).contains(pos);
         if (onStar != starHovered_) {
             starHovered_ = onStar;
-            setToolTip(onStar ? (isFavorite && isFavorite(playlists_[row]) ? QObject::tr("Remove from favorites")
-                                                                           : QObject::tr("Add to favorites"))
-                              : QString());
+            setToolTip(onStar ? QObject::tr("Add to favorites") : QString());
             update();
         }
         setHovered(row);
@@ -234,12 +235,6 @@ private:
         update();
     }
 
-    static QString caption(const Playlist& p)
-    {
-        if (p.kind == QStringLiteral("radioStation"))
-            return QObject::tr("Radio");
-        return playlistCountText(p);
-    }
 
     QPixmap generatedCover(const QString& seed)
     {
@@ -260,6 +255,7 @@ private:
 
 SourcePanel::SourcePanel(Covers::CoverArtCache* coverCache, QWidget* parent)
     : QWidget(parent)
+    , coverCache_(coverCache)
 {
     // Everything lives in one scrollable, top-aligned column — the auth
     // card can get tall (a multiline paste field) and a source can have
@@ -300,32 +296,40 @@ SourcePanel::SourcePanel(Covers::CoverArtCache* coverCache, QWidget* parent)
     auto* rows = new PlaylistRows(coverCache, column);
     rows->onActivated = [this](const Playlist& p) { emit playlistActivated(currentSourceId_, p); };
     rows->onFavoriteToggled = [this](const Playlist& p) { emit favoriteToggled(currentSourceId_, p.id); };
-    rows->isFavorite = [this](const Playlist& p) { return favoriteCheck_ && favoriteCheck_(currentSourceId_, p.id); };
     playlistRows_ = rows;
     playlistsHint_ = new HintLine(column);
 
-    auto* content = new QVBoxLayout;
-    content->setContentsMargins(0, 0, 0, 0);
-    content->setSpacing(Theme::Spacing::space3);
-    content->addWidget(authCard_);
-    content->addWidget(capabilitiesCard_);
-    content->addWidget(playlistRows_);
-    content->addWidget(playlistsHint_);
+    favoritesGrid_ = addGrid(tr("Favorites"), column);
+    artistsGrid_ = addGrid(tr("Artists"), column);
+    albumsGrid_ = addGrid(tr("Albums"), column);
+    othersTitle_ = new SectionTitle(tr("All playlists and stations"), column);
 
-    // Left-aligned column of a readable width, same left margin as the
-    // sheet's header above it.
-    auto* columnWrap = new QWidget(column);
-    columnWrap->setMaximumWidth(kColumnMaxWidth);
-    columnWrap->setLayout(content);
-    auto* columnLayout = new QHBoxLayout;
-    columnLayout->setContentsMargins(0, 0, 0, 0);
-    columnLayout->addWidget(columnWrap, 1);
-    columnLayout->addStretch(0);
-    auto* outerColumn = new QVBoxLayout(column);
-    outerColumn->setContentsMargins(
-        Theme::Spacing::space4, Theme::Spacing::space2, Theme::Spacing::space3, Theme::Spacing::space4);
-    outerColumn->addLayout(columnLayout);
-    outerColumn->addStretch(1);
+    // The same left margin as the sheet's header above it; the tiles reach out
+    // by the padding around their pictures, for those to line up with it.
+    auto* content = new QVBoxLayout(column);
+    content->setContentsMargins(Theme::Spacing::space4 - PictureTile::padding, Theme::Spacing::space2,
+        Theme::Spacing::space3, Theme::Spacing::space4);
+    content->setSpacing(Theme::Spacing::space3);
+    // A card as wide as the window is no good to read: these keep theirs.
+    const auto addInset = [content](QWidget* widget, int maximumWidth = QWIDGETSIZE_MAX) {
+        widget->setMaximumWidth(maximumWidth);
+        auto* inset = new QHBoxLayout;
+        inset->setContentsMargins(PictureTile::padding, 0, 0, 0);
+        inset->addWidget(widget, 1);
+        if (maximumWidth != QWIDGETSIZE_MAX)
+            inset->addStretch(0);
+        content->addLayout(inset);
+    };
+    constexpr int kCardMaxWidth = 640;
+    addInset(authCard_, kCardMaxWidth);
+    addInset(capabilitiesCard_, kCardMaxWidth);
+    content->addWidget(favoritesGrid_.box);
+    content->addWidget(artistsGrid_.box);
+    content->addWidget(albumsGrid_.box);
+    addInset(othersTitle_);
+    addInset(playlistRows_);
+    addInset(playlistsHint_);
+    content->addStretch(1);
 
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
@@ -345,31 +349,105 @@ void SourcePanel::setSource(const QString& sourceId, const QString& sourceName, 
     show();
 }
 
-void SourcePanel::setPlaylists(const QList<Playlist>& playlists, bool loading)
+SourcePanel::Grid SourcePanel::addGrid(const QString& title, QWidget* column)
 {
-    playlists_ = playlists;
+    Grid grid;
+    grid.box = new QWidget(column);
+    auto* layout = new QVBoxLayout(grid.box);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(Theme::Spacing::space1);
+    auto* heading = new QHBoxLayout;
+    heading->setContentsMargins(PictureTile::padding, 0, 0, 0);
+    heading->addWidget(new SectionTitle(title, grid.box));
+    layout->addLayout(heading);
+    auto* tiles = new QWidget(grid.box);
+    grid.flow = new FlowLayout(tiles);
+    grid.flow->setSpacing(0);
+    layout->addWidget(tiles);
+    grid.box->hide();
+    return grid;
+}
+
+void SourcePanel::empty(const Grid& grid)
+{
+    while (QLayoutItem* item = grid.flow->takeAt(0)) {
+        // Later: this may be answering a click on one of them.
+        item->widget()->hide();
+        item->widget()->deleteLater();
+        delete item;
+    }
+    grid.flow->invalidate();
+}
+
+void SourcePanel::setPlaylists(const QList<Playlist>& favorites, const QList<Playlist>& others, bool loading)
+{
+    favorites_ = favorites;
+    others_ = others;
     playlistsLoading_ = loading;
     refreshPlaylistsSection();
 }
 
-void SourcePanel::setFavoriteCheck(std::function<bool(const QString&, const QString&)> check)
+void SourcePanel::setSaved(const QList<SavedArtist>& artists, const QList<Playlist>& albums)
 {
-    favoriteCheck_ = std::move(check);
-    playlistRows_->update();
+    artists_ = artists;
+    albums_ = albums;
+    refreshPlaylistsSection();
 }
-
-void SourcePanel::favoritesChanged() { playlistRows_->update(); }
 
 void SourcePanel::refreshPlaylistsSection()
 {
     // Until the source is signed in there's nothing to list.
     const bool signInPending = !authCard_->isHidden();
     capabilitiesCard_->setVisible(signInPending && !capabilityTags_->isEmpty());
-    const bool showRows = !signInPending && !playlists_.isEmpty();
-    static_cast<PlaylistRows*>(playlistRows_)->setPlaylists(showRows ? playlists_ : QList<Playlist>());
+
+    const auto fill = [signInPending](const Grid& grid, const auto& items, const auto& makeTile) {
+        empty(grid);
+        if (!signInPending) {
+            for (const auto& item : items) {
+                PictureTile* tile = makeTile(item, grid.flow->parentWidget());
+                grid.flow->addWidget(tile);
+                tile->show();
+            }
+        }
+        grid.box->setVisible(grid.flow->count() > 0);
+    };
+    fill(favoritesGrid_, favorites_, [this](const Playlist& playlist, QWidget* parent) {
+        auto* tile = new PictureTile(coverCache_, playlist.title, caption(playlist),
+            playlist.coverUrl.value_or(QString()),
+            ViewModel::coverIconSymbol(ViewModel::playlistCoverIcon(playlist)), /*round=*/false, parent);
+        connect(tile, &PictureTile::clicked, this,
+            [this, playlist]() { emit playlistActivated(currentSourceId_, playlist); });
+        // The star its row would have had.
+        tile->setContextMenuPolicy(Qt::CustomContextMenu);
+        connect(tile, &QWidget::customContextMenuRequested, this, [this, tile, id = playlist.id](const QPoint& pos) {
+            auto* menu = new QMenu(this);
+            menu->setAttribute(Qt::WA_DeleteOnClose);
+            menu->addAction(Theme::icon(QStringLiteral("star_border"), Theme::IconColor::Ink, 16),
+                tr("Remove from favorites"), this, [this, id]() { emit favoriteToggled(currentSourceId_, id); });
+            Theme::popupMenu(menu, tile->mapToGlobal(pos));
+        });
+        return tile;
+    });
+    fill(artistsGrid_, artists_, [this](const SavedArtist& artist, QWidget* parent) {
+        auto* tile = new PictureTile(coverCache_, artist.name, QString(), artist.coverUrl.value_or(QString()),
+            QStringLiteral("person"), /*round=*/true, parent);
+        connect(tile, &PictureTile::clicked, this,
+            [this, artist]() { emit artistActivated(currentSourceId_, artist.id, artist.name); });
+        return tile;
+    });
+    fill(albumsGrid_, albums_, [this](const Playlist& album, QWidget* parent) {
+        auto* tile = new PictureTile(coverCache_, album.title, ViewModel::albumSubtitle(album),
+            album.coverUrl.value_or(QString()), QStringLiteral("album"), /*round=*/false, parent);
+        connect(tile, &PictureTile::clicked, this, [this, album]() { emit albumActivated(currentSourceId_, album); });
+        return tile;
+    });
+
+    const bool showRows = !signInPending && !others_.isEmpty();
+    static_cast<PlaylistRows*>(playlistRows_)->setPlaylists(showRows ? others_ : QList<Playlist>());
     playlistRows_->setVisible(showRows);
+    othersTitle_->setVisible(showRows);
     QString hint;
-    if (!signInPending && playlists_.isEmpty())
+    if (!signInPending && favorites_.isEmpty() && others_.isEmpty())
         hint = playlistsLoading_ ? tr("Loading playlists…") : tr("No playlists");
     static_cast<HintLine*>(playlistsHint_)->setText(hint);
     playlistsHint_->setVisible(!hint.isEmpty());

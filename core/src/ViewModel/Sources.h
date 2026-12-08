@@ -54,6 +54,10 @@ public:
     // A source's playlists (all of them, the ones the sidebar leaves out
     // included), and whether they're being (re)loaded.
     QList<Playlist> playlists(const QString& sourceId) const { return model_.playlistsFor(sourceId); }
+    // The two lists a source's page has of them: the favorites, in the user's
+    // order, and the rest — not the ones inside another, which are with it.
+    QList<Playlist> favoritePlaylists(const QString& sourceId) const;
+    QList<Playlist> otherPlaylists(const QString& sourceId) const;
     bool isLoading(const QString& sourceId) const { return model_.isSourceLoading(sourceId); }
     // The last listing of its playlists failed: playlists() are the last known.
     bool listingFailed(const QString& sourceId) const { return failing_.contains(sourceId); }

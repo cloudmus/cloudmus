@@ -1,13 +1,14 @@
 #pragma once
 
 #include <QPixmap>
+#include <QPointF>
 #include <QPointer>
 #include <QRect>
 #include <QWidget>
 
 #include <functional>
 
-#include "Transition.h"
+class QVariantAnimation;
 
 namespace Ui {
 
@@ -20,6 +21,12 @@ public:
     // Over `window`, given back the focus with `returnFocus` (may be null).
     PictureOverlay(QWidget* window, QWidget* returnFocus);
 
+    // How round its place is: it's that round there, and straightens on the way.
+    void setPlaceRadius(qreal radius) { placeRadius_ = radius; }
+    // A photo, to be looked into: the wheel makes it larger and smaller, the
+    // mouse moves it about; and it melts into its place, which goes on showing.
+    void setPhoto(bool photo) { photo_ = photo; }
+
     bool isOpen() const { return open_; }
     // Out of `from` (in the window); `picture` until setPicture() has a better one.
     void present(const QRect& from, const QPixmap& picture);
@@ -27,7 +34,7 @@ public:
     void setPicture(const QPixmap& picture);
     // Back to `from` (where its place is now; the last known otherwise).
     void dismiss(const QRect& from = { });
-    // How large a picture of this shape is at rest, in logical pixels.
+    // Where a picture of this shape is at rest, in logical pixels.
     QRect placeFor(const QSizeF& picture) const;
 
     std::function<void()> onCloseRequested;
@@ -41,20 +48,33 @@ protected:
     bool focusNextPrevChild(bool next) override;
     void keyPressEvent(QKeyEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
+    void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
     void wheelEvent(QWheelEvent* event) override;
 
 private:
     void requestClose();
-    // The resting picture moved and scaled to cover `from`.
-    LayerState placedAt(const QRect& from, const QPixmap& picture) const;
+    void goTo(qreal progress);
+    // To `zoom`, what's at `at` staying there.
+    void zoomTo(qreal zoom, const QPointF& at);
+    // No further than the picture's edges.
+    void panTo(const QPointF& pan);
 
     QPointer<QWidget> returnFocus_;
+    QPixmap picture_;
+    qreal placeRadius_ = 0;
+    bool photo_ = false;
     bool open_ = false;
     QRect from_;
-    // The value is a stand-in: the backdrop is only its opacity.
-    LayerTransition<int> backdrop_;
-    LayerTransition<QPixmap> picture_;
+    // 0 in its place, 1 over the window.
+    qreal progress_ = 0;
+    QVariantAnimation* motion_;
+    qreal zoom_ = 1;
+    QPointF pan_;
+    QPointF pressedAt_;
+    QPointF pressedPan_;
+    bool pressed_ = false;
+    bool dragged_ = false;
 };
 
 } // namespace Ui

@@ -62,6 +62,18 @@ constexpr int kCoverSide = 56;
 const TransitionEffect kSheetEnter { 280, QEasingCurve::OutCubic, { 0.0, 1.0, QPointF(-80.0, 0.0) } };
 const TransitionEffect kSheetExit { 220, QEasingCurve::InCubic, { 0.0, 1.0, QPointF(-80.0, 0.0) } };
 
+// From one source's page to another's: the old one goes off up or down, the new
+// one comes in from the other side, as on mobile.
+constexpr qreal kSourceShift = 32;
+TransitionEffect sourceEnter(int direction)
+{
+    return { 280, QEasingCurve::OutCubic, { 0.0, 1.0, QPointF(0, kSourceShift * direction) } };
+}
+TransitionEffect sourceExit(int direction)
+{
+    return { 150, QEasingCurve::InCubic, { 0.0, 1.0, QPointF(0, -kSourceShift * direction) } };
+}
+
 } // namespace
 
 // Cover thumbnail + title + subtitle, painted at paint time from the
@@ -232,6 +244,8 @@ private:
         if (picture.isNull())
             return;
         overlay_ = new PictureOverlay(window(), nullptr);
+        overlay_->setPhoto(true);
+        overlay_->setPlaceRadius(round_ ? kCoverSide / 2.0 : Theme::Radius::md);
         overlay_->onCloseRequested = [this]() {
             overlay_->dismiss(QRect(mapTo(window(), coverRect().topLeft()), coverRect().size()));
         };
@@ -641,6 +655,14 @@ void PlaylistSheet::present()
 {
     escapeShortcut_->setEnabled(true);
     presenter_->present();
+    emit presentedChanged(true);
+}
+
+void PlaylistSheet::presentInPlaceOf(PlaylistSheet* previous, int direction)
+{
+    escapeShortcut_->setEnabled(true);
+    presenter_->presentOver(previous->presenter_->snapshot(), sourceEnter(direction), sourceExit(direction),
+        Theme::palette().surface0);
     emit presentedChanged(true);
 }
 

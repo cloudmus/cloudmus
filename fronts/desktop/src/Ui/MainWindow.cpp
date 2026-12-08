@@ -526,8 +526,8 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     trackListContainer->installEventFilter(this);
     connect(&browserSignIn_, &SignIn::BrowserSignIn::openChanged, this, &MainWindow::updateSourceAuthIndicator);
     connect(&browserSignIn_, &SignIn::BrowserSignIn::availableChanged, this, [this]() {
-        if (browse_.page() == ViewModel::Browse::Page::Source)
-            updateSourceAuthIndicator(browse_.sourceId());
+        if (const QString sourceId = shownSource(); !sourceId.isEmpty())
+            updateSourceAuthIndicator(sourceId);
     });
 
     // Not part of trackListPaneLayout: a layout-managed progress bar would
@@ -885,12 +885,13 @@ void MainWindow::bindBrowse()
     connect(&browse_, &Browse::popped, this, &MainWindow::popSheet);
     connect(&browse_, &Browse::pageChanged, this, &MainWindow::syncSidebarSelection);
     connect(&sourcePage_, &ViewModel::SourcePage::busyChanged, this, [this](const QString& sourceId, bool busy) {
-        if (sourcePanel_ && browse_.page() == Browse::Page::Source && browse_.sourceId() == sourceId)
+        if (shownSource() == sourceId)
             sourcePanel_->setAuthActionBusy(busy);
     });
     connect(&savedItems_, &Library::SavedItems::changed, this, [this]() {
         for (const auto& [entry, sheet] : std::as_const(sheets_))
             showStar(entry, sheet);
+        showSourceLists();
         syncSidebarSelection();
     });
     // Whatever is open already — e.g. History, restored at startup, or in a
@@ -914,7 +915,16 @@ void MainWindow::pushSheet(BrowseEntry* entry)
                 under->setCovered(true);
         });
     // Last: presenting snapshots the sheet, so it's filled first.
-    sheet->present();
+    sheet->setProperty("source", entry->page() == ViewModel::Browse::Page::Source ? entry->sourceId() : QString());
+    PlaylistSheet* left = leavingSheets_.isEmpty() ? nullptr : leavingSheets_.first();
+    const QString leftSource = left != nullptr ? left->property("source").toString() : QString();
+    if (const QString source = sheet->property("source").toString(); !source.isEmpty() && !leftSource.isEmpty()) {
+        // From source to source, the way the sidebar goes.
+        const bool down = sidebarModel_->indexForSource(source).row() >= sidebarModel_->indexForSource(leftSource).row();
+        sheet->presentInPlaceOf(left, down ? 1 : -1);
+    } else {
+        sheet->present();
+    }
     QWidget* last = chainTabOrderAfter(trackListView_, sheet);
     chainTabOrderAfter(last, nowPlayingBar_);
     settleSheets();
@@ -1025,11 +1035,11 @@ PlaylistSheet* MainWindow::makeSheet(BrowseEntry* entry)
         connect(panel, &SourcePanel::submitRequested, &sourcePage_, &ViewModel::SourcePage::submit);
         connect(panel, &SourcePanel::retryRequested, &sourcePage_, &ViewModel::SourcePage::signIn);
         connect(panel, &SourcePanel::browserRequested, &browserSignIn_, &SignIn::BrowserSignIn::start);
-        connect(panel, &SourcePanel::playlistActivated, &browse_, &ViewModel::Browse::openPlaylist);
+        // Over the source's page, as an album is, to come back to it.
+        connect(panel, &SourcePanel::playlistActivated, &browse_, &ViewModel::Browse::openAlbum);
         connect(panel, &SourcePanel::favoriteToggled, this, &MainWindow::toggleFavorite);
-        panel->setFavoriteCheck([this](const QString& sourceId, const QString& playlistId) {
-            return sources_.isFavorite(sourceId, playlistId);
-        });
+        connect(panel, &SourcePanel::artistActivated, &browse_, &ViewModel::Browse::openArtist);
+        connect(panel, &SourcePanel::albumActivated, &browse_, &ViewModel::Browse::openAlbum);
         connect(sheet, &PlaylistSheet::sourceMenuRequested, this, &MainWindow::showSourceMenu);
     }
     return sheet;
@@ -1183,8 +1193,27 @@ MainWindow::~MainWindow()
 void MainWindow::updateSourceAuthIndicator(const QString& sourceId)
 {
     // The sidebar's icon is ViewModel::Sources' — just the page here.
-    if (browse_.page() == ViewModel::Browse::Page::Source && browse_.sourceId() == sourceId)
+    if (shownSource() == sourceId)
         refreshAuthSection(sourceId, authStates_->state(sourceId));
+}
+
+QString MainWindow::shownSource() const
+{
+    for (const auto& [entry, sheet] : sheets_) {
+        if (sourcePanel_ && entry->page() == ViewModel::Browse::Page::Source)
+            return entry->sourceId();
+    }
+    return { };
+}
+
+void MainWindow::showSourceLists()
+{
+    const QString sourceId = shownSource();
+    if (sourceId.isEmpty())
+        return;
+    sourcePanel_->setPlaylists(
+        sources_.favoritePlaylists(sourceId), sources_.otherPlaylists(sourceId), sources_.isLoading(sourceId));
+    sourcePanel_->setSaved(savedItems_.artists(sourceId), savedItems_.albums(sourceId));
 }
 
 void MainWindow::showSourcePage(const QString& sourceId, PlaylistSheet* sheet)
@@ -1195,7 +1224,7 @@ void MainWindow::showSourcePage(const QString& sourceId, PlaylistSheet* sheet)
     const QJsonObject capabilities = client != nullptr ? client->capabilities() : QJsonObject();
     sheet->showSource(sourceName, description, sources_.iconPath(sourceId), sources_.logoPath(sourceId));
     sourcePanel_->setSource(sourceId, sourceName, capabilities);
-    sourcePanel_->setPlaylists(sources_.playlists(sourceId), sources_.isLoading(sourceId));
+    showSourceLists();
 
     refreshAuthSection(sourceId, authStates_->state(sourceId), /*opened=*/true);
     sourcePanel_->setAuthActionBusy(sourcePage_.isBusy(sourceId));
@@ -1254,12 +1283,8 @@ void MainWindow::onSourceChanged(const QString& sourceId)
 {
     // Rows rebuilt: their selection went with them.
     syncSidebarSelection();
-    if (!sourcePanel_)
-        return;
-    if (browse_.page() == ViewModel::Browse::Page::Source && browse_.sourceId() == sourceId)
-        sourcePanel_->setPlaylists(sources_.playlists(sourceId), sources_.isLoading(sourceId));
-    // Which ones are favorites can change with the list (Playlist.featured).
-    sourcePanel_->favoritesChanged();
+    if (shownSource() == sourceId)
+        showSourceLists();
 }
 
 void MainWindow::onSidebarActivated(const QModelIndex& index)

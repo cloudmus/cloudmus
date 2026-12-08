@@ -1,10 +1,14 @@
 #include "PictureOverlay.h"
 
+#include <QApplication>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPainterPath>
+#include <QVariantAnimation>
 
 #include <algorithm>
+#include <cmath>
 
 #include "Spacing.h"
 
@@ -14,45 +18,56 @@ namespace {
 // Out over the window and back, as on mobile.
 constexpr int kGrowMs = 320;
 constexpr qreal kBackdropAlpha = 0.94;
-
-TransitionEffect effect(const LayerState& state) { return { kGrowMs, QEasingCurve::OutCubic, state }; }
+constexpr qreal kMaxZoom = 8;
+// Of the way, the last part by its place, where a photo melts into it.
+constexpr qreal kMelting = 0.35;
 } // namespace
 
 PictureOverlay::PictureOverlay(QWidget* window, QWidget* returnFocus)
     : QWidget(window)
     , returnFocus_(returnFocus)
-    , backdrop_(this, effect({ 0.0 }), effect({ 0.0 }))
-    , picture_(this, effect({ }), effect({ }))
+    , motion_(new QVariantAnimation(this))
 {
     setObjectName(QStringLiteral("pictureOverlay"));
     setFocusPolicy(Qt::StrongFocus);
-    setCursor(Qt::PointingHandCursor);
     window->installEventFilter(this);
     setGeometry(window->rect());
-    picture_.setOnSettled([this]() {
+    motion_->setEasingCurve(QEasingCurve::OutCubic);
+    connect(motion_, &QVariantAnimation::valueChanged, this, [this](const QVariant& value) {
+        progress_ = value.toReal();
+        update();
+    });
+    connect(motion_, &QVariantAnimation::finished, this, [this]() {
         if (!open_)
             deleteLater();
     });
+}
+
+void PictureOverlay::goTo(qreal progress)
+{
+    motion_->stop();
+    motion_->setDuration(kGrowMs);
+    motion_->setStartValue(progress_);
+    motion_->setEndValue(progress);
+    motion_->start();
 }
 
 void PictureOverlay::present(const QRect& from, const QPixmap& picture)
 {
     open_ = true;
     from_ = from;
+    picture_ = picture;
     show();
     raise();
     setFocus(Qt::PopupFocusReason);
-    backdrop_.show(0);
-    picture_.setEffects(effect(placedAt(from_, picture)), effect({ }));
-    picture_.show(picture);
+    goTo(1);
 }
 
 void PictureOverlay::setPicture(const QPixmap& picture)
 {
-    QPixmap* current = picture_.current();
-    if (!open_ || current == nullptr || picture.isNull())
+    if (!open_ || picture.isNull())
         return;
-    *current = picture;
+    picture_ = picture;
     update();
 }
 
@@ -67,10 +82,7 @@ void PictureOverlay::dismiss(const QRect& from)
     setAttribute(Qt::WA_TransparentForMouseEvents);
     if (hasFocus() && returnFocus_ != nullptr && returnFocus_->isVisible())
         returnFocus_->setFocus(Qt::PopupFocusReason);
-    backdrop_.hide();
-    if (const QPixmap* current = picture_.current())
-        picture_.setEffects(effect({ }), effect(placedAt(from_, *current)));
-    picture_.hide();
+    goTo(0);
 }
 
 QRect PictureOverlay::placeFor(const QSizeF& picture) const
@@ -82,30 +94,42 @@ QRect PictureOverlay::placeFor(const QSizeF& picture) const
     return place;
 }
 
-LayerState PictureOverlay::placedAt(const QRect& from, const QPixmap& picture) const
-{
-    const QRectF place(placeFor(picture.deviceIndependentSize()));
-    // Covering its place, which may be square where the picture isn't.
-    const qreal scale = std::min(from.width() / place.width(), from.height() / place.height());
-    return { 1.0, scale, QRectF(from).center() - place.center() };
-}
-
 void PictureOverlay::paintEvent(QPaintEvent*)
 {
     QPainter painter(this);
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
-    backdrop_.forEach([&](int, const LayerState& state) {
-        QColor shade(Qt::black);
-        shade.setAlphaF(kBackdropAlpha * state.opacity);
-        painter.fillRect(rect(), shade);
-    });
-    picture_.forEach([&](const QPixmap& pixmap, const LayerState& state) {
-        const QRect place = placeFor(pixmap.deviceIndependentSize());
-        painter.save();
-        applyLayerState(painter, state, QRectF(place).center());
-        painter.drawPixmap(place, pixmap);
-        painter.restore();
-    });
+    painter.setRenderHint(QPainter::Antialiasing);
+    QColor shade(Qt::black);
+    shade.setAlphaF(kBackdropAlpha * progress_);
+    painter.fillRect(rect(), shade);
+    if (picture_.isNull())
+        return;
+
+    const QRectF rest(placeFor(picture_.deviceIndependentSize()));
+    const qreal t = progress_;
+    const auto between = [t](qreal a, qreal b) { return a + (b - a) * t; };
+    // Going back into its place, it goes back to its size too.
+    const qreal zoom = between(1, zoom_);
+    const QSizeF size(between(from_.width(), rest.width()) * zoom, between(from_.height(), rest.height()) * zoom);
+    const QPointF center = QPointF(between(QRectF(from_).center().x(), rest.center().x()),
+                               between(QRectF(from_).center().y(), rest.center().y()))
+        + pan_ * t;
+    const QRectF target(center - QPointF(size.width() / 2, size.height() / 2), size);
+
+    // The part of the picture that fills it: the middle in a square place, all
+    // of it over the window.
+    const QSizeF whole(picture_.size());
+    const QSizeF part = target.size().scaled(whole, Qt::KeepAspectRatio);
+    const QRectF source(QPointF((whole.width() - part.width()) / 2, (whole.height() - part.height()) / 2), part);
+
+    if (photo_)
+        painter.setOpacity(std::clamp(t / kMelting, 0.0, 1.0));
+    if (const qreal radius = placeRadius_ * (1 - t); radius > 0.5) {
+        QPainterPath clip;
+        clip.addRoundedRect(target, radius, radius);
+        painter.setClipPath(clip);
+    }
+    painter.drawPixmap(target, picture_, source);
 }
 
 bool PictureOverlay::event(QEvent* event)
@@ -122,6 +146,7 @@ bool PictureOverlay::eventFilter(QObject* watched, QEvent* event)
 {
     if (event->type() == QEvent::Resize && watched == parentWidget()) {
         setGeometry(parentWidget()->rect());
+        panTo(pan_);
         if (onResized)
             onResized();
     }
@@ -136,6 +161,28 @@ void PictureOverlay::requestClose()
         onCloseRequested();
     else
         dismiss();
+}
+
+void PictureOverlay::zoomTo(qreal zoom, const QPointF& at)
+{
+    zoom = std::clamp(zoom, 1.0, kMaxZoom);
+    if (!photo_ || qFuzzyCompare(zoom, zoom_))
+        return;
+    const QPointF fromMiddle = at - QRectF(rect()).center();
+    const QPointF pan = fromMiddle - (fromMiddle - pan_) * (zoom / zoom_);
+    zoom_ = zoom;
+    panTo(pan);
+    setCursor(zoom_ > 1 ? Qt::OpenHandCursor : Qt::ArrowCursor);
+}
+
+void PictureOverlay::panTo(const QPointF& pan)
+{
+    const QSizeF shown = QSizeF(placeFor(picture_.isNull() ? QSizeF(1, 1) : picture_.deviceIndependentSize()).size())
+        * zoom_;
+    const qreal roomX = std::max(0.0, (shown.width() - width()) / 2);
+    const qreal roomY = std::max(0.0, (shown.height() - height()) / 2);
+    pan_ = { std::clamp(pan.x(), -roomX, roomX), std::clamp(pan.y(), -roomY, roomY) };
+    update();
 }
 
 void PictureOverlay::keyPressEvent(QKeyEvent* event)
@@ -153,15 +200,49 @@ void PictureOverlay::keyPressEvent(QKeyEvent* event)
     event->accept();
 }
 
-void PictureOverlay::mousePressEvent(QMouseEvent* event) { event->accept(); }
+void PictureOverlay::mousePressEvent(QMouseEvent* event)
+{
+    event->accept();
+    if (event->button() != Qt::LeftButton)
+        return;
+    pressed_ = true;
+    dragged_ = false;
+    pressedAt_ = event->position();
+    pressedPan_ = pan_;
+}
+
+void PictureOverlay::mouseMoveEvent(QMouseEvent* event)
+{
+    event->accept();
+    if (!pressed_)
+        return;
+    const QPointF moved = event->position() - pressedAt_;
+    if (!dragged_ && moved.manhattanLength() < QApplication::startDragDistance())
+        return;
+    dragged_ = true;
+    if (zoom_ > 1) {
+        setCursor(Qt::ClosedHandCursor);
+        panTo(pressedPan_ + moved);
+    }
+}
 
 void PictureOverlay::mouseReleaseEvent(QMouseEvent* event)
 {
     event->accept();
-    if (event->button() == Qt::LeftButton)
+    if (event->button() != Qt::LeftButton || !pressed_)
+        return;
+    pressed_ = false;
+    if (dragged_)
+        setCursor(zoom_ > 1 ? Qt::OpenHandCursor : Qt::ArrowCursor);
+    else
         requestClose();
 }
 
-void PictureOverlay::wheelEvent(QWheelEvent* event) { event->accept(); }
+void PictureOverlay::wheelEvent(QWheelEvent* event)
+{
+    event->accept();
+    // By what it turned, a touchpad's small steps included: a notch is 120.
+    zoomTo(zoom_ * std::pow(1.25, event->angleDelta().y() / 120.0), event->position());
+}
 
 } // namespace Ui

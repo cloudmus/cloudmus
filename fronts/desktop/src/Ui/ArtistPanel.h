@@ -40,8 +40,6 @@ signals:
     void retryRequested();
 
 private:
-    class Tile;
-
     // A titled section of things laid out in rows; shown by refill().
     struct Section {
         QWidget* box = nullptr;

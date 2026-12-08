@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QColor>
 #include <QObject>
 #include <QPixmap>
 #include <QPointer>
@@ -36,7 +37,14 @@ public:
 
     // Without `animate`, it's just there — under a window not shown yet.
     void present(bool animate = true);
+    // In the place of `previous`, a picture of what's there now: that leaves with
+    // `exit` as the target comes with `enter`, over `backdrop` rather than
+    // whatever is underneath.
+    void presentOver(const QPixmap& previous, const TransitionEffect& enter, const TransitionEffect& exit,
+        const QColor& backdrop);
     void dismiss();
+    // The target as it would show now.
+    QPixmap snapshot() const;
     // The logical state: true from present() on, even while still animating in.
     bool isPresented() const { return presented_; }
 
@@ -46,7 +54,6 @@ signals:
     void dismissed();
 
 private:
-    QPixmap snapshot() const;
     void settle();
 
     QWidget* target_;
@@ -55,6 +62,9 @@ private:
     // first in its child list.
     QPointer<QWidget> canvas_;
     bool presented_ = false;
+    TransitionEffect enter_;
+    TransitionEffect exit_;
+    QColor backdrop_; // of presentOver(), while it lasts
     std::unique_ptr<LayerTransition<QPixmap>> layers_;
 };
 

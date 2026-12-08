@@ -1,11 +1,8 @@
 #include "ArtistPanel.h"
 
-#include <QAbstractButton>
 #include <QDesktopServices>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QPainter>
-#include <QPainterPath>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -15,19 +12,15 @@
 
 #include <functional>
 
-#include "CoverArtCache.h"
 #include "FlowLayout.h"
-#include "FocusRing.h"
-#include "GeneratedCoverArt.h"
 #include "Icons.h"
 #include "OpenArtist.h"
 #include "OverlayScrollBar.h"
-#include "Radius.h"
+#include "PictureTile.h"
 #include "ScrollEdgeFade.h"
 #include "SectionTitle.h"
 #include "SmoothScroller.h"
 #include "Spacing.h"
-#include "TextLayout.h"
 #include "ThemedToolTip.h"
 #include "Tokens.h"
 #include "Typography.h"
@@ -35,112 +28,12 @@
 namespace Ui {
 
 namespace {
-constexpr int kTileSide = 112;
-constexpr int kTilePadding = Theme::Spacing::space2;
+constexpr int kTilePadding = PictureTile::padding;
 // A longer description starts folded to about this many characters.
 constexpr int kDescriptionFold = 280;
 constexpr int kUnfoldMs = 240;
 
-void paintPicture(QPainter& painter, const QRect& rect, qreal radius, const QPixmap& pixmap)
-{
-    painter.save();
-    QPainterPath clip;
-    clip.addRoundedRect(rect, radius, radius);
-    painter.setClipPath(clip);
-    painter.drawPixmap(rect, pixmap);
-    painter.restore();
-}
 } // namespace
-
-// An album (a cover, its title, the year) or an artist (a round photo, the name).
-class ArtistPanel::Tile : public QAbstractButton {
-public:
-    Tile(Covers::CoverArtCache* coverCache, const QString& title, const QString& caption, const QString& url,
-        bool round, QWidget* parent)
-        : QAbstractButton(parent)
-        , coverCache_(coverCache)
-        , caption_(caption)
-        , url_(url)
-        , round_(round)
-    {
-        setText(title);
-        setAccessibleName(caption.isEmpty() ? title : title + QStringLiteral(", ") + caption);
-        setToolTip(plainToolTip(title));
-        setCursor(Qt::PointingHandCursor);
-        setFocusPolicy(Qt::TabFocus);
-        setAttribute(Qt::WA_Hover);
-        connect(coverCache_, &Covers::CoverArtCache::pixmapReady, this, [this](const QString& ready) {
-            if (ready == url_)
-                update();
-        });
-    }
-
-    QSize sizeHint() const override
-    {
-        const int pad = kTilePadding;
-        return { kTileSide + 2 * pad,
-            kTileSide + 3 * pad + QFontMetrics(titleFont()).lineSpacing() * (round_ ? 1 : 2)
-                + (round_ ? 0 : QFontMetrics(captionFont()).lineSpacing()) };
-    }
-
-protected:
-    void paintEvent(QPaintEvent*) override
-    {
-        QPainter painter(this);
-        painter.setRenderHint(QPainter::Antialiasing);
-        painter.setRenderHint(QPainter::SmoothPixmapTransform);
-        const Theme::Palette& pal = Theme::palette();
-        if (underMouse()) {
-            painter.setPen(Qt::NoPen);
-            painter.setBrush(Theme::hoverFill(pal.surface0));
-            painter.drawRoundedRect(rect(), Theme::Radius::md, Theme::Radius::md);
-        }
-        if (Theme::focusVisible(this))
-            Theme::paintFocusRing(&painter, rect(), Theme::Radius::md);
-
-        const int pad = kTilePadding;
-        const QRect picture(pad, pad, kTileSide, kTileSide);
-        QPixmap cover = url_.isEmpty() ? QPixmap() : coverCache_->pixmap(url_, picture.size(), Covers::CoverArtCache::Fit::Crop);
-        const bool generated = cover.isNull();
-        if (generated) {
-            if (generated_.isNull())
-                generated_ = generateMeshAuraGradientCover(text(), picture.size() * devicePixelRatioF());
-            cover = generated_;
-        }
-        paintPicture(painter, picture, round_ ? kTileSide / 2.0 : Theme::Radius::md, cover);
-        if (generated && url_.isEmpty()) {
-            constexpr int kGlyph = kTileSide / 3;
-            Theme::iconFromFile(round_ ? QStringLiteral(":/icons/symbols/person.svg")
-                                       : QStringLiteral(":/icons/symbols/album.svg"),
-                QColor(255, 255, 255, 235), kGlyph)
-                .paint(&painter,
-                    QRect(picture.center().x() - kGlyph / 2 + 1, picture.center().y() - kGlyph / 2 + 1, kGlyph,
-                        kGlyph));
-        }
-
-        const Qt::Alignment align = round_ ? Qt::AlignHCenter : Qt::AlignLeft;
-        const int maxLines = round_ ? 1 : 2;
-        const QRect textRect(pad, picture.bottom() + 1 + pad, kTileSide, height());
-        painter.setPen(pal.ink);
-        TextLayout::drawWrapped(painter, titleFont(), textRect, align, text(), maxLines);
-        if (!caption_.isEmpty()) {
-            painter.setPen(pal.inkSecondary);
-            TextLayout::drawWrapped(painter, captionFont(),
-                textRect.translated(0, TextLayout::wrappedHeight(titleFont(), text(), kTileSide, maxLines)), align,
-                caption_, 1);
-        }
-    }
-
-private:
-    static QFont titleFont() { return Theme::font(Theme::TextStyle::BodySecondary); }
-    static QFont captionFont() { return Theme::font(Theme::TextStyle::Caption); }
-
-    Covers::CoverArtCache* coverCache_;
-    QString caption_;
-    QString url_;
-    QPixmap generated_;
-    bool round_;
-};
 
 ArtistPanel::ArtistPanel(Covers::CoverArtCache* coverCache, QWidget* parent)
     : QWidget(parent)
@@ -319,17 +212,18 @@ void ArtistPanel::setArtist(const ArtistDetails& artist, bool loading, const QSt
 
     empty(albums_);
     for (const Playlist& album : artist.albums) {
-        auto* tile = new Tile(coverCache_, album.title, album.year ? QString::number(*album.year) : QString(),
-            album.coverUrl.value_or(QString()), /*round=*/false, albums_.flow->parentWidget());
-        connect(tile, &Tile::clicked, this, [this, album]() { emit albumActivated(album); });
+        auto* tile = new PictureTile(coverCache_, album.title, album.year ? QString::number(*album.year) : QString(),
+            album.coverUrl.value_or(QString()), QStringLiteral("album"), /*round=*/false,
+            albums_.flow->parentWidget());
+        connect(tile, &PictureTile::clicked, this, [this, album]() { emit albumActivated(album); });
         albums_.flow->addWidget(tile);
     }
 
     empty(similar_);
     for (const SimilarArtist& other : artist.similar) {
-        auto* tile = new Tile(coverCache_, other.name, QString(), other.coverUrl.value_or(QString()), /*round=*/true,
-            similar_.flow->parentWidget());
-        connect(tile, &Tile::clicked, this, [this, other]() { emit similarActivated(other.id, other.name); });
+        auto* tile = new PictureTile(coverCache_, other.name, QString(), other.coverUrl.value_or(QString()),
+            QStringLiteral("person"), /*round=*/true, similar_.flow->parentWidget());
+        connect(tile, &PictureTile::clicked, this, [this, other]() { emit similarActivated(other.id, other.name); });
         similar_.flow->addWidget(tile);
     }
     applyFilter();
