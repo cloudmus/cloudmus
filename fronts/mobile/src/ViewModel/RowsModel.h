@@ -6,6 +6,8 @@
 #include <QList>
 #include <QVariantHash>
 
+#include <functional>
+
 namespace ViewModel {
 
 // Rows of plain values, for lists small enough to rebuild whole: a new list
@@ -21,6 +23,12 @@ public:
 
     void setRows(const QList<QVariantHash>& rows, bool reset = false);
 
+    // A role whose rows hold a cover's address: a view gets what `resolve`
+    // makes of it, only for the rows it shows — in a long list, not every
+    // cover is fetched. coverReady() tells of the rows with that cover.
+    void setCovers(const QByteArray& role, std::function<QString(const QString& url)> resolve);
+    void coverReady(const QString& url);
+
     int rowCount(const QModelIndex& parent = { }) const override;
     QVariant data(const QModelIndex& index, int role) const override;
     QHash<int, QByteArray> roleNames() const override { return roles_; }
@@ -28,6 +36,8 @@ public:
 private:
     QHash<int, QByteArray> roles_;
     QList<QVariantHash> rows_;
+    int coverRole_ = -1;
+    std::function<QString(const QString& url)> resolveCover_;
 };
 
 } // namespace ViewModel

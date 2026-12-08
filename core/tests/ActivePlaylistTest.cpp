@@ -88,7 +88,7 @@ private slots:
         QCOMPARE(artist.details().links.size(), 1);
         QCOMPARE(artist.details().links.first().url, QStringLiteral("https://example.invalid/artist"));
         QVERIFY(!artist.details().webUrl);
-        QCOMPARE(artist.facts(), QStringLiteral("Electronic · Norway · 100"));
+        QCOMPARE(artist.facts(), QStringLiteral("Electronic · Norway · 100 listeners"));
         QSignalSpy changed(&artist, &ViewModel::OpenArtist::changed);
         await(sourceManager_->client(fake)->callVoid(QStringLiteral("fake.releaseArtist"), {}, 5000));
         QCOMPARE(changed.count(), 0);

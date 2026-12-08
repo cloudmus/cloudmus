@@ -84,6 +84,10 @@ Puoi riprovare più tardi o scaricare tu stesso la nuova versione.</translation>
         <translation>%1 kbps</translation>
     </message>
     <message>
+        <source>%1 listeners</source>
+        <translation>%1 ascoltatori</translation>
+    </message>
+    <message>
         <source>%1 of %2</source>
         <translation>%1 di %2</translation>
     </message>

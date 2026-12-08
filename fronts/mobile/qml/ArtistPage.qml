@@ -303,8 +303,7 @@ Page {
                                 Chip {
                                     required property var model
                                     checkable: false
-                                    text: model.kind === "official" ? qsTr("Official site")
-                                        : model.kind === "wikipedia" ? "Wikipedia" : model.title || ""
+                                    text: model.kind === "official" ? qsTr("Official site") : model.title || ""
                                     onClicked: Qt.openUrlExternally(model.url)
                                 }
                             }

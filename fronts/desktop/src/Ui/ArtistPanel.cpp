@@ -331,10 +331,8 @@ void ArtistPanel::setArtist(const ArtistDetails& artist, bool loading, const QSt
         links_.flow->addWidget(button);
     };
     for (const ArtistLink& link : artist.links) {
-        addLink(link.kind == QStringLiteral("official") ? tr("Official site")
-                : link.kind == QStringLiteral("wikipedia") ? QStringLiteral("Wikipedia")
-                                                           : link.title,
-            link.url, QStringLiteral("public"));
+        addLink(link.kind == QStringLiteral("official") ? tr("Official site") : link.title, link.url,
+            QStringLiteral("public"));
     }
     if (artist.webUrl)
         addLink(tr("Artist page"), *artist.webUrl, QStringLiteral("open_in_new"));

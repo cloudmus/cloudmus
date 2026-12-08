@@ -2544,7 +2544,7 @@ private slots:
             Q_ARG(QString, fake), Q_ARG(QString, QStringLiteral("artist-1")),
             Q_ARG(QString, QStringLiteral("Track Artist"))));
         QTRY_COMPARE(artist->property("name").toString(), QStringLiteral("The Artist"));
-        QTRY_COMPARE(artist->property("facts").toString(), QStringLiteral("Electronic · Norway · 100"));
+        QTRY_COMPARE(artist->property("facts").toString(), QStringLiteral("Electronic · Norway · 100 listeners"));
         QTRY_COMPARE(artist->property("albumCount").toInt(), 1);
         QTRY_COMPARE(backend.artistAlbumsAt(0)->rowCount(), 1);
         QTRY_COMPARE(backend.artistSimilarAt(0)->rowCount(), 1);

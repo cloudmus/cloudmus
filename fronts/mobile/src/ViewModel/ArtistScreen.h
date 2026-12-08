@@ -65,7 +65,7 @@ signals:
 
 private:
     QString localCoverUrl(const QString& url) const;
-    void rebuildCovers();
+    void rebuildRows();
 
     App::Core& core_;
     OpenArtist open_;

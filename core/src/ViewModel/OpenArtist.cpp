@@ -35,7 +35,7 @@ QString OpenArtist::facts() const
     QStringList facts {
         details_.genres.value_or(QStringList()).join(QStringLiteral(", ")),
         details_.countries.value_or(QStringList()).join(QStringLiteral(", ")),
-        details_.listeners.value_or(QString())
+        details_.listeners ? tr("%1 listeners").arg(*details_.listeners) : QString()
     };
     facts.removeAll(QString());
     return facts.join(QStringLiteral(" · "));

@@ -84,6 +84,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>%1 kbit/s</translation>
     </message>
     <message>
+        <source>%1 listeners</source>
+        <translation>%1 Hörer</translation>
+    </message>
+    <message>
         <source>%1 of %2</source>
         <translation>%1 von %2</translation>
     </message>

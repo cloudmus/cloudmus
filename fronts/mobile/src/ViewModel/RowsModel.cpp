@@ -32,7 +32,23 @@ QVariant RowsModel::data(const QModelIndex& index, int role) const
 {
     if (!index.isValid() || index.row() >= rows_.size())
         return { };
-    return rows_[index.row()].value(QString::fromLatin1(roles_.value(role)));
+    const QVariant value = rows_[index.row()].value(QString::fromLatin1(roles_.value(role)));
+    return role == coverRole_ ? QVariant(resolveCover_(value.toString())) : value;
+}
+
+void RowsModel::setCovers(const QByteArray& role, std::function<QString(const QString& url)> resolve)
+{
+    coverRole_ = roles_.key(role);
+    resolveCover_ = std::move(resolve);
+}
+
+void RowsModel::coverReady(const QString& url)
+{
+    const QString name = QString::fromLatin1(roles_.value(coverRole_));
+    for (int row = 0; row < rows_.size(); ++row) {
+        if (rows_[row].value(name).toString() == url)
+            emit dataChanged(index(row), index(row), { coverRole_ });
+    }
 }
 
 } // namespace ViewModel
