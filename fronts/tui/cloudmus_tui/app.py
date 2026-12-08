@@ -288,6 +288,9 @@ class PlayerApp(App):
             banner.display = False
             self.notify(f"{source_id}: signed in", timeout=3)
             self.run_worker(self._populate_sidebar_for_source(source_id))
+        elif params["status"] == "expired":
+            banner.update(f"{source_id} — the sign-in code has expired: restart to get a new one")
+            banner.display = True
         elif params["status"] == "error":
             hint = " — press l to try again" if source_id in self._sign_in_forms else ""
             banner.update(f"{source_id} — sign-in failed: {params.get('message', '?')}{hint}")

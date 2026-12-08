@@ -569,7 +569,7 @@ notifications:
       type: object
       required: [status]
       properties:
-        status: {type: string, enum: [authenticated, error]}
+        status: {type: string, enum: [authenticated, expired, error]}
         message: {type: string}
 
   error:

@@ -991,13 +991,13 @@ void MainWindow::showSourcePage(const QString& sourceId)
     sourcePanel_->setSource(sourceId, sourceName, capabilities);
     sourcePanel_->setPlaylists(sources_.playlists(sourceId), sources_.isLoading(sourceId));
 
-    refreshAuthSection(sourceId, authStates_->state(sourceId));
+    refreshAuthSection(sourceId, authStates_->state(sourceId), /*opened=*/true);
     sourcePanel_->setAuthActionBusy(sourcePage_.isBusy(sourceId));
     // Last: presenting snapshots the sheet, so fill it first.
     sheet_->present();
 }
 
-void MainWindow::refreshAuthSection(const QString& sourceId, const Rpc::AuthStates::State& state)
+void MainWindow::refreshAuthSection(const QString& sourceId, const Rpc::AuthStates::State& state, bool opened)
 {
     if (!state.hasProblem) {
         // Authenticated, or auth not required at all — nothing to act on.
@@ -1009,10 +1009,16 @@ void MainWindow::refreshAuthSection(const QString& sourceId, const Rpc::AuthStat
     sourcePanel_->setAuthActionBusy(sourcePage_.isBusy(sourceId));
     if (!state.methods.isEmpty()) {
         askedForSignIn_.remove(sourceId);
-    } else if (state.errorMessage.isEmpty() && !askedForSignIn_.contains(sourceId)) {
-        // Signed out: the ways back in are asked for by themselves, once.
+    } else if (state.expired) {
+        // A page left open doesn't go on asking for codes.
+        if (opened && !sourcePage_.isBusy(sourceId))
+            sourcePage_.signIn(sourceId);
+    } else if (state.errorMessage.isEmpty() && (opened || !askedForSignIn_.contains(sourceId))) {
+        // Not signed in: the ways in are asked for by themselves, once while
+        // the page is open.
         askedForSignIn_.insert(sourceId);
-        sourcePage_.signIn(sourceId);
+        if (!sourcePage_.isBusy(sourceId))
+            sourcePage_.signIn(sourceId);
     }
 }
 

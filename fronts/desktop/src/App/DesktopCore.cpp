@@ -20,6 +20,8 @@ DesktopCore::DesktopCore(QObject* parent)
     // The offline indicator beside the menu button says it, not a toast for
     // each thing that fails for lack of a network.
     messages().setOfflineShownElsewhere(true);
+    // The source's page starts it (MainWindow::refreshAuthSection()).
+    sourceSession().setSignInAtStart(false);
     connect(&browserSignIn_, &SignIn::BrowserSignIn::failed, this, [this](const QString& sourceId, const QString& error) {
         const Rpc::RpcClient* client = sourceManager().client(sourceId);
         messages().error(QStringLiteral("%1: %2").arg(client != nullptr ? client->sourceName() : sourceId, error));

@@ -492,7 +492,19 @@ int runFakeBackend()
                 slowDownloadId.clear();
             }
         } else if (method == QStringLiteral("auth.getStatus")) {
-            reply(id, { { QStringLiteral("status"), QStringLiteral("authenticated") } });
+            // Switched by a test: not signed in.
+            const bool signedOut = qEnvironmentVariable("CLOUDMUS_FAKE_SIGNED_OUT") == QStringLiteral("1");
+            reply(id,
+                { { QStringLiteral("status"),
+                    signedOut ? QStringLiteral("unauthenticated") : QStringLiteral("authenticated") } });
+        } else if (method == QStringLiteral("auth.start")) {
+            reply(id, { });
+            notify(QStringLiteral("auth/prompt"),
+                { { QStringLiteral("methods"),
+                    QJsonArray { QJsonObject { { QStringLiteral("kind"), QStringLiteral("code") },
+                        { QStringLiteral("url"), QStringLiteral("https://example.com") },
+                        { QStringLiteral("code"), QStringLiteral("ABCD") },
+                        { QStringLiteral("expiresInSec"), 300 } } } } });
         } else if (method == QStringLiteral("auth.logout")) {
             reply(id, { });
         } else if (method == QStringLiteral("auth.submit")) {

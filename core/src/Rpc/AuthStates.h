@@ -27,6 +27,9 @@ public:
         bool hasProblem = false; // capabilities.auth.required && not authenticated
         QList<AuthMethod> methods; // the last auth/prompt's; empty if none yet
         QString errorMessage; // last auth/statusChanged error message; empty if none
+        // The methods ran out unused: new ones are to be asked for, but only
+        // once the user comes to sign in.
+        bool expired = false;
 
         // The first of `methods` (the source's preferred one first) that is
         // of one of `kinds` — what the front can carry out — and says all
@@ -43,6 +46,9 @@ public:
     void setPrompt(const QString& sourceId, const QList<AuthMethod>& methods);
     void setAuthenticated(const QString& sourceId);
     void setError(const QString& sourceId, const QString& message);
+    // Not signed in, and not asked to yet.
+    void setSignInNeeded(const QString& sourceId);
+    void setExpired(const QString& sourceId);
     // After a successful auth.logout: not signed in, nothing to act on
     // until the user asks to sign in again.
     void setSignedOut(const QString& sourceId);

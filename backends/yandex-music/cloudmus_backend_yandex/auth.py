@@ -43,6 +43,27 @@ def _saved_pending() -> dict | None:
     return None
 
 
+class CodeExpired(Exception):
+    """The code ran out before it was confirmed: how an unattended sign-in
+    ends, not a failure."""
+
+
+def _poll(device_client: Client, pending: dict) -> str | None:
+    """The token, or None while the code isn't confirmed yet."""
+    try:
+        token = device_client.poll_device_token(pending["deviceCode"])
+    except DeviceAuthError as e:
+        # Yandex's answer to a code past its time is invalid_grant.
+        if "invalid_grant" in str(e) or "expired_token" in str(e):
+            raise CodeExpired from e
+        raise
+    if token is not None:
+        return token.access_token
+    if time.time() >= pending["expiresAt"]:
+        raise CodeExpired
+    return None
+
+
 class DeviceAuthSession:
     """Tracks one in-flight (or completed) device-code login attempt."""
 
@@ -105,19 +126,23 @@ class DeviceAuthSession:
             asyncio.run_coroutine_threadsafe(emit_auth_prompt(notify, PromptParams(methods=[method])), loop)
             # Polled at once: a resumed code has likely been confirmed already.
             while not cancel_event.is_set():
-                token = device_client.poll_device_token(pending["deviceCode"])
+                token = _poll(device_client, pending)
                 if token is not None:
-                    return token.access_token
-                if time.time() >= pending["expiresAt"]:
-                    raise DeviceAuthError("the code expired before it was confirmed")
+                    return token
                 cancel_event.wait(max(1, pending["interval"]))
             return None
 
         try:
             access_token = await asyncio.to_thread(run_blocking)
+        except CodeExpired:
+            # The front asks for a new one when the user comes to sign in.
+            config.clear_pending_auth()
+            self.status = "unauthenticated"
+            await emit_auth_status_changed(notify, StatusChangedParams(status="expired"))
+            return
         except Exception as e:
             logger.debug("device auth failed: %s", e)
-            # Yandex turned the code down (expired, denied): it's of no more
+            # Yandex turned the code down (denied, say): it's of no more
             # use. Anything else — no network, say — leaves it for the next
             # try, which may well find it confirmed.
             if isinstance(e, DeviceAuthError):

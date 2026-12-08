@@ -40,6 +40,9 @@ public:
         Rpc::AuthStates& authStates, Library::TrackStates& trackStates, Covers::CoverArtCache& coverArtCache,
         ViewModel::Messages& messages, QObject* parent = nullptr);
 
+    // Whether a source that comes up not signed in is asked to sign in at once
+    // (the default), or just shown as needing it until signIn().
+    void setSignInAtStart(bool atStart) { signInAtStart_ = atStart; }
     // Asks the source to sign in unless it already is (auth.getStatus, then
     // auth.start) — its prompt and result then come in as notifications.
     Rpc::Task<void> signIn(QString sourceId);
@@ -72,7 +75,7 @@ signals:
 
 private:
     void wire(Rpc::RpcClient* client);
-    Rpc::Task<void> signIn(Rpc::RpcClient* client);
+    Rpc::Task<void> signIn(Rpc::RpcClient* client, bool start = true);
     Rpc::Task<QString> submit(QString sourceId, SubmitParams params);
 
     Rpc::SourceManager& sourceManager_;
@@ -81,6 +84,7 @@ private:
     Library::TrackStates& trackStates_;
     Covers::CoverArtCache& coverArtCache_;
     ViewModel::Messages& messages_;
+    bool signInAtStart_ = true;
 };
 
 } // namespace App

@@ -43,6 +43,7 @@
 #include "MobileCore.h"
 #include "Platform.h"
 #include "PulseScreen.h"
+#include "SourcePage.h"
 #include "QrImageProvider.h"
 #include "QrPicture.h"
 #include "TestSupport.h"
@@ -3406,8 +3407,19 @@ private slots:
         core.core().authStates().setPrompt(fake, { codeMethod(QStringLiteral("abc123")) });
         QTRY_VERIFY(!button->isVisible());
         QVERIFY(!window->findChild<QQuickItem*>("authPreparing")->isVisible());
+        // Run out while on screen, it isn't asked again until come back to.
+        QSignalSpy asking(&core.core().sourcePage(), &ViewModel::SourcePage::busyChanged);
+        core.core().authStates().setExpired(fake);
+        QTRY_VERIFY(button->isVisible());
+        QTest::qWait(100);
+        QCOMPARE(asking.count(), 0);
+        // And nothing to refresh.
+        QCOMPARE(window->findChild<QObject*>("refreshEntry")->property("available").toBool(), false);
         QVERIFY(QMetaObject::invokeMethod(window->findChild<QQuickItem*>("library"), "closeRequested"));
         QTRY_VERIFY(core.library().watchedSignIn().isEmpty());
+        QCOMPARE(asking.count(), 0);
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QQuickItem*>("playlist"), "libraryRequested"));
+        QTRY_VERIFY(asking.count() > 0);
     }
 
     // With more than one way to carry out, they're offered, the source's

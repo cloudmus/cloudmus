@@ -939,6 +939,11 @@ waits for `auth/prompt` / `auth/statusChanged` notifications. Either way of
 submitting is answered by `auth/statusChanged`:
 `{"status": "authenticated"}` or `{"status": "error", "message": "..."}`.
 
+`{"status": "expired"}` (2.2+) is how a sign-in nobody finished ends — a
+`code` that ran out: the last `auth/prompt` no longer holds, and it isn't an
+error to tell the user about. The front calls `auth.start` again once the
+user comes to sign in, not by itself in the background.
+
 `auth/prompt` carries `methods`, the source's preferred one first:
 
 ```json

@@ -74,7 +74,13 @@ LibraryScreen::LibraryScreen(Sources& sources, ActivePlaylist& activePlaylist, N
     connect(&sources_, &Sources::sourceRemoved, this, &LibraryScreen::rebuild);
     connect(&activePlaylist_, &ActivePlaylist::contextChanged, this, &LibraryScreen::rebuild);
     connect(&activePlaylist_, &ActivePlaylist::activated, this, &LibraryScreen::activated);
-    connect(&authStates_, &Rpc::AuthStates::changed, this, &LibraryScreen::rebuild);
+    connect(&authStates_, &Rpc::AuthStates::changed, this, [this](const QString& sourceId) {
+        // On screen or not, it isn't asked again by itself: the next time
+        // it's come to (watchSignIn()).
+        if (authStates_.state(sourceId).expired)
+            asked_.insert(sourceId);
+        rebuild();
+    });
     connect(&covers_, &Covers::CoverArtCache::pixmapReady, this, &LibraryScreen::rebuild);
     connect(&sourcePage_, &SourcePage::busyChanged, this, &LibraryScreen::authBusyChanged);
     connect(&sourcePage_, &SourcePage::busyChanged, this, &LibraryScreen::authPreparingChanged);
@@ -323,6 +329,10 @@ void LibraryScreen::watchSignIn(const QString& sourceId)
         return;
     watchedSignIn_ = sourceId;
     emit watchedSignInChanged();
+    if (!sourceId.isEmpty() && sourceId == currentSourceId_ && authStates_.state(sourceId).expired) {
+        asked_.remove(sourceId);
+        prepareSignIn();
+    }
 }
 
 void LibraryScreen::submitSignInForm(const QVariantMap& values)

@@ -5,6 +5,15 @@ Tracks changes to the CloudMus front/backend JSON-RPC protocol
 are additive/backward-compatible, MAJOR bumps change or remove existing
 meaning.
 
+## 2.2 — a sign-in that ran out
+
+- `auth/statusChanged` may say `"status": "expired"` (§10): the code wasn't
+  confirmed in time. Yandex Music sends it instead of an error; a front
+  asks for a new code when the user next comes to sign in.
+- No wire change: the recommended client-side timeout for
+  `catalog.listTracks`/`catalog.listLiked` is 60s instead of 30s. YouTube
+  Music now loads playlists whole, 100 tracks at a time.
+
 ## 2.1 — a connection the service refuses
 
 - New `data.reason: "blocked"` (§9.1), with `1201` and `retryable: false`:

@@ -129,6 +129,22 @@ def test_an_expired_code_is_replaced():
     assert prompts(sent)[0]["code"] == "USER1"
 
 
+@pytest.mark.parametrize("answer", ["invalid_grant", "expired_token"])
+def test_a_code_past_its_time_is_no_error(answer):
+    session, sent = run_session([None, DeviceAuthError(answer)])
+    assert session.get_status() == {"status": "unauthenticated"}
+    assert config.get_pending_auth() is None
+    assert sent[-1] == ("auth/statusChanged", {"status": "expired"})
+
+
+def test_a_code_expires_even_if_yandex_goes_on_waiting(monkeypatch):
+    monkeypatch.setattr(auth, "_MIN_LEFT_SEC", -10)
+    config.set_pending_auth({"deviceCode": "d", "userCode": "U", "url": "u", "interval": 0,
+                             "expiresAt": time.time() - 1})
+    _, sent = run_session([None])
+    assert sent[-1] == ("auth/statusChanged", {"status": "expired"})
+
+
 def test_a_refused_code_is_forgotten():
     session, _ = run_session([DeviceAuthError("access_denied")])
     assert session.status == "error"

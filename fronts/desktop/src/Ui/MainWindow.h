@@ -223,7 +223,8 @@ private:
     // don't change afterward.
     // The menu in the header of a source's page.
     void showSourceMenu(QWidget* button);
-    void refreshAuthSection(const QString& sourceId, const Rpc::AuthStates::State& state);
+    // `opened`: the user has just come to the page.
+    void refreshAuthSection(const QString& sourceId, const Rpc::AuthStates::State& state, bool opened = false);
 
     Rpc::SourceManager& sourceManager_;
     App::Analytics& analytics_;

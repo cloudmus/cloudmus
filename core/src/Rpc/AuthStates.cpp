@@ -66,6 +66,22 @@ void AuthStates::setError(const QString& sourceId, const QString& message)
     emit signInFailed(sourceId);
 }
 
+void AuthStates::setSignInNeeded(const QString& sourceId)
+{
+    states_[sourceId] = State { true, { }, { } };
+    emit changed(sourceId);
+}
+
+void AuthStates::setExpired(const QString& sourceId)
+{
+    State state;
+    state.hasProblem = true;
+    state.expired = true;
+    states_[sourceId] = state;
+    prompted_.remove(sourceId);
+    emit changed(sourceId);
+}
+
 void AuthStates::setSignedOut(const QString& sourceId)
 {
     states_[sourceId] = State { true, { }, { } };

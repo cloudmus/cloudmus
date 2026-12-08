@@ -62,6 +62,8 @@ void SourceSession::wire(Rpc::RpcClient* client)
         if (status.status == QStringLiteral("authenticated")) {
             authStates_.setAuthenticated(client->sourceId());
             emit signedIn(client);
+        } else if (status.status == QStringLiteral("expired")) {
+            authStates_.setExpired(client->sourceId());
         } else {
             const QString message = status.message.value_or(QString());
             qCWarning(lcSourceSession) << "auth error for" << client->sourceId() << ":" << message;
@@ -72,7 +74,7 @@ void SourceSession::wire(Rpc::RpcClient* client)
 
     const QJsonObject auth = client->capabilities().value(QStringLiteral("auth")).toObject();
     if (auth.value(QStringLiteral("required")).toBool())
-        signIn(client).detach();
+        signIn(client, signInAtStart_).detach();
     emit sourceReady(client);
 }
 
@@ -82,7 +84,7 @@ Rpc::Task<void> SourceSession::signIn(QString sourceId)
         co_await signIn(client);
 }
 
-Rpc::Task<void> SourceSession::signIn(Rpc::RpcClient* client)
+Rpc::Task<void> SourceSession::signIn(Rpc::RpcClient* client, bool start)
 {
     try {
         GetStatusResult status = co_await Rpc::authGetStatus(*client);
@@ -91,7 +93,10 @@ Rpc::Task<void> SourceSession::signIn(Rpc::RpcClient* client)
             // already in flight just no-ops) — safe to call unconditionally
             // for unauthenticated/pending/error status alike, same as the
             // TUI's `if status["status"] != "authenticated": auth.start`.
-            co_await Rpc::authStart(*client);
+            if (start)
+                co_await Rpc::authStart(*client);
+            else
+                authStates_.setSignInNeeded(client->sourceId());
         }
     } catch (const std::exception& e) {
         // std::exception, not Rpc::RpcCallException: also catches

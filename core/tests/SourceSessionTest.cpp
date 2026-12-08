@@ -27,6 +27,7 @@ private slots:
         playback_ = std::make_unique<Playback::PlaybackController>(*sourceManager_);
         session_ = std::make_unique<App::SourceSession>(
             *sourceManager_, *playback_, authStates_, trackStates_, coverArtCache_, messages_);
+        session_->setSignInAtStart(signInAtStart_);
         QSignalSpy ready(session_.get(), &App::SourceSession::sourceReady);
         sourceManager_->startAll();
         QVERIFY(ready.wait(10000));
@@ -71,6 +72,54 @@ private slots:
         QVERIFY(!session_->canSignOut(QStringLiteral("fake")));
     }
 
+    void aSourceSignsInAtStartOnlyIfToldTo_data()
+    {
+        QTest::addColumn<bool>("atStart");
+        QTest::newRow("at start") << true;
+        QTest::newRow("when asked") << false;
+    }
+
+    void aSourceSignsInAtStartOnlyIfToldTo()
+    {
+        QFETCH(bool, atStart);
+        const QString fake = QStringLiteral("fake");
+        cleanup();
+        authStates_.remove(fake);
+        qputenv("CLOUDMUS_FAKE_AUTH", "1");
+        qputenv("CLOUDMUS_FAKE_SIGNED_OUT", "1");
+        signInAtStart_ = atStart;
+        init();
+        signInAtStart_ = true;
+        qunsetenv("CLOUDMUS_FAKE_AUTH");
+        qunsetenv("CLOUDMUS_FAKE_SIGNED_OUT");
+        QTRY_VERIFY(authStates_.state(fake).hasProblem);
+        if (!atStart) {
+            QTest::qWait(200);
+            QVERIFY(authStates_.state(fake).methods.isEmpty());
+            await(session_->signIn(fake));
+        }
+        QTRY_COMPARE(authStates_.state(fake).kinds(), QStringList { QStringLiteral("code") });
+    }
+
+    // A code nobody entered: no message, and nothing left to act on.
+    void anExpiredSignInIsNoError()
+    {
+        const QString fake = QStringLiteral("fake");
+        QSignalSpy errors(&messages_, &ViewModel::Messages::posted);
+        AuthMethod code;
+        code.kind = QStringLiteral("code");
+        authStates_.setPrompt(fake, { code });
+        StatusChangedParams status;
+        status.status = QStringLiteral("expired");
+        sourceManager_->client(fake)->notifications.onAuthStatusChanged(status);
+        const Rpc::AuthStates::State state = authStates_.state(fake);
+        QVERIFY(state.hasProblem && state.expired);
+        QVERIFY(state.methods.isEmpty() && state.errorMessage.isEmpty());
+        QCOMPARE(errors.count(), 0);
+        authStates_.setPrompt(fake, { code });
+        QVERIFY(!authStates_.state(fake).expired);
+    }
+
     void aRejectedSubmitReturnsAndReportsWhy()
     {
         QSignalSpy errors(&messages_, &ViewModel::Messages::posted);
@@ -82,6 +131,7 @@ private slots:
     }
 
 private:
+    bool signInAtStart_ = true;
     Rpc::AuthStates authStates_;
     Library::TrackStates trackStates_;
     Covers::CoverArtCache coverArtCache_;
