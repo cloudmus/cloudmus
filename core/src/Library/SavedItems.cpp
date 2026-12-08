@@ -124,9 +124,11 @@ QList<Playlist> SavedItems::albums(const QString& sourceId) const
 
 bool SavedItems::isSaved(const QString& sourceId, Kind kind, const QString& id) const
 {
-    const auto matches = [&](const auto& item) { return item.id == id; };
-    return kind == Kind::Artist ? std::ranges::any_of(artists(sourceId), matches)
-                                : std::ranges::any_of(albums(sourceId), matches);
+    // Not std::ranges: the AppImage's libstdc++ doesn't take Qt's lists there.
+    const auto contains = [&id](const auto& rows) {
+        return std::any_of(rows.cbegin(), rows.cend(), [&id](const auto& row) { return row.id == id; });
+    };
+    return kind == Kind::Artist ? contains(artists(sourceId)) : contains(albums(sourceId));
 }
 
 bool SavedItems::canSave(const QString& sourceId, Kind kind) const
