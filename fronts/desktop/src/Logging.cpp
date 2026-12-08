@@ -18,6 +18,16 @@ namespace {
 bool g_debugEnabled = false;
 QFile* g_logFile = nullptr;
 
+QtMessageHandler g_defaultHandler = nullptr;
+
+// Qt's KDE theme reads the fonts from kdeglobals, where the host's newer Qt
+// may have written them in a format the AppImage's Qt doesn't know. Nothing is
+// lost: the app has its own font.
+bool isFontWarning(QtMsgType type, const QString& msg)
+{
+    return type == QtWarningMsg && msg.startsWith(QLatin1String("QFont::fromString: Invalid description"));
+}
+
 const char* levelName(QtMsgType type)
 {
     switch (type) {
@@ -37,6 +47,9 @@ const char* levelName(QtMsgType type)
 
 void messageHandler(QtMsgType type, const QMessageLogContext& context, const QString& msg)
 {
+    if (isFontWarning(type, msg))
+        return;
+
     // context.category is "default" for plain qDebug()/qWarning() calls (no
     // QLoggingCategory involved) — only show it when it's an actual named
     // category (e.g. "cloudmus.rpc.client", declared once per module via
@@ -105,4 +118,13 @@ void installLogging()
                 << (g_logFile != nullptr ? "(also writing to " + g_logFile->fileName() + ")"
                                          : "(log file unavailable)");
     }
+}
+
+void muteFontWarnings()
+{
+    g_defaultHandler
+        = qInstallMessageHandler([](QtMsgType type, const QMessageLogContext& context, const QString& msg) {
+              if (!isFontWarning(type, msg))
+                  g_defaultHandler(type, context, msg);
+          });
 }

@@ -7,7 +7,9 @@
 // GUI app's stderr is often not visible (e.g. launched from a .desktop
 // file). Call installLogging() once, right after constructing QApplication
 // (debugLoggingRequested() reads QCoreApplication::arguments(), so it needs
-// the app object to already exist).
+// the app object to already exist). What Qt says while that object is being
+// made goes through muteFontWarnings(), called before it.
 
 bool debugLoggingRequested();
 void installLogging();
+void muteFontWarnings();

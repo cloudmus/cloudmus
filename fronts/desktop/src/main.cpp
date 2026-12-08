@@ -170,6 +170,7 @@ int main(int argc, char** argv)
             qputenv("QT_SUBPIXEL_AA_TYPE", "BGR");
     }
 #endif
+    muteFontWarnings();
     QApplication app(argc, argv);
 #ifdef Q_OS_MACOS
     // Qt's Cocoa plugin turns menu icons off, as native macOS menus go
