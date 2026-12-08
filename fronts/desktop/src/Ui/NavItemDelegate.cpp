@@ -22,7 +22,7 @@ void NavItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& optio
 
     painter->save();
 
-    if (kind == ViewModel::SidebarModel::Kind::PlaylistsHeader) {
+    if (ViewModel::SidebarModel::isGroupHeader(kind)) {
         // Non-selectable group separator (ViewModel::SidebarModel::setSelectable(false))
         // — no hover/selection background regardless of option.state.
         painter->setRenderHint(QPainter::Antialiasing);
@@ -127,7 +127,7 @@ void NavItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& optio
 QSize NavItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const
 {
     const auto kind = static_cast<ViewModel::SidebarModel::Kind>(index.data(ViewModel::SidebarModel::KindRole).toInt());
-    const int height = kind == ViewModel::SidebarModel::Kind::PlaylistsHeader ? 24 : 32;
+    const int height = ViewModel::SidebarModel::isGroupHeader(kind) ? 24 : 32;
     return QSize(option.rect.width(), height);
 }
 

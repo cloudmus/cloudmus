@@ -6,15 +6,22 @@
 #include <QEvent>
 #include <QHBoxLayout>
 #include <QLineEdit>
+#include <QClipboard>
+#include <QGuiApplication>
+#include <QMenu>
+#include <QMouseEvent>
 #include <QListView>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPointer>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QShortcut>
 #include <QStackedWidget>
 #include <QToolButton>
 #include <QVBoxLayout>
+
+#include <functional>
 
 #include "AnimatedPresenter.h"
 #include "ArtistPanel.h"
@@ -25,8 +32,11 @@
 #include "KeyActivation.h"
 #include "Metrics.h"
 #include "OverlayScrollBar.h"
+#include "PictureOverlay.h"
+#include "Style.h"
 #include "Radius.h"
 #include "ScrollEdgeFade.h"
+#include "SectionTitle.h"
 #include "SmoothScroller.h"
 #include "SourcePanel.h"
 #include "Spacing.h"
@@ -68,13 +78,30 @@ public:
         connect(coverCache_, &Covers::CoverArtCache::pixmapReady, this, [this](const QString& url) {
             if (url == coverUrl_)
                 update();
+            if (overlay_ != nullptr && url == largeUrl())
+                showLarge();
+        });
+        setMouseTracking(true);
+        setContextMenuPolicy(Qt::CustomContextMenu);
+        connect(this, &QWidget::customContextMenuRequested, this, [this](const QPoint& pos) {
+            if (title_.isEmpty())
+                return;
+            auto* menu = new QMenu(this);
+            menu->setAttribute(Qt::WA_DeleteOnClose);
+            menu->addAction(Theme::icon(QStringLiteral("content_copy"), Theme::IconColor::Ink, 16),
+                PlaylistSheet::tr("Copy title"), this,
+                [title = title_]() { QGuiApplication::clipboard()->setText(title); });
+            Theme::popupMenu(menu, mapToGlobal(pos));
         });
         connect(&Theme::notifier(), &Theme::Notifier::changed, this, qOverload<>(&QWidget::update));
     }
 
     void set(const QString& title, const QString& subtitle, const QString& coverUrl, const QString& coverSeed,
-        const QString& iconPath, const QString& logoPath)
+        const QString& iconPath, const QString& logoPath, bool round)
     {
+        round_ = round;
+        if (coverUrl != coverUrl_)
+            largeUrl_.clear();
         // The icon marks a generated cover only: a playlist's own artwork
         // is shown as it is (as in SourcePanel's tiles).
         iconPath_ = coverUrl.isEmpty() ? iconPath : QString();
@@ -94,6 +121,14 @@ public:
         update();
     }
 
+    void setLargeCover(const QString& url) { largeUrl_ = url; }
+    void setLink(const QString& link)
+    {
+        link_ = link;
+        update();
+    }
+    std::function<void(const QPoint& globalPos)> onLinkClicked;
+
     QSize sizeHint() const override { return { 200, kCoverSide }; }
 
 protected:
@@ -104,7 +139,7 @@ protected:
         painter.setRenderHint(QPainter::SmoothPixmapTransform);
         const Theme::Palette& pal = Theme::palette();
 
-        const QRect coverRect(0, (height() - kCoverSide) / 2, kCoverSide, kCoverSide);
+        const QRect coverRect = this->coverRect();
         if (!logoPath_.isEmpty()) {
             // A logo is the brand's own artwork, shape and colors included:
             // drawn as is, in place of the cover and the tinted icon.
@@ -113,9 +148,10 @@ protected:
             return;
         }
         const QPixmap cover
-            = coverUrl_.isEmpty() ? generatedCover_ : coverCache_->pixmap(coverUrl_, QSize(kCoverSide, kCoverSide));
+            = coverUrl_.isEmpty() ? generatedCover_ : smallCover();
+        const qreal radius = round_ ? kCoverSide / 2.0 : Theme::Radius::md;
         QPainterPath clip;
-        clip.addRoundedRect(coverRect, Theme::Radius::md, Theme::Radius::md);
+        clip.addRoundedRect(coverRect, radius, radius);
         painter.save();
         painter.setClipPath(clip);
         if (cover.isNull())
@@ -135,7 +171,83 @@ protected:
         paintText(painter, coverRect);
     }
 
+    void mouseMoveEvent(QMouseEvent* event) override
+    {
+        const Part part = partAt(event->position().toPoint());
+        if (part == hovered_)
+            return;
+        hovered_ = part;
+        if (part == Part::None)
+            unsetCursor();
+        else
+            setCursor(Qt::PointingHandCursor);
+        update();
+    }
+    void leaveEvent(QEvent*) override
+    {
+        hovered_ = Part::None;
+        unsetCursor();
+        update();
+    }
+    void mousePressEvent(QMouseEvent* event) override
+    {
+        pressed_ = event->button() == Qt::LeftButton ? partAt(event->position().toPoint()) : Part::None;
+    }
+    void mouseReleaseEvent(QMouseEvent* event) override
+    {
+        const Part part = partAt(event->position().toPoint());
+        if (event->button() == Qt::LeftButton && part == pressed_) {
+            if (part == Part::Cover)
+                enlarge();
+            else if (part == Part::Link && onLinkClicked)
+                onLinkClicked(event->globalPosition().toPoint());
+        }
+        pressed_ = Part::None;
+    }
+
 private:
+    enum class Part { None, Cover, Link };
+
+    QRect coverRect() const { return { 0, (height() - kCoverSide) / 2, kCoverSide, kCoverSide }; }
+    QString largeUrl() const { return largeUrl_.isEmpty() ? coverUrl_ : largeUrl_; }
+    QPixmap smallCover() const
+    {
+        return coverCache_->pixmap(coverUrl_, QSize(kCoverSide, kCoverSide),
+            round_ ? Covers::CoverArtCache::Fit::Crop : Covers::CoverArtCache::Fit::Blurred);
+    }
+
+    Part partAt(const QPoint& pos) const
+    {
+        // A generated cover is nothing to look at.
+        if (!coverUrl_.isEmpty() && coverRect().contains(pos))
+            return Part::Cover;
+        return !link_.isEmpty() && linkRect_.contains(pos) ? Part::Link : Part::None;
+    }
+
+    void enlarge()
+    {
+        QPixmap picture = QPixmap::fromImage(coverCache_->source(coverUrl_));
+        if (picture.isNull())
+            picture = smallCover();
+        if (picture.isNull())
+            return;
+        overlay_ = new PictureOverlay(window(), nullptr);
+        overlay_->onCloseRequested = [this]() {
+            overlay_->dismiss(QRect(mapTo(window(), coverRect().topLeft()), coverRect().size()));
+        };
+        overlay_->present(QRect(mapTo(window(), coverRect().topLeft()), coverRect().size()), picture);
+        showLarge();
+    }
+
+    void showLarge()
+    {
+        const QImage image = coverCache_->source(largeUrl());
+        if (image.isNull())
+            coverCache_->request(largeUrl());
+        else if (overlay_ != nullptr)
+            overlay_->setPicture(QPixmap::fromImage(image));
+    }
+
     void paintText(QPainter& painter, const QRect& coverRect)
     {
         const Theme::Palette& pal = Theme::palette();
@@ -157,9 +269,23 @@ private:
             y += titleMetrics.height() + Theme::Spacing::space1;
             painter.setFont(subtitleFont);
             painter.setPen(pal.inkSecondary);
+            const QString text = subtitleMetrics.elidedText(subtitle_, Qt::ElideRight, textRect.width());
             painter.drawText(QRect(textLeft, y, textRect.width(), subtitleMetrics.height()),
-                Qt::AlignLeft | Qt::AlignVCenter,
-                subtitleMetrics.elidedText(subtitle_, Qt::ElideRight, textRect.width()));
+                Qt::AlignLeft | Qt::AlignVCenter, text);
+            // The link is what the subtitle starts with: gone over, and
+            // underlined under the mouse.
+            linkRect_ = QRect();
+            if (!link_.isEmpty() && subtitle_.startsWith(link_)) {
+                linkRect_ = QRect(textLeft, y,
+                    qMin(subtitleMetrics.horizontalAdvance(link_), textRect.width()), subtitleMetrics.height());
+                if (hovered_ == Part::Link) {
+                    QFont underlined = subtitleFont;
+                    underlined.setUnderline(true);
+                    painter.setFont(underlined);
+                    painter.drawText(linkRect_, Qt::AlignLeft | Qt::AlignVCenter,
+                        subtitleMetrics.elidedText(link_, Qt::ElideRight, linkRect_.width()));
+                }
+            }
         }
     }
 
@@ -170,6 +296,13 @@ private:
     QPixmap generatedCover_;
     QString iconPath_;
     QString logoPath_;
+    bool round_ = false;
+    QString largeUrl_;
+    QString link_;
+    QRect linkRect_;
+    Part hovered_ = Part::None;
+    Part pressed_ = Part::None;
+    QPointer<PictureOverlay> overlay_;
 };
 
 PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
@@ -218,10 +351,22 @@ PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
     sourceMenuButton_->hide();
     connect(sourceMenuButton_, &QToolButton::clicked, this, [this]() { emit sourceMenuRequested(sourceMenuButton_); });
 
+    headerInfo_->onLinkClicked = [this](const QPoint& globalPos) { emit subtitleLinkClicked(globalPos); };
+
+    starButton_ = new QToolButton(this);
+    starButton_->setObjectName(QStringLiteral("sheetStar"));
+    starButton_->setProperty("variant", "icon");
+    starButton_->setProperty("filled", true);
+    starButton_->setFixedSize(Theme::Metrics::iconButtonSize, Theme::Metrics::iconButtonSize);
+    starButton_->setIconSize(QSize(Theme::Metrics::iconGlyphSize, Theme::Metrics::iconGlyphSize));
+    starButton_->hide();
+    connect(starButton_, &QToolButton::clicked, this, &PlaylistSheet::starClicked);
+
     auto* headerRow = new QHBoxLayout;
     headerRow->setSpacing(Theme::Spacing::space3);
     headerRow->addWidget(backButton_);
     headerRow->addWidget(headerInfo_, 1);
+    headerRow->addWidget(starButton_);
     headerRow->addWidget(downloadAllButton_);
     headerRow->addWidget(playAllButton_);
     headerRow->addWidget(sourceMenuButton_);
@@ -234,6 +379,7 @@ PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
     filterEdit_->setFont(Theme::font(Theme::TextStyle::Body));
 
     Theme::followTheme(this, [this, searchAction]() {
+        setStar(!starButton_->isHidden(), starred_);
         playAllButton_->setIcon(
             Theme::icon(QStringLiteral("play_arrow"), Theme::IconColor::OnAccent, Theme::Metrics::iconGlyphSize));
         downloadAllButton_->setIcon(
@@ -300,7 +446,26 @@ PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
     trackPageLayout->setContentsMargins(0, 0, 0, 0);
     trackPageLayout->setSpacing(0);
     trackPageLayout->addWidget(artistPanel_, 1);
-    trackPageLayout->addWidget(trackView_, 1);
+    tracksBox_ = new QWidget(trackPage_);
+    auto* tracksLayout = new QVBoxLayout(tracksBox_);
+    tracksLayout->setContentsMargins(0, 0, 0, 0);
+    tracksLayout->setSpacing(0);
+    popularTitle_ = new QWidget(tracksBox_);
+    auto* popularLayout = new QVBoxLayout(popularTitle_);
+    popularLayout->setContentsMargins(Theme::Spacing::space4, 0, Theme::Spacing::space4, Theme::Spacing::space1);
+    popularLayout->addWidget(new SectionTitle(tr("Popular tracks"), popularTitle_));
+    popularTitle_->hide();
+    tracksLayout->addWidget(popularTitle_);
+    tracksLayout->addWidget(trackView_, 1);
+    trackPageLayout->addWidget(tracksBox_, 1);
+    // What's typed is for all of an artist's page.
+    connect(filterEdit_, &QLineEdit::textChanged, this, [this](const QString& text) {
+        artistPanel_->setFilter(text);
+        showPopular();
+    });
+    connect(filterProxy_, &QAbstractItemModel::modelReset, this, &PlaylistSheet::showPopular);
+    connect(filterProxy_, &QAbstractItemModel::rowsInserted, this, &PlaylistSheet::showPopular);
+    connect(filterProxy_, &QAbstractItemModel::rowsRemoved, this, &PlaylistSheet::showPopular);
     pages_->addWidget(trackPage_);
     pages_->addWidget(sourcePanel_);
 
@@ -337,11 +502,13 @@ PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
     // Window-wide, not just while focus is inside the sheet: clicking the
     // sidebar to open it leaves focus there. Enabled only while presented.
     escapeShortcut_ = new QShortcut(QKeySequence(Qt::Key_Escape), parent);
+    connect(this, &QObject::destroyed, escapeShortcut_, &QObject::deleteLater);
     escapeShortcut_->setContext(Qt::WindowShortcut);
     escapeShortcut_->setEnabled(false);
     connect(escapeShortcut_, &QShortcut::activated, this, &PlaylistSheet::closeRequested);
 
     presenter_ = new AnimatedPresenter(this, kSheetEnter, kSheetExit);
+    connect(presenter_, &AnimatedPresenter::presented, this, &PlaylistSheet::presentFinished);
     connect(presenter_, &AnimatedPresenter::presented, this, [this]() {
         if (filterEdit_->isVisible())
             filterEdit_->setFocus();
@@ -355,7 +522,7 @@ PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
 void PlaylistSheet::setHeader(const QString& title, const QString& subtitle, const QString& coverUrl,
     const QString& coverSeed, const QString& iconPath, const QString& logoPath)
 {
-    headerInfo_->set(title, subtitle, coverUrl, coverSeed, iconPath, logoPath);
+    headerInfo_->set(title, subtitle, coverUrl, coverSeed, iconPath, logoPath, !artistPanel_->isHidden());
     headerInfo_->show();
 }
 
@@ -365,7 +532,10 @@ void PlaylistSheet::showTracks(const QString& title, const QString& subtitle, co
     radioHero_->hide();
     pages_->show();
     artistPanel_->hide();
-    trackView_->show();
+    hasTracks_ = true;
+    showPopular();
+    setSubtitleLink(QString());
+    starButton_->hide(); // setStar() says
     setTracksHeader(title, subtitle, coverUrl, coverSeed, coverIcon);
     playAllButton_->setVisible(canPlayAll);
     sourceMenuButton_->hide();
@@ -396,14 +566,44 @@ void PlaylistSheet::setArtistHeader(
 {
     setTracksHeader(name, facts, coverUrl, name, QStringLiteral("person"));
     playAllButton_->setVisible(hasTracks);
-    filterEdit_->setVisible(hasTracks);
-    trackView_->setVisible(hasTracks);
+    hasTracks_ = hasTracks;
+    showPopular();
+}
+
+void PlaylistSheet::showPopular()
+{
+    const bool artist = !artistPanel_->isHidden();
+    tracksBox_->setVisible(hasTracks_);
+    popularTitle_->setVisible(artist && filterProxy_->rowCount() > 0);
+}
+
+void PlaylistSheet::setLargeCover(const QString& url) { headerInfo_->setLargeCover(url); }
+
+void PlaylistSheet::setSubtitleLink(const QString& text) { headerInfo_->setLink(text); }
+
+void PlaylistSheet::setStar(bool available, bool on)
+{
+    starred_ = on;
+    starButton_->setVisible(available);
+    starButton_->setIcon(Theme::icon(on ? QStringLiteral("star") : QStringLiteral("star_border"),
+        on ? Theme::IconColor::Accent : Theme::IconColor::Ink, Theme::Metrics::iconGlyphSize));
+    const QString text = on ? tr("Remove from favorites") : tr("Add to favorites");
+    starButton_->setToolTip(text);
+    starButton_->setAccessibleName(text);
+}
+
+void PlaylistSheet::setCovered(bool covered)
+{
+    escapeShortcut_->setEnabled(!covered && isPresented());
+    if (isPresented())
+        setVisible(!covered);
 }
 
 void PlaylistSheet::setDownloadAvailable(bool available) { downloadAllButton_->setVisible(available); }
 
 void PlaylistSheet::showRadio(const Playlist& station)
 {
+    starButton_->hide();
     radioHero_->setPlaylist(station);
     radioHero_->setGeometry(rect());
     radioHero_->show();
@@ -420,6 +620,7 @@ void PlaylistSheet::showSource(
     const QString& name, const QString& description, const QString& iconPath, const QString& logoPath)
 {
     radioHero_->hide();
+    starButton_->hide();
     pages_->show();
     setHeader(name, description, QString(), name, iconPath, logoPath);
     playAllButton_->hide();

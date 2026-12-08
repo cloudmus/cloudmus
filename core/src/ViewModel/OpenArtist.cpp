@@ -42,14 +42,21 @@ QString OpenArtist::facts() const
     return facts.join(QStringLiteral(" · "));
 }
 
+bool OpenArtist::matches(const Playlist& album, const QString& needle)
+{
+    return matchesFilter(album.title, needle) || (album.year && matchesFilter(QString::number(*album.year), needle));
+}
+
+bool OpenArtist::matches(const SimilarArtist& artist, const QString& needle)
+{
+    return matchesFilter(artist.name, needle);
+}
+
 QList<Playlist> OpenArtist::filteredAlbums(const QString& filter) const
 {
     const QString needle = filter.trimmed();
     auto albums = details_.albums;
-    albums.removeIf([&](const Playlist& album) {
-        return !matchesFilter(album.title, needle)
-            && !(album.year && matchesFilter(QString::number(*album.year), needle));
-    });
+    albums.removeIf([&](const Playlist& album) { return !matches(album, needle); });
     return albums;
 }
 
@@ -57,7 +64,7 @@ QList<SimilarArtist> OpenArtist::filteredSimilar(const QString& filter) const
 {
     const QString needle = filter.trimmed();
     auto similar = details_.similar;
-    similar.removeIf([&](const SimilarArtist& artist) { return !matchesFilter(artist.name, needle); });
+    similar.removeIf([&](const SimilarArtist& artist) { return !matches(artist, needle); });
     return similar;
 }
 

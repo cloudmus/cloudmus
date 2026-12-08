@@ -83,6 +83,8 @@ public:
         App::PlaylistEditing& playlistEditing, Messages& messages, const App::PlaylistTrackCache& playlistTracks,
         QObject* parent = nullptr);
 
+    // Every page open, the one on top last.
+    const QList<Entry*>& entries() const { return stack_; }
     Entry* current() const { return stack_.isEmpty() ? nullptr : stack_.last(); }
     Page page() const { return top().page(); }
     const PlaylistContext& context() const { return top().context(); }

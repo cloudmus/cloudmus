@@ -13,7 +13,7 @@ namespace Ui {
 void SidebarTreeView::drawRow(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const
 {
     const auto kind = static_cast<ViewModel::SidebarModel::Kind>(index.data(ViewModel::SidebarModel::KindRole).toInt());
-    if (kind != ViewModel::SidebarModel::Kind::PlaylistsHeader) {
+    if (!ViewModel::SidebarModel::isGroupHeader(kind)) {
         const auto* delegate = qobject_cast<const NavItemDelegate*>(itemDelegate());
         const QRect band(0, option.rect.top(), viewport()->width(), option.rect.height());
         // No antialiasing: a plain axis-aligned rect, whose soft edges at a

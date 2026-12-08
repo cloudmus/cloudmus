@@ -43,6 +43,11 @@ public:
         SavedArtist,
         SavedAlbum,
     };
+    // A group's heading under a source, not a row to open.
+    static bool isGroupHeader(Kind kind)
+    {
+        return kind == Kind::PlaylistsHeader || kind == Kind::ArtistsHeader || kind == Kind::AlbumsHeader;
+    }
     enum Role {
         KindRole = Qt::UserRole + 1,
         SourceIdRole,

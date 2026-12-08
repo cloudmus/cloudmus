@@ -19,6 +19,7 @@
 
 class QTreeView;
 class QLineEdit;
+class QAbstractItemView;
 class QListView;
 class QModelIndex;
 class QProgressBar;
@@ -155,6 +156,8 @@ private:
     // To the track's artist's page; with several, a menu to pick from at
     // `globalPos`.
     void openTrackArtist(const QString& sourceId, const Track& track, const QPoint& globalPos);
+    void openArtistOf(const QString& sourceId, const QList<Artist>& artists, const QPoint& globalPos);
+    void attachHoverCard(QAbstractItemView* view);
     // A menu entry to each one's page.
     void addArtistActions(QMenu* menu, const QString& sourceId, const QList<Artist>& artists);
     // --- deleting from the disk (docs/protocol.md §7.11), through
@@ -204,15 +207,27 @@ private:
     // ViewModel::SourcePage (signing in from a source's page)
     // Hooks the sheet up to them, and shows what's open right away.
     void bindBrowse();
-    // Shows browse_'s page in the sheet — or dismisses it.
-    void showBrowsePage();
+    // A sheet for a page just opened, over the one under it, and back off it:
+    // each page has its own, so the one under is as it was left.
+    using BrowseEntry = ViewModel::BrowseEntry;
+    void pushSheet(BrowseEntry* entry);
+    void popSheet(BrowseEntry* entry);
+    // Once browse_ has made up its mind: pages popped go back where they came
+    // from — or, if another has taken their place, just go once it's there.
+    void settleSheets();
+    PlaylistSheet* makeSheet(BrowseEntry* entry);
+    void showPage(BrowseEntry* entry, PlaylistSheet* sheet);
     // The open playlist's rows and their count.
-    void showBrowseRows();
+    void showBrowseRows(BrowseEntry* entry, PlaylistSheet* sheet);
     // Fills the open artist's page, and the header of it or of a playlist,
     // as more of them becomes known.
-    void showArtist();
-    void showBrowseHeader();
-    QString playlistSubtitle(int count) const;
+    void showArtist(BrowseEntry* entry, PlaylistSheet* sheet);
+    void showBrowseHeader(BrowseEntry* entry, PlaylistSheet* sheet);
+    // Whether the page's artist or album is saved: its sheet's star.
+    void showStar(BrowseEntry* entry, PlaylistSheet* sheet);
+    void toggleSaved(BrowseEntry* entry);
+    static void copyText(const QString& text);
+    static QString playlistSubtitle(const Playlist& playlist, int count);
 
     // Per-source sign-in state, shared with the Settings dialog's source
     // pages — see Rpc::AuthStates. Feeds both the sidebar's warning icon
@@ -227,7 +242,7 @@ private:
     void updateSourceAuthIndicator(const QString& sourceId);
     // The sheet's page for a source (every source gets one, not just ones
     // with an auth problem — see SourcePanel's class doc).
-    void showSourcePage(const QString& sourceId);
+    void showSourcePage(const QString& sourceId, PlaylistSheet* sheet);
     // Shared by showSourcePage() and updateSourceAuthIndicator()'s
     // live-refresh path: paints just sourcePanel_'s auth section (prompt /
     // error+Retry / hidden) from the given state — never touches the
@@ -269,6 +284,7 @@ private:
     ViewModel::Browse& browse_;
     ViewModel::TrackActions& trackActions_;
     App::TrackDeletion& trackDeletion_;
+    Library::SavedItems& savedItems_;
     ViewModel::SourcePage& sourcePage_;
 
     void repositionTrackListBusyIndicator();
@@ -324,13 +340,18 @@ private:
     Covers::CoverArtCache* coverArtCache_ = nullptr;
     TrackRowDelegate* trackRowDelegate_ = nullptr;
     NowPlayingBar* nowPlayingBar_ = nullptr;
-    // Lives inside sheet_ (its source page).
-    SourcePanel* sourcePanel_ = nullptr;
+    // Of the sheet of a source's page; null while there's none.
+    QPointer<SourcePanel> sourcePanel_;
     // Shown instead of contentSplitter_ while there's no active playlist
     // at all (first run) — see refreshMainList().
     EmptyStatePlaceholder* emptyStatePlaceholder_ = nullptr;
     QWidget* trackListContainer_ = nullptr;
-    PlaylistSheet* sheet_ = nullptr;
+    // browse_'s pages', the one on top last.
+    QList<QPair<BrowseEntry*, PlaylistSheet*>> sheets_;
+    // Of pages gone from browse_, the topmost first, until settleSheets().
+    QList<PlaylistSheet*> leavingSheets_;
+    // A page was opened since the first of leavingSheets_ was left.
+    bool sheetsReplaced_ = false;
     ToastNotifier* toastNotifier_ = nullptr;
     // The introduction's slides, over the whole window.
     IntroductionOverlay* introductionOverlay_ = nullptr;

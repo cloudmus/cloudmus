@@ -116,7 +116,7 @@ private:
 
     Ui::QrCodeView* view() const { return card_->findChild<Ui::QrCodeView*>(); }
 
-    QWidget* overlay() const { return window_->findChild<QWidget*>(QStringLiteral("qrOverlay")); }
+    QWidget* overlay() const { return window_->findChild<QWidget*>(QStringLiteral("pictureOverlay")); }
 
     // For looking at it: CLOUDMUS_QR_SHOTS=<directory>.
     void shot(const char* name) const

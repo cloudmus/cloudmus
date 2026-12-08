@@ -65,6 +65,15 @@ public:
     // without tracks the panel has the whole width.
     void showArtist();
     void setArtistHeader(const QString& name, const QString& facts, const QString& coverUrl, bool hasTracks);
+    // The header's picture to look at over the whole window, when its cover
+    // is clicked; empty: the cover itself.
+    void setLargeCover(const QString& url);
+    // The start of the subtitle that can be clicked (an album's artists); empty: none.
+    void setSubtitleLink(const QString& text);
+    // The header's star: shown if `available`, filled if `on`.
+    void setStar(bool available, bool on);
+    // Under another sheet: out of the way of Escape and Tab, all it shows kept.
+    void setCovered(bool covered);
     // A backend's page — sourcePanel(), filled by MainWindow. The header
     // shows the source like a playlist: a generated cover with the
     // source's own icon (`iconPath`, may be empty) — or its full-color logo
@@ -94,6 +103,10 @@ signals:
     void trackContextMenuRequested(int row, const QPoint& globalPos);
     void playAllClicked();
     void downloadAllClicked();
+    void starClicked();
+    void subtitleLinkClicked(const QPoint& globalPos);
+    // present()'s animation is over.
+    void presentFinished();
     // A backend's page: its menu is wanted, from this button.
     void sourceMenuRequested(QWidget* button);
     void closeRequested();
@@ -117,12 +130,19 @@ private:
     HeaderInfo* headerInfo_ = nullptr;
     QPushButton* playAllButton_ = nullptr;
     QToolButton* downloadAllButton_ = nullptr;
+    QToolButton* starButton_ = nullptr;
+    bool starred_ = false;
     QToolButton* backButton_ = nullptr;
     QToolButton* sourceMenuButton_ = nullptr;
     QLineEdit* filterEdit_ = nullptr;
     QStackedWidget* pages_ = nullptr;
     QWidget* trackPage_ = nullptr; // artistPanel_ (an artist's page) and trackView_
     ArtistPanel* artistPanel_ = nullptr;
+    QWidget* tracksBox_ = nullptr; // trackView_ under its heading
+    QWidget* popularTitle_ = nullptr; // an artist's page
+    // The popular tracks are there to list.
+    bool hasTracks_ = true;
+    void showPopular();
     QListView* trackView_ = nullptr;
     HeroPanel* radioHero_ = nullptr; // over the whole sheet, under backButton_
     QProgressBar* busyIndicator_ = nullptr;

@@ -11,12 +11,16 @@
 #include <QScrollBar>
 #include <QUrl>
 #include <QVBoxLayout>
+#include <QVariantAnimation>
+
+#include <functional>
 
 #include "CoverArtCache.h"
 #include "FlowLayout.h"
 #include "FocusRing.h"
 #include "GeneratedCoverArt.h"
 #include "Icons.h"
+#include "OpenArtist.h"
 #include "OverlayScrollBar.h"
 #include "Radius.h"
 #include "ScrollEdgeFade.h"
@@ -31,12 +35,11 @@
 namespace Ui {
 
 namespace {
-constexpr int kBannerHeight = 208;
-constexpr int kPhotoSide = 160;
 constexpr int kTileSide = 112;
 constexpr int kTilePadding = Theme::Spacing::space2;
 // A longer description starts folded to about this many characters.
 constexpr int kDescriptionFold = 280;
+constexpr int kUnfoldMs = 240;
 
 void paintPicture(QPainter& painter, const QRect& rect, qreal radius, const QPixmap& pixmap)
 {
@@ -48,57 +51,6 @@ void paintPicture(QPainter& painter, const QRect& rect, qreal radius, const QPix
     painter.restore();
 }
 } // namespace
-
-// The photo, round, over the artist's generated background.
-class ArtistPanel::Banner : public QWidget {
-public:
-    Banner(Covers::CoverArtCache* coverCache, QWidget* parent)
-        : QWidget(parent)
-        , coverCache_(coverCache)
-    {
-        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-        connect(coverCache_, &Covers::CoverArtCache::pixmapReady, this, [this](const QString& url) {
-            if (url == url_)
-                update();
-        });
-    }
-
-    void set(const QString& name, const QString& url)
-    {
-        if (name != name_)
-            background_ = QPixmap();
-        name_ = name;
-        url_ = url;
-        update();
-    }
-
-    QSize sizeHint() const override { return { kPhotoSide, kBannerHeight }; }
-
-protected:
-    void paintEvent(QPaintEvent*) override
-    {
-        QPainter painter(this);
-        painter.setRenderHint(QPainter::Antialiasing);
-        painter.setRenderHint(QPainter::SmoothPixmapTransform);
-        // Drawn once and stretched to the width at hand: too soft a picture
-        // for it to show.
-        if (background_.isNull())
-            background_ = generateMeshAuraGradientCover(name_, QSize(kBannerHeight * 2, kBannerHeight));
-        paintPicture(painter, rect(), Theme::Radius::md, background_);
-        const QPixmap photo = coverCache_->pixmap(url_, QSize(kPhotoSide, kPhotoSide));
-        if (!photo.isNull()) {
-            paintPicture(painter,
-                QRect((width() - kPhotoSide) / 2, (height() - kPhotoSide) / 2, kPhotoSide, kPhotoSide),
-                kPhotoSide / 2.0, photo);
-        }
-    }
-
-private:
-    Covers::CoverArtCache* coverCache_;
-    QString name_;
-    QString url_;
-    QPixmap background_;
-};
 
 // An album (a cover, its title, the year) or an artist (a round photo, the name).
 class ArtistPanel::Tile : public QAbstractButton {
@@ -148,7 +100,7 @@ protected:
 
         const int pad = kTilePadding;
         const QRect picture(pad, pad, kTileSide, kTileSide);
-        QPixmap cover = url_.isEmpty() ? QPixmap() : coverCache_->pixmap(url_, picture.size());
+        QPixmap cover = url_.isEmpty() ? QPixmap() : coverCache_->pixmap(url_, picture.size(), Covers::CoverArtCache::Fit::Crop);
         const bool generated = cover.isNull();
         if (generated) {
             if (generated_.isNull())
@@ -209,8 +161,6 @@ ArtistPanel::ArtistPanel(Covers::CoverArtCache* coverCache, QWidget* parent)
     ScrollEdgeFade::attach(scroll, [] { return Theme::palette().surface0; });
     OverlayScrollBar::attach(scroll);
 
-    banner_ = new Banner(coverCache, column);
-
     status_ = new QLabel(column);
     status_->setProperty("secondary", true); // see StyleSheet.cpp's labelsBlock()
     status_->setTextFormat(Qt::PlainText);
@@ -222,19 +172,49 @@ ArtistPanel::ArtistPanel(Covers::CoverArtCache* coverCache, QWidget* parent)
     retryButton_->setFont(Theme::font(Theme::TextStyle::Button));
     connect(retryButton_, &QPushButton::clicked, this, &ArtistPanel::retryRequested);
 
-    description_ = new QLabel(column);
+    // The whole text, in a box that opens up over it.
+    descriptionBox_ = new QWidget(column);
+    description_ = new QLabel(descriptionBox_);
     description_->setProperty("secondary", true);
     // The service's text: shown as it is, never as markup.
     description_->setTextFormat(Qt::PlainText);
     description_->setWordWrap(true);
     description_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     description_->setFont(Theme::font(Theme::TextStyle::Body));
+    description_->setAlignment(Qt::AlignTop | Qt::AlignLeft);
+    auto* descriptionLayout = new QVBoxLayout(descriptionBox_);
+    descriptionLayout->setContentsMargins(0, 0, 0, 0);
+    descriptionLayout->addWidget(description_);
+    unfold_ = new QVariantAnimation(this);
+    unfold_->setDuration(kUnfoldMs);
+    unfold_->setEasingCurve(QEasingCurve::OutCubic);
+    connect(unfold_, &QVariantAnimation::valueChanged, this,
+        [this](const QVariant& value) { descriptionBox_->setMaximumHeight(value.toInt()); });
+    connect(unfold_, &QVariantAnimation::finished, this, [this]() {
+        // Folded, the words that don't fit go; open, it follows its text.
+        showDescription();
+    });
     moreButton_ = new QPushButton(column);
     moreButton_->setProperty("variant", "chip");
     moreButton_->setFont(Theme::font(Theme::TextStyle::Button));
     connect(moreButton_, &QPushButton::clicked, this, [this]() {
+        const int from = descriptionBox_->height();
         expanded_ = !expanded_;
-        showDescription();
+        const int width = description_->width();
+        description_->setText(artist_.description.value_or(QString()).trimmed());
+        const int to = expanded_
+            ? description_->heightForWidth(width)
+            : description_->fontMetrics()
+                  .boundingRect(QRect(0, 0, width, 1), Qt::TextWordWrap, foldedDescription())
+                  .height();
+        moreButton_->setText(expanded_ ? tr("Show less") : tr("Show more"));
+        unfold_->stop();
+        descriptionBox_->setMaximumHeight(from);
+        // Cut, not squeezed, on the way.
+        description_->setMinimumHeight(qMax(from, to));
+        unfold_->setStartValue(from);
+        unfold_->setEndValue(to);
+        unfold_->start();
     });
 
     auto* layout = new QVBoxLayout(column);
@@ -246,10 +226,9 @@ ArtistPanel::ArtistPanel(Covers::CoverArtCache* coverCache, QWidget* parent)
     auto* about = new QVBoxLayout;
     about->setContentsMargins(kTilePadding, 0, kTilePadding, 0);
     about->setSpacing(Theme::Spacing::space3);
-    about->addWidget(banner_);
     about->addWidget(status_);
     about->addWidget(retryButton_, 0, Qt::AlignLeft);
-    about->addWidget(description_);
+    about->addWidget(descriptionBox_);
     about->addWidget(moreButton_, 0, Qt::AlignLeft);
     layout->addLayout(about);
     links_ = addSection(QString(), column, Theme::Spacing::space2);
@@ -303,6 +282,7 @@ void ArtistPanel::empty(const Section& section)
 void ArtistPanel::reset()
 {
     expanded_ = false;
+    filter_.clear();
     static_cast<QScrollArea*>(scroll_)->verticalScrollBar()->setValue(0);
     setArtist(ArtistDetails {}, false, QString());
 }
@@ -314,9 +294,6 @@ void ArtistPanel::setArtist(const ArtistDetails& artist, bool loading, const QSt
     retryButton_->setVisible(!error.isEmpty());
 
     artist_ = artist;
-    const QString photo = artist.coverUrl.value_or(QString());
-    banner_->set(artist.name, photo);
-    banner_->setVisible(!photo.isEmpty());
     showDescription();
 
     empty(links_);
@@ -336,6 +313,8 @@ void ArtistPanel::setArtist(const ArtistDetails& artist, bool loading, const QSt
     }
     if (artist.webUrl)
         addLink(tr("Artist page"), *artist.webUrl, QStringLiteral("open_in_new"));
+    for (int i = 0; i < links_.flow->count(); ++i)
+        links_.flow->itemAt(i)->widget()->show();
     links_.box->setVisible(links_.flow->count() > 0);
 
     empty(albums_);
@@ -344,9 +323,7 @@ void ArtistPanel::setArtist(const ArtistDetails& artist, bool loading, const QSt
             album.coverUrl.value_or(QString()), /*round=*/false, albums_.flow->parentWidget());
         connect(tile, &Tile::clicked, this, [this, album]() { emit albumActivated(album); });
         albums_.flow->addWidget(tile);
-        tile->show();
     }
-    albums_.box->setVisible(albums_.flow->count() > 0);
 
     empty(similar_);
     for (const SimilarArtist& other : artist.similar) {
@@ -354,22 +331,51 @@ void ArtistPanel::setArtist(const ArtistDetails& artist, bool loading, const QSt
             similar_.flow->parentWidget());
         connect(tile, &Tile::clicked, this, [this, other]() { emit similarActivated(other.id, other.name); });
         similar_.flow->addWidget(tile);
-        tile->show();
     }
-    similar_.box->setVisible(similar_.flow->count() > 0);
+    applyFilter();
+}
+
+QString ArtistPanel::foldedDescription() const
+{
+    const QString text = artist_.description.value_or(QString()).trimmed();
+    if (text.size() <= kDescriptionFold)
+        return text;
+    return text.left(qMax(qsizetype(1), text.lastIndexOf(QLatin1Char(' '), kDescriptionFold))).trimmed()
+        + QChar(0x2026);
 }
 
 void ArtistPanel::showDescription()
 {
-    QString text = artist_.description.value_or(QString()).trimmed();
-    const bool isLong = text.size() > kDescriptionFold;
-    if (isLong && !expanded_)
-        text = text.left(qMax(qsizetype(1), text.lastIndexOf(QLatin1Char(' '), kDescriptionFold))).trimmed()
-            + QChar(0x2026);
-    description_->setText(text);
-    description_->setVisible(!text.isEmpty());
+    unfold_->stop();
+    description_->setMinimumHeight(0);
+    descriptionBox_->setMaximumHeight(QWIDGETSIZE_MAX);
+    const QString text = artist_.description.value_or(QString()).trimmed();
+    description_->setText(expanded_ ? text : foldedDescription());
+    descriptionBox_->setVisible(!text.isEmpty());
     moreButton_->setText(expanded_ ? tr("Show less") : tr("Show more"));
-    moreButton_->setVisible(isLong);
+    moreButton_->setVisible(text.size() > kDescriptionFold);
+}
+
+void ArtistPanel::setFilter(const QString& filter)
+{
+    filter_ = filter.trimmed();
+    applyFilter();
+}
+
+void ArtistPanel::applyFilter()
+{
+    const auto show = [](const Section& section, const std::function<bool(int)>& matches) {
+        bool any = false;
+        for (int i = 0; i < section.flow->count(); ++i) {
+            const bool shown = matches(i);
+            section.flow->itemAt(i)->widget()->setVisible(shown);
+            any = any || shown;
+        }
+        section.box->setVisible(any);
+    };
+    // As OpenArtist filters them, by their places in the lists.
+    show(albums_, [this](int i) { return ViewModel::OpenArtist::matches(artist_.albums[i], filter_); });
+    show(similar_, [this](int i) { return ViewModel::OpenArtist::matches(artist_.similar[i], filter_); });
 }
 
 } // namespace Ui
