@@ -76,6 +76,20 @@ private slots:
         QCOMPARE(crop.pixelColor(3, 0), QColor(Qt::darkCyan));
     }
 
+    // The placeholder is generated once per seed and size and then served
+    // from the shared cache: the same image again (its cacheKey says so,
+    // not a lookalike), another seed its own picture.
+    void coverPlaceholderIsCachedPerSeed()
+    {
+        const QSize size(64, 48);
+        const QImage first = Covers::coverPlaceholder(QStringLiteral("placeholder seed one"), size);
+        QCOMPARE(first.size(), size);
+        const QImage again = Covers::coverPlaceholder(QStringLiteral("placeholder seed one"), size);
+        QCOMPARE(again.cacheKey(), first.cacheKey());
+        const QImage other = Covers::coverPlaceholder(QStringLiteral("placeholder seed two"), size);
+        QVERIFY(other.cacheKey() != first.cacheKey());
+    }
+
     // A local cover is the file it's in: nothing is fetched, copied or kept.
     void aLocalCoverIsItsOwnFile()
     {

@@ -43,6 +43,11 @@ QPixmap generateMeshAuraGradientCover(const QString& title, const QSize& size, q
     return QPixmap::fromImage(Covers::meshAuraImage(title, size, &blurImage, renderScale));
 }
 
+QPixmap generateCoverPlaceholder(const QString& seed, const QSize& size)
+{
+    return QPixmap::fromImage(Covers::coverPlaceholder(seed, size));
+}
+
 QPixmap generateMeshAuraEdgeFade(const QSize& size, const QColor& color)
 {
     return QPixmap::fromImage(Covers::meshAuraEdgeFade(size, color, &blurImage));

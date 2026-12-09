@@ -112,9 +112,13 @@ public:
     void set(const QString& title, const QString& subtitle, const QString& coverUrl, const QString& coverSeed,
         const QString& iconPath, const QString& logoPath, bool round)
     {
-        round_ = round;
-        if (coverUrl != coverUrl_)
+        if (coverUrl != coverUrl_ || round != round_) {
+            // A different cover (or a different fit of one) is on its way:
+            // the last one shown (cover_) is not it.
             largeUrl_.clear();
+            cover_ = QPixmap();
+        }
+        round_ = round;
         // The icon marks a generated cover only: a playlist's own artwork
         // is shown as it is (as in SourcePanel's tiles).
         iconPath_ = coverUrl.isEmpty() ? iconPath : QString();
@@ -123,7 +127,7 @@ public:
         subtitle_ = subtitle;
         coverUrl_ = coverUrl;
         generatedCover_ = coverUrl.isEmpty() && logoPath.isEmpty()
-            ? generateMeshAuraGradientCover(coverSeed, QSize(kCoverSide, kCoverSide) * devicePixelRatioF())
+            ? generateCoverPlaceholder(coverSeed, QSize(kCoverSide, kCoverSide) * devicePixelRatioF())
             : QPixmap();
         update();
     }
@@ -160,8 +164,16 @@ protected:
             paintText(painter, coverRect);
             return;
         }
-        const QPixmap cover
-            = coverUrl_.isEmpty() ? generatedCover_ : smallCover();
+        QPixmap cover = coverUrl_.isEmpty() ? generatedCover_ : smallCover();
+        if (!coverUrl_.isEmpty()) {
+            // As PictureTile: the cover once shown is kept, so the cache
+            // dropping its pixmap doesn't blank the header until the
+            // refetch lands — pixmapReady() repaints it back.
+            if (cover.isNull())
+                cover = cover_;
+            else
+                cover_ = cover;
+        }
         const qreal radius = round_ ? kCoverSide / 2.0 : Theme::Radius::md;
         QPainterPath clip;
         clip.addRoundedRect(coverRect, radius, radius);
@@ -309,6 +321,9 @@ private:
     QString subtitle_;
     QString coverUrl_;
     QPixmap generatedCover_;
+    // The fetched cover as last shown, held through a cache miss (see
+    // paintEvent and set()).
+    QPixmap cover_;
     QString iconPath_;
     QString logoPath_;
     bool round_ = false;

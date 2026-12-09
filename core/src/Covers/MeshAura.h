@@ -27,6 +27,15 @@ using Blur = std::function<QImage(const QImage& source, qreal radius)>;
 // large image in a hurry; the grain stays at full size.
 QImage meshAuraImage(const QString& title, const QSize& size, const Blur& blur, qreal renderScale = 1.0);
 
+// The mesh art as a cheap stand-in for a cover's place, at `size`:
+// meshAuraImage() with gaussianBlur() at blurScale()'s render scale (as the
+// mobile front's image providers do), generated once per seed, size and day
+// and then served from a bounded process-wide cache. Placeholders are asked
+// for by the many (a grid of tiles, thumbnails) and on every repaint, so
+// each caller generating its own full-detail art on the UI thread was a
+// visible stall at every page open. Safe from any thread.
+QImage coverPlaceholder(const QString& seed, const QSize& size);
+
 // Three box blurs in a row, as near to a Gaussian as the eye can tell here.
 QImage gaussianBlur(const QImage& source, qreal radius);
 

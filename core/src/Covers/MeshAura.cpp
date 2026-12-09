@@ -2,11 +2,15 @@
 
 #include <cmath>
 
+#include <QCache>
 #include <QColor>
 #include <QDate>
+#include <QMutex>
 #include <QPainter>
 #include <QRadialGradient>
 #include <QtMath>
+
+#include "CoverPicture.h"
 
 namespace Covers {
 
@@ -99,6 +103,10 @@ void boxBlurInto(const QImage& source, QImage& target, int radius)
 
 // Shared by the image and whoever fades its edges, so the two always match.
 constexpr qreal kBlurRadius = 45.0;
+
+// The cover placeholders coverPlaceholder() keeps: 16 MiB of images, a
+// pageful of tiles and the thumbnails around them, at the sizes asked.
+constexpr int kPlaceholderCacheBytes = 16 * 1024 * 1024;
 
 } // namespace
 
@@ -230,6 +238,34 @@ QImage meshAuraImage(const QString& title, const QSize& size, const Blur& blur, 
     image.fill(baseColor);
     QPainter(&image).drawImage(0, 0, blurred);
     applyNoise(image, rng);
+    return image;
+}
+
+QImage coverPlaceholder(const QString& seed, const QSize& size)
+{
+    // Today's date in the key mirrors the one meshAuraImage() folds into
+    // its seed: the art turns over at midnight, and the cache must not keep
+    // serving yesterday's until its entries age out.
+    const QString key = seed + QChar(u'\x1f') + QString::number(size.width()) + QChar(u'x')
+        + QString::number(size.height()) + QChar(u'\x1f') + QDate::currentDate().toString(Qt::ISODate);
+
+    static QMutex mutex;
+    static QCache<QString, QImage> cache(kPlaceholderCacheBytes);
+
+    {
+        const QMutexLocker lock(&mutex);
+        if (const QImage* cached = cache.object(key))
+            return *cached;
+    }
+
+    // Rendered outside the lock: a miss takes its milliseconds, and a hit
+    // from another thread must not wait behind it. Two threads after one
+    // key render the same image twice; the second insert replaces the
+    // first, harmlessly.
+    QImage image = meshAuraImage(seed, size, &gaussianBlur, blurScale(qMax(size.width(), size.height())));
+
+    const QMutexLocker lock(&mutex);
+    cache.insert(key, new QImage(image), int(image.sizeInBytes()));
     return image;
 }
 

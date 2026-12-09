@@ -97,16 +97,22 @@ void PictureTile::paintEvent(QPaintEvent*)
         ? QPixmap()
         : coverCache_->pixmap(url_, picture.size(), Covers::CoverArtCache::Fit::Crop);
     const bool fading = fade_->state() == QAbstractAnimation::Running;
-    if (cover.isNull() || fading) {
+    // What's shown: the cache's answer, or — when it has none, having let
+    // the pixmap go — the cover it answered last time. The placeholder and
+    // the fade-in are only for a cover never shown yet.
+    if (!cover.isNull())
+        cover_ = cover;
+    const QPixmap& shown = cover.isNull() ? cover_ : cover;
+    if (shown.isNull() || fading) {
         if (generated_.isNull())
-            generated_ = generateMeshAuraGradientCover(text(), picture.size() * devicePixelRatioF());
+            generated_ = generateCoverPlaceholder(text(), picture.size() * devicePixelRatioF());
         paintPicture(painter, picture, radius, generated_);
     }
-    if (cover.isNull()) {
+    if (shown.isNull()) {
         waiting_ = !url_.isEmpty();
     } else {
         painter.setOpacity(fading ? fade_->currentValue().toReal() : 1.0);
-        paintPicture(painter, picture, radius, cover);
+        paintPicture(painter, picture, radius, shown);
         painter.setOpacity(1.0);
     }
     // One that has a picture only waits for it: no icon to flash by.

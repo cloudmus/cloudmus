@@ -41,6 +41,11 @@ private:
     QString symbol_;
     bool round_;
     QPixmap generated_;
+    // The cover as last shown: the cache can drop the pixmap it handed out
+    // (an eviction), and the tile goes on showing it rather than falling
+    // back to the placeholder and fading in all over again when the cover
+    // comes back.
+    QPixmap cover_;
     QVariantAnimation* fade_;
     // Shown without its picture so far, which then comes with a fade.
     bool waiting_ = false;

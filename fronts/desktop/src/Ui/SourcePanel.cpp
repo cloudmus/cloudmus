@@ -247,7 +247,7 @@ private:
         auto it = generated_.find(seed);
         if (it == generated_.end())
             it = generated_.insert(
-                seed, generateMeshAuraGradientCover(seed, QSize(kPlaylistThumb, kPlaylistThumb) * devicePixelRatioF()));
+                seed, generateCoverPlaceholder(seed, QSize(kPlaylistThumb, kPlaylistThumb) * devicePixelRatioF()));
         return it.value();
     }
 
