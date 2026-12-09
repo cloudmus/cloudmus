@@ -2,6 +2,7 @@
 #include <QClipboard>
 #include <QGuiApplication>
 #include <QJsonObject>
+#include <QPointer>
 #include <QTest>
 #include <QThreadPool>
 #include <QVBoxLayout>
@@ -20,20 +21,30 @@ class QrCodeViewTest : public QObject {
     Q_OBJECT
 
 private slots:
-    void init()
-    {
-        window_ = std::make_unique<QWidget>();
-        auto* layout = new QVBoxLayout(window_.get());
-        card_ = new Ui::AuthCard(window_.get());
-        layout->addWidget(card_);
-        layout->addStretch(1);
-        window_->resize(700, 600);
-        window_->show();
-        card_->showState(prompt());
-        QVERIFY(QTest::qWaitForWindowExposed(window_.get()));
-    }
+    void init() { makeWindow(false); }
 
     void cleanup() { window_.reset(); }
+
+    // Opening, it first shows the window as it was, glass included.
+    void itOpensOnAPictureOfTheWindow_data()
+    {
+        QTest::addColumn<bool>("glass");
+        QTest::newRow("opaque") << false;
+        QTest::newRow("glass") << true;
+    }
+
+    void itOpensOnAPictureOfTheWindow()
+    {
+        QFETCH(bool, glass);
+        makeWindow(glass);
+        const QImage before = window_->grab().toImage().convertToFormat(QImage::Format_ARGB32);
+        auto* photo = new Ui::PictureOverlay(window_.get(), nullptr);
+        photo->setPhoto(true);
+        QPixmap picture(400, 200);
+        picture.fill(Qt::red);
+        photo->present(QRect(10, 10, 56, 56), picture);
+        QCOMPARE(window_->grab().toImage().convertToFormat(QImage::Format_ARGB32), before);
+    }
 
     // A photo over the window goes larger by the wheel, smoothly.
     void theWheelZoomsAPhotoSmoothly()
@@ -57,6 +68,32 @@ private slots:
         QTRY_COMPARE(photo->zoom(), 1.5625);
         turn(-10);
         QTRY_COMPARE(photo->zoom(), 1.0);
+    }
+
+    // Neither its way over the window nor zooming repaint the window under
+    // it: it shows a picture of it. Once it's gone, the window is there again.
+    void itLeavesTheWindowUnderItUnpainted()
+    {
+        auto* photo = new Ui::PictureOverlay(window_.get(), nullptr);
+        photo->setPhoto(true);
+        QPixmap picture(400, 200);
+        picture.fill(Qt::red);
+        photo->present(QRect(10, 10, 56, 56), picture);
+        PaintCounter under;
+        card_->installEventFilter(&under);
+        QTest::qWait(500);
+        const QPointF at(200, 300);
+        QWheelEvent wheel(
+            at, photo->mapToGlobal(at), { }, QPoint(0, 120), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+        QApplication::sendEvent(photo, &wheel);
+        QTRY_COMPARE(photo->zoom(), 1.25);
+        QCoreApplication::processEvents();
+        QCOMPARE(under.count, 0);
+        QPointer<Ui::PictureOverlay> gone(photo);
+        photo->dismiss();
+        const int grabbed = under.count;
+        QTRY_VERIFY(gone == nullptr);
+        QTRY_VERIFY(under.count > grabbed);
     }
 
     void aDeviceCodeComesWithItsAddressAsAQrCode()
@@ -132,6 +169,31 @@ private slots:
     }
 
 private:
+    void makeWindow(bool glass)
+    {
+        window_ = std::make_unique<QWidget>();
+        // Before the native window exists, as on MainWindow.
+        window_->setAttribute(Qt::WA_TranslucentBackground, glass);
+        auto* layout = new QVBoxLayout(window_.get());
+        card_ = new Ui::AuthCard(window_.get());
+        layout->addWidget(card_);
+        layout->addStretch(1);
+        window_->resize(700, 600);
+        window_->show();
+        card_->showState(prompt());
+        QVERIFY(QTest::qWaitForWindowExposed(window_.get()));
+    }
+
+    struct PaintCounter : QObject {
+        int count = 0;
+        bool eventFilter(QObject*, QEvent* event) override
+        {
+            if (event->type() == QEvent::Paint)
+                ++count;
+            return false;
+        }
+    };
+
     static Rpc::AuthStates::State prompt()
     {
         AuthMethod code;

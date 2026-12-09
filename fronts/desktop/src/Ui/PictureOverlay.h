@@ -56,6 +56,8 @@ protected:
 
 private:
     void requestClose();
+    // A picture of the window as it is under it, into under_.
+    void grabUnder();
     void goTo(qreal progress);
     // To `zoom`, smoothly, what's at `at` staying there.
     void zoomTo(qreal zoom, const QPointF& at);
@@ -66,6 +68,8 @@ private:
 
     QPointer<QWidget> returnFocus_;
     QPixmap picture_;
+    // The window under it, painted instead of it.
+    QPixmap under_;
     qreal placeRadius_ = 0;
     bool photo_ = false;
     bool open_ = false;

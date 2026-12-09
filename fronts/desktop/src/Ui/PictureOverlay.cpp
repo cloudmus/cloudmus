@@ -17,7 +17,7 @@ namespace Ui {
 namespace {
 // Out over the window and back, as on mobile.
 constexpr int kGrowMs = 320;
-constexpr qreal kBackdropAlpha = 0.94;
+constexpr qreal kBackdropAlpha = 1;
 constexpr qreal kMaxZoom = 8;
 // A notch of the wheel eased into, and short enough to keep up with the next.
 constexpr int kZoomMs = 180;
@@ -39,6 +39,10 @@ PictureOverlay::PictureOverlay(QWidget* window, QWidget* returnFocus)
         [this](const QVariant& value) { zoomStep(value.toReal()); });
     setObjectName(QStringLiteral("pictureOverlay"));
     setFocusPolicy(Qt::StrongFocus);
+    // It paints what's under it from a picture of it (under_): repainting
+    // the window under it for each frame of the way and of zooming is what
+    // made them stutter.
+    setAttribute(Qt::WA_OpaquePaintEvent);
     window->installEventFilter(this);
     setGeometry(window->rect());
     motion_->setEasingCurve(QEasingCurve::OutCubic);
@@ -66,6 +70,7 @@ void PictureOverlay::present(const QRect& from, const QPixmap& picture)
     open_ = true;
     from_ = from;
     picture_ = picture;
+    grabUnder();
     show();
     raise();
     setFocus(Qt::PopupFocusReason);
@@ -88,11 +93,32 @@ void PictureOverlay::dismiss(const QRect& from)
     zooming_->stop();
     if (from.isValid())
         from_ = from;
-    // What's under it can be used again at once.
+    // What's under it can be used again at once (it shows as it is now, and
+    // as it was left once the overlay's gone).
     setAttribute(Qt::WA_TransparentForMouseEvents);
+    grabUnder();
     if (hasFocus() && returnFocus_ != nullptr && returnFocus_->isVisible())
         returnFocus_->setFocus(Qt::PopupFocusReason);
     goTo(0);
+}
+
+void PictureOverlay::grabUnder()
+{
+    // The window without this: its own background, then each of the other
+    // widgets on it, bottom to top.
+    QWidget* window = parentWidget();
+    const qreal ratio = window->devicePixelRatioF();
+    under_ = QPixmap(window->size() * ratio);
+    under_.setDevicePixelRatio(ratio);
+    under_.fill(Qt::transparent);
+    QPainter painter(&under_);
+    window->render(&painter, { }, { }, QWidget::DrawWindowBackground);
+    for (QObject* child : window->children()) {
+        auto* widget = qobject_cast<QWidget*>(child);
+        if (widget != nullptr && widget != this && !widget->isWindow() && widget->isVisible())
+            // As over the window: the window's background, not one of its own.
+            widget->render(&painter, widget->pos(), { }, QWidget::DrawChildren);
+    }
 }
 
 QRect PictureOverlay::placeFor(const QSizeF& picture) const
@@ -107,6 +133,10 @@ QRect PictureOverlay::placeFor(const QSizeF& picture) const
 void PictureOverlay::paintEvent(QPaintEvent*)
 {
     QPainter painter(this);
+    // Source: on a see-through (glass) window it's as see-through as the window was.
+    painter.setCompositionMode(QPainter::CompositionMode_Source);
+    painter.drawPixmap(0, 0, under_);
+    painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
     painter.setRenderHint(QPainter::Antialiasing);
     QColor shade(Qt::black);
@@ -156,6 +186,7 @@ bool PictureOverlay::eventFilter(QObject* watched, QEvent* event)
 {
     if (event->type() == QEvent::Resize && watched == parentWidget()) {
         setGeometry(parentWidget()->rect());
+        grabUnder();
         panTo(pan_);
         if (onResized)
             onResized();
