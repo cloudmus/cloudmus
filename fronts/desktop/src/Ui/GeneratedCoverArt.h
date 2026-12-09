@@ -43,7 +43,4 @@ QPixmap generateCoverPlaceholder(const QString& seed, const QSize& size);
 // softly dissolving into `color` at the edges.
 QPixmap generateMeshAuraEdgeFade(const QSize& size, const QColor& color);
 
-// Covers::fitCover() with the widgets' blur: what CoverArtCache is given.
-QPixmap fitCover(const QImage& source, const QSize& target);
-
 } // namespace Ui

@@ -6,7 +6,6 @@
 #include <QGraphicsScene>
 #include <QPainter>
 
-#include "CoverPicture.h"
 #include "MeshAura.h"
 
 namespace Ui {
@@ -51,11 +50,6 @@ QPixmap generateCoverPlaceholder(const QString& seed, const QSize& size)
 QPixmap generateMeshAuraEdgeFade(const QSize& size, const QColor& color)
 {
     return QPixmap::fromImage(Covers::meshAuraEdgeFade(size, color, &blurImage));
-}
-
-QPixmap fitCover(const QImage& source, const QSize& target)
-{
-    return QPixmap::fromImage(Covers::fitCover(source, target, &blurImage));
 }
 
 } // namespace Ui

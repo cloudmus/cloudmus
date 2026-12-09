@@ -2,6 +2,7 @@
 #include <QDir>
 #include <QFile>
 #include <QImage>
+#include <QRandomGenerator>
 #include <QScopeGuard>
 #include <QSignalSpy>
 #include <QStandardPaths>
@@ -26,6 +27,27 @@ QImage plain(int width, int height)
     return image;
 }
 
+// A cover as a data: URL: fetched over the "network" without one.
+QString dataUrl(const QImage& image)
+{
+    QBuffer png;
+    png.open(QIODevice::WriteOnly);
+    image.save(&png, "PNG");
+    return QStringLiteral("data:image/png;base64,") + QString::fromLatin1(png.data().toBase64());
+}
+
+// Pixels that don't compress: a PNG about as big as its own pixels, so a
+// few known covers fill a cache limited by bytes.
+QImage noisy(int side, quint32 seed)
+{
+    QImage image(side, side, QImage::Format_RGB32);
+    QRandomGenerator random(seed);
+    for (int y = 0; y < side; ++y)
+        for (int x = 0; x < side; ++x)
+            image.setPixel(x, y, random.generate() | 0xff000000);
+    return image;
+}
+
 // Where localFile() writes the covers it fetches.
 QString filesDir()
 {
@@ -36,6 +58,13 @@ QString filesDir()
 
 class CoverArtCacheTest : public QObject {
     Q_OBJECT
+
+private:
+    // The key the cover of `size` is cached under, fitted over its blur.
+    QString blurredKey(Covers::CoverArtCache& covers, const QString& url, QSize size)
+    {
+        return covers.cacheKey(url, { size, Covers::CoverArtCache::Fit::Blurred });
+    }
 
 private slots:
     // A wide cover in a square: all of it, centered, over its own dimmed blur.
@@ -139,6 +168,95 @@ private slots:
         QCOMPARE(QImage(large).size(), QSize(1280, 1200));
         QFile::remove(file);
         QFile::remove(large);
+    }
+
+    // A second size of a cover already at hand is decoded from its bytes
+    // again, not fetched again — and it comes by the same signal, not at
+    // once.
+    void aSecondSizeComesWithoutASecondLoad()
+    {
+        const QString url = dataUrl(plain(200, 200));
+
+        Covers::CoverArtCache covers;
+        QSignalSpy ready(&covers, &Covers::CoverArtCache::pixmapReady);
+        QVERIFY(covers.pixmap(url, QSize(64, 64)).isNull());
+        QVERIFY(ready.wait(5000));
+        QVERIFY(covers.pixmap(url, QSize(320, 320)).isNull());
+        QVERIFY(ready.wait(5000));
+        QCOMPARE(covers.fetches_, 1);
+        QVERIFY(covers.memoryCache_.contains(blurredKey(covers, url, QSize(64, 64))));
+        QVERIFY(covers.memoryCache_.contains(blurredKey(covers, url, QSize(320, 320))));
+    }
+
+    // The fetched bytes are a cache like the rest: with the memory short
+    // the oldest of them give way, and with room to spare they don't.
+    void aSmallMemoryLimitEvictsTheOldestBytes()
+    {
+        const QString solid = dataUrl(plain(64, 64));
+        QStringList urls;
+        for (int i = 0; i < 6; ++i)
+            urls.append(dataUrl(noisy(96, 1000 + i)));
+
+        Covers::CoverArtCache small;
+        small.setMemoryLimit(256 * 1024);
+        QSignalSpy ready(&small, &Covers::CoverArtCache::pixmapReady);
+        small.request(solid);
+        QVERIFY(ready.wait(5000));
+        QVERIFY(!small.source(solid).isNull());
+        for (const QString& url : urls) {
+            small.request(url);
+            QVERIFY(ready.wait(5000));
+        }
+        QVERIFY(small.source(solid).isNull());
+
+        Covers::CoverArtCache roomy;
+        QSignalSpy readyToo(&roomy, &Covers::CoverArtCache::pixmapReady);
+        roomy.request(solid);
+        QVERIFY(readyToo.wait(5000));
+        for (const QString& url : urls) {
+            roomy.request(url);
+            QVERIFY(readyToo.wait(5000));
+        }
+        QVERIFY(!roomy.source(solid).isNull());
+    }
+
+    // A size asked while its cover is being fetched waits with the sizes
+    // already waiting: one load, and pixmapReady() names them both.
+    void aSizeAskedWhileItsLoadingComesToo()
+    {
+        const QString url = dataUrl(plain(200, 200));
+
+        Covers::CoverArtCache covers;
+        QSignalSpy ready(&covers, &Covers::CoverArtCache::pixmapReady);
+        QVERIFY(covers.pixmap(url, QSize(64, 64)).isNull());
+        // The reply is still on its way: this joins the first size.
+        QVERIFY(covers.pixmap(url, QSize(320, 320)).isNull());
+        QVERIFY(ready.wait(5000));
+        QCOMPARE(covers.fetches_, 1);
+        QTRY_VERIFY(covers.memoryCache_.contains(blurredKey(covers, url, QSize(64, 64))));
+        QTRY_VERIFY(covers.memoryCache_.contains(blurredKey(covers, url, QSize(320, 320))));
+    }
+
+    // A size asked while its cover is being decoded — a local one, big
+    // enough that decoding it takes a while — is made in the round after
+    // it, read off the file again; a local cover is never fetched at all.
+    void aSizeAskedWhileItsDecodingComesToo()
+    {
+        QTemporaryDir dir;
+        const QString picture = dir.filePath(QStringLiteral("cover.png"));
+        QVERIFY(noisy(2000, 7).save(picture, "PNG"));
+        const QString url = QUrl::fromLocalFile(picture).toString();
+
+        Covers::CoverArtCache covers;
+        QSignalSpy ready(&covers, &Covers::CoverArtCache::pixmapReady);
+        QVERIFY(covers.pixmap(url, QSize(64, 64)).isNull());
+        // Its read is under way on the pool by now, and still going.
+        QTest::qWait(50);
+        QVERIFY(covers.pixmap(url, QSize(320, 320)).isNull());
+        QVERIFY(ready.wait(5000)); // the first size's round
+        QTRY_VERIFY(covers.memoryCache_.contains(blurredKey(covers, url, QSize(64, 64))));
+        QTRY_VERIFY(covers.memoryCache_.contains(blurredKey(covers, url, QSize(320, 320))));
+        QCOMPARE(covers.fetches_, 0);
     }
 
     // Under the disk's reserve covers are a cache like any other: older ones

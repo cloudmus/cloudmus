@@ -343,9 +343,6 @@ int main(int argc, char** argv)
 #endif
     QApplication::setQuitOnLastWindowClosed(false); // closing to tray must not exit the app
 
-    // Non-square covers fitted over their own blur (needs Qt Widgets,
-    // which the core library doesn't link).
-    core.coverArtCache().setFitter(&Ui::fitCover);
     // --introduction: show the first launch's slides, to try them. Before the
     // window, which opens with them.
     if (app.arguments().contains(QLatin1String("--introduction")))
