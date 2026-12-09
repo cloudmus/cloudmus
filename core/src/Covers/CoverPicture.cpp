@@ -68,4 +68,6 @@ QImage fitCover(const QImage& source, const QSize& target, const Blur& blur, qre
     return out;
 }
 
+qreal blurScale(int side) { return side > 0 ? qMin(1.0, 480.0 / side) : 1.0; }
+
 } // namespace Covers

@@ -25,8 +25,7 @@ QImage CoverImageProvider::requestImage(const QString& id, QSize* size, const QS
     const QChar kind = id.at(0);
     const QString value = QUrl::fromPercentEncoding(id.mid(1).toUtf8());
     const int side = requestedSize.width() > 0 ? requestedSize.width() : kDefaultSide;
-    // What's blurred is drawn no larger than this: it looks the same, sooner.
-    const qreal blurScale = qMin(1.0, 480.0 / side);
+    const qreal blurScale = Covers::blurScale(side);
 
     QImage source;
     if (kind == QLatin1Char('s'))

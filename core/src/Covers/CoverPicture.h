@@ -27,4 +27,9 @@ QImage cropCover(const QImage& source, const QSize& target);
 // smaller and scales it up, for a large image in a hurry.
 QImage fitCover(const QImage& source, const QSize& target, const Blur& blur, qreal renderScale = 1.0);
 
+// The `renderScale` for a cover's blur (fitCover(), a placeholder's
+// meshAuraImage()) at `side` pixels: what's blurred is drawn no larger than
+// this, which looks the same, sooner.
+qreal blurScale(int side);
+
 } // namespace Covers
