@@ -404,6 +404,7 @@ void HeroPanel::showCoverPlaceholder()
 
 void HeroPanel::regenerateSizedLayers()
 {
+    sizedLayersStale_ = false;
     // Always keep the background matched to the current size, even with
     // no content set (currentBgSeed_ is just empty then — still a valid,
     // deterministic seed) — otherwise the panel shows a stale render from
@@ -580,9 +581,24 @@ void HeroPanel::resizeEvent(QResizeEvent* event)
 {
     QWidget::resizeEvent(event);
     relayout();
-    // Unconditional — see regenerateSizedLayers()'s comment on why the
-    // background needs to stay live even with no content set.
-    regenerate_->trigger();
+    // Even with no content set — see regenerateSizedLayers()'s comment on
+    // why the background needs to stay live. But not while hidden: a hidden panel gets its resizes whenever something
+    // renders the window (a photo opening grabs a picture of it), and
+    // drawing the background then stalls whatever is on screen. It's
+    // drawn once the panel shows.
+    if (isVisible()) {
+        regenerate_->trigger();
+    } else {
+        regenerate_->cancel();
+        sizedLayersStale_ = true;
+    }
+}
+
+void HeroPanel::showEvent(QShowEvent* event)
+{
+    QWidget::showEvent(event);
+    if (sizedLayersStale_)
+        regenerate_->trigger();
 }
 
 QRect HeroPanel::linkRect(Link link) const

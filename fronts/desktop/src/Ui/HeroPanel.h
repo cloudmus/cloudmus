@@ -96,11 +96,13 @@ protected:
     // The background (always) and the cover overlay (when present) depend
     // on size() — debounced (regenerate_) rather than regenerated on
     // every single resizeEvent, since a live window/splitter drag fires a
-    // lot of these in a row. Restarted unconditionally, even with no
-    // content set, so the background never goes stale/unscaled — see
-    // regenerateSizedLayers(). relayout() itself (position math, cheap)
+    // lot of these in a row. Restarted even with no content set, so the
+    // background never goes stale/unscaled — see regenerateSizedLayers();
+    // while hidden, only once it shows (showEvent()). relayout() itself (position math, cheap)
     // still runs synchronously on every resize.
     void resizeEvent(QResizeEvent* event) override;
+    // Draws what a resize while hidden left stale (see resizeEvent()).
+    void showEvent(QShowEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
@@ -168,6 +170,8 @@ private:
     QWidget* titleHint_ = nullptr;
 
     Timing::Debounce* regenerate_ = nullptr;
+    // Resized while hidden: the sized layers are redrawn when it shows.
+    bool sizedLayersStale_ = false;
     // Fires when the current cover has been loading for a while: only then
     // is the placeholder shown, so a cover that arrives right away doesn't
     // flash it first.
