@@ -4,6 +4,7 @@
 
 #include <utility>
 
+#include "Caching.h"
 #include "PlaybackController.h"
 #include "Preload.h"
 
@@ -19,7 +20,7 @@ MainScreen::MainScreen(App::Core& core, QObject* parent)
     filter_.setSourceModel(&core.activeTracks());
     connect(&core.connectionStatus(), &ConnectionStatus::changed, this, &MainScreen::offlineChanged);
     connect(&core.connectionStatus(), &ConnectionStatus::checkingChanged, this, &MainScreen::checkingConnectionChanged);
-    connect(&core.preload(), &Preload::spaceWarningChanged, this, &MainScreen::spaceWarningChanged);
+    connect(&core.caching(), &Caching::spaceWarningChanged, this, &MainScreen::spaceWarningChanged);
     connect(&core.preload(), &Preload::progressChanged, this, &MainScreen::preloadFractionsChanged);
     connect(&core.playback(), &Playback::PlaybackController::trackChanged, this, [this]() {
         const int current = core_.playback().currentIndex();
@@ -102,7 +103,7 @@ void MainScreen::setViewShown(bool shown)
     }
 }
 
-QString MainScreen::spaceWarning() const { return core_.preload().spaceWarning(); }
+QString MainScreen::spaceWarning() const { return core_.caching().spaceWarning(); }
 
 QVariantList MainScreen::preloadFractions() const
 {

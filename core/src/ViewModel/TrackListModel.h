@@ -20,6 +20,7 @@ class TrackStates;
 
 namespace ViewModel {
 
+class Caching;
 class Preload;
 
 // "1 track" / "12 tracks". Not "%n track(s)": English, which has no catalog,
@@ -137,7 +138,8 @@ public:
         UnavailableRole,
         // From ViewModel::Preload (see setPreload()): whether the track is
         // downloaded (bool), and how far a download under way has got
-        // (0..1; invalid when none is).
+        // (0..1; invalid when none is). What's cached turns over as a
+        // whole — told by setCaching() — so a row repaints on that too.
         CachedRole,
         DownloadProgressRole,
         // The track's fields in plain types, for QML.
@@ -194,6 +196,11 @@ public:
     // Where CachedRole/DownloadProgressRole come from; without one they're
     // empty.
     void setPreload(Preload* preload);
+    // The cache the preloaded tracks go to: whenever it drops or gains
+    // something (ViewModel::Caching::tracksUsedChanged), a row shown other
+    // than the track now is repaints. Without one, what's cached turning
+    // over leaves the rows as they were.
+    void setCaching(Caching* caching);
     // Where CoverFileRole comes from; without one it's empty.
     void setCovers(Covers::CoverArtCache* covers);
     // Which track IsCurrentRole marks: none if empty.
@@ -216,6 +223,7 @@ private:
 
     Library::TrackStates* states_ = nullptr;
     Preload* preload_ = nullptr;
+    Caching* caching_ = nullptr;
     Covers::CoverArtCache* covers_ = nullptr;
     QString currentSourceId_;
     QString currentTrackId_;

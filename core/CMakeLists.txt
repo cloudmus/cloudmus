@@ -147,6 +147,7 @@ add_library(cloudmus-core STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/SourceSettings.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/Downloads.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/Preload.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/Caching.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/TrackListModel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/UpdateScreen.cpp
 
@@ -274,6 +275,7 @@ if(BUILD_TESTING AND NOT ANDROID)
             tests/AnalyticsTest.cpp
             tests/AudioFileProbeTest.cpp
             tests/AudioPulseTest.cpp
+            tests/CachingTest.cpp
             tests/ConnectivityTest.cpp
             tests/CoverArtCacheTest.cpp
             tests/DownloadsTest.cpp

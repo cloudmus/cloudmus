@@ -148,6 +148,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     , nowPlaying_(core.nowPlaying())
     , downloads_(core.downloads())
     , preload_(core.preload())
+    , caching_(core.caching())
     , hotkeys_(core.hotkeys())
     , playlistEditing_(core.playlistEditing())
     , sources_(core.sources())
@@ -397,6 +398,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     trackListModel_ = new TrackListModel(this);
     trackListModel_->setTrackStates(trackStates_);
     trackListModel_->setPreload(&preload_);
+    trackListModel_->setCaching(&caching_);
     trackListFilter_ = new ViewModel::TrackFilterModel(this);
     trackListFilter_->setSourceModel(trackListModel_);
     trackRowDelegate_ = new TrackRowDelegate(coverArtCache_, this);
@@ -987,6 +989,7 @@ PlaylistSheet* MainWindow::makeSheet(BrowseEntry* entry)
     sheet->setGeometry(trackListContainer_->rect());
     sheet->trackModel()->setTrackStates(trackStates_);
     sheet->trackModel()->setPreload(&preload_);
+    sheet->trackModel()->setCaching(&caching_);
     sheet->trackDelegate()->setCurrentlyPlaying(
         nowPlaying_.sourceId(), nowPlaying_.hasTrack() ? nowPlaying_.track().id : QString(), /*started=*/false);
     sheet->trackDelegate()->setPlaying(nowPlaying_.playing());
@@ -2035,7 +2038,7 @@ void MainWindow::showAboutDialog() { Ui::AboutDialog(audioPulse_, logoSound_, th
 void MainWindow::showSettingsDialog(const QString& openAt)
 {
     SettingsDialog dialog(
-        settings_, analytics_, sourceManager_, downloads_, preload_, hotkeys_, this, openAt);
+        settings_, analytics_, sourceManager_, downloads_, preload_, caching_, hotkeys_, this, openAt);
     // While it's up, this window's toasts (an auth error from App::SourceSession,
     // a download finishing) go to the dialog instead: this window is
     // behind it, where they'd go unseen. Restored before the dialog, and

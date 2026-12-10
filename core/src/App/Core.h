@@ -12,6 +12,7 @@
 #include "AuthStates.h"
 #include "ConnectionStatus.h"
 #include "CoverArtCache.h"
+#include "Caching.h"
 #include "Downloads.h"
 #include "ListeningTime.h"
 #include "Messages.h"
@@ -64,6 +65,7 @@ public:
     ViewModel::NowPlaying& nowPlaying() { return nowPlaying_; }
     ViewModel::Downloads& downloads() { return downloads_; }
     ViewModel::Preload& preload() { return preload_; }
+    ViewModel::Caching& caching() { return caching_; }
     PlaylistEditing& playlistEditing() { return playlistEditing_; }
     const PlaylistTrackCache& playlistTracks() const { return playlistTracks_; }
     ViewModel::Sources& sources() { return sources_; }
@@ -113,6 +115,7 @@ private:
     // Cached files asked of fileProbe_ already (once is enough for a run).
     QSet<QString> probedFiles_;
     Covers::CoverArtCache coverArtCache_;
+    ViewModel::Caching caching_;
     ViewModel::Messages messages_;
     SourceSession sourceSession_;
     ViewModel::Downloads downloads_;

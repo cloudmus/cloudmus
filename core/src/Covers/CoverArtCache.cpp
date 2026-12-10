@@ -28,14 +28,6 @@ namespace {
 
 Q_LOGGING_CATEGORY(lcCovers, "cloudmus.covers")
 constexpr int kMaxRedirects = 5;
-// The covers' whole memory budget by default: the pixmaps painted (3/4)
-// and the compressed bytes fetched (1/4) are kept within it, each costed
-// in bytes — a budget by count evicts covers of a page faster than the
-// page scrolls through them.
-constexpr qint64 kMemoryLimitBytes = qint64(64) * 1024 * 1024;
-// The QNetworkDiskCache's own limit: Qt's 50 MiB is thin, and art it
-// throws away is art re-fetched.
-constexpr qint64 kDiskCacheBytes = qint64(200) * 1024 * 1024;
 // Each is a picture of a track or playlist, kept for the other process and for
 // browsers to read; only the mobile front asks for any.
 constexpr qint64 kFilesMaxBytes = qint64(200) * 1024 * 1024;
@@ -106,11 +98,11 @@ CoverArtCache::CoverArtCache(QObject* parent)
     diskCache_ = new QNetworkDiskCache(this);
     diskCache_->setCacheDirectory(
         QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/cloudmus/covers"));
-    diskCache_->setMaximumCacheSize(kDiskCacheBytes);
+    diskCache_->setMaximumCacheSize(kDefaultDiskBytes);
     network_.setCache(diskCache_);
     filesDir_
         = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/cloudmus/cover-files");
-    setMemoryLimit(kMemoryLimitBytes);
+    setMemoryLimit(kDefaultMemoryBytes);
     // Later: a long listing, at a start that has more pressing things to do.
     QTimer::singleShot(kFilesTrimDelayMs, this, [this]() { trimFiles(filesDir_, kFilesMaxBytes); });
 }

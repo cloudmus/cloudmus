@@ -6,6 +6,7 @@
 
 #include "Analytics.h"
 #include "AuthStates.h"
+#include "Caching.h"
 #include "CoverArtCache.h"
 #include "Downloads.h"
 #include "Messages.h"
@@ -43,7 +44,7 @@ private:
     void open(Ui::SettingsDialog::ApplyMode mode)
     {
         dialog_ = std::make_unique<Ui::SettingsDialog>(*settings_, *analytics_, *sourceManager_,
-            *downloads_, *preload_, *hotkeys_, nullptr, QString(), mode);
+            *downloads_, *preload_, *caching_, *hotkeys_, nullptr, QString(), mode);
         // The first page is built only once shown (Settings::PageStack).
         dialog_->show();
         QTRY_VERIFY(notificationCheck() != nullptr);
@@ -66,6 +67,7 @@ private:
     std::unique_ptr<App::SourceSession> session_;
     std::unique_ptr<ViewModel::Downloads> downloads_;
     std::unique_ptr<ViewModel::Preload> preload_;
+    std::unique_ptr<ViewModel::Caching> caching_;
     std::unique_ptr<Hotkeys::Registry> hotkeys_;
     std::unique_ptr<Ui::SettingsDialog> dialog_;
 
@@ -81,6 +83,7 @@ private slots:
         downloads_ = std::make_unique<ViewModel::Downloads>(
             *sourceManager_, *session_, trackStates_, coverArtCache_, *settings_, messages_);
         preload_ = std::make_unique<ViewModel::Preload>(*playback_, *settings_);
+        caching_ = std::make_unique<ViewModel::Caching>(*playback_, coverArtCache_, *settings_);
         hotkeys_ = std::make_unique<Hotkeys::Registry>(*settings_);
     }
 
@@ -88,6 +91,7 @@ private slots:
     {
         dialog_.reset();
         hotkeys_.reset();
+        caching_.reset();
         preload_.reset();
         downloads_.reset();
         session_.reset();

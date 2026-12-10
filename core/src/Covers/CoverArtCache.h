@@ -74,12 +74,16 @@ public:
     // the painted pixmaps (3/4 — a pixmap is several times the size of the
     // bytes it's made from, and they're what a page full of covers holds
     // at once) and the fetched bytes (1/4). More than that, the least
-    // recently used give way.
+    // recently used give way. This is its default — and the settings'
+    // (ViewModel::Caching), so the two can't drift apart.
+    static constexpr qint64 kDefaultMemoryBytes = qint64(64) * 1024 * 1024;
     void setMemoryLimit(qint64 bytes);
     qint64 memoryLimit() const;
     // The disk the covers' caches may take: the QNetworkDiskCache's limit
     // (Qt's 50 MiB is thin — art thrown away is art re-fetched) plus the
-    // files localFile() writes.
+    // files localFile() writes. This is its default — and the settings'
+    // (ViewModel::Caching), so the two can't drift apart.
+    static constexpr qint64 kDefaultDiskBytes = qint64(200) * 1024 * 1024;
     void setDiskLimit(qint64 bytes);
     qint64 diskUsedBytes() const;
     void clearDisk();

@@ -27,6 +27,7 @@ Core::Core(QObject* parent)
     , preload_(playback_, settings_)
     , outbox_(sourceManager_, QFileInfo(settings_.filePath()).absolutePath() + QStringLiteral("/outbox.json"))
     , audioPulse_(playback_)
+    , caching_(playback_, coverArtCache_, settings_)
     , sourceSession_(sourceManager_, playback_, authStates_, trackStates_, coverArtCache_, messages_)
     , downloads_(sourceManager_, sourceSession_, trackStates_, coverArtCache_, settings_, messages_)
     , nowPlaying_(playback_, sourceManager_, trackStates_, playbackHistory_, settings_, downloads_, messages_)
@@ -36,7 +37,7 @@ Core::Core(QObject* parent)
           QFileInfo(settings_.filePath()).absolutePath() + QStringLiteral("/saved-items.json"))
     , activePlaylist_(playback_, sourceManager_, trackStates_, coverArtCache_, playbackHistory_, settings_, sources_,
           playlistEditing_, messages_, playlistTracks_)
-    , activeTracks_(activePlaylist_, playback_, trackStates_, preload_, coverArtCache_)
+    , activeTracks_(activePlaylist_, playback_, trackStates_, preload_, caching_, coverArtCache_)
     , trackActions_(sourceManager_, playback_, activePlaylist_, downloads_, playlistEditing_)
     , trackDeletion_(sourceManager_, sources_, messages_)
     , sourcePage_(sourceSession_)
@@ -107,11 +108,11 @@ Core::Core(QObject* parent)
     // Each time it gets worse, and once at the start: the view may only be
     // coming up then, hence later.
     const auto warnOfSpace = [this]() {
-        const QString warning = preload_.spaceWarning();
+        const QString warning = caching_.spaceWarning();
         if (!warning.isEmpty())
             messages_.error(warning);
     };
-    connect(&preload_, &ViewModel::Preload::spaceWarningChanged, this, warnOfSpace);
+    connect(&caching_, &ViewModel::Caching::spaceWarningChanged, this, warnOfSpace);
     QTimer::singleShot(0, this, warnOfSpace);
 
     // The network: what says it's gone, what says it's there, and going over

@@ -17,6 +17,7 @@ QObject* makeHotkeysPageTest();
 QObject* makeBatteryPageTest();
 QObject* makeSourcePageTest();
 QObject* makePreloadUiTest();
+QObject* makeCachingUiTest();
 QObject* makeAmbientTickerTest();
 QObject* makeAboutDialogTest();
 QObject* makeCoverArtCacheTest();
@@ -44,7 +45,8 @@ int main(int argc, char** argv)
     QStandardPaths::setTestModeEnabled(true);
     int failures = 0;
     for (auto make : { Tests::makeWindowHostTest, Tests::makeFocusTest, Tests::makeHotkeysPageTest,
-             Tests::makeBatteryPageTest, Tests::makeSourcePageTest, Tests::makePreloadUiTest, Tests::makeAboutDialogTest,
+             Tests::makeBatteryPageTest, Tests::makeSourcePageTest, Tests::makePreloadUiTest,
+             Tests::makeCachingUiTest, Tests::makeAboutDialogTest,
              Tests::makeCoverArtCacheTest, Tests::makeDisabledLookTest, Tests::makeAutostartTest,
              Tests::makeToastNotifierTest, Tests::makeThemedToolTipTest, Tests::makeQrCodeViewTest,
              Tests::makeAmbientTickerTest, Tests::makeSettingsDialogTest, Tests::makeHoldToQuitTest,

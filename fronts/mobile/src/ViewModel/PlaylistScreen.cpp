@@ -20,6 +20,7 @@ PlaylistScreen::PlaylistScreen(App::Core& core, QObject* parent)
 {
     tracks_.setTrackStates(&core.trackStates());
     tracks_.setPreload(&core.preload());
+    tracks_.setCaching(&core.caching());
     tracks_.setCovers(&core.coverArtCache());
     filter_.setSourceModel(&tracks_);
 

@@ -757,13 +757,19 @@ private slots:
         QMetaObject::invokeMethod(screen, "setPlaylistTracks", Q_ARG(int, tracks));
         QTRY_COMPARE(core.core().settings().preloadPlaylistTracks(), tracks);
         QTRY_COMPARE(screen->property("playlistTracks").toInt(), tracks);
-        QMetaObject::invokeMethod(screen, "setCacheMaxMb", Q_ARG(int, 512));
-        QTRY_COMPARE(screen->property("cacheMaxMb").toInt(), 512);
+        QMetaObject::invokeMethod(screen, "setTracksMaxMb", Q_ARG(int, 512));
+        QTRY_COMPARE(screen->property("tracksMaxMb").toInt(), 512);
+        QMetaObject::invokeMethod(screen, "setCoversDiskMaxMb", Q_ARG(int, 300));
+        QTRY_COMPARE(screen->property("coversDiskMaxMb").toInt(), 300);
+        QTRY_COMPARE(core.core().settings().coversDiskMaxMb(), 300);
+        QMetaObject::invokeMethod(screen, "setCoversMemoryMb", Q_ARG(int, 128));
+        QTRY_COMPARE(screen->property("coversMemoryMb").toInt(), 128);
+        QTRY_COMPARE(core.core().coverArtCache().memoryLimit(), qint64(128) * 1024 * 1024);
         const bool analytics = core.core().settings().analyticsEnabled();
         QMetaObject::invokeMethod(screen, "setAnalytics", Q_ARG(bool, !analytics));
         QTRY_COMPARE(screen->property("analytics").toBool(), !analytics);
         QMetaObject::invokeMethod(screen, "setAnalytics", Q_ARG(bool, analytics));
-        QVERIFY(!screen->property("cacheUsedText").toString().isEmpty());
+        QVERIFY(!screen->property("tracksUsedText").toString().isEmpty());
 
         QAbstractItemModel* sources = backend.settingsSources();
         QTRY_COMPARE(sources->rowCount(), 1);
@@ -962,9 +968,9 @@ private slots:
         // A step at a time, and no further than it goes.
         auto* cache = findItem(settings, QStringLiteral("cacheSize"));
         QVERIFY(cache);
-        const int megabytes = core.core().preload().cacheMaxMb();
+        const int megabytes = core.core().caching().tracksMaxMb();
         QVERIFY(QMetaObject::invokeMethod(findItem(cache, QStringLiteral("stepUp")), "clicked"));
-        QCOMPARE(core.core().preload().cacheMaxMb(), megabytes + 256);
+        QCOMPARE(core.core().caching().tracksMaxMb(), megabytes + 256);
 
         // A source's page, with its own form.
         press(settings, "sourceRow_fake");

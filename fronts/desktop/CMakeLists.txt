@@ -316,6 +316,7 @@ add_library(cloudmus-ui STATIC
     src/Ui/Settings/Page.h
     src/Ui/Settings/PageStack.cpp
     src/Ui/Settings/BatteryPage.cpp
+    src/Ui/Settings/CachingPage.cpp
     src/Ui/Settings/GeneralPage.cpp
     src/Ui/Settings/DownloadsPage.cpp
     src/Ui/Settings/PreloadPage.cpp
@@ -615,6 +616,7 @@ add_executable(cloudmus-qt-ui-tests
     tests/ui/SourcePageTest.cpp
     tests/ui/AmbientTickerTest.cpp
     tests/ui/PreloadUiTest.cpp
+    tests/ui/CachingUiTest.cpp
     tests/ui/AboutDialogTest.cpp
     # Covers are QPixmaps, which need a GUI application.
     tests/ui/CoverArtCacheTest.cpp

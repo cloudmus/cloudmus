@@ -43,7 +43,13 @@ Page {
     }
     // Wait for the page's layout and opening transition before placing the group.
     StackView.onStatusChanged: if (StackView.status === StackView.Active) Qt.callLater(revealPowerSaver)
-    Component.onCompleted: Qt.callLater(revealPowerSaver)
+    Component.onCompleted: {
+        Qt.callLater(revealPowerSaver)
+        // What the covers take on the disk is walked on demand; the page is
+        // the demand.
+        if (screen !== null)
+            screen.refreshCachesUsage()
+    }
 
     ScrollArea {
         id: settingsScroll
@@ -334,14 +340,18 @@ Page {
                     to: 50
                     onMoved: (value) => page.screen.setRadioTracks(value)
                 }
+            }
+
+            SettingsGroup {
+                title: qsTr("Caching")
                 SettingStepper {
                     objectName: "cacheSize"
                     title: qsTr("Disk space for tracks")
-                    value: page.screen ? page.screen.cacheMaxMb : 0
+                    value: page.screen ? page.screen.tracksMaxMb : 0
                     to: 65536
                     step: 256
                     suffix: " " + qsTr("MB")
-                    onMoved: (value) => page.screen.setCacheMaxMb(value)
+                    onMoved: (value) => page.screen.setTracksMaxMb(value)
                 }
                 SettingsCell {
                     RowLayout {
@@ -349,12 +359,12 @@ Page {
                         spacing: Theme.padding
                         SettingText {
                             objectName: "cacheUsed"
-                            title: qsTr("%1 used").arg(page.screen ? page.screen.cacheUsedText : "")
+                            title: qsTr("%1 used").arg(page.screen ? page.screen.tracksUsedText : "")
                         }
                         TextButton {
                             objectName: "clearCache"
                             text: qsTr("Clear")
-                            onClicked: page.screen.clearCache()
+                            onClicked: page.screen.clearTracks()
                         }
                     }
                     // How full the space set aside is; red when nearly out.
@@ -365,7 +375,7 @@ Page {
                         radius: height / 2
                         color: Theme.surface300
                         Rectangle {
-                            width: parent.width * (page.screen ? page.screen.cacheUsedFraction : 0)
+                            width: parent.width * (page.screen ? page.screen.tracksUsedFraction : 0)
                             height: parent.height
                             radius: height / 2
                             color: width > parent.width * 0.9 ? Theme.danger : Theme.accent
@@ -389,6 +399,40 @@ Page {
                         objectName: "diskFree"
                         title: qsTr("%1 free now").arg(page.screen ? page.screen.diskFreeText : "")
                     }
+                }
+                SettingStepper {
+                    objectName: "coversDiskSize"
+                    title: qsTr("Disk space for covers")
+                    value: page.screen ? page.screen.coversDiskMaxMb : 0
+                    to: 65536
+                    step: 256
+                    suffix: " " + qsTr("MB")
+                    onMoved: (value) => page.screen.setCoversDiskMaxMb(value)
+                }
+                SettingsCell {
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.padding
+                        SettingText {
+                            objectName: "coversUsed"
+                            title: qsTr("%1 used").arg(page.screen ? page.screen.coversDiskUsedText : "")
+                        }
+                        TextButton {
+                            objectName: "clearCovers"
+                            text: qsTr("Clear")
+                            onClicked: page.screen.clearCovers()
+                        }
+                    }
+                }
+                SettingStepper {
+                    objectName: "coversMemory"
+                    title: qsTr("Memory for covers")
+                    value: page.screen ? page.screen.coversMemoryMb : 0
+                    from: page.screen ? page.screen.coversMemoryMinMb : 0
+                    to: page.screen ? page.screen.coversMemoryMaxMb : 0
+                    step: 32
+                    suffix: " " + qsTr("MB")
+                    onMoved: (value) => page.screen.setCoversMemoryMb(value)
                 }
             }
 

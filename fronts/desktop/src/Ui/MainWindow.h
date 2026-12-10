@@ -289,6 +289,8 @@ private:
     // Saving tracks and playlists (the toolbar's button, its panel, menus).
     ViewModel::Downloads& downloads_;
     ViewModel::Preload& preload_;
+    // The caches' settings (the Settings dialog's Caching page).
+    ViewModel::Caching& caching_;
     // The keyboard shortcuts' settings (the Settings dialog's page).
     Hotkeys::Registry& hotkeys_;
     App::PlaylistEditing& playlistEditing_;

@@ -387,6 +387,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Por fonte</translation>
     </message>
     <message>
+        <source>Caching</source>
+        <translation>Cache</translation>
+    </message>
+    <message>
         <source>Can&apos;t create the folder %1</source>
         <translation>Não foi possível criar a pasta %1</translation>
     </message>
@@ -670,6 +674,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
     <message>
         <source>Direct</source>
         <translation>Direta</translation>
+    </message>
+    <message>
+        <source>Disk space for covers</source>
+        <translation>Espaço em disco para capas</translation>
     </message>
     <message>
         <source>Disk space for tracks</source>
@@ -1027,6 +1035,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <source>MB</source>
         <extracomment>Megabytes, after a number: &quot;1024 MB&quot;</extracomment>
         <translation>MB</translation>
+    </message>
+    <message>
+        <source>Memory for covers</source>
+        <translation>Memória para capas</translation>
     </message>
     <message>
         <source>Mini player on every screen</source>

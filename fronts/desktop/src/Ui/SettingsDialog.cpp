@@ -20,6 +20,7 @@
 #include "ScrollEdgeFade.h"
 #include "Settings.h"
 #include "Settings/BatteryPage.h"
+#include "Settings/CachingPage.h"
 #include "Settings/DownloadsPage.h"
 #include "Settings/GeneralPage.h"
 #include "Settings/HotkeysPage.h"
@@ -63,7 +64,7 @@ SettingsDialog::ApplyMode SettingsDialog::platformApplyMode()
 }
 
 SettingsDialog::SettingsDialog(Config::Settings& settings, App::Analytics& analytics, Rpc::SourceManager& sourceManager,
-    ViewModel::Downloads& downloads, ViewModel::Preload& preload,
+    ViewModel::Downloads& downloads, ViewModel::Preload& preload, ViewModel::Caching& caching,
     Hotkeys::Registry& hotkeys, QWidget* parent, const QString& openAt, ApplyMode applyMode)
     : QDialog(parent)
     , settings_(settings)
@@ -126,6 +127,7 @@ SettingsDialog::SettingsDialog(Config::Settings& settings, App::Analytics& analy
     addPage(new Settings::BatteryPage(settings_, this));
     addPage(new Settings::DownloadsPage(settings_, downloads, this));
     addPage(new Settings::PreloadPage(preload, this));
+    addPage(new Settings::CachingPage(caching, this));
     addPage(new Settings::HotkeysPage(hotkeys, this));
     // Ahead of the sources: applied first, so a proxy added and picked by
     // a source in the same apply exists by the time the source saves it.

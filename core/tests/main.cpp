@@ -12,6 +12,7 @@ QObject* makeActivePlaylistTest();
 QObject* makeAnalyticsTest();
 QObject* makeAudioFileProbeTest();
 QObject* makeAudioPulseTest();
+QObject* makeCachingTest();
 QObject* makeConnectivityTest();
 QObject* makeCoverArtCacheTest();
 QObject* makeDownloadsTest();
@@ -63,6 +64,7 @@ int main(int argc, char** argv)
              Tests::makeAnalyticsTest,
              Tests::makeAudioFileProbeTest,
              Tests::makeAudioPulseTest,
+             Tests::makeCachingTest,
              Tests::makeConnectivityTest,
              Tests::makeCoverArtCacheTest,
              Tests::makeDownloadsTest,

@@ -392,6 +392,10 @@ You can try again later or download the new version yourself.</source>
         <translation>По источнику</translation>
     </message>
     <message>
+        <source>Caching</source>
+        <translation>Кэширование</translation>
+    </message>
+    <message>
         <source>Can&apos;t create the folder %1</source>
         <translation>Не удалось создать папку %1</translation>
     </message>
@@ -678,6 +682,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Direct</source>
         <translation>Напрямую</translation>
+    </message>
+    <message>
+        <source>Disk space for covers</source>
+        <translation>Место на диске для обложек</translation>
     </message>
     <message>
         <source>Disk space for tracks</source>
@@ -1035,6 +1043,10 @@ You can try again later or download the new version yourself.</source>
         <source>MB</source>
         <extracomment>Megabytes, after a number: &quot;1024 MB&quot;</extracomment>
         <translation>МБ</translation>
+    </message>
+    <message>
+        <source>Memory for covers</source>
+        <translation>Память для обложек</translation>
     </message>
     <message>
         <source>Mini player on every screen</source>

@@ -10,11 +10,13 @@
 #include <limits>
 #include <utility>
 
+#include "CoverArtCache.h"
 #include "DiskSpace.h"
 
 namespace Config {
 
 namespace {
+constexpr qint64 kMegabyte = 1024 * 1024;
 // Stored by name, not by enum value, so reordering the enum can't
 // reinterpret an existing config.
 constexpr std::pair<Settings::DownloadLayout, const char*> kDownloadLayoutNames[] = {
@@ -436,6 +438,30 @@ int Settings::preloadCacheMaxMb() const
 void Settings::setPreloadCacheMaxMb(int megabytes)
 {
     settings_.setValue(QStringLiteral("preload/cacheMaxMb"), qMax(0, megabytes));
+}
+
+int Settings::coversDiskMaxMb() const
+{
+    return qMax(0,
+        settings_.value(QStringLiteral("covers/diskMaxMb"), int(Covers::CoverArtCache::kDefaultDiskBytes / kMegabyte))
+            .toInt());
+}
+
+void Settings::setCoversDiskMaxMb(int megabytes)
+{
+    settings_.setValue(QStringLiteral("covers/diskMaxMb"), qMax(0, megabytes));
+}
+
+int Settings::coversMemoryMb() const
+{
+    return qMax(
+        0, settings_.value(QStringLiteral("covers/memoryMb"), int(Covers::CoverArtCache::kDefaultMemoryBytes / kMegabyte))
+              .toInt());
+}
+
+void Settings::setCoversMemoryMb(int megabytes)
+{
+    settings_.setValue(QStringLiteral("covers/memoryMb"), qMax(0, megabytes));
 }
 
 int Settings::diskReserveMb() const

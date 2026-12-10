@@ -1,12 +1,10 @@
 #include <QAbstractItemModel>
 #include <QElapsedTimer>
-#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTest>
 
 #include "AuthStates.h"
 #include "CoverArtCache.h"
-#include "DiskSpace.h"
 #include "FakeBackend.h"
 #include "FakeUpstream.h"
 #include "Messages.h"
@@ -75,7 +73,6 @@ private slots:
         // The defaults, whatever an earlier test or run left.
         settings_.setPreloadPlaylistTracks(3);
         settings_.setPreloadRadioTracks(2);
-        settings_.setPreloadCacheMaxMb(1024);
         upstream_ = std::make_unique<FakeUpstream>();
         upstream_->bodies.insert(QStringLiteral("/a"), FakeUpstream::silence(30));
         for (const char* name : { "b", "c", "d" })
@@ -165,18 +162,13 @@ private slots:
     {
         QCOMPARE(preload_->playlistTracks(), 3);
         QCOMPARE(preload_->radioTracks(), 2);
-        QCOMPARE(preload_->cacheMaxMb(), 1024);
 
         QSignalSpy changed(preload_.get(), &Preload::settingsChanged);
         preload_->setPlaylistTracks(1);
         preload_->setRadioTracks(7);
-        preload_->setCacheMaxMb(64);
-        preload_->setCacheMaxMb(64); // nothing new
-        QCOMPARE(changed.size(), 3);
+        QCOMPARE(changed.size(), 2);
         QCOMPARE(settings_.preloadPlaylistTracks(), 1);
         QCOMPARE(settings_.preloadRadioTracks(), 7);
-        QCOMPARE(settings_.preloadCacheMaxMb(), 64);
-        QCOMPARE(playback_->trackCache().maxBytes(), qint64(64) * 1024 * 1024);
         preload_->setPlaylistTracks(1000);
         QCOMPARE(preload_->playlistTracks(), Preload::kMaxTracks);
 
@@ -193,50 +185,9 @@ private slots:
         QTRY_COMPARE(preload_->readyCount(), 2);
     }
 
-    // The disk space kept free: saved, applied to everything that writes at
-    // once, and the warning names it.
-    void theReserveIsASettingForEverything()
-    {
-        namespace Disk = Playback::DiskSpace;
-        const auto restore
-            = qScopeGuard([]() { Disk::setReserveBytes(qint64(Disk::kDefaultReserveMb) * 1024 * 1024); });
-        QCOMPARE(preload_->reserveMb(), Disk::kDefaultReserveMb);
-        qint64 free = qint64(2000) * 1024 * 1024;
-        QSignalSpy freeChanged(preload_.get(), &Preload::diskFreeChanged);
-        playback_->trackCache().setFreeSpaceProvider([&]() { return free; });
-        QVERIFY(preload_->spaceWarning().isEmpty());
-        // What's free is shown as last looked at, and told when it moves enough.
-        QCOMPARE(preload_->diskFreeBytes(), free);
-        QCOMPARE(freeChanged.size(), 1);
-        free += 1024 * 1024;
-        playback_->trackCache().checkSpace();
-        QCOMPARE(freeChanged.size(), 1);
-        free = qint64(1900) * 1024 * 1024;
-        playback_->trackCache().checkSpace();
-        QCOMPARE(freeChanged.size(), 2);
-        QCOMPARE(preload_->diskFreeBytes(), free);
-
-        QSignalSpy changed(preload_.get(), &Preload::settingsChanged);
-        QSignalSpy warning(preload_.get(), &Preload::spaceWarningChanged);
-        preload_->setReserveMb(4096);
-        QCOMPARE(changed.size(), 1);
-        QCOMPARE(settings_.diskReserveMb(), 4096);
-        QCOMPARE(Disk::reserveBytes(), qint64(4096) * 1024 * 1024);
-        QCOMPARE(playback_->trackCache().space(), Playback::TrackCache::Space::Low);
-        QCOMPARE(warning.size(), 1);
-        QVERIFY(preload_->spaceWarning().contains(QStringLiteral("4096")));
-
-        preload_->setReserveMb(512);
-        QCOMPARE(playback_->trackCache().space(), Playback::TrackCache::Space::Fine);
-        QVERIFY(preload_->spaceWarning().isEmpty());
-
-        // What the next run starts with.
-        Disk::setReserveBytes(0);
-        Preload again(*playback_, settings_);
-        QCOMPARE(again.reserveMb(), 512);
-        QCOMPARE(Disk::reserveBytes(), qint64(512) * 1024 * 1024);
-    }
-
+    // Clearing the cache — what ViewModel::Caching's clearTracks does —
+    // keeps the tracks about to play: the ones no longer wanted show as
+    // waiting again.
     void clearingTheCacheKeepsWhatIsAboutToPlay()
     {
         preload_->setPlaylistTracks(1);
@@ -246,20 +197,10 @@ private slots:
         play({ QStringLiteral("a"), QStringLiteral("d") });
         QTRY_COMPARE(preload_->readyCount(), 1);
         QTRY_VERIFY(playback_->preloader().isCached(QStringLiteral("fake"), track(QStringLiteral("a")).id));
-        const qint64 before = preload_->cacheUsedBytes();
-        QVERIFY(before >= 6 * 1024 * 1024);
-        QCOMPARE(preload_->cacheUsedFraction(), double(before) / (1024.0 * 1024 * 1024));
 
-        QSignalSpy used(preload_.get(), &Preload::cacheUsedChanged);
-        preload_->clearCache();
-        QVERIFY(used.size() >= 1);
+        playback_->trackCache().clear();
         QCOMPARE(stateFor(QStringLiteral("c")), Preload::State::Waiting);
         QCOMPARE(stateFor(QStringLiteral("d")), Preload::State::Ready);
-        QVERIFY(preload_->cacheUsedBytes() < before);
-        QVERIFY(preload_->cacheUsedBytes() >= 2 * 1024 * 1024);
-
-        preload_->setCacheMaxMb(0);
-        QCOMPARE(preload_->cacheUsedFraction(), 0.0); // nothing set aside: nothing to fill
     }
 
     // Stepped: progress is told in quarters of a track — a few repaints per

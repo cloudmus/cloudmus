@@ -4,6 +4,7 @@
 
 #include <utility>
 
+#include "Caching.h"
 #include "CoverArtCache.h"
 #include "Preload.h"
 #include "TrackStates.h"
@@ -188,11 +189,16 @@ void TrackListModel::setPreload(Preload* preload)
             }
         }
     });
+}
+
+void TrackListModel::setCaching(Caching* caching)
+{
+    caching_ = caching;
     // The cache dropped or gained something — which tracks, it doesn't say:
     // told of are the rows shown otherwise than they are now. Telling of all
     // of them had a view in another process fetch every row again, once per
     // track saved.
-    connect(preload_, &Preload::cacheUsedChanged, this, [this]() {
+    connect(caching_, &Caching::tracksUsedChanged, this, [this]() {
         for (int row = 0; row < tracks_.size(); ++row) {
             const QString sourceId = sourceIdAt(row);
             const auto shown = cachedShown_.find(sourceId + QLatin1Char('\n') + tracks_[row].id);
