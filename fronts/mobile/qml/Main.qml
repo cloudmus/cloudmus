@@ -285,6 +285,7 @@ ApplicationWindow {
             onCloseRequested: nowPlayingSheet.close()
             onTrackMenuRequested: trackSheet.open()
             onArtistRequested: window.openPlayingArtist()
+            onAlbumRequested: window.openPlayingAlbum()
             onCopyRequested: (text) => window.copy(text)
             onDragged: (share) => nowPlayingSheet.follow(share)
             onDragEnded: (velocity, fromOpen) => nowPlayingSheet.settleAfterDrag(velocity, fromOpen)
@@ -313,6 +314,7 @@ ApplicationWindow {
             onLibraryRequested: window.openLibrary()
             onTrackMenuRequested: trackSheet.open()
             onArtistRequested: window.openPlayingArtist()
+            onAlbumRequested: window.openPlayingAlbum()
             onCopyRequested: (text) => window.copy(text)
             Component.onCompleted: window.mainPageItem = this
         }
@@ -421,6 +423,12 @@ ApplicationWindow {
         trackSheet.close()
         nowPlayingSheet.close()
         stack.open(playlistPage, { depth: at })
+    }
+    // The album of the playing track, if its source has one.
+    function openPlayingAlbum() {
+        backend.trackScreen.showPlaying()
+        if (backend.trackScreen.canOpenAlbum)
+            openTrackAlbum()
     }
     // The playing track's artist; of several, the sheet lists them.
     function openPlayingArtist() {

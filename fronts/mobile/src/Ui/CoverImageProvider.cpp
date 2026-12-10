@@ -29,7 +29,7 @@ QImage CoverImageProvider::requestImage(const QString& id, QSize* size, const QS
 
     QImage source;
     if (kind == QLatin1Char('s'))
-        source = Covers::meshAuraImage(value, QSize(side, side), &Covers::gaussianBlur, blurScale);
+        source = Covers::coverPlaceholder(value, QSize(side, side));
     else
         source = Covers::readScaled(QUrl(value).toLocalFile(), side);
     if (source.isNull())

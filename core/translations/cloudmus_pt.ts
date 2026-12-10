@@ -2075,6 +2075,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
         <translation>A versão &lt;b&gt;%1&lt;/b&gt; já saiu — tem a &lt;b&gt;%2&lt;/b&gt;.</translation>
     </message>
     <message>
+        <source>View image</source>
+        <translation>Ver imagem</translation>
+    </message>
+    <message>
         <source>Volume</source>
         <translation>Volume</translation>
     </message>

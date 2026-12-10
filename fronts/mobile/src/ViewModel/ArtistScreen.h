@@ -17,6 +17,8 @@ class PlaylistScreen;
 class ArtistScreen : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString name READ name NOTIFY nameChanged)
+    // What a picture shown large says of it (Covers::ImageCaption::linesVariant()).
+    Q_PROPERTY(QVariantList captionLines READ captionLines NOTIFY nameChanged)
     Q_PROPERTY(QString coverUrl READ coverUrl NOTIFY coverUrlChanged)
     Q_PROPERTY(QString largeCoverUrl READ largeCoverUrl NOTIFY largeCoverUrlChanged)
     Q_PROPERTY(bool canSave READ canSave NOTIFY canSaveChanged)
@@ -58,6 +60,8 @@ public:
 
 public slots:
     void requestLargeCover();
+    // What the picture shown large says of itself (Covers::ImageCaption::linesVariant()).
+    QVariantList captionLines() const;
     void toggleSaved();
     void setFilter(const QString& text);
     void retry() { open_.retry(); }

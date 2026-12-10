@@ -2083,6 +2083,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Выйшла версія &lt;b&gt;%1&lt;/b&gt;, у вас &lt;b&gt;%2&lt;/b&gt;.</translation>
     </message>
     <message>
+        <source>View image</source>
+        <translation>Паглядзець малюнак</translation>
+    </message>
+    <message>
         <source>Volume</source>
         <translation>Гучнасць</translation>
     </message>

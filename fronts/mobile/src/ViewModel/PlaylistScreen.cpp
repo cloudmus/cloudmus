@@ -6,6 +6,7 @@
 
 #include "ArtistRows.h"
 #include "Core.h"
+#include "ImageCaption.h"
 
 namespace ViewModel {
 
@@ -115,6 +116,18 @@ QList<PlaylistArtist> PlaylistScreen::albumArtists() const
 }
 
 QVariantList PlaylistScreen::artistChoices() const { return artistRows(albumArtists()); }
+
+QVariantList PlaylistScreen::captionLines() const
+{
+    Covers::ImageCaption caption;
+    caption.kind = Covers::ImageCaption::Kind::Album;
+    caption.title = open_.context().playlist.title;
+    QStringList names;
+    for (const PlaylistArtist& artist : albumArtists())
+        names.append(artist.name);
+    caption.artist = names.join(QStringLiteral(", "));
+    return caption.linesVariant();
+}
 
 void PlaylistScreen::requestLargeCover()
 {
@@ -282,6 +295,7 @@ void PlaylistScreen::announce()
     emit isSavedChanged();
     emit canStarChanged();
     emit artistChoicesChanged();
+    emit captionLinesChanged();
     emit titleChanged();
     emit subtitleChanged();
     emit isListedChanged();

@@ -457,11 +457,42 @@ Popup {
                 Layout.fillWidth: true
                 spacing: Theme.dp(14)
                 Cover {
+                    id: sheetCover
+                    objectName: "trackSheetCover"
                     Layout.preferredWidth: Theme.dp(96)
                     Layout.preferredHeight: Theme.dp(96)
                     source: sheet.track ? sheet.track.coverUrl : ""
                     seed: sheet.track ? sheet.track.seed : ""
                     fallbackIcon: "music_note"
+                    // The one over the screen is this one, moved.
+                    opacity: sheetPicture.away ? 0 : 1
+                    // A picture of its own opens over the screen.
+                    TapHandler {
+                        enabled: sheetCover.source !== ""
+                        onTapped: {
+                            sheet.track.requestLargeCover()
+                            sheetPicture.open()
+                        }
+                    }
+                    FullScreenPicture {
+                        id: sheetPicture
+                        objectName: "trackSheetPicture"
+                        origin: sheetCover
+                        originRadius: sheetCover.radius
+                        zoomable: true
+                        picture: sheetCover.source
+                        largePicture: sheet.track && sheet.track.largeCoverUrl ? sheet.track.largeCoverUrl : ""
+                        captionLines: sheet.track ? sheet.track.captionLines : []
+                        // The sheet's own ways to the artist and the album; there's no page of a track:
+                        // the album it's on is the nearest.
+                        onCaptionClicked: (target) => {
+                            const artists = sheet.track.artistChoices
+                            if (target === "artist" && artists.length === 1)
+                                sheet.artistRequested(artists[0].id)
+                            else if (target !== "artist" && sheet.track.canOpenAlbum)
+                                sheet.albumRequested()
+                        }
+                    }
                 }
                 ColumnLayout {
                     Layout.fillWidth: true

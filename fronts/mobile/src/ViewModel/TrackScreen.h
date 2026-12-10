@@ -7,6 +7,7 @@
 #include <functional>
 
 #include "Coro.h"
+#include "LargeCover.h"
 #include "Models.h"
 #include "RowsModel.h"
 
@@ -27,11 +28,14 @@ class TrackScreen : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantList artistChoices READ artistChoices NOTIFY artistChoicesChanged)
     Q_PROPERTY(bool canOpenAlbum READ canOpenAlbum NOTIFY canOpenAlbumChanged)
+    // What a picture shown large says of the track (Covers::ImageCaption::linesVariant()).
+    Q_PROPERTY(QVariantList captionLines READ captionLines NOTIFY captionLinesChanged)
     Q_PROPERTY(QString title READ title NOTIFY titleChanged)
     Q_PROPERTY(QString artist READ artist NOTIFY artistChanged)
     Q_PROPERTY(QString album READ album NOTIFY albumChanged)
     Q_PROPERTY(qint64 durationMs READ durationMs NOTIFY durationMsChanged)
     Q_PROPERTY(QString coverUrl READ coverUrl NOTIFY coverUrlChanged)
+    Q_PROPERTY(QString largeCoverUrl READ largeCoverUrl NOTIFY largeCoverUrlChanged)
     Q_PROPERTY(QString seed READ seed NOTIFY seedChanged)
     Q_PROPERTY(QString sourceName READ sourceName NOTIFY sourceNameChanged)
     Q_PROPERTY(QString quality READ quality NOTIFY qualityChanged)
@@ -66,6 +70,8 @@ public:
     QString album() const { return track_.album ? track_.album->title : QString(); }
     qint64 durationMs() const { return track_.durationMs; }
     QString coverUrl() const;
+    QVariantList captionLines() const;
+    QString largeCoverUrl() const { return largeCover_.url(); }
     QString seed() const;
     QString sourceName() const;
     QString quality() const;
@@ -86,6 +92,8 @@ public:
     bool playlistsFailed() const { return playlistsFailed_; }
 
 public slots:
+    // The cover as large as there is, fetched for largeCoverUrl.
+    void requestLargeCover();
     // A row of the main list, of the Playlist screen, or what plays.
     // (Rows as filtered there.)
     void showActiveRow(int filteredRow);
@@ -111,6 +119,7 @@ public slots:
 
 signals:
     void titleChanged();
+    void captionLinesChanged();
     void artistChoicesChanged();
     void canOpenAlbumChanged();
     void artistChanged();
@@ -118,6 +127,7 @@ signals:
     void locationChanged();
     void durationMsChanged();
     void coverUrlChanged();
+    void largeCoverUrlChanged();
     void seedChanged();
     void sourceNameChanged();
     void qualityChanged();
@@ -144,6 +154,7 @@ private:
     Rpc::Task<void> changePlaylist(QString sourceId, Track track, Playlist playlist, bool in);
 
     App::Core& core_;
+    LargeCover largeCover_;
     MainScreen& mainScreen_;
     PlaylistScreens& playlistScreens_;
     RowsModel playlistRows_;

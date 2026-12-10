@@ -2075,6 +2075,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
         <translation>La version &lt;b&gt;%1&lt;/b&gt; est sortie — vous avez la &lt;b&gt;%2&lt;/b&gt;.</translation>
     </message>
     <message>
+        <source>View image</source>
+        <translation>Voir l'image</translation>
+    </message>
+    <message>
         <source>Volume</source>
         <translation>Volume</translation>
     </message>

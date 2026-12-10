@@ -28,8 +28,9 @@ using Blur = std::function<QImage(const QImage& source, qreal radius)>;
 QImage meshAuraImage(const QString& title, const QSize& size, const Blur& blur, qreal renderScale = 1.0);
 
 // The mesh art as a cheap stand-in for a cover's place, at `size`:
-// meshAuraImage() with gaussianBlur() at blurScale()'s render scale (as the
-// mobile front's image providers do), generated once per seed, size and day
+// meshAuraImage() with gaussianBlur(), its smooth part drawn no larger than
+// a few dozen pixels (the art has no detail finer than its blur, so it looks
+// the same, and costs a fraction), generated once per seed, size and day
 // and then served from a bounded process-wide cache. Placeholders are asked
 // for by the many (a grid of tiles, thumbnails) and on every repaint, so
 // each caller generating its own full-detail art on the UI thread was a

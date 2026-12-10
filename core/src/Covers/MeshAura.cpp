@@ -10,8 +10,6 @@
 #include <QRadialGradient>
 #include <QtMath>
 
-#include "CoverPicture.h"
-
 namespace Covers {
 
 namespace {
@@ -107,6 +105,12 @@ constexpr qreal kBlurRadius = 45.0;
 // The cover placeholders coverPlaceholder() keeps: 16 MiB of images, a
 // pageful of tiles and the thumbnails around them, at the sizes asked.
 constexpr int kPlaceholderCacheBytes = 16 * 1024 * 1024;
+
+// The side a placeholder's smooth part is drawn at before it's scaled up.
+// Smaller than any tile: blurred with a radius of 45 at full size, the art
+// holds nothing finer than this, and side by side with a full-size render
+// it differs by no more than its own grain.
+constexpr qreal kPlaceholderRenderSide = 64.0;
 
 } // namespace
 
@@ -262,7 +266,8 @@ QImage coverPlaceholder(const QString& seed, const QSize& size)
     // from another thread must not wait behind it. Two threads after one
     // key render the same image twice; the second insert replaces the
     // first, harmlessly.
-    QImage image = meshAuraImage(seed, size, &gaussianBlur, blurScale(qMax(size.width(), size.height())));
+    const int side = qMax(size.width(), size.height());
+    QImage image = meshAuraImage(seed, size, &gaussianBlur, side > 0 ? qMin(1.0, kPlaceholderRenderSide / side) : 1.0);
 
     const QMutexLocker lock(&mutex);
     cache.insert(key, new QImage(image), int(image.sizeInBytes()));

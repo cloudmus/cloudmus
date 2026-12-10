@@ -13,6 +13,9 @@ Item {
     id: panel
 
     property QtObject nowPlaying
+    // A panel that stops showing the track (the main page's, as the phone turns
+    // upright) takes its picture back: there's nothing for it to show any more.
+    onNowPlayingChanged: if (!nowPlaying) coverPicture.close()
     // The active playlist: for a radio, shuffle's button asks it for new tracks.
     property QtObject playlist
     property bool sideBySide: false
@@ -47,6 +50,10 @@ Item {
     signal menuRequested()
     // The artist tapped: a link while there's a page to go to (neighbors).
     signal artistRequested()
+    // The album of what plays, tapped in the picture shown large.
+    signal albumRequested()
+    // The playing track's details (TrackScreen), for the caption of its picture.
+    property QtObject trackScreen: null
     // The title held.
     signal copyRequested(string text)
     // How far the tracks after this one have got (PreloadCells).
@@ -169,11 +176,43 @@ Item {
         Behavior on breath { NumberAnimation { duration: 400; easing.type: Easing.OutBack } }
         scale: panel._fold(breath, 1)
 
+        // Its picture over the screen, in full panel only: in the mini player a tap
+        // is for opening the page.
+        TapHandler {
+            enabled: panel.trackScreen !== null && panel.nowPlaying !== null && panel.nowPlaying.coverUrl !== ""
+                && panel._atRest && panel.collapse <= 0
+            onTapped: {
+                panel.trackScreen.showPlaying()
+                panel.trackScreen.requestLargeCover()
+                coverPicture.open()
+            }
+        }
+        FullScreenPicture {
+            id: coverPicture
+            objectName: "trackCoverViewer"
+            origin: coverBox
+            originRadius: Theme.coverRadius
+            originFits: !cover.crop
+            zoomable: true
+            picture: panel.nowPlaying ? panel.nowPlaying.coverUrl : ""
+            largePicture: panel.trackScreen && panel.trackScreen.largeCoverUrl ? panel.trackScreen.largeCoverUrl : ""
+            captionLines: panel.trackScreen ? panel.trackScreen.captionLines : []
+            // The artist: as on this panel, which goes to the one or lists several.
+            onCaptionClicked: (target) => {
+                if (target === "artist")
+                    panel.artistRequested()
+                else
+                    panel.albumRequested()
+            }
+        }
+
         // The pictures, apart from what's over them: the level's glass looks at this
         // and at nothing of its own.
         Item {
             id: art
             anchors.fill: parent
+            // The one over the screen is this one, moved.
+            opacity: coverPicture.away ? 0 : 1
             Cover {
                 id: cover
                 objectName: "trackCoverPicture"

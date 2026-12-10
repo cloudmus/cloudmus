@@ -70,6 +70,34 @@ private slots:
         QTRY_COMPARE(photo->zoom(), 1.0);
     }
 
+    // The caption's lines are links: a click on one asks for what it names and
+    // leaves the picture be; a click anywhere else closes it.
+    void aCaptionLineIsClickedWithoutClosing()
+    {
+        auto* photo = new Ui::PictureOverlay(window_.get(), nullptr);
+        photo->setPhoto(true);
+        Covers::ImageCaption caption;
+        caption.kind = Covers::ImageCaption::Kind::Artist;
+        caption.title = QStringLiteral("Someone");
+        photo->setCaption(caption);
+        QPixmap picture(400, 200);
+        picture.fill(Qt::red);
+        photo->present(QRect(10, 10, 56, 56), picture);
+        QTRY_VERIFY(photo->isOpen());
+        QList<Covers::ImageCaption::Target> asked;
+        int closed = 0;
+        photo->onCaptionClicked = [&asked](Covers::ImageCaption::Target target) { asked.append(target); };
+        photo->onCloseRequested = [&closed]() { ++closed; };
+        // Where the plate is, bottom left: inside its padding.
+        const QPoint onLine(40, photo->height() - 40);
+        QTest::mouseClick(photo, Qt::LeftButton, Qt::NoModifier, onLine);
+        QCOMPARE(asked, QList<Covers::ImageCaption::Target>({ Covers::ImageCaption::Target::Artist }));
+        QCOMPARE(closed, 0);
+        QTest::mouseClick(photo, Qt::LeftButton, Qt::NoModifier, QPoint(photo->width() / 2, 20));
+        QCOMPARE(closed, 1);
+        QCOMPARE(asked.size(), 1);
+    }
+
     // Neither its way over the window nor zooming repaint the window under
     // it: it shows a picture of it. Once it's gone, the window is there again.
     void itLeavesTheWindowUnderItUnpainted()

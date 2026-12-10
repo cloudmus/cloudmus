@@ -12,8 +12,10 @@
 #include <QLineEdit>
 #include <QListView>
 #include <QLoggingCategory>
+#include <QAbstractProxyModel>
 #include <QMenu>
 #include <QMenuBar>
+#include <QPointer>
 #include <QClipboard>
 #include <QGuiApplication>
 #include <QMouseEvent>
@@ -42,6 +44,8 @@
 #include "AboutDialog.h"
 #include "ConnectionStatus.h"
 #include "CoverArtCache.h"
+#include "PictureOverlay.h"
+#include "Radius.h"
 #include "Debounce.h"
 #include "DownloadPaths.h"
 #include "DownloadsPanel.h"
@@ -515,6 +519,10 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
             return false;
         return link == HeroPanel::Link::Album ? trackActions_.album(entry->sourceId, entry->track).has_value()
                                               : !trackActions_.artists(entry->sourceId, entry->track).isEmpty();
+    });
+    connect(heroPanel_, &HeroPanel::coverClicked, this, [this]() {
+        if (const std::optional<ImageSubject> subject = heroSubject())
+            showImageViewer(*subject, heroCoverRect());
     });
     connect(heroPanel_, &HeroPanel::linkClicked, this, [this](HeroPanel::Link link, const QPoint& globalPos) {
         const std::optional<Playback::QueueEntry> entry = heroTrack();
@@ -1002,6 +1010,19 @@ PlaylistSheet* MainWindow::makeSheet(BrowseEntry* entry)
         [this, entry]() { downloads_.downloadPlaylist(entry->context().sourceId, entry->context().playlist); });
     connect(sheet, &PlaylistSheet::closeRequested, entry, [this]() { browse_.back(); });
     connect(sheet, &PlaylistSheet::starClicked, entry, [this, entry]() { toggleSaved(entry); });
+    connect(sheet, &PlaylistSheet::coverClicked, entry, [this, entry](const QRect& rect) {
+        const ActiveContext& context = entry->context();
+        if (entry->page() == ViewModel::Browse::Page::Artist) {
+            const ArtistDetails& details = entry->artist().details();
+            ImageSubject subject
+                = artistSubject(entry->sourceId(), SavedArtist { details.id, details.name, details.coverUrl });
+            subject.caption.largeUrl = details.largeCoverUrl.value_or(QString());
+            showImageViewer(subject, rect);
+        } else if (entry->page() == ViewModel::Browse::Page::Playlist && context.isValid() && !context.isRadio()
+            && !context.isHistory) {
+            showImageViewer(albumSubject(context.sourceId, context.playlist), rect);
+        }
+    });
     connect(sheet, &PlaylistSheet::subtitleLinkClicked, entry, [this, entry](const QPoint& globalPos) {
         const ActiveContext& context = entry->context();
         QList<Artist> artists;
@@ -1110,6 +1131,7 @@ void MainWindow::showBrowseRows(BrowseEntry* entry, PlaylistSheet* sheet)
     for (const ViewModel::Browse::Row& row : entry->rows())
         rows.append({ row.sourceId, row.track, row.playedAt });
     sheet->trackModel()->updateMixedSourceTracks(rows);
+    applyReveal(entry, sheet);
     if (artist) {
         showBrowseHeader(entry, sheet); // with the first tracks the list comes
         return;
@@ -1137,8 +1159,6 @@ void MainWindow::showBrowseHeader(BrowseEntry* entry, PlaylistSheet* sheet)
         const ArtistDetails& details = artist.details();
         sheet->setArtistHeader(details.name, artist.facts(), details.coverUrl.value_or(QString()),
             artist.loading() || entry->isLoading() || !entry->rows().isEmpty());
-        coverArtCache_->assignSource(entry->sourceId(), details.largeCoverUrl.value_or(QString()));
-        sheet->setLargeCover(details.largeCoverUrl.value_or(QString()));
     } else if (entry->page() == ViewModel::Browse::Page::Playlist && context.isValid() && !context.isRadio()
         && !context.isHistory) {
         const Playlist& playlist = context.playlist;
@@ -1146,8 +1166,6 @@ void MainWindow::showBrowseHeader(BrowseEntry* entry, PlaylistSheet* sheet)
             playlistSubtitle(playlist, entry->rows().isEmpty() ? playlist.trackCount : int(entry->rows().size())),
             playlist.coverUrl.value_or(QString()), playlist.title,
             ViewModel::coverIconSymbol(ViewModel::playlistCoverIcon(playlist)));
-        coverArtCache_->assignSource(context.sourceId, playlist.largeCoverUrl.value_or(QString()));
-        sheet->setLargeCover(playlist.largeCoverUrl.value_or(QString()));
         // The artists, without the year after them.
         Playlist undated = playlist;
         undated.year.reset();
@@ -1452,7 +1470,162 @@ void MainWindow::onHeroContextMenuRequested(const QPoint& pos)
         if (const QString artists = names.join(QStringLiteral(", ")); !artists.isEmpty())
             menu->addAction(copy, tr("Copy artist"), this, [artists]() { copyText(artists); });
     }
+    if (const std::optional<ImageSubject> subject = heroSubject()) {
+        menu->addSeparator();
+        menu->addAction(Theme::icon(QStringLiteral("fullscreen"), Theme::IconColor::Ink, 16), tr("View image"), this,
+            [this, subject = *subject]() { showImageViewer(subject, heroCoverRect()); });
+    }
     Theme::popupMenu(menu, heroPanel_->mapToGlobal(pos));
+}
+
+MainWindow::ImageSubject MainWindow::trackSubject(const QString& sourceId, const Track& track) const
+{
+    ImageSubject subject;
+    Covers::ImageCaption& caption = subject.caption;
+    caption.kind = Covers::ImageCaption::Kind::Track;
+    caption.sourceId = sourceId;
+    caption.title = track.title;
+    caption.trackId = track.id;
+    caption.coverUrl = track.coverUrl.value_or(QString());
+    QStringList names;
+    const QList<Artist> artists = trackActions_.artists(sourceId, track);
+    for (const Artist& artist : artists)
+        names.append(artist.name);
+    caption.artist = names.join(QStringLiteral(", "));
+    if (artists.size() == 1)
+        caption.artistId = artists.first().id;
+    subject.album = trackActions_.album(sourceId, track);
+    if (subject.album) {
+        caption.album = subject.album->title;
+        caption.albumId = subject.album->id;
+    }
+    return subject;
+}
+
+MainWindow::ImageSubject MainWindow::albumSubject(const QString& sourceId, const Playlist& album) const
+{
+    ImageSubject subject { { }, album };
+    Covers::ImageCaption& caption = subject.caption;
+    caption.kind = Covers::ImageCaption::Kind::Album;
+    caption.sourceId = sourceId;
+    caption.title = album.title;
+    caption.albumId = album.id;
+    caption.coverUrl = album.coverUrl.value_or(QString());
+    caption.largeUrl = album.largeCoverUrl.value_or(QString());
+    QStringList names;
+    const QList<PlaylistArtist> artists = trackActions_.artists(sourceId, album);
+    for (const PlaylistArtist& artist : artists)
+        names.append(artist.name);
+    caption.artist = names.join(QStringLiteral(", "));
+    if (artists.size() == 1)
+        caption.artistId = artists.first().id;
+    return subject;
+}
+
+MainWindow::ImageSubject MainWindow::artistSubject(const QString& sourceId, const SavedArtist& artist) const
+{
+    ImageSubject subject;
+    Covers::ImageCaption& caption = subject.caption;
+    caption.kind = Covers::ImageCaption::Kind::Artist;
+    caption.sourceId = sourceId;
+    caption.title = artist.name;
+    caption.artistId = artist.id;
+    caption.coverUrl = artist.coverUrl.value_or(QString());
+    return subject;
+}
+
+std::optional<MainWindow::ImageSubject> MainWindow::heroSubject() const
+{
+    if (const std::optional<Playback::QueueEntry> entry = heroTrack()) {
+        ImageSubject subject = trackSubject(entry->sourceId, entry->track);
+        if (!subject.caption.coverUrl.isEmpty())
+            return subject;
+        return std::nullopt;
+    }
+    const ActiveContext& active = activePlaylist_.context();
+    if (!active.isValid() || active.isRadio() || active.isHistory)
+        return std::nullopt;
+    ImageSubject subject = albumSubject(active.sourceId, active.playlist);
+    if (subject.caption.coverUrl.isEmpty())
+        return std::nullopt;
+    return subject;
+}
+
+QRect MainWindow::heroCoverRect() const
+{
+    return heroPanel_->coverRectInPanel().translated(heroPanel_->mapTo(this, QPoint()));
+}
+
+QRect MainWindow::imageViewerOrigin(const QPoint& globalPos) const { return QRect(mapFromGlobal(globalPos), QSize()); }
+
+void MainWindow::showImageViewer(const ImageSubject& subject, const QRect& from)
+{
+    const Covers::ImageCaption& caption = subject.caption;
+    const QString url = caption.bestUrl();
+    if (url.isEmpty())
+        return;
+    coverArtCache_->assignSource(caption.sourceId, url);
+    auto* overlay = new PictureOverlay(this, nullptr);
+    overlay->setPhoto(true);
+    overlay->setCaption(caption);
+    // The covers of an artist are cropped to their circle; the others show the picture whole.
+    overlay->setFitsPlace(caption.kind != Covers::ImageCaption::Kind::Artist);
+    QPointer<PictureOverlay> guard(overlay);
+    // From a point (a menu's), the picture grows out of a small square there.
+    QRect origin = from;
+    if (origin.isEmpty()) {
+        constexpr int side = 48;
+        origin = QRect(from.topLeft() - QPoint(side / 2, side / 2), QSize(side, side));
+    }
+    overlay->setPlaceRadius(
+        caption.kind == Covers::ImageCaption::Kind::Artist ? origin.width() / 2.0 : Theme::Radius::md);
+    overlay->onCloseRequested = [guard, origin]() {
+        if (guard)
+            guard->dismiss(origin);
+    };
+    overlay->onCaptionClicked
+        = [this, guard, caption, album = subject.album, origin](Covers::ImageCaption::Target target) {
+              if (guard)
+                  guard->dismiss(origin);
+              const QString sourceId = caption.sourceId;
+              switch (target) {
+                  case Covers::ImageCaption::Target::Artist:
+                      if (!caption.artistId.isEmpty())
+                          browse_.openArtist(sourceId, caption.artistId, caption.artist);
+                      break;
+                  case Covers::ImageCaption::Target::Album:
+                      if (album)
+                          browse_.openAlbum(sourceId, *album);
+                      break;
+                  case Covers::ImageCaption::Target::Track:
+                      // There's no page of a track: the album it's on, at the track.
+                      if (album && caption.kind == Covers::ImageCaption::Kind::Track) {
+                          pendingReveal_ = std::make_pair(sourceId, caption.trackId);
+                          browse_.openAlbum(sourceId, *album);
+                      }
+                      break;
+              }
+          };
+    QPixmap picture = QPixmap::fromImage(coverArtCache_->source(url));
+    if (picture.isNull())
+        picture = QPixmap::fromImage(coverArtCache_->source(caption.coverUrl));
+    if (picture.isNull())
+        picture = coverArtCache_->pixmap(caption.coverUrl, QSize(512, 512), Covers::CoverArtCache::Fit::Blurred);
+    if (picture.isNull()) {
+        // Nothing to grow yet: a flat square, replaced by the picture as it arrives.
+        picture = QPixmap(1, 1);
+        picture.fill(Qt::black);
+    }
+    overlay->present(origin, picture);
+    if (coverArtCache_->source(url).isNull()) {
+        coverArtCache_->request(url);
+        connect(coverArtCache_, &Covers::CoverArtCache::pixmapReady, overlay, [this, guard, url](const QString& ready) {
+            if (guard && ready == url)
+                guard->setPicture(QPixmap::fromImage(coverArtCache_->source(url)));
+        });
+    } else {
+        overlay->setPicture(QPixmap::fromImage(coverArtCache_->source(url)));
+    }
 }
 
 void MainWindow::toggleFavorite(const QString& sourceId, const QString& playlistId)
@@ -1707,7 +1880,11 @@ void MainWindow::showAlbumMenu(
         [this, sourceId, album]() { activePlaylist_.activateAndPlay(sourceId, album).detach(); },
         savedItems_.canSave(sourceId, Library::SavedItems::Kind::Album),
         savedItems_.isSaved(sourceId, Library::SavedItems::Kind::Album, album.id),
-        [this, sourceId, album](bool saved) { savedItems_.setSaved(sourceId, album, saved); });
+        [this, sourceId, album](bool saved) { savedItems_.setSaved(sourceId, album, saved); },
+        album.coverUrl.value_or(QString()).isEmpty()
+            ? std::function<void()>()
+            : [this, sourceId, album,
+                  globalPos]() { showImageViewer(albumSubject(sourceId, album), imageViewerOrigin(globalPos)); });
 }
 
 void MainWindow::showPlaylistMenu(const QString& sourceId, const Playlist& playlist, const QPoint& globalPos)
@@ -1733,11 +1910,15 @@ void MainWindow::showArtistMenu(
         [this, sourceId, id = artist.id]() { activePlaylist_.playArtist(sourceId, id).detach(); },
         savedItems_.canSave(sourceId, Library::SavedItems::Kind::Artist),
         savedItems_.isSaved(sourceId, Library::SavedItems::Kind::Artist, artist.id),
-        [this, sourceId, artist](bool saved) { savedItems_.setSaved(sourceId, artist, saved); });
+        [this, sourceId, artist](bool saved) { savedItems_.setSaved(sourceId, artist, saved); },
+        artist.coverUrl.value_or(QString()).isEmpty()
+            ? std::function<void()>()
+            : [this, sourceId, artist,
+                  globalPos]() { showImageViewer(artistSubject(sourceId, artist), imageViewerOrigin(globalPos)); });
 }
 
 void MainWindow::addItemMenu(const QPoint& globalPos, std::function<void()> open, std::function<void()> play,
-    bool canSave, bool saved, std::function<void(bool)> setSaved)
+    bool canSave, bool saved, std::function<void(bool)> setSaved, std::function<void()> viewImage)
 {
     auto* menu = new QMenu(this);
     menu->setAttribute(Qt::WA_DeleteOnClose);
@@ -1750,6 +1931,10 @@ void MainWindow::addItemMenu(const QPoint& globalPos, std::function<void()> open
             Theme::icon(saved ? QStringLiteral("star_border") : QStringLiteral("star"), Theme::IconColor::Ink, 16),
             saved ? tr("Remove from favorites") : tr("Add to favorites"), this,
             [saved, setSaved = std::move(setSaved)]() { setSaved(!saved); });
+    }
+    if (viewImage) {
+        menu->addAction(Theme::icon(QStringLiteral("fullscreen"), Theme::IconColor::Ink, 16), tr("View image"), this,
+            std::move(viewImage));
     }
     Theme::popupMenu(menu, globalPos);
 }
@@ -1842,6 +2027,13 @@ void MainWindow::showTrackMenu(
             menu->addAction(Theme::icon(QStringLiteral("album"), Theme::IconColor::Ink, 16), tr("Go to album"), this,
                 [this, sourceId, album = *album]() { browse_.openAlbum(sourceId, album); });
         }
+    }
+
+    if (!track.coverUrl.value_or(QString()).isEmpty()) {
+        menu->addAction(Theme::icon(QStringLiteral("fullscreen"), Theme::IconColor::Ink, 16), tr("View image"), this,
+            [this, sourceId, track, globalPos]() {
+                showImageViewer(trackSubject(sourceId, track), imageViewerOrigin(globalPos));
+            });
     }
 
     if (likeSupported || dislikeSupported) {
@@ -2224,6 +2416,27 @@ void MainWindow::setTrackListVisible(bool visible)
     // which read heroPanel_'s size() to decide how large a generated
     // cover/overlay to render (see GeneratedCoverArt.h), and that already
     // sees the post-setSizes() size with no extra step needed.
+}
+
+void MainWindow::applyReveal(BrowseEntry* entry, PlaylistSheet* sheet)
+{
+    if (!pendingReveal_ || entry->sourceId() != pendingReveal_->first)
+        return;
+    TrackListModel* model = sheet->trackModel();
+    for (int row = 0; row < model->rowCount(); ++row) {
+        if (model->trackAt(row).id != pendingReveal_->second)
+            continue;
+        QModelIndex index = model->index(row, 0);
+        if (const auto* proxy = qobject_cast<const QAbstractProxyModel*>(sheet->trackView()->model()))
+            index = proxy->mapFromSource(index);
+        sheet->trackView()->setCurrentIndex(index);
+        sheet->trackView()->scrollTo(index, QAbstractItemView::PositionAtCenter);
+        pendingReveal_.reset();
+        return;
+    }
+    // Not there yet: the rows come in a few batches; gone with the page.
+    if (!entry->isLoading())
+        pendingReveal_.reset();
 }
 
 } // namespace Ui

@@ -639,15 +639,23 @@ void HeroPanel::setHoveredLink(Link link)
     update();
 }
 
+bool HeroPanel::coverClickable(const QPoint& pos) const
+{
+    // A generated cover is nothing to look at.
+    return !currentCoverUrl_.isEmpty() && !coverRect_.isNull() && coverRect_.contains(pos);
+}
+
 void HeroPanel::mouseMoveEvent(QMouseEvent* event)
 {
     setHoveredLink(linkAt(event->position().toPoint()));
+    setCursor(coverClickable(event->position().toPoint()) ? Qt::PointingHandCursor : Qt::ArrowCursor);
     QWidget::mouseMoveEvent(event);
 }
 
 void HeroPanel::mousePressEvent(QMouseEvent* event)
 {
     pressedLink_ = event->button() == Qt::LeftButton ? linkAt(event->position().toPoint()) : Link::None;
+    coverPressed_ = event->button() == Qt::LeftButton && coverClickable(event->position().toPoint());
     QWidget::mousePressEvent(event);
 }
 
@@ -657,6 +665,9 @@ void HeroPanel::mouseReleaseEvent(QMouseEvent* event)
     if (event->button() == Qt::LeftButton && link != Link::None && link == pressedLink_)
         emit linkClicked(link, event->globalPosition().toPoint());
     pressedLink_ = Link::None;
+    if (event->button() == Qt::LeftButton && coverPressed_ && coverClickable(event->position().toPoint()))
+        emit coverClicked(coverRect_);
+    coverPressed_ = false;
     QWidget::mouseReleaseEvent(event);
 }
 

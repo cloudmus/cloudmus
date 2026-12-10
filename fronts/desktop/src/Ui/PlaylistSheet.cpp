@@ -32,7 +32,6 @@
 #include "KeyActivation.h"
 #include "Metrics.h"
 #include "OverlayScrollBar.h"
-#include "PictureOverlay.h"
 #include "Style.h"
 #include "Radius.h"
 #include "ScrollEdgeFade.h"
@@ -91,8 +90,6 @@ public:
         connect(coverCache_, &Covers::CoverArtCache::pixmapReady, this, [this](const QString& url) {
             if (url == coverUrl_)
                 update();
-            if (overlay_ != nullptr && url == largeUrl())
-                showLarge();
         });
         setMouseTracking(true);
         setContextMenuPolicy(Qt::CustomContextMenu);
@@ -115,7 +112,6 @@ public:
         if (coverUrl != coverUrl_ || round != round_) {
             // A different cover (or a different fit of one) is on its way:
             // the last one shown (cover_) is not it.
-            largeUrl_.clear();
             cover_ = QPixmap();
         }
         round_ = round;
@@ -138,13 +134,14 @@ public:
         update();
     }
 
-    void setLargeCover(const QString& url) { largeUrl_ = url; }
     void setLink(const QString& link)
     {
         link_ = link;
         update();
     }
     std::function<void(const QPoint& globalPos)> onLinkClicked;
+    // The cover was clicked, which is at `rect` of the window.
+    std::function<void(const QRect& rect)> onCoverClicked;
 
     QSize sizeHint() const override { return { 200, kCoverSide }; }
 
@@ -234,7 +231,6 @@ private:
     enum class Part { None, Cover, Link };
 
     QRect coverRect() const { return { 0, (height() - kCoverSide) / 2, kCoverSide, kCoverSide }; }
-    QString largeUrl() const { return largeUrl_.isEmpty() ? coverUrl_ : largeUrl_; }
     QPixmap smallCover() const
     {
         return coverCache_->pixmap(coverUrl_, QSize(kCoverSide, kCoverSide),
@@ -251,28 +247,8 @@ private:
 
     void enlarge()
     {
-        QPixmap picture = QPixmap::fromImage(coverCache_->source(coverUrl_));
-        if (picture.isNull())
-            picture = smallCover();
-        if (picture.isNull())
-            return;
-        overlay_ = new PictureOverlay(window(), nullptr);
-        overlay_->setPhoto(true);
-        overlay_->setPlaceRadius(round_ ? kCoverSide / 2.0 : Theme::Radius::md);
-        overlay_->onCloseRequested = [this]() {
-            overlay_->dismiss(QRect(mapTo(window(), coverRect().topLeft()), coverRect().size()));
-        };
-        overlay_->present(QRect(mapTo(window(), coverRect().topLeft()), coverRect().size()), picture);
-        showLarge();
-    }
-
-    void showLarge()
-    {
-        const QImage image = coverCache_->source(largeUrl());
-        if (image.isNull())
-            coverCache_->request(largeUrl());
-        else if (overlay_ != nullptr)
-            overlay_->setPicture(QPixmap::fromImage(image));
+        if (onCoverClicked)
+            onCoverClicked(QRect(mapTo(window(), coverRect().topLeft()), coverRect().size()));
     }
 
     void paintText(QPainter& painter, const QRect& coverRect)
@@ -327,12 +303,10 @@ private:
     QString iconPath_;
     QString logoPath_;
     bool round_ = false;
-    QString largeUrl_;
     QString link_;
     QRect linkRect_;
     Part hovered_ = Part::None;
     Part pressed_ = Part::None;
-    QPointer<PictureOverlay> overlay_;
 };
 
 PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
@@ -382,6 +356,7 @@ PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
     connect(sourceMenuButton_, &QToolButton::clicked, this, [this]() { emit sourceMenuRequested(sourceMenuButton_); });
 
     headerInfo_->onLinkClicked = [this](const QPoint& globalPos) { emit subtitleLinkClicked(globalPos); };
+    headerInfo_->onCoverClicked = [this](const QRect& rect) { emit coverClicked(rect); };
 
     starButton_ = new QToolButton(this);
     starButton_->setObjectName(QStringLiteral("sheetStar"));
@@ -607,7 +582,6 @@ void PlaylistSheet::showPopular()
     popularTitle_->setVisible(artist && filterProxy_->rowCount() > 0);
 }
 
-void PlaylistSheet::setLargeCover(const QString& url) { headerInfo_->setLargeCover(url); }
 
 void PlaylistSheet::setSubtitleLink(const QString& text) { headerInfo_->setLink(text); }
 

@@ -120,6 +120,7 @@ Page {
                         zoomable: true
                         picture: headerCover.source
                         largePicture: page.artist !== null && page.artist.largeCoverUrl ? page.artist.largeCoverUrl : ""
+                        captionLines: page.artist !== null ? page.artist.captionLines : []
                     }
                     radius: width / 2
                     source: page.artist !== null ? page.artist.coverUrl : ""

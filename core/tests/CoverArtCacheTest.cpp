@@ -119,6 +119,29 @@ private slots:
         QVERIFY(other.cacheKey() != first.cacheKey());
     }
 
+    // Drawn small and scaled up, a placeholder still looks like the full
+    // render of its art: the two differ by less than the grain on top.
+    void coverPlaceholderLooksLikeTheFullRender()
+    {
+        const QString seed = QStringLiteral("placeholder looks");
+        const QSize size(224, 224);
+        const QImage placeholder = Covers::coverPlaceholder(seed, size);
+        const QImage full = Covers::meshAuraImage(seed, size, &Covers::gaussianBlur);
+        QCOMPARE(placeholder.size(), size);
+        int worst = 0;
+        for (int y = 0; y < size.height(); ++y) {
+            for (int x = 0; x < size.width(); ++x) {
+                const QRgb a = placeholder.pixel(x, y);
+                const QRgb b = full.pixel(x, y);
+                QCOMPARE(qAlpha(a), 255);
+                worst = qMax(
+                    worst, qMax(qAbs(qRed(a) - qRed(b)), qMax(qAbs(qGreen(a) - qGreen(b)), qAbs(qBlue(a) - qBlue(b)))));
+            }
+        }
+        // The grain is ±7.
+        QVERIFY2(worst <= 12, qPrintable(QString::number(worst)));
+    }
+
     // A local cover is the file it's in: nothing is fetched, copied or kept.
     void aLocalCoverIsItsOwnFile()
     {

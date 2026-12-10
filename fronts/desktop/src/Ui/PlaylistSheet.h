@@ -65,9 +65,6 @@ public:
     // without tracks the panel has the whole width.
     void showArtist();
     void setArtistHeader(const QString& name, const QString& facts, const QString& coverUrl, bool hasTracks);
-    // The header's picture to look at over the whole window, when its cover
-    // is clicked; empty: the cover itself.
-    void setLargeCover(const QString& url);
     // The start of the subtitle that can be clicked (an album's artists); empty: none.
     void setSubtitleLink(const QString& text);
     // The header's star: shown if `available`, filled if `on`.
@@ -108,6 +105,8 @@ signals:
     void downloadAllClicked();
     void starClicked();
     void subtitleLinkClicked(const QPoint& globalPos);
+    // The header's cover is clicked: to be looked at, from `rect` (in the window).
+    void coverClicked(const QRect& rect);
     // present()'s animation is over.
     void presentFinished();
     // A backend's page: its menu is wanted, from this button.

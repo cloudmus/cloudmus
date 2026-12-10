@@ -3,6 +3,7 @@
 #include <QUrl>
 
 #include "Core.h"
+#include "ImageCaption.h"
 #include "PlaylistScreen.h"
 
 namespace ViewModel {
@@ -75,6 +76,14 @@ QString ArtistScreen::localCoverUrl(const QString& url) const
         return { };
     const QString file = core_.coverArtCache().localFile(url);
     return file.isEmpty() ? QString() : QUrl::fromLocalFile(file).toString();
+}
+
+QVariantList ArtistScreen::captionLines() const
+{
+    Covers::ImageCaption caption;
+    caption.kind = Covers::ImageCaption::Kind::Artist;
+    caption.title = name();
+    return caption.linesVariant();
 }
 
 QString ArtistScreen::coverUrl() const { return localCoverUrl(open_.details().coverUrl.value_or(QString())); }

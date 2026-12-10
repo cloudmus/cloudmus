@@ -18,6 +18,8 @@ add_library(cloudmus-common STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/I18n/Translator.h
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Covers/CoverPicture.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Covers/CoverPicture.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Covers/ImageCaption.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Covers/ImageCaption.h
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Covers/MeshAura.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Covers/MeshAura.h
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/About/People.h

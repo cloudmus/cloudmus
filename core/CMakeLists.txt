@@ -280,6 +280,7 @@ if(BUILD_TESTING AND NOT ANDROID)
             tests/CoverArtCacheTest.cpp
             tests/DownloadsTest.cpp
             tests/I18nTest.cpp
+            tests/ImageCaptionTest.cpp
             tests/IntroArtTest.cpp
             tests/IntroSlidesTest.cpp
             tests/NowPlayingTest.cpp

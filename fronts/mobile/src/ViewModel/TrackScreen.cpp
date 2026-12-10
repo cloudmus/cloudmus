@@ -6,6 +6,7 @@
 
 #include "ArtistRows.h"
 #include "Core.h"
+#include "ImageCaption.h"
 #include "MainScreen.h"
 #include "PlaylistScreens.h"
 #include "TrackListModel.h"
@@ -15,6 +16,7 @@ namespace ViewModel {
 TrackScreen::TrackScreen(App::Core& core, MainScreen& mainScreen, PlaylistScreens& playlists, QObject* parent)
     : QObject(parent)
     , core_(core)
+    , largeCover_(core.coverArtCache())
     , mainScreen_(mainScreen)
     , playlistScreens_(playlists)
     , playlistRows_({ "playlistId", "title", "trackCount", "coverUrl", "coverIcon", "contains", "changing" })
@@ -25,7 +27,9 @@ TrackScreen::TrackScreen(App::Core& core, MainScreen& mainScreen, PlaylistScreen
                 announceState();
         });
     connect(&core.trackStates(), &Library::TrackStates::bulkChanged, this, &TrackScreen::announceState);
-    connect(&core.coverArtCache(), &Covers::CoverArtCache::pixmapReady, this, [this] {
+    connect(&core.coverArtCache(), &Covers::CoverArtCache::pixmapReady, this, [this](const QString& url) {
+        if (largeCover_.ready(url))
+            emit largeCoverUrlChanged();
         emit coverUrlChanged();
         // A playlist's cover, come in after the list.
         showPlaylists();
@@ -50,6 +54,22 @@ QString TrackScreen::localCoverUrl(const QString& cover) const
 {
     const QString file = core_.coverArtCache().localFile(cover);
     return file.isEmpty() ? QString() : QUrl::fromLocalFile(file).toString();
+}
+
+void TrackScreen::requestLargeCover()
+{
+    if (largeCover_.request())
+        emit largeCoverUrlChanged();
+}
+
+QVariantList TrackScreen::captionLines() const
+{
+    Covers::ImageCaption caption;
+    caption.kind = Covers::ImageCaption::Kind::Track;
+    caption.title = track_.title;
+    caption.artist = artist();
+    caption.album = album();
+    return caption.linesVariant();
 }
 
 QString TrackScreen::seed() const { return NowPlaying::backgroundSeed(track_); }
@@ -255,12 +275,16 @@ void TrackScreen::announceState()
 
 void TrackScreen::announce()
 {
+    emit captionLinesChanged();
     emit titleChanged();
     emit artistChoicesChanged();
     emit canOpenAlbumChanged();
     emit artistChanged();
     emit albumChanged();
     emit durationMsChanged();
+    if (largeCover_.update(sourceId_, track_.id, QString(),
+            track_.coverUrl.value_or(track_.album ? track_.album->coverUrl.value_or(QString()) : QString())))
+        emit largeCoverUrlChanged();
     emit coverUrlChanged();
     emit seedChanged();
     emit sourceNameChanged();

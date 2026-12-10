@@ -8,6 +8,8 @@
 
 #include <functional>
 
+#include "ImageCaption.h"
+
 class QVariantAnimation;
 
 namespace Ui {
@@ -27,6 +29,10 @@ public:
     // mouse moves it about; and it melts into its place, which goes on showing.
     void setPhoto(bool photo) { photo_ = photo; }
 
+    // Its place shows the picture whole inside it, over a blurred copy of itself:
+    // it grows out of where the picture is in it, and goes back there.
+    void setFitsPlace(bool fits) { fitsPlace_ = fits; }
+
     bool isOpen() const { return open_; }
     // How much larger than fits the window it is.
     qreal zoom() const { return zoom_; }
@@ -39,7 +45,13 @@ public:
     // Where a picture of this shape is at rest, in logical pixels.
     QRect placeFor(const QSizeF& picture) const;
 
+    // Says what the picture is, bottom left, over it; each line of it can be
+    // clicked, which asks for what it names (onCaptionClicked) rather than
+    // for the picture to go.
+    void setCaption(const Covers::ImageCaption& caption);
+
     std::function<void()> onCloseRequested;
+    std::function<void(Covers::ImageCaption::Target)> onCaptionClicked;
     // The window's been resized: there's another placeFor().
     std::function<void()> onResized;
 
@@ -55,6 +67,17 @@ protected:
     void wheelEvent(QWheelEvent* event) override;
 
 private:
+    struct CaptionLayout {
+        QRect plate;
+        // One per line of the caption: where its icon and its text are.
+        QList<QRect> lines;
+    };
+    CaptionLayout captionLayout() const;
+    // Which line of the caption is at `pos`; -1 for none.
+    int captionLineAt(const QPointF& pos) const;
+    void paintCaption(QPainter& painter) const;
+    // Where a picture lies in its place, if the place fits it.
+    QRect fittedIn(const QRect& place) const;
     void requestClose();
     // A picture of the window as it is under it, into under_.
     void grabUnder();
@@ -74,6 +97,9 @@ private:
     bool photo_ = false;
     bool open_ = false;
     QRect from_;
+    // `from_` as it was given, before fitting.
+    QRect place_;
+    bool fitsPlace_ = false;
     // 0 in its place, 1 over the window.
     qreal progress_ = 0;
     QVariantAnimation* motion_;
@@ -89,6 +115,9 @@ private:
     QPointF pressedPan_;
     bool pressed_ = false;
     bool dragged_ = false;
+    QList<Covers::ImageCaption::Line> caption_;
+    int pressedLine_ = -1;
+    int hoveredLine_ = -1;
 };
 
 } // namespace Ui

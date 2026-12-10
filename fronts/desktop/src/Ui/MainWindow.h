@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ImageCaption.h"
 #include <QHash>
 #include <QJsonObject>
 #include <QMainWindow>
@@ -209,8 +210,29 @@ private:
         const QString& sourceId, const SavedArtist& artist, const QPoint& globalPos, bool fromSidebar = false);
     // A playlist of a source's page.
     void showPlaylistMenu(const QString& sourceId, const Playlist& playlist, const QPoint& globalPos);
+    // `viewImage` (empty: no such item) looks at the item's picture.
     void addItemMenu(const QPoint& globalPos, std::function<void()> open, std::function<void()> play, bool canSave,
-        bool saved, std::function<void(bool)> setSaved);
+        bool saved, std::function<void(bool)> setSaved, std::function<void()> viewImage = { });
+    // The captions of what a picture shown large is of.
+    // And the album (a track's, or the album itself) a click on its line opens.
+    struct ImageSubject {
+        Covers::ImageCaption caption;
+        std::optional<Playlist> album;
+    };
+    ImageSubject trackSubject(const QString& sourceId, const Track& track) const;
+    ImageSubject albumSubject(const QString& sourceId, const Playlist& album) const;
+    ImageSubject artistSubject(const QString& sourceId, const SavedArtist& artist) const;
+    // What the hero shows; none if it's no picture.
+    std::optional<ImageSubject> heroSubject() const;
+    // The picture grown out of `from` (in the window) over the window, with its
+    // caption. A click on a line of that closes it and goes there.
+    void showImageViewer(const ImageSubject& subject, const QRect& from);
+    // `globalPos`: where a menu was asked; the picture grows from there.
+    QRect imageViewerOrigin(const QPoint& globalPos) const;
+    QRect heroCoverRect() const;
+    // A track the album page is to show once its rows are in, scrolled to and selected.
+    void applyReveal(ViewModel::BrowseEntry* entry, PlaylistSheet* sheet);
+    std::optional<std::pair<QString, QString>> pendingReveal_;
     // Expands the rows just inserted (and their children), except the ones
     // the user collapsed — see ViewModel::Sources::isCollapsed().
     void restoreExpansion(const QModelIndex& parent, int first, int last);

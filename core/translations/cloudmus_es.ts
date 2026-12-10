@@ -2075,6 +2075,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Ha salido la versión &lt;b&gt;%1&lt;/b&gt;; tienes la &lt;b&gt;%2&lt;/b&gt;.</translation>
     </message>
     <message>
+        <source>View image</source>
+        <translation>Ver imagen</translation>
+    </message>
+    <message>
         <source>Volume</source>
         <translation>Volumen</translation>
     </message>

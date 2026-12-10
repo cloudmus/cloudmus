@@ -75,6 +75,8 @@ public:
     // old Playlist.kind=="radioStation" inference; this widget no longer
     // looks at kind at all.
     void setFillMode(bool fill);
+    // Where the cover is, in the panel; empty if there's none.
+    QRect coverRectInPanel() const { return coverRect_; }
 
     // A track's artist and album can be clicked while `check` says so of
     // them, asked as the mouse comes: its source may not be up yet.
@@ -90,6 +92,8 @@ public:
 signals:
     void playClicked();
     void linkClicked(Ui::HeroPanel::Link link, const QPoint& globalPos);
+    // The cover (a real one, not the placeholder) was clicked; `rect` is where it is, in the panel.
+    void coverClicked(const QRect& rect);
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -157,6 +161,7 @@ private:
     // Where the link's text is drawn; empty if it isn't one now.
     QRect linkRect(Link link) const;
     Link linkAt(const QPoint& pos) const;
+    bool coverClickable(const QPoint& pos) const;
     void setHoveredLink(Link link);
     // Swaps `layer` to `text` with a crossfade — or leaves it alone if it
     // already shows exactly that text. Geometry is filled in by relayout().
@@ -204,6 +209,7 @@ private:
     std::function<bool(Link)> linkCheck_;
     Link hoveredLink_ = Link::None;
     Link pressedLink_ = Link::None;
+    bool coverPressed_ = false;
     bool isTrack_ = false;
     QString currentCoverUrl_;
     QString currentBgSeed_;

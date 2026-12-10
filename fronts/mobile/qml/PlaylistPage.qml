@@ -208,6 +208,16 @@ Page {
                         zoomable: true
                         picture: headerCover.source
                         largePicture: page.screen && page.screen.largeCoverUrl ? page.screen.largeCoverUrl : ""
+                        captionLines: page.screen ? page.screen.captionLines : []
+                        // This page is the album's: the artist is what leads elsewhere.
+                        onCaptionClicked: (target) => {
+                            if (target !== "artist" || page.artists.length === 0)
+                                return
+                            if (page.artists.length === 1)
+                                page.artistRequested(page.artists[0].id)
+                            else
+                                artistMenu.open()
+                        }
                     }
                     // Loading shows on the cover: the buttons keep their places
                     // and Play stays readable as Play.

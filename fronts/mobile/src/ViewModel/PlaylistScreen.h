@@ -23,6 +23,8 @@ class PlaylistScreen : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString subtitle READ subtitle NOTIFY subtitleChanged)
     Q_PROPERTY(bool isListed READ isListed NOTIFY isListedChanged)
+    // What a picture shown large says of it (Covers::ImageCaption::linesVariant()).
+    Q_PROPERTY(QVariantList captionLines READ captionLines NOTIFY captionLinesChanged)
     Q_PROPERTY(QString title READ title NOTIFY titleChanged)
     Q_PROPERTY(int count READ count NOTIFY countChanged)
     // How much the playlist's files take, "" when the source doesn't say.
@@ -94,6 +96,8 @@ public:
 
 public slots:
     void requestLargeCover();
+    // What the picture shown large says of itself (Covers::ImageCaption::linesVariant()).
+    QVariantList captionLines() const;
     void toggleSaved();
     void openPlaylist(const QString& sourceId, const QString& playlistId);
     void openHistory();
@@ -115,6 +119,7 @@ signals:
     void canSaveChanged();
     void isSavedChanged();
     void titleChanged();
+    void captionLinesChanged();
     void subtitleChanged();
     void isListedChanged();
     void countChanged();
