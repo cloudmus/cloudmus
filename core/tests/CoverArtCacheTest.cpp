@@ -142,6 +142,26 @@ private slots:
         QVERIFY2(worst <= 12, qPrintable(QString::number(worst)));
     }
 
+    // A screen-sized aura is drawn small and scaled up, edge fade included:
+    // still the size asked for, and close to the full render's edges.
+    void largeAuraKeepsItsSizeAndLooks()
+    {
+        QCOMPARE(Covers::meshAuraRenderScale(QSize(300, 200)), 1.0);
+        const QSize size(1600, 900);
+        const qreal scale = Covers::meshAuraRenderScale(size);
+        QVERIFY(scale < 1.0);
+        const QImage fast = Covers::meshAuraImage(QStringLiteral("large aura"), size, &Covers::gaussianBlur, scale);
+        QCOMPARE(fast.size(), size);
+
+        const QColor color(20, 30, 40);
+        const QImage full = Covers::meshAuraEdgeFade(size, color, &Covers::gaussianBlur);
+        const QImage small
+            = Covers::meshAuraEdgeFade(size, color, &Covers::gaussianBlur, Covers::meshAuraBlurRadius(), scale);
+        QCOMPARE(small.size(), size);
+        for (const QPoint p : { QPoint(0, 0), QPoint(800, 2), QPoint(5, 450), QPoint(800, 450) })
+            QVERIFY(qAbs(qAlpha(small.pixel(p)) - qAlpha(full.pixel(p))) <= 12);
+    }
+
     // A local cover is the file it's in: nothing is fetched, copied or kept.
     void aLocalCoverIsItsOwnFile()
     {

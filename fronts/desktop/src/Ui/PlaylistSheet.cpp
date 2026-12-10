@@ -608,8 +608,9 @@ void PlaylistSheet::setDownloadAvailable(bool available) { downloadAllButton_->s
 void PlaylistSheet::showRadio(const Playlist& station)
 {
     starButton_->hide();
-    radioHero_->setPlaylist(station);
+    // The size first: the hero draws its background for the size it has.
     radioHero_->setGeometry(rect());
+    radioHero_->setPlaylist(station);
     radioHero_->show();
     headerInfo_->hide();
     playAllButton_->hide();

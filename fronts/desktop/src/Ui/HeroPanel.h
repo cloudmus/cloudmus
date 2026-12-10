@@ -140,6 +140,7 @@ private:
     void applyContent(const Content& content);
     void setTrack(const Track& track, bool showPlayButton);
     void regenerateSizedLayers();
+    void renderBackground();
     void refreshCoverOverlay();
     // The "no artwork" tile as a cover layer, shown when a cover is slow
     // to arrive (see placeholderTimer_).

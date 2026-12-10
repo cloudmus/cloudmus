@@ -27,6 +27,12 @@ using Blur = std::function<QImage(const QImage& source, qreal radius)>;
 // large image in a hurry; the grain stays at full size.
 QImage meshAuraImage(const QString& title, const QSize& size, const Blur& blur, qreal renderScale = 1.0);
 
+// The `renderScale` for an image of `size`: the art is smooth (its blur
+// leaves nothing finer than a few dozen pixels), so it is drawn no larger
+// than a fixed side and scaled up — a screen-sized one then costs the same
+// as a small one. 1.0 for anything smaller than that side.
+qreal meshAuraRenderScale(const QSize& size);
+
 // The mesh art as a cheap stand-in for a cover's place, at `size`:
 // meshAuraImage() with gaussianBlur(), its smooth part drawn no larger than
 // a few dozen pixels (the art has no detail finer than its blur, so it looks
@@ -48,7 +54,10 @@ qreal meshAuraBlurRadius();
 // of `radius`: exactly what blurring an image right up to its edges would have
 // let show through from a `color` backdrop. Painted over the art, the two look
 // like it softly dissolving into `color` at the edges.
-QImage meshAuraEdgeFade(const QSize& size, const QColor& color, const Blur& blur, qreal radius = meshAuraBlurRadius());
+// `renderScale` < 1: drawn smaller (blur radius scaled with it) and scaled up
+// to `size`, as for meshAuraImage(); it is smooth as well.
+QImage meshAuraEdgeFade(const QSize& size, const QColor& color, const Blur& blur, qreal radius = meshAuraBlurRadius(),
+    qreal renderScale = 1.0);
 
 // What keeps text legible over the art: dark at the center, where the text
 // sits, fading out toward the edges. Painted over everything else.

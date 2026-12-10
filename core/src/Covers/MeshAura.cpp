@@ -112,9 +112,18 @@ constexpr int kPlaceholderCacheBytes = 16 * 1024 * 1024;
 // it differs by no more than its own grain.
 constexpr qreal kPlaceholderRenderSide = 64.0;
 
+// The longest side the art's smooth part is drawn at before it's scaled up.
+constexpr int kSmoothSide = 480;
+
 } // namespace
 
 qreal meshAuraBlurRadius() { return kBlurRadius; }
+
+qreal meshAuraRenderScale(const QSize& size)
+{
+    const int side = qMax(size.width(), size.height());
+    return side > kSmoothSide ? qreal(kSmoothSide) / side : 1.0;
+}
 
 QImage gaussianBlur(const QImage& source, qreal radius)
 {
@@ -130,8 +139,14 @@ QImage gaussianBlur(const QImage& source, qreal radius)
     return image;
 }
 
-QImage meshAuraEdgeFade(const QSize& size, const QColor& color, const Blur& blur, qreal radius)
+QImage meshAuraEdgeFade(const QSize& size, const QColor& color, const Blur& blur, qreal radius, qreal renderScale)
 {
+    if (renderScale < 1.0) {
+        const QSize full(qMax(size.width(), 1), qMax(size.height(), 1));
+        const QSize small(qMax(qRound(full.width() * renderScale), 1), qMax(qRound(full.height() * renderScale), 1));
+        return meshAuraEdgeFade(small, color, blur, radius * renderScale)
+            .scaled(full, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    }
     const int w = qMax(size.width(), 1);
     const int h = qMax(size.height(), 1);
     const int pad = qCeil(radius * 2.0);

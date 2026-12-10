@@ -49,7 +49,8 @@ QPixmap generateCoverPlaceholder(const QString& seed, const QSize& size)
 
 QPixmap generateMeshAuraEdgeFade(const QSize& size, const QColor& color)
 {
-    return QPixmap::fromImage(Covers::meshAuraEdgeFade(size, color, &blurImage));
+    return QPixmap::fromImage(Covers::meshAuraEdgeFade(
+        size, color, &blurImage, Covers::meshAuraBlurRadius(), Covers::meshAuraRenderScale(size)));
 }
 
 } // namespace Ui

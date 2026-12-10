@@ -147,7 +147,9 @@ HeroPanel::HeroPanel(Covers::CoverArtCache* coverCache, QWidget* parent)
     setMouseTracking(true); // the artist and the album are links
 
     setFillMode(false);
-    backgroundLayer_.show(generateMeshAuraGradientCover(QString(), size()), /*animate=*/false);
+    // The background is drawn once the panel is shown, at its real size —
+    // see renderBackground().
+    sizedLayersStale_ = true;
 }
 
 void HeroPanel::setPlaylist(const Playlist& playlist)
@@ -204,7 +206,7 @@ void HeroPanel::clearNowPlaying()
     playButton_->hide();
     if (!currentBgSeed_.isEmpty()) {
         currentBgSeed_.clear();
-        backgroundLayer_.show(generateMeshAuraGradientCover(QString(), size()));
+        renderBackground();
     }
     relayout();
     updateGeometry();
@@ -235,7 +237,7 @@ void HeroPanel::applyContent(const Content& content)
     // them into an identical copy of themselves.
     if (content.bgSeed != currentBgSeed_) {
         currentBgSeed_ = content.bgSeed;
-        backgroundLayer_.show(generateMeshAuraGradientCover(currentBgSeed_, size()));
+        renderBackground();
     }
 
     if (content.coverUrl != currentCoverUrl_) {
@@ -407,6 +409,19 @@ void HeroPanel::showCoverPlaceholder()
     }
 }
 
+void HeroPanel::renderBackground()
+{
+    // A hidden panel still has the size it was created or last laid out
+    // with (a child starts at 100x30): rendering now would show a tiny
+    // picture stretched over the page, then another one, then the sharp
+    // one. It's drawn once the panel shows (showEvent()).
+    if (!isVisible()) {
+        sizedLayersStale_ = true;
+        return;
+    }
+    backgroundLayer_.show(generateMeshAuraGradientCover(currentBgSeed_, size(), Covers::meshAuraRenderScale(size())));
+}
+
 void HeroPanel::regenerateSizedLayers()
 {
     sizedLayersStale_ = false;
@@ -416,7 +431,7 @@ void HeroPanel::regenerateSizedLayers()
     // whatever size it happened to be at construction/last content change.
     edgeFade_ = generateMeshAuraEdgeFade(size(), edgeFadeColor_);
     // Crossfades from the stretched old render to the sharp new one.
-    backgroundLayer_.show(generateMeshAuraGradientCover(currentBgSeed_, size()));
+    backgroundLayer_.show(generateMeshAuraGradientCover(currentBgSeed_, size(), Covers::meshAuraRenderScale(size())));
     if (!currentCoverUrl_.isEmpty())
         refreshCoverOverlay();
     else
@@ -602,8 +617,16 @@ void HeroPanel::resizeEvent(QResizeEvent* event)
 void HeroPanel::showEvent(QShowEvent* event)
 {
     QWidget::showEvent(event);
-    if (sizedLayersStale_)
-        regenerate_->trigger();
+    if (sizedLayersStale_) {
+        // The render takes a moment and blocks the UI, so let the page
+        // switch paint first; the background then fades in (nothing to
+        // fade from, or a stale render of another station).
+        regenerate_->cancel();
+        QTimer::singleShot(0, this, [this]() {
+            if (sizedLayersStale_ && isVisible())
+                regenerateSizedLayers();
+        });
+    }
 }
 
 QRect HeroPanel::linkRect(Link link) const
