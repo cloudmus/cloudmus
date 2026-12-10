@@ -324,12 +324,10 @@ Page {
                     implicitHeight: Theme.dp(36)
                     logo: page.library && page.library.currentSourceLogo ? page.library.currentSourceLogo : ""
                     icon: page.library && page.library.currentSourceIcon ? page.library.currentSourceIcon : ""
-                    // Loading its playlists: round the logo, as round Play.
-                    Spinner {
+                    // Loading its playlists: along the round logo's edge, as on a round button.
+                    CircularLoader {
                         objectName: "sourceSpinner"
                         anchors.fill: parent
-                        anchors.margins: -Theme.dp(4)
-                        lineWidth: Theme.dp(2.5)
                         running: page.library && page.library.loading === true
                     }
                 }
@@ -514,7 +512,7 @@ Page {
                                         radius: parent.radius
                                         color: "#FFFFFF"
                                     }
-                                    Spinner {
+                                    CircularLoader {
                                         anchors.centerIn: parent
                                         running: tile.isStarting === true
                                     }
@@ -671,7 +669,7 @@ Page {
                                         elide: Text.ElideRight
                                     }
                                 }
-                                Spinner {
+                                CircularLoader {
                                     running: other.isStarting === true
                                 }
                                 IconButton {
@@ -691,7 +689,7 @@ Page {
                         animated: page._pendingSourceId === ""
                         color: "transparent"
                         spacing: Theme.padding
-                        Spinner {
+                        CircularLoader {
                             Layout.alignment: Qt.AlignHCenter
                             Layout.topMargin: Theme.dp(48)
                             implicitWidth: Theme.dp(48)

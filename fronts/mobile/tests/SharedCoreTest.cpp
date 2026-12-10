@@ -5373,7 +5373,7 @@ private slots:
                     bufferedMs: PlaybackPosition.bufferFor(now)
                     preloadFractions: []
                 }
-                ProgressRing { objectName: "sampledRing"; y: 150; progress: now.positionMs / now.durationMs }
+                CircularLoader { objectName: "sampledRing"; y: 150; progress: now.positionMs / now.durationMs }
                 function seekNow() { PlaybackPosition.seek(now, 60000) }
                 Component.onCompleted: {
                     PowerSaver.mode = PowerSaver.On

@@ -132,12 +132,10 @@ Page {
                         z: 3
                         visible: page.loading
                         color: "#33000000"
-                        Spinner {
-                            anchors.centerIn: parent
-                            width: Math.round(parent.width * 0.8)
-                            height: width
+                        // The cover is round: along its edge.
+                        CircularLoader {
+                            anchors.fill: parent
                             running: page.loading
-                            lineWidth: Theme.dp(3)
                             color: "#FFFFFF"
                         }
                     }

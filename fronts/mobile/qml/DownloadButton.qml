@@ -10,17 +10,11 @@ IconButton {
     property color ringColor: Theme.accent
 
     iconName: "file_download"
-    // Smaller inside the ring.
-    iconSize: Math.round(size * (downloading ? 0.38 : 0.5))
 
-    ProgressRing {
-        anchors.centerIn: parent
-        width: Math.round(control.size * 0.66)
-        height: width
+    CircularLoader {
+        anchors.fill: parent
         running: control.downloading
         progress: control.progress
         color: control.ringColor
-        trackColor: Qt.rgba(control.color.r, control.color.g, control.color.b, 0.25)
-        lineWidth: Math.max(Theme.dp(2), control.size / 20)
     }
 }

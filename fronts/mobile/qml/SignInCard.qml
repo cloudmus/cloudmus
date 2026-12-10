@@ -436,7 +436,7 @@ Panel {
                 visible: card._waiting
                 Layout.fillWidth: true
                 spacing: Theme.dp(12)
-                Spinner {
+                CircularLoader {
                     implicitWidth: Theme.dp(32)
                     implicitHeight: Theme.dp(32)
                     running: card._waiting
@@ -463,7 +463,7 @@ Panel {
                 onClicked: card._selected === "browser" ? card.browserRequested() : card.signInRequested()
             }
             // The phone's sign-in on its way to the source.
-            Spinner {
+            CircularLoader {
                 visible: card._selected === "phone" && card.busy
                 Layout.alignment: Qt.AlignHCenter
             }

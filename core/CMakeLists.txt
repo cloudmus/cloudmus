@@ -289,6 +289,7 @@ if(BUILD_TESTING AND NOT ANDROID)
             tests/PathsTest.cpp
             tests/PlaybackPreloadTest.cpp
             tests/PlaylistEditingTest.cpp
+            tests/LoaderStyleTest.cpp
             tests/PowerSaverTest.cpp
             tests/PowerTimingTest.cpp
             tests/PreloaderTest.cpp

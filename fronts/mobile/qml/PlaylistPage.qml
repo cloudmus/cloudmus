@@ -228,7 +228,7 @@ Page {
                         z: 3
                         visible: page.loading
                         color: "#33000000"
-                        Spinner {
+                        CircularLoader {
                             anchors.centerIn: parent
                             width: Math.round(parent.width * 0.8)
                             height: width

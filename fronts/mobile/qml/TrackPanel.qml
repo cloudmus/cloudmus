@@ -1001,14 +1001,13 @@ Item {
         iconSize: Math.round(size * 0.55)
         onClicked: panel.nowPlaying.togglePause()
 
-        Spinner {
+        CircularLoader {
             anchors.fill: parent
-            anchors.margins: -Theme.dp(4)
             // Not while the button goes between the two sizes.
             opacity: Math.max(panel._fullOnly, panel._miniOnly)
             running: panel.nowPlaying && panel.nowPlaying.loading === true
-            // Around the accent button, in what stands out from it.
-            color: panel.inkColor
+            // Along the edge, in what stands out from the button's fill.
+            color: panel.collapse < 0.5 ? Theme.inkOnAccent : Theme.accent
         }
     }
     TransportButton {

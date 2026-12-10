@@ -25,6 +25,8 @@ class CoverArtCache;
 
 namespace Ui {
 
+class CircularLoader;
+
 // The central "hero" panel: a tall left-hand pane (in MainWindow, beside
 // the track list) that also doubles as a short banner (in SourcePanel).
 // Renders playlist and track content:
@@ -171,6 +173,7 @@ private:
     Covers::CoverArtCache* coverCache_;
 
     QPushButton* playButton_ = nullptr; // needs real clicks — see the class doc
+    CircularLoader* playLoader_ = nullptr;
     // Nothing to see: lies over a title that's cut off, for its tooltip.
     QWidget* titleHint_ = nullptr;
 

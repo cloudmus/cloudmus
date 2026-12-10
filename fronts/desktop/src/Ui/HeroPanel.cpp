@@ -13,6 +13,7 @@
 #include <QResizeEvent>
 #include <QTimer>
 
+#include "CircularLoader.h"
 #include "CoverArtCache.h"
 #include "CoverPlaceholder.h"
 #include "Debounce.h"
@@ -112,8 +113,13 @@ HeroPanel::HeroPanel(Covers::CoverArtCache* coverCache, QWidget* parent)
     playButton_->setFixedSize(Theme::Metrics::playButtonSize, Theme::Metrics::playButtonSize);
     connect(playButton_, &QPushButton::clicked, this, &HeroPanel::playClicked);
     playButton_->hide(); // nothing to show until applyContent()
-    // Disabled only while busy — see setPlayBusy().
-    Theme::followTheme(playButton_, [this]() { setPlayBusy(!playButton_->isEnabled()); });
+    Theme::followTheme(playButton_, [this]() {
+        playButton_->setIcon(
+            Theme::icon(QStringLiteral("play_arrow"), Theme::IconColor::OnAccent, Theme::Metrics::playGlyphSize));
+    });
+    // Busy: the ring along its edge, the glyph stays — see setPlayBusy().
+    playLoader_ = new CircularLoader(playButton_);
+    playLoader_->attachTo(playButton_);
 
     titleHint_ = new QWidget(this);
     titleHint_->setObjectName(QStringLiteral("heroTitleHint"));
@@ -174,8 +180,8 @@ void HeroPanel::setTrack(const Track& track, bool showPlayButton)
     if (album == track.title)
         album.clear();
 
-    applyContent(Content {
-        track.title, artistNames, coverUrl, bgSeed, /*isPromo=*/showPlayButton, /*isTrack=*/true, album });
+    applyContent(
+        Content { track.title, artistNames, coverUrl, bgSeed, /*isPromo=*/showPlayButton, /*isTrack=*/true, album });
 }
 
 void HeroPanel::clearNowPlaying()
@@ -266,8 +272,7 @@ void HeroPanel::setPlayButtonVisible(bool visible)
 void HeroPanel::setPlayBusy(bool busy)
 {
     playButton_->setEnabled(!busy);
-    playButton_->setIcon(Theme::icon(busy ? QStringLiteral("refresh") : QStringLiteral("play_arrow"),
-        Theme::IconColor::OnAccent, Theme::Metrics::playGlyphSize));
+    playLoader_->setActive(busy);
 }
 
 void HeroPanel::setFillMode(bool fill)
@@ -571,8 +576,8 @@ void HeroPanel::paintEvent(QPaintEvent* event)
         };
     };
     titleLayer_.forEach(paintText(titleFont_, kWhiteText));
-    subtitleLayer_.forEach(paintText(
-        isTrack_ ? linkFont_ : subtitleFont_, kWhiteSubtext, hoveredLink_ == Link::Artist ? subtitleLayer_.current() : nullptr));
+    subtitleLayer_.forEach(paintText(isTrack_ ? linkFont_ : subtitleFont_, kWhiteSubtext,
+        hoveredLink_ == Link::Artist ? subtitleLayer_.current() : nullptr));
     albumLayer_.forEach(
         paintText(linkFont_, kWhiteSubtext, hoveredLink_ == Link::Album ? albumLayer_.current() : nullptr));
 }

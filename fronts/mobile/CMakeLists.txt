@@ -150,6 +150,7 @@ message(STATUS "Version ${CLOUDMUS_APK_VERSION}, APK code ${CLOUDMUS_APK_VERSION
 # --- The views: QML and what it binds to. A library of their own so the
 # tests drive the same pages the app shows.
 qt_add_library(cloudmus-mobile-ui STATIC
+    src/Ui/LoaderTypes.h
     src/Ui/PowerTypes.h
     src/Ui/AuraImageProvider.cpp
     src/Ui/AuraImageProvider.h
@@ -206,6 +207,7 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/DropMenu.qml
         qml/DropMenuItem.qml
         qml/CheckMark.qml
+        qml/CircularLoader.qml
         qml/Chip.qml
         qml/CopyButton.qml
         qml/Cover.qml
@@ -230,7 +232,6 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/PlaylistPage.qml
         qml/PreloadCells.qml
         qml/PulsingLogo.qml
-        qml/ProgressRing.qml
         qml/Ripple.qml
         qml/ProxyPage.qml
         qml/SettingField.qml
@@ -242,7 +243,6 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/SettingsRow.qml
         qml/SourceSettingsPage.qml
         qml/Stepper.qml
-        qml/Spinner.qml
         qml/StartSplash.qml
         qml/TrackSheet.qml
         qml/AxisSwipe.qml

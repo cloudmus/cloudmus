@@ -711,7 +711,7 @@ Popup {
                             elide: Text.ElideRight
                         }
                     }
-                    Spinner {
+                    CircularLoader {
                         Layout.alignment: Qt.AlignHCenter
                         Layout.topMargin: Theme.dp(8)
                         Layout.bottomMargin: Theme.dp(8)

@@ -8,6 +8,7 @@
 #include <QTimer>
 
 #include "AmbientClock.h"
+#include "CircularLoader.h"
 #include "FrameClock.h"
 #include "NowPlayingBar.h"
 #include "PlaybackSampler.h"
@@ -129,10 +130,11 @@ private slots:
         bar.setDownloadsVisible(true);
         bar.show();
         QTest::qWait(100);
-        auto* ticker = bar.findChild<Ui::AmbientTicker*>();
-        QVERIFY(ticker);
-        auto* button = qobject_cast<QWidget*>(ticker->parent());
+        auto* button = bar.findChild<QWidget*>(QStringLiteral("downloadButton"));
         QVERIFY(button);
+        // The ring is what repaints, not the button under it.
+        auto* ring = button->findChild<Ui::CircularLoader*>();
+        QVERIFY(ring);
         struct PaintCounter : QObject {
             int paints = 0;
             bool eventFilter(QObject*, QEvent* event) override
@@ -142,7 +144,7 @@ private slots:
                 return false;
             }
         } counter;
-        button->installEventFilter(&counter);
+        ring->installEventFilter(&counter);
         bar.setDownloadActivity(true, 0.2);
         QTest::qWait(70);
         QCOMPARE(counter.paints, 0);

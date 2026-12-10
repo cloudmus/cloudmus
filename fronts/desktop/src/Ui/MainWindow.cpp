@@ -42,6 +42,7 @@
 #include <optional>
 
 #include "AboutDialog.h"
+#include "CircularLoader.h"
 #include "ConnectionStatus.h"
 #include "CoverArtCache.h"
 #include "PictureOverlay.h"
@@ -688,11 +689,14 @@ QWidget* MainWindow::makeConnectionButton(ViewModel::ConnectionStatus& status)
     // Square like the transport buttons beside it (see the menu button).
     button->setFixedSize(Theme::Metrics::iconButtonSize, Theme::Metrics::iconButtonSize);
     button->setIconSize(QSize(Theme::Metrics::iconGlyphSize, Theme::Metrics::iconGlyphSize));
-    const auto refresh = [button, &status]() {
+    auto* loader = new CircularLoader(button);
+    loader->attachTo(button);
+    const auto refresh = [button, loader, &status]() {
         button->setVisible(status.visible());
         // At rest like the transport buttons beside it: a state, not an alarm.
-        button->setIcon(Theme::icon(status.checking() ? QStringLiteral("refresh") : QStringLiteral("cloud_off"),
-            Theme::IconColor::InkSecondary, Theme::Metrics::iconGlyphSize));
+        button->setIcon(Theme::icon(
+            QStringLiteral("cloud_off"), Theme::IconColor::InkSecondary, Theme::Metrics::iconGlyphSize));
+        loader->setActive(status.checking());
         // A heading, a line per service (and for what waits to be sent), and
         // the click's hint apart under a rule, quieter.
         const Theme::Palette& pal = Theme::palette();

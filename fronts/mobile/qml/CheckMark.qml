@@ -48,7 +48,7 @@ Item {
         }
     }
 
-    Spinner {
+    CircularLoader {
         anchors.centerIn: parent
         width: box.width
         height: box.height

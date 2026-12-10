@@ -305,6 +305,8 @@ add_library(cloudmus-ui STATIC
     src/Ui/TextLayout.cpp
     src/Ui/ScrollEdgeFade.cpp
     src/Ui/FrameClock.cpp
+    src/Ui/CircularLoader.cpp
+    src/Ui/CircularLoader.h
     src/Ui/MenuCheckRow.cpp
     src/Theme/Shadow.cpp
     src/Ui/AnimatedPresenter.cpp
