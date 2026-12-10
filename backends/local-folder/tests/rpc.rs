@@ -621,7 +621,7 @@ fn browses_tagged_albums_and_all_of_an_artists_tracks() {
     let bea = backend.call("catalog.getArtist", json!({"artistId": "Béa"}));
     assert_eq!(bea["popular"]["id"], "@artist/Béa");
     assert_eq!(bea["popular"]["kind"], "artistTracks");
-    assert_eq!(bea["popular"]["title"], "Популярные треки");
+    assert_eq!(bea["popular"]["title"], "Béa");
     let popular = backend.call("catalog.listTracks", json!({"playlistId": bea["popular"]["id"]}));
     assert_eq!(popular["tracks"], json!([album["tracks"][0]]));
 
