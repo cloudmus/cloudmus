@@ -82,6 +82,9 @@ public:
     bool isCollapsed(const QString& nodeKey) const { return collapsed_.contains(nodeKey); }
     void setCollapsed(const QString& nodeKey, bool collapsed);
 
+    // The language changed: the sidebar's own rows and the sources' names say it.
+    void retranslate();
+
 signals:
     // A source's rows were rebuilt, or its loading state changed — views
     // of it (the sidebar selection, its page) catch up.

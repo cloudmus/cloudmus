@@ -54,6 +54,10 @@ Core::Core(QObject* parent)
     // A later switch (the Settings dialog) reaches the running backends too.
     connect(&translator_, &I18n::Translator::languageChanged, &sourceManager_, &Rpc::SourceManager::setLocale);
 
+    connect(&translator_, &I18n::Translator::languageChanged, &sources_, &ViewModel::Sources::retranslate);
+    // The sidebar's rows were worded before the language was known.
+    sources_.retranslate();
+
     sources_.setSavedItems(savedItems_);
 
     // Signed out: its playlists are not the user's any more, nor what was

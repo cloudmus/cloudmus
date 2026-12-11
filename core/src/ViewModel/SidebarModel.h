@@ -134,6 +134,10 @@ public:
     // setSource() rebuilds that row from scratch, and findOrCreateSourceRoot()
     // re-applies the path to every row it creates.
     void setSourceIconPath(const QString& sourceId, const QString& iconPath);
+    // The names of rows the model words itself (Search, History) and of the
+    // sources, again after the language changed: the model outlives a switch.
+    void retranslate();
+    void renameSource(const QString& sourceId, const QString& sourceName);
 
     // Remembered per source id like the icon path, for the header row
     // setSource() builds anew.

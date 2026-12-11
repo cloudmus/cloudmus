@@ -325,6 +325,13 @@ void Sources::saveList(const QString& sourceId, const QList<Playlist>& playlists
     }
 }
 
+void Sources::retranslate()
+{
+    model_.retranslate();
+    for (const Rpc::BackendManifest& manifest : sourceManager_.manifests())
+        model_.renameSource(manifest.id, sourceManager_.displayName(manifest));
+}
+
 void Sources::showAuthState(const QString& sourceId)
 {
     const Rpc::RpcClient* client = sourceManager_.client(sourceId);
