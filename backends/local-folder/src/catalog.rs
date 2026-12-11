@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fs;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::Write;
@@ -361,13 +361,10 @@ impl Track {
     }
 
     pub(crate) fn track(&self) -> Value {
-        let (info, cover) = match self {
+        let (mut info, cover) = match self {
             Self::File { path, .. } => {
                 let mut info = metadata::read(path, true);
                 let cover = info.cover.take().and_then(|bytes| cover_url(path, &bytes));
-                if info.title.is_empty() {
-                    info.title = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-                }
                 (info, cover)
             }
             Self::Media(value) => {
@@ -375,6 +372,7 @@ impl Track {
                 (with_media_tags(value, info), cover)
             }
         };
+        info.title = title_or_file_name(self, &info.title);
         let info = clean_tags(info);
         let artists = if info.artists.is_empty() {
             json!([{"id": "", "name": "Unknown"}])
@@ -451,6 +449,20 @@ impl Track {
 
 fn known_tag(value: &str) -> bool {
     !value.trim().is_empty() && value != "<unknown>"
+}
+
+fn title_or_file_name(track: &Track, title: &str) -> String {
+    if !title.is_empty() {
+        return title.to_owned();
+    }
+    match track {
+        Track::File { path, .. } => path
+            .file_stem()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned(),
+        Track::Media(_) => title.to_owned(),
+    }
 }
 
 fn clean_tags(mut info: metadata::Metadata) -> metadata::Metadata {
@@ -648,10 +660,9 @@ impl<'a> Album<'a> {
         self.tracks.iter().find_map(|(_, info)| info.year)
     }
 
-    fn playlist(&self, id: &str, cover: &Value) -> Value {
-        let (_, first) = self.tracks[0];
+    fn artists(&self) -> Vec<&String> {
         let mut names = HashSet::new();
-        let artists: Vec<_> = self.tracks.iter()
+        self.tracks.iter()
             .flat_map(|(_, info)| {
                 if info.album_artist.is_empty() {
                     info.artists.as_slice()
@@ -660,6 +671,13 @@ impl<'a> Album<'a> {
                 }
             })
             .filter(|name| names.insert(*name))
+            .collect()
+    }
+
+    fn playlist(&self, id: &str, cover: &Value) -> Value {
+        let (_, first) = self.tracks[0];
+        let artists: Vec<_> = self.artists()
+            .into_iter()
             .map(|name| json!({"id": name, "name": name}))
             .collect();
         let mut playlist = json!({
@@ -758,6 +776,123 @@ pub fn tracks(id: &str, tr: impl Fn(&str) -> String) -> Option<Value> {
     })?;
     let tracks: Vec<_> = album.tracks.iter().map(|(track, _)| track.track()).collect();
     Some(json!({"playlist": album.playlist(album_id, &tracks[0]["coverUrl"]), "tracks": tracks}))
+}
+
+const SEARCH_TRACK_LIMIT: usize = 100;
+const SEARCH_ALBUM_LIMIT: usize = 30;
+const SEARCH_ARTIST_LIMIT: usize = 30;
+
+fn fold(text: &str) -> String {
+    text.to_lowercase().replace('ё', "е")
+}
+
+fn matches_words(words: &[String], text: &str) -> bool {
+    let folded = fold(text);
+    words.iter().all(|word| folded.contains(word))
+}
+
+fn rank(title: &str, query: &str) -> u8 {
+    let title = fold(title);
+    if title == query {
+        0
+    } else if title.starts_with(query) {
+        1
+    } else {
+        2
+    }
+}
+
+fn search_words(query: &str) -> Vec<String> {
+    query
+        .split_whitespace()
+        .map(fold)
+        .filter(|word| !word.is_empty())
+        .collect()
+}
+
+// The best `limit` of them: tracks and covers are read from the files only then.
+fn take_ranked<T>(mut hits: Vec<(u8, String, String, T)>, limit: usize) -> Vec<T> {
+    hits.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2)));
+    hits.truncate(limit);
+    hits.into_iter().map(|(_, _, _, value)| value).collect()
+}
+
+pub fn search(query: &str, tr: impl Fn(&str) -> String) -> Value {
+    let words = search_words(query);
+    if words.is_empty() {
+        return json!({"artists": [], "albums": [], "tracks": []});
+    }
+    let folded_query = words.join(" ");
+    let library = Library::new(&tr);
+    let tagged = browse_tracks(&library);
+
+    let mut track_hits: Vec<(u8, String, String, &Track)> = Vec::new();
+    for (track, info) in &tagged {
+        let title = title_or_file_name(track, &info.title);
+        let mut hay = String::new();
+        hay.push_str(&title);
+        for artist in &info.artists {
+            hay.push(' ');
+            hay.push_str(artist);
+        }
+        if !info.album.is_empty() {
+            hay.push(' ');
+            hay.push_str(&info.album);
+        }
+        if matches_words(&words, &hay) {
+            let rank_key = rank(&title, &folded_query);
+            let sort_title = fold(&title);
+            track_hits.push((rank_key, sort_title, track.id().to_owned(), *track));
+        }
+    }
+    let tracks: Vec<_> = take_ranked(track_hits, SEARCH_TRACK_LIMIT)
+        .into_iter()
+        .map(Track::track)
+        .collect();
+
+    let album_map = albums(&tagged);
+    let mut album_hits: Vec<(u8, String, String, (&String, &Album))> = Vec::new();
+    for (id, album) in &album_map {
+        let (_, first) = album.tracks[0];
+        let artists = album.artists();
+        let mut hay = first.album.clone();
+        for artist in &artists {
+            hay.push(' ');
+            hay.push_str(artist);
+        }
+        if matches_words(&words, &hay) {
+            let rank_key = rank(&first.album, &folded_query);
+            let sort_title = fold(&first.album);
+            album_hits.push((rank_key, sort_title, id.clone(), (id, album)));
+        }
+    }
+    let album_values: Vec<_> = take_ranked(album_hits, SEARCH_ALBUM_LIMIT)
+        .into_iter()
+        .map(|(id, album)| album.playlist(id, &album.tracks[0].0.track()["coverUrl"]))
+        .collect();
+
+    let mut names = BTreeSet::new();
+    for (_, info) in &tagged {
+        for artist in &info.artists {
+            if known_tag(artist) {
+                names.insert(artist.as_str());
+            }
+        }
+        if known_tag(&info.album_artist) {
+            names.insert(info.album_artist.as_str());
+        }
+    }
+    let mut artist_hits: Vec<(u8, String, String, Value)> = Vec::new();
+    for name in names {
+        if matches_words(&words, name) {
+            let rank_key = rank(name, &folded_query);
+            let sort_title = fold(name);
+            artist_hits.push((rank_key, sort_title, name.to_owned(), json!({"id": name, "name": name})));
+        }
+    }
+    let artist_values: Vec<_> = take_ranked(artist_hits, SEARCH_ARTIST_LIMIT);
+
+    json!({"artists": artist_values, "albums": album_values, "tracks": tracks})
 }
 
 // Deletes the tracks it can (files), hands back the ones the front's media
