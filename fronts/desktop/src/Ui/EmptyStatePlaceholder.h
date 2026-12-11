@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QString>
 #include <QWidget>
 
 class QLabel;
@@ -19,6 +20,8 @@ public:
     EmptyStatePlaceholder(const QString& hint, QWidget* parent);
 
     void setHint(const QString& hint);
+    // The compact form's glyph over the message (a Theme::icon name); empty for none.
+    void setIcon(const QString& name);
     void setRetryAvailable(bool available);
 
 signals:
@@ -29,6 +32,8 @@ protected:
 
 private:
     void addHint(const QString& hint, bool branded);
+    QLabel* icon_ = nullptr;
+    QString iconName_;
     QLabel* hint_ = nullptr;
     QPushButton* retry_ = nullptr;
 };

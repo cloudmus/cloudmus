@@ -11,6 +11,7 @@
 #include <QToolButton>
 #include <QTreeView>
 
+#include "CoverArtCache.h"
 #include "DesktopCore.h"
 #include "FakeBackend.h"
 #include "MainWindow.h"
@@ -183,6 +184,67 @@ private slots:
         QCOMPARE(core.activePlaylist().context().playlist.kind, QStringLiteral("search"));
         for (Rpc::RpcClient* client : core.sourceManager().clients())
             await(client->shutdown());
+    }
+
+    // More tiles than fit in the first rows wait behind "Show all"; what was
+    // shown and still is keeps its tile, so its picture doesn't blink.
+    void manyResultsAreFoldedAndKeepTheirTiles()
+    {
+        Covers::CoverArtCache covers;
+        Ui::SearchPanel panel(&covers);
+        panel.resize(420, 600);
+        panel.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&panel));
+        const auto rows = [](int from, int count) {
+            QList<ViewModel::Search::ArtistRow> artists;
+            for (int i = from; i < from + count; ++i) {
+                ViewModel::Search::ArtistRow row;
+                row.sourceId = kFirst;
+                row.artist.id = QString::number(i);
+                row.artist.name = QStringLiteral("Artist %1").arg(i);
+                artists.append(row);
+            }
+            return artists;
+        };
+        const auto shown = [&panel] {
+            int count = 0;
+            for (const auto* tile : panel.findChildren<Ui::PictureTile*>(QStringLiteral("searchArtistTile")))
+                count += tile->isVisible() ? 1 : 0;
+            return count;
+        };
+        panel.setResults(rows(0, 12), { });
+        QPushButton* more = nullptr;
+        for (auto* button : panel.findChildren<QPushButton*>()) {
+            if (button->isVisible())
+                more = button;
+        }
+        QVERIFY(more);
+        const int narrow = shown();
+        QVERIFY(narrow > 0 && narrow < 12);
+        panel.resize(720, 600);
+        QTRY_VERIFY(shown() > narrow);
+        QVERIFY(shown() < 12);
+
+        more->click();
+        QCOMPARE(shown(), 12);
+        panel.resize(420, 600);
+        QTest::qWait(50);
+        QCOMPARE(shown(), 12);
+
+        // A late source's row comes first: the others stay, and stay unfolded.
+        const auto before = panel.findChildren<Ui::PictureTile*>(QStringLiteral("searchArtistTile"));
+        panel.setResults(rows(100, 1) + rows(0, 12), { });
+        const auto after = panel.findChildren<Ui::PictureTile*>(QStringLiteral("searchArtistTile"));
+        QCOMPARE(after.size(), 13);
+        for (auto* tile : before)
+            QVERIFY(after.contains(tile));
+        QCOMPARE(shown(), 13);
+
+        panel.showFromTop();
+        QCOMPARE(shown(), narrow);
+        panel.setResults(rows(0, 1), { });
+        QCOMPARE(shown(), 1);
+        QVERIFY(!more->isVisible());
     }
 
 private:

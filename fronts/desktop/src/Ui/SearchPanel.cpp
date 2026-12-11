@@ -1,5 +1,6 @@
 #include "SearchPanel.h"
 
+#include <QScrollBar>
 #include <QVBoxLayout>
 
 #include "FlowLayout.h"
@@ -31,8 +32,13 @@ SearchPanel::SearchPanel(Covers::CoverArtCache* covers, QWidget* parent)
     layout->setContentsMargins(Theme::Spacing::space4 - PictureTile::padding, Theme::Spacing::space1,
         Theme::Spacing::space4 - PictureTile::padding, Theme::Spacing::space4);
     layout->setSpacing(Theme::Spacing::space3);
-    artists_ = TileSection::create(tr("Artists"), column, 0);
-    albums_ = TileSection::create(tr("Albums"), column, 0);
+    // Real results are many (of two services, about ten artists and thirty albums):
+    // the first rows of each, the rest on request, so that the artists don't
+    // push the albums off the screen.
+    artists_ = TileSection::create(tr("Artists"), column, 0, 1);
+    albums_ = TileSection::create(tr("Albums"), column, 0, 2);
+    artists_.flow->parentWidget()->installEventFilter(this);
+    albums_.flow->parentWidget()->installEventFilter(this);
     layout->addWidget(artists_.box);
     layout->addWidget(albums_.box);
     layout->addStretch(1);
@@ -45,9 +51,11 @@ SearchPanel::SearchPanel(Covers::CoverArtCache* covers, QWidget* parent)
 void SearchPanel::setResults(const QList<ViewModel::Search::ArtistRow>& artists,
     const QList<ViewModel::Search::AlbumRow>& albums)
 {
-    artists_.clear();
-    albums_.clear();
-    for (const auto& row : artists) {
+    QStringList keys;
+    for (const auto& row : artists)
+        keys.append(row.sourceId + QLatin1Char('/') + row.artist.id);
+    fill(artists_, keys, [&](int i) {
+        const auto& row = artists[i];
         auto* tile = new PictureTile(covers_, row.artist.name, QString(), row.artist.coverUrl.value_or(QString()),
             QStringLiteral("person"), /*round=*/true, artists_.flow->parentWidget());
         tile->setObjectName(QStringLiteral("searchArtistTile"));
@@ -56,9 +64,13 @@ void SearchPanel::setResults(const QList<ViewModel::Search::ArtistRow>& artists,
             [this, row] { emit artistActivated(row.sourceId, row.artist.id, row.artist.name); });
         connect(tile, &PictureTile::menuRequested, this,
             [this, row](const QPoint& pos) { emit artistMenuRequested(row.sourceId, row.artist, pos); });
-        artists_.flow->addWidget(tile);
-    }
-    for (const auto& row : albums) {
+        return tile;
+    });
+    keys.clear();
+    for (const auto& row : albums)
+        keys.append(row.sourceId + QLatin1Char('/') + row.album.id);
+    fill(albums_, keys, [&](int i) {
+        const auto& row = albums[i];
         auto* tile = new PictureTile(covers_, row.album.title, ViewModel::albumSubtitle(row.album),
             row.album.coverUrl.value_or(QString()), QStringLiteral("album"), /*round=*/false,
             albums_.flow->parentWidget());
@@ -67,11 +79,60 @@ void SearchPanel::setResults(const QList<ViewModel::Search::ArtistRow>& artists,
         connect(tile, &PictureTile::clicked, this, [this, row] { emit albumActivated(row.sourceId, row.album); });
         connect(tile, &PictureTile::menuRequested, this,
             [this, row](const QPoint& pos) { emit albumMenuRequested(row.sourceId, row.album, pos); });
-        albums_.flow->addWidget(tile);
-    }
+        return tile;
+    });
     artists_.box->setVisible(!artists.isEmpty());
     albums_.box->setVisible(!albums.isEmpty());
     updateBadges();
+}
+
+void SearchPanel::fill(TileSection& section, const QStringList& keys, const std::function<PictureTile*(int)>& make)
+{
+    // A late source adds its rows among the ones shown, and a chip takes some
+    // away: tiles made all over again would flicker, with covers fading in
+    // once more.
+    QHash<QString, QWidget*> kept;
+    while (QLayoutItem* item = section.flow->takeAt(0)) {
+        QWidget* widget = item->widget();
+        const QString key = widget->property("resultKey").toString();
+        if (keys.contains(key) && !kept.contains(key)) {
+            kept.insert(key, widget);
+        } else {
+            // Later: this may be answering a click on one of them.
+            widget->hide();
+            widget->deleteLater();
+        }
+        delete item;
+    }
+    for (int i = 0; i < keys.size(); ++i) {
+        QWidget* tile = kept.take(keys[i]);
+        if (!tile) {
+            tile = make(i);
+            tile->setProperty("resultKey", keys[i]);
+        }
+        section.flow->addWidget(tile);
+    }
+    section.flow->invalidate();
+    section.fold();
+}
+
+void SearchPanel::showFromTop()
+{
+    artists_.collapse();
+    albums_.collapse();
+    verticalScrollBar()->setValue(0);
+}
+
+bool SearchPanel::eventFilter(QObject* watched, QEvent* event)
+{
+    // The width the rows have decides how many tiles are a row.
+    if (event->type() == QEvent::Resize) {
+        if (watched == artists_.flow->parentWidget())
+            artists_.fold();
+        else if (watched == albums_.flow->parentWidget())
+            albums_.fold();
+    }
+    return QScrollArea::eventFilter(watched, event);
 }
 
 void SearchPanel::setSources(const QList<ViewModel::Search::Source>& sources)

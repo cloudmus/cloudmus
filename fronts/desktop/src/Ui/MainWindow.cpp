@@ -1,5 +1,7 @@
 #include "MainWindow.h"
 
+#include <memory>
+
 #include <QAction>
 #include <QCheckBox>
 #include <QCloseEvent>
@@ -1148,13 +1150,20 @@ void MainWindow::bindSearch(PlaylistSheet* sheet)
     const auto updateState = [this, sheet] {
         sheet->setSearchState(search_.state(), search_.searching(), search_.failures(), search_.error());
     };
-    const auto updateResults = [this, sheet, panel] {
+    // Results for the same query again (a late source, a chip, a retry) keep
+    // where the user has scrolled to; those for another one start from the top.
+    auto shownQuery = std::make_shared<QString>();
+    const auto updateResults = [this, sheet, panel, shownQuery] {
         QList<TrackListModel::MixedSourceEntry> rows;
         rows.reserve(search_.tracks().size());
         for (const auto& row : search_.tracks())
             rows.append({ row.sourceId, row.track, {} });
         sheet->trackModel()->updateMixedSourceTracks(rows);
         panel->setResults(search_.artists(), search_.albums());
+        if (*shownQuery != search_.query()) {
+            *shownQuery = search_.query();
+            sheet->showSearchFromTop();
+        }
         chainTabOrder(sheet);
     };
     const auto updateSources = [this, sheet] {

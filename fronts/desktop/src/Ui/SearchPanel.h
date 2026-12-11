@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QScrollArea>
+#include <functional>
 
 #include "Search.h"
 #include "TileSection.h"
@@ -10,6 +11,8 @@ class CoverArtCache;
 }
 
 namespace Ui {
+
+class PictureTile;
 
 class SearchPanel : public QScrollArea {
     Q_OBJECT
@@ -21,6 +24,8 @@ public:
         const QList<ViewModel::Search::AlbumRow>& albums);
     void setSources(const QList<ViewModel::Search::Source>& sources);
     bool hasResults() const;
+    // To the top, the sections folded: for the results of another query.
+    void showFromTop();
     void focusFirstResult();
 
 signals:
@@ -29,7 +34,14 @@ signals:
     void artistMenuRequested(const QString& sourceId, const SavedArtist& artist, const QPoint& globalPos);
     void albumMenuRequested(const QString& sourceId, const Playlist& album, const QPoint& globalPos);
 
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
 private:
+    // What a section shows, in this order: the tiles it has for the same
+    // `keys` stay as they are (their pictures don't fade in again), the rest
+    // go, and `make` makes the new ones.
+    void fill(TileSection& section, const QStringList& keys, const std::function<PictureTile*(int)>& make);
     void updateBadges();
 
     Covers::CoverArtCache* covers_;

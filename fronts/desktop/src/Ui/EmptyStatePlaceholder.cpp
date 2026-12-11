@@ -6,6 +6,8 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
+#include "Icons.h"
+#include "Spacing.h"
 #include "Tokens.h"
 #include "Typography.h"
 
@@ -21,6 +23,8 @@ namespace {
 constexpr int kLogoSize = 140;
 constexpr int kTitlePixelSize = 32;
 constexpr int kHintPixelSize = 15;
+// The compact form's glyph: a quiet mark over the message, not a picture.
+constexpr int kStateIconSize = 32;
 }
 
 EmptyStatePlaceholder::EmptyStatePlaceholder(QWidget* parent)
@@ -52,6 +56,19 @@ void EmptyStatePlaceholder::addHint(const QString& hint, bool branded)
         column->addWidget(titleLabel);
     }
 
+    if (!branded) {
+        icon_ = new QLabel(this);
+        icon_->setAlignment(Qt::AlignHCenter);
+        icon_->hide();
+        column->addWidget(icon_);
+        column->setSpacing(Theme::Spacing::space3);
+        Theme::followTheme(icon_, [this] {
+            if (!iconName_.isEmpty())
+                icon_->setPixmap(Theme::icon(iconName_, Theme::IconColor::InkTertiary, kStateIconSize)
+                        .pixmap(kStateIconSize, kStateIconSize));
+        });
+    }
+
     hint_ = new QLabel(hint, this);
     hint_->setObjectName(QStringLiteral("secondaryLabel"));
     hint_->setTextFormat(Qt::PlainText);
@@ -72,12 +89,25 @@ void EmptyStatePlaceholder::addHint(const QString& hint, bool branded)
     }
 
     auto* outer = new QVBoxLayout(this);
+    // Beside the edges, so the message wraps instead of running to them.
+    outer->setContentsMargins(Theme::Spacing::space4, 0, Theme::Spacing::space4, 0);
     outer->addStretch(1);
     outer->addLayout(column);
     outer->addStretch(1);
 }
 
 void EmptyStatePlaceholder::setHint(const QString& hint) { hint_->setText(hint); }
+
+void EmptyStatePlaceholder::setIcon(const QString& name)
+{
+    if (!icon_ || iconName_ == name)
+        return;
+    iconName_ = name;
+    icon_->setVisible(!name.isEmpty());
+    if (!name.isEmpty())
+        icon_->setPixmap(Theme::icon(name, Theme::IconColor::InkTertiary, kStateIconSize)
+                .pixmap(kStateIconSize, kStateIconSize));
+}
 
 void EmptyStatePlaceholder::setRetryAvailable(bool available)
 {

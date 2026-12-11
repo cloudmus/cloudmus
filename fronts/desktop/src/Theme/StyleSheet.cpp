@@ -177,6 +177,24 @@ QPushButton[variant="chip"] {
 }
 QPushButton[variant="chip"]:hover { background: %15; }
 QPushButton[variant="chip"]:checked { background: %1; color: %2; }
+/* A filter that is on at rest: calm, so that two or three of them don't pull
+   the eye off the results. On is a filled neutral pill; off is an outline with
+   dimmed text. The ring is a border, as a QSS-styled button asks the style for
+   no focus rect; the padding gives up what the thicker border takes. */
+QPushButton[variant="filterChip"] {
+    background: %11;
+    color: %9;
+    border: 1px solid %11;
+    border-radius: 12px;
+    padding: %4px %14px;
+}
+QPushButton[variant="filterChip"]:hover { background: %15; border-color: %15; }
+QPushButton[variant="filterChip"]:!checked { background: transparent; color: %13; border-color: %10; }
+QPushButton[variant="filterChip"]:!checked:hover { background: %8; color: %12; border-color: %12; }
+QPushButton[variant="filterChip"]:focus {
+    border: %16px solid %1;
+    padding: %17px %18px;
+}
 QPushButton[variant="tab"] {
     background: transparent;
     color: %12;
@@ -191,7 +209,9 @@ QPushButton[variant="tab"]:checked { color: %9; border-bottom: 2px solid %1; })"
         .arg(hex(p.accent), hex(p.onAccent), QString::number(Radius::sm), QString::number(Spacing::space1),
             QString::number(Spacing::space4), hex(p.accentHover), hex(p.accentPressed), hex(p.surface200), hex(p.ink))
         .arg(hex(p.border), hex(p.surface300), hex(p.inkSecondary), hex(p.inkTertiary), QString::number(Spacing::space3),
-            hex(p.surface400));
+            hex(p.surface400))
+        .arg(QString::number(Metrics::focusRingWidth), QString::number(Spacing::space1 + 1 - Metrics::focusRingWidth),
+            QString::number(Spacing::space3 + 1 - Metrics::focusRingWidth));
 }
 
 // A label outside any dialog that isn't the main text of its page.

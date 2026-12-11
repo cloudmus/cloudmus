@@ -17,6 +17,7 @@
 #include <QPointer>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QScrollBar>
 #include <QShortcut>
 #include <QStackedWidget>
 #include <QToolButton>
@@ -58,11 +59,31 @@ namespace {
 
 constexpr int kCoverSide = 56;
 
-void updateChipIcon(QPushButton* chip)
+// A source's chip: its icon and a tooltip, both saying whether it is searched.
+void updateChip(QPushButton* chip)
 {
+    const bool on = chip->isChecked();
+    const QString name = chip->text();
+    chip->setToolTip(on ? PlaylistSheet::tr("Searching in %1").arg(name) : PlaylistSheet::tr("Not searching in %1").arg(name));
     const QString path = chip->property("sourceIconPath").toString();
-    chip->setIcon(path.isEmpty() ? QIcon() : Theme::iconFromFile(path,
-        chip->isChecked() ? Theme::IconColor::OnAccent : Theme::IconColor::Ink, 16));
+    if (path.isEmpty()) {
+        chip->setIcon(QIcon());
+        return;
+    }
+    // A button leaves a fixed few pixels between its icon and text, too tight
+    // for a logo: the icon is drawn on a wider canvas, its right side empty.
+    const qreal ratio = chip->devicePixelRatioF();
+    const QSize glyph(16, 16);
+    const QSize canvas(glyph.width() + Theme::Spacing::space2, glyph.height());
+    QPixmap pixmap(canvas * ratio);
+    pixmap.setDevicePixelRatio(ratio);
+    pixmap.fill(Qt::transparent);
+    QPainter painter(&pixmap);
+    Theme::iconFromFile(path, on ? Theme::IconColor::Ink : Theme::IconColor::InkTertiary, glyph.width())
+        .paint(&painter, QRect(QPoint(0, 0), glyph));
+    painter.end();
+    chip->setIconSize(canvas);
+    chip->setIcon(QIcon(pixmap));
 }
 
 // Slides in from the left while fading in; leaves the same way back.
@@ -473,7 +494,9 @@ PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
     popularTitle_ = new QWidget(tracksBox_);
     auto* popularLayout = new QVBoxLayout(popularTitle_);
     popularLayout->setContentsMargins(Theme::Spacing::space4, 0, Theme::Spacing::space4, Theme::Spacing::space1);
-    popularLayout->addWidget(new SectionTitle(tr("Popular tracks"), popularTitle_));
+    auto* popularText = new SectionTitle(tr("Popular tracks"), popularTitle_);
+    popularText->setObjectName(QStringLiteral("tracksTitleText"));
+    popularLayout->addWidget(popularText);
     popularTitle_->hide();
     tracksLayout->addWidget(popularTitle_);
     tracksLayout->addWidget(trackView_, 1);
@@ -677,6 +700,14 @@ void PlaylistSheet::showSearch(const QString& query)
     playAllButton_->hide();
     filterEdit_->hide();
 
+    // The artist page's heading over its list, here "Tracks", level with the
+    // panel's first heading (the panel's top margin is the same space1).
+    delete popularTitle_->findChild<QWidget*>(QStringLiteral("tracksTitleText"));
+    auto* tracksTitle = static_cast<QVBoxLayout*>(popularTitle_->layout());
+    tracksTitle->setContentsMargins(Theme::Spacing::space4, Theme::Spacing::space1, Theme::Spacing::space4,
+        Theme::Spacing::space1);
+    tracksTitle->addWidget(new SectionTitle(tr("Tracks"), popularTitle_));
+
     searchChips_ = new QWidget(this);
     searchChips_->setObjectName(QStringLiteral("searchSources"));
     searchChipLayout_ = new FlowLayout(searchChips_);
@@ -722,6 +753,12 @@ void PlaylistSheet::focusSearchResults()
     }
 }
 
+void PlaylistSheet::showSearchFromTop()
+{
+    searchPanel_->showFromTop();
+    trackView_->verticalScrollBar()->setValue(0);
+}
+
 void PlaylistSheet::setSearchSources(const QList<ViewModel::Search::Source>& sources)
 {
     bool same = searchChipLayout_->count() == sources.size();
@@ -737,7 +774,7 @@ void PlaylistSheet::setSearchSources(const QList<ViewModel::Search::Source>& sou
         for (const auto& source : sources) {
             auto* chip = new QPushButton(searchChips_);
             chip->setObjectName(QStringLiteral("searchSourceChip"));
-            chip->setProperty("variant", "chip");
+            chip->setProperty("variant", "filterChip");
             chip->setProperty("sourceId", source.id);
             chip->setCheckable(true);
             chip->setFocusPolicy(Qt::StrongFocus);
@@ -750,7 +787,7 @@ void PlaylistSheet::setSearchSources(const QList<ViewModel::Search::Source>& sou
             enter->setKeys({ QKeySequence(Qt::Key_Return), QKeySequence(Qt::Key_Enter) });
             enter->setContext(Qt::WidgetShortcut);
             connect(enter, &QShortcut::activated, chip, &QPushButton::click);
-            Theme::followTheme(chip, [chip] { updateChipIcon(chip); });
+            Theme::followTheme(chip, [chip] { updateChip(chip); });
             searchChipLayout_->addWidget(chip);
         }
     }
@@ -760,7 +797,7 @@ void PlaylistSheet::setSearchSources(const QList<ViewModel::Search::Source>& sou
         chip->setText(source.name);
         chip->setProperty("sourceIconPath", source.iconPath);
         chip->setChecked(source.enabled);
-        updateChipIcon(chip);
+        updateChip(chip);
     }
     searchChips_->setVisible(sources.size() >= 2);
     searchPanel_->setSources(sources);
@@ -774,16 +811,19 @@ void PlaylistSheet::setSearchState(ViewModel::Search::State state, bool searchin
     searchFailures_->setVisible(!failures.isEmpty() && state != State::Failed);
     searchPanel_->setVisible(searchPanel_->hasResults());
     tracksBox_->setVisible(trackModel_->rowCount() > 0);
+    popularTitle_->setVisible(trackModel_->rowCount() > 0);
     QString hint;
+    QString glyph;
     switch (state) {
-        case State::NoQuery: hint = tr("Enter a search term"); break;
-        case State::NoSources: hint = tr("Sign in to a service to search"); break;
-        case State::Empty: hint = tr("Nothing found"); break;
-        case State::Failed: hint = error; break;
+        case State::NoQuery: hint = tr("Enter a search term"); glyph = QStringLiteral("search"); break;
+        case State::NoSources: hint = tr("Sign in to a service to search"); glyph = QStringLiteral("cloud_off"); break;
+        case State::Empty: hint = tr("Nothing found"); glyph = QStringLiteral("search"); break;
+        case State::Failed: hint = error; glyph = QStringLiteral("warning"); break;
         case State::Searching:
         case State::Results: break;
     }
     searchPlaceholder_->setHint(hint);
+    searchPlaceholder_->setIcon(glyph);
     searchPlaceholder_->setRetryAvailable(state == State::Failed);
     pages_->setCurrentWidget(state == State::Results ? trackPage_ : searchPlaceholder_);
     setBusy(searching);

@@ -80,6 +80,8 @@ public:
     void setCovered(bool covered);
     void showSearch(const QString& query);
     void focusSearch(bool selectAll = false);
+    // The results of another query: the list and the panel at their tops.
+    void showSearchFromTop();
     void setSearchSources(const QList<ViewModel::Search::Source>& sources);
     void setSearchState(ViewModel::Search::State state, bool searching, const QStringList& failures, const QString& error);
     SearchPanel* searchPanel() const { return searchPanel_; }
