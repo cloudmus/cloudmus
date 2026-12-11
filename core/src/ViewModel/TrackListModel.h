@@ -160,6 +160,8 @@ public:
         // The row of the track that plays (see setCurrentTrack()).
         IsCurrentRole,
         SourceIconPathRole,
+        // A video, not a release of the service (Track::video).
+        IsVideoRole,
     };
 
     // One row for setMixedSourceTracks() — see that method's doc comment

@@ -1,5 +1,6 @@
 """catalog.search (docs/protocol.md §7.1): a request for each kind, as without a
-filter YouTube gives only three of each."""
+filter YouTube gives only three of each. Videos (uploads that are no release
+of the service, so no song) come after the songs, marked."""
 from __future__ import annotations
 
 import asyncio
@@ -14,6 +15,8 @@ from .catalog import _album_artists, _cover_url, to_album, to_track
 
 logger = logging.getLogger(__name__)
 
+_VIDEOS = 10
+
 
 async def search(client: YTMusic, query: str) -> dict:
     if not query.strip():
@@ -23,7 +26,7 @@ async def search(client: YTMusic, query: str) -> dict:
         with ThreadPoolExecutor(max_workers=3) as pool:
             futures = {
                 kind: pool.submit(client.search, query, filter=kind, limit=20)
-                for kind in ("songs", "albums", "artists")
+                for kind in ("songs", "albums", "artists", "videos")
             }
             results: dict[str, list] = {}
             errors: dict[str, Exception] = {}
@@ -47,6 +50,14 @@ async def search(client: YTMusic, query: str) -> dict:
                 continue
             seen_tracks.add(video_id)
             tracks.append(to_track(item))
+
+        # Only what the songs lack, and the best few: uploads are many.
+        for item in results.get("videos", [])[:_VIDEOS]:
+            video_id = (item or {}).get("videoId")
+            if not video_id or video_id in seen_tracks:
+                continue
+            seen_tracks.add(video_id)
+            tracks.append(to_track(item, video=True))
 
         albums = []
         seen_albums: set[str] = set()

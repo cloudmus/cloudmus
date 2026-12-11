@@ -9,6 +9,7 @@ meaning.
 
 - New `catalog.search` (§7.1, capability `browse.search`): the first page of
   matching artists, albums, and tracks, best match first.
+- New optional `video` of `Track` (§6): a video, not a release of the service.
 
 ## 2.4 — saved artists and albums
 

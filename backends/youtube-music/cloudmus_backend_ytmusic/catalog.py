@@ -124,7 +124,7 @@ def _as_int(value: object) -> int:
     return 0
 
 
-def to_track(song: dict) -> Track:
+def to_track(song: dict, video: bool = False) -> Track:
     artists = [Artist(id=a.get("id") or "", name=a.get("name") or "") for a in (song.get("artists") or [])]
     album = None
     if song.get("album"):
@@ -141,6 +141,7 @@ def to_track(song: dict) -> Track:
         disliked=song.get("likeStatus") == "DISLIKE" if "likeStatus" in song else None,
         explicit=song.get("isExplicit", False),
         webUrl=f"https://music.youtube.com/watch?v={video_id}",
+        video=True if video else None,
     )
 
 

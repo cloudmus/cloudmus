@@ -282,6 +282,7 @@ QHash<int, QByteArray> TrackListModel::roleNames() const
     return {
         { SourceIdRole, "sourceId" },
         { SourceIconPathRole, "sourceIconPath" },
+        { IsVideoRole, "isVideo" },
         { TrackIdRole, "trackId" },
         { TitleRole, "title" },
         { ArtistRole, "artist" },
@@ -365,6 +366,8 @@ QVariant TrackListModel::data(const QModelIndex& index, int role) const
             return t.album ? t.album->title : QString();
         case DurationMsRole:
             return t.durationMs;
+        case IsVideoRole:
+            return t.video.value_or(false);
         case ExplicitRole:
             return t.explicit_.value_or(false);
         case WebUrlRole:

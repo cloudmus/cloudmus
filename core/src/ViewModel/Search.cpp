@@ -385,6 +385,8 @@ void Search::finishBatch()
     merge(artists_, ids, answers, &SearchResult::artists);
     merge(albums_, ids, answers, &SearchResult::albums);
     merge(tracks_, ids, answers, &SearchResult::tracks);
+    // Songs of every source first, then the videos.
+    std::stable_partition(tracks_.begin(), tracks_.end(), [](const TrackRow& row) { return !row.track.video.value_or(false); });
     notify(!artists_.isEmpty() || !albums_.isEmpty() || !tracks_.isEmpty());
     appendReady();
 }

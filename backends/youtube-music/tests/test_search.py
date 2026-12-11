@@ -43,7 +43,8 @@ def _artist(browse_id="UCa", name="Artist"):
 
 
 class _Client:
-    def __init__(self, songs=None, albums=None, artists=None, fail=None):
+    def __init__(self, songs=None, albums=None, artists=None, fail=None, videos=None):
+        self.videos = videos or []
         self.songs = songs or []
         self.albums = albums or []
         self.artists = artists or []
@@ -60,15 +61,17 @@ class _Client:
             return self.albums
         if filter == "artists":
             return self.artists
+        if filter == "videos":
+            return self.videos
         return []
 
 
 @pytest.mark.asyncio
-async def test_search_maps_items_keeps_order_and_asks_three_filters():
+async def test_search_maps_items_keeps_order_and_asks_four_filters():
     client = _Client(songs=[_song("v1", "S1"), _song("v2", "S2")], albums=[_album("MPREb_1", "A1"), _album("MPREb_2", "A2")], artists=[_artist("UC1", "N1"), _artist("UC2", "N2")])
     result = await search.search(client, "hello")
     SearchResult.from_dict(result)
-    assert sorted((c["filter"], c["limit"]) for c in client.calls) == [("albums", 20), ("artists", 20), ("songs", 20)]
+    assert sorted((c["filter"], c["limit"]) for c in client.calls) == [("albums", 20), ("artists", 20), ("songs", 20), ("videos", 20)]
     assert all(c["query"] == "hello" for c in client.calls)
     assert [t["id"] for t in result["tracks"]] == ["v1", "v2"]
     assert [a["id"] for a in result["albums"]] == ["MPREb_1", "MPREb_2"]
@@ -94,6 +97,16 @@ async def test_search_skips_missing_ids_unavailable_duplicates_and_maps_types():
 
 
 @pytest.mark.asyncio
+async def test_search_lists_videos_after_the_songs_marked_without_duplicates():
+    client = _Client(songs=[_song("v1", "S1")], videos=[_song("v1", "Dup"), {"title": "NoId"}, _song("u1", "Upload"), _song("u2", "Upload2")])
+    result = await search.search(client, "q")
+    SearchResult.from_dict(result)
+    assert [t["id"] for t in result["tracks"]] == ["v1", "u1", "u2"]
+    assert "video" not in result["tracks"][0]
+    assert [t.get("video") for t in result["tracks"][1:]] == [True, True]
+
+
+@pytest.mark.asyncio
 async def test_search_blank_query_makes_no_request():
     client = _Client(songs=[_song()])
     result = await search.search(client, "  ")
@@ -115,7 +128,7 @@ async def test_search_returns_partial_on_some_failures_and_logs_kind_only(caplog
 
 @pytest.mark.asyncio
 async def test_search_raises_when_all_fail():
-    client = _Client(fail={"songs": ValueError("s"), "albums": RuntimeError("a"), "artists": KeyError("r")})
+    client = _Client(fail={"songs": ValueError("s"), "albums": RuntimeError("a"), "artists": KeyError("r"), "videos": KeyError("v")})
     with pytest.raises(ValueError):
         await search.search(client, "q")
 

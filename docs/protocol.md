@@ -280,7 +280,9 @@ expected to always emit the full shape above.
   "codec": "flac",                 // optional (1.15+), lowercase short codec name, as in StreamDescriptor (§6)
   "bitrateKbps": 905,              // optional (1.15+), the audio's bitrate in kbit/s
   "deletable": true,               // optional (1.22+): catalog.deleteTracks can delete it (§7.11)
-  "location": "/home/me/Music/Aurolab/Victory.flac"   // optional (1.23+): where it's kept
+  "location": "/home/me/Music/Aurolab/Victory.flac",  // optional (1.23+): where it's kept
+  "video": true                    // optional (2.5+): a video, not a recording the service releases
+                                    // (a YouTube upload); a front marks it and lists it after the songs
 }
 ```
 
@@ -503,7 +505,8 @@ albums, and tracks, best match first. A `SavedArtist` has the same fields as
 an artist in `catalog.listSaved`. Use result IDs as regular track, artist,
 and album IDs, including in `catalog.getArtist` for an artist and
 `catalog.listTracks` for an album (whose `kind` is `"album"`). A result with
-no matches has three empty lists. A front never sends a blank query, and a
+no matches has three empty lists. A source that finds videos next to songs
+returns them in `tracks` after the songs, each marked `video`. A front never sends a blank query, and a
 source returns three empty lists if it receives one. There is no paging in
 2.5. The recommended client-side timeout is **20 seconds**.
 

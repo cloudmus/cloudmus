@@ -357,6 +357,7 @@ Page {
                     unavailable: model.unavailable
                     playedAt: model.playedAt
                     sourceIcon: page.iconUrl(model.sourceIconPath)
+                    isVideo: model.isVideo === true
                     playing: page.nowPlaying && page.nowPlaying.playing === true
                     showMenu: true
                     onClicked: {
