@@ -2,6 +2,7 @@
 
 #include "Settings/Page.h"
 
+class QGridLayout;
 class QLabel;
 class QProgressBar;
 class QSpinBox;
@@ -24,19 +25,27 @@ public:
     QString id() const override { return QStringLiteral("caching"); }
     QString title() const override;
     QString iconName() const override { return QStringLiteral("folder"); }
-    int estimatedHeight() const override { return 380; }
+    int estimatedHeight() const override { return 180; }
 
     QWidget* createWidget(QWidget* parent) override;
     bool isDirty() const override;
     Rpc::Task<bool> apply() override;
 
 private:
+    // What shows how much of a disk limit is used.
+    struct UsageRow {
+        QLabel* used = nullptr;
+        QProgressBar* bar = nullptr;
+    };
+    // Adds, beside the limit in `row`, how much is used and Clear, and a bar
+    // under them. `clear` runs on the view model when Clear is pressed.
+    UsageRow addUsage(QWidget* page, QGridLayout* grid, int row, void (ViewModel::Caching::*clear)());
+    // Shows `bytes` and `fraction` (0..1) of a limit; the bar turns red
+    // once it's nearly full.
+    void showUsage(QLabel* used, QProgressBar* bar, qint64 bytes, double fraction);
     void updateTracksUsed();
     void updateCoversUsed();
     void updateFree();
-
-    // The share of the cache past which its bar turns red, as on mobile.
-    static constexpr double kNearlyFull = 0.9;
 
     ViewModel::Caching& caching_;
     QSpinBox* tracksSpin_ = nullptr;
@@ -47,6 +56,7 @@ private:
     QLabel* tracksUsedLabel_ = nullptr;
     QProgressBar* tracksUsedBar_ = nullptr;
     QLabel* coversUsedLabel_ = nullptr;
+    QProgressBar* coversUsedBar_ = nullptr;
 };
 
 } // namespace Ui::Settings

@@ -49,10 +49,14 @@ SettingsScreen::SettingsScreen(App::Core& core, SourceSettings& sourceSettings, 
         emit coversDiskMaxMbChanged();
         emit coversMemoryMbChanged();
         emit reserveMbChanged();
-        emit tracksUsedTextChanged();
+        // The shares of the limits moved with them.
+        emit tracksUsedFractionChanged();
+        emit coversDiskUsedFractionChanged();
     });
     connect(&caching, &Caching::tracksUsedChanged, this, &SettingsScreen::tracksUsedTextChanged);
+    connect(&caching, &Caching::tracksUsedChanged, this, &SettingsScreen::tracksUsedFractionChanged);
     connect(&caching, &Caching::coversDiskUsedChanged, this, &SettingsScreen::coversDiskUsedTextChanged);
+    connect(&caching, &Caching::coversDiskUsedChanged, this, &SettingsScreen::coversDiskUsedFractionChanged);
     connect(&caching, &Caching::diskFreeChanged, this, &SettingsScreen::diskFreeTextChanged);
 
     Rpc::SourceManager& manager = core_.sourceManager();
@@ -90,6 +94,8 @@ int SettingsScreen::coversMemoryMinMb() const { return Caching::kMinCoversMemory
 
 int SettingsScreen::coversMemoryMaxMb() const { return Caching::kMaxCoversMemoryMb; }
 
+double SettingsScreen::nearlyFullFraction() const { return Caching::kNearlyFull; }
+
 int SettingsScreen::reserveMb() const { return core_.caching().reserveMb(); }
 
 QString SettingsScreen::diskFreeText() const
@@ -111,6 +117,8 @@ QString SettingsScreen::coversDiskUsedText() const
     // The default locale follows the language (I18n::Translator).
     return QLocale().formattedDataSize(core_.caching().coversDiskUsedBytes());
 }
+
+double SettingsScreen::coversDiskUsedFraction() const { return core_.caching().coversDiskUsedFraction(); }
 
 bool SettingsScreen::analytics() const { return core_.settings().analyticsEnabled(); }
 

@@ -198,6 +198,10 @@ adb logcat -s CloudmusStart             # startup milestones
 - On a head unit's screen a swipe up or down the cover sets the volume: the
   system's music volume, or the player's own where Android's is fixed
   (`AudioManager.isVolumeFixed()`, as on GWM units).
+- Settings (`SettingsPage.qml`) is a short list: each group of settings is a
+  page of its own (`<Group>SettingsPage.qml`, in the shell `SettingsSubpage.qml`),
+  the sources are listed below. The groups have the desktop's names and order;
+  a new setting goes to the same group on both.
 - Settings → App → Developer tools holds what's for working on the app. It's
   hidden until the version on the About page is tapped five times in a row
   (a toast says it's on); its own first switch hides it again. The device,

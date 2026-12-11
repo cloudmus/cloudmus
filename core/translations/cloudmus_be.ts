@@ -616,6 +616,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Не ўдалося запісаць файл у %1</translation>
     </message>
     <message>
+        <source>Covers</source>
+        <translation>Вокладкі</translation>
+    </message>
+    <message>
         <source>Dark</source>
         <translation>Цёмная</translation>
     </message>
@@ -838,10 +842,6 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>For your own listening only.</source>
         <translation>Толькі для асабістага праслухоўвання.</translation>
-    </message>
-    <message>
-        <source>General</source>
-        <translation>Агульныя</translation>
     </message>
     <message>
         <source>Get started</source>
@@ -1071,10 +1071,6 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Music services and the files on your phone</source>
         <translation>Музычныя сэрвісы і файлы на тэлефоне</translation>
-    </message>
-    <message>
-        <source>Music storage</source>
-        <translation>Сховішча музыкі</translation>
     </message>
     <message>
         <source>Name</source>
@@ -1392,10 +1388,6 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Port</source>
         <translation>Порт</translation>
-    </message>
-    <message>
-        <source>Preloading</source>
-        <translation>Перадзагрузка</translation>
     </message>
     <message>
         <source>Press play to start the station</source>
@@ -1779,6 +1771,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Запуск…</translation>
     </message>
     <message>
+        <source>Startup and tray</source>
+        <translation>Запуск і трэй</translation>
+    </message>
+    <message>
         <source>Stop</source>
         <translation>Стоп</translation>
     </message>
@@ -1995,6 +1991,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Сёння</translation>
     </message>
     <message>
+        <source>Tracks</source>
+        <translation>Трэкі</translation>
+    </message>
+    <message>
         <source>Tracks ahead in a playlist</source>
         <translation>Трэкаў наперад у плэйлісце</translation>
     </message>
@@ -2109,10 +2109,6 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Welcome to CloudMus</source>
         <translation>Вітаем у CloudMus</translation>
-    </message>
-    <message>
-        <source>When space runs low, old tracks and covers are removed.</source>
-        <translation>Калі месца мала, старыя трэкі і вокладкі выдаляюцца.</translation>
     </message>
     <message>
         <source>With a code</source>

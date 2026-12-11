@@ -135,11 +135,11 @@ What works on macOS:
 
 - glass background: the window and popups blend with what's behind them;
 - menu bar icon with playback controls (a click opens its menu; Settings →
-  General can make it show the window instead);
+  Startup and tray can make it show the window instead);
 - Now Playing in Control Center and on the lock screen, media keys and
   AirPods controls;
 - the Dock menu with the playing track and its controls, the cover on the
-  Dock icon (Settings → General); the app stays in the Dock while its window
+  Dock icon (Settings → Startup and tray); the app stays in the Dock while its window
   is closed to the menu bar, and a click on the Dock icon brings it back;
 - track notifications;
 - launch at login;
@@ -254,7 +254,7 @@ installs it into your profile and `nix run github:cloudmus/cloudmus` starts it
 once.
 
 Usage statistics and crash reports are on, exactly as in the AppImage; both
-switches are in **Settings → General**. To build without them, or with your own
+switches are in **Settings → Privacy**. To build without them, or with your own
 Google Analytics property and Sentry project:
 
 ```nix
@@ -314,7 +314,7 @@ Search isn't available yet. More services are planned — see above.
 - To report a bug, run the app with `--debug` (or `CLOUDMUS_QT_DEBUG=1`)
   and attach `~/.local/state/cloudmus/fronts/qt/debug.log`.
 - CloudMus sends anonymous usage statistics, which can be turned off in
-  **Settings → General** — see [what is sent](docs/analytics.md).
+  **Settings → Privacy** — see [what is sent](docs/analytics.md).
 
 There is also a terminal version of the player; it's run from source, see
 the developer guide.

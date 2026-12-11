@@ -1,5 +1,6 @@
 #include <QCheckBox>
 #include <QDialogButtonBox>
+#include <QListView>
 #include <QPushButton>
 #include <QTemporaryDir>
 #include <QTest>
@@ -9,6 +10,7 @@
 #include "Caching.h"
 #include "CoverArtCache.h"
 #include "Downloads.h"
+#include "FakeBackend.h"
 #include "Messages.h"
 #include "PlaybackController.h"
 #include "Preload.h"
@@ -29,7 +31,7 @@ class SettingsDialogTest : public QObject {
     Q_OBJECT
 
 private:
-    // The General page's track-change notifications checkbox: a plain
+    // The Interface page's track-change notifications checkbox: a plain
     // bool in Config::Settings, with no side effects beyond it.
     QCheckBox* notificationCheck() const
     {
@@ -48,6 +50,26 @@ private:
         // The first page is built only once shown (Settings::PageStack).
         dialog_->show();
         QTRY_VERIFY(notificationCheck() != nullptr);
+    }
+
+    // The dialog opened at the page `id`, shown.
+    void openAt(const QString& id)
+    {
+        dialog_ = std::make_unique<Ui::SettingsDialog>(*settings_, *analytics_, *sourceManager_, *downloads_,
+            *preload_, *caching_, *hotkeys_, nullptr, id, Ui::SettingsDialog::ApplyMode::Instant);
+        dialog_->show();
+    }
+
+    QListView* sidebar() const { return dialog_->findChild<QListView*>(QStringLiteral("settingsSidebar")); }
+
+    // The sidebar row showing `title`; -1 if none does.
+    int sidebarRow(const QString& title) const
+    {
+        for (int row = 0; row < sidebar()->model()->rowCount(); ++row) {
+            if (sidebar()->model()->index(row, 0).data().toString() == title)
+                return row;
+        }
+        return -1;
     }
 
     QPushButton* button(QDialogButtonBox::StandardButton which) const
@@ -72,6 +94,9 @@ private:
     std::unique_ptr<Ui::SettingsDialog> dialog_;
 
 private slots:
+    // A source to have a "Sources" section in the sidebar.
+    void initTestCase() { installFakeBackendManifest(); }
+
     void init()
     {
         settings_ = std::make_unique<Config::Settings>(dir_.filePath(QStringLiteral("config.ini")));
@@ -162,6 +187,30 @@ private slots:
         button(QDialogButtonBox::Cancel)->click();
         QVERIFY(!dialog_->isVisible());
         QCOMPARE(settings_->trackNotifications(), before);
+    }
+
+    void opensAtTheBatteryPage()
+    {
+        openAt(QStringLiteral("battery"));
+        QTRY_COMPARE(sidebar()->currentIndex().data().toString(), QStringLiteral("Battery saver"));
+    }
+
+    void opensAtThePrivacyPage()
+    {
+        openAt(QStringLiteral("privacy"));
+        QTRY_COMPARE(sidebar()->currentIndex().data().toString(), QStringLiteral("Privacy"));
+    }
+
+    // Its proxies are applied first, so a source that picks one finds it.
+    void theNetworkPageComesBeforeTheSources()
+    {
+        open(Ui::SettingsDialog::ApplyMode::Instant);
+        const int network = sidebarRow(QStringLiteral("Network"));
+        QVERIFY(network >= 0);
+        // A section heading is a row of its own, in capitals.
+        const int sources = sidebarRow(QStringLiteral("SOURCES"));
+        QVERIFY(sources >= 0);
+        QVERIFY(network < sources);
     }
 
 #ifdef Q_OS_LINUX

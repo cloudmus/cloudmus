@@ -611,6 +611,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>No se pudo escribir el archivo en %1</translation>
     </message>
     <message>
+        <source>Covers</source>
+        <translation>Carátulas</translation>
+    </message>
+    <message>
         <source>Dark</source>
         <translation>Oscura</translation>
     </message>
@@ -830,10 +834,6 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
     <message>
         <source>For your own listening only.</source>
         <translation>Solo para tu uso personal.</translation>
-    </message>
-    <message>
-        <source>General</source>
-        <translation>General</translation>
     </message>
     <message>
         <source>Get started</source>
@@ -1063,10 +1063,6 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
     <message>
         <source>Music services and the files on your phone</source>
         <translation>Servicios de música y los archivos de tu teléfono</translation>
-    </message>
-    <message>
-        <source>Music storage</source>
-        <translation>Almacenamiento de música</translation>
     </message>
     <message>
         <source>Name</source>
@@ -1384,10 +1380,6 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Port</source>
         <translation>Puerto</translation>
-    </message>
-    <message>
-        <source>Preloading</source>
-        <translation>Precarga</translation>
     </message>
     <message>
         <source>Press play to start the station</source>
@@ -1771,6 +1763,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Iniciando…</translation>
     </message>
     <message>
+        <source>Startup and tray</source>
+        <translation>Inicio y bandeja del sistema</translation>
+    </message>
+    <message>
         <source>Stop</source>
         <translation>Detener</translation>
     </message>
@@ -1987,6 +1983,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Hoy</translation>
     </message>
     <message>
+        <source>Tracks</source>
+        <translation>Pistas</translation>
+    </message>
+    <message>
         <source>Tracks ahead in a playlist</source>
         <translation>Pistas por adelantado en una lista</translation>
     </message>
@@ -2101,10 +2101,6 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Welcome to CloudMus</source>
         <translation>Te damos la bienvenida a CloudMus</translation>
-    </message>
-    <message>
-        <source>When space runs low, old tracks and covers are removed.</source>
-        <translation>Si falta espacio, se eliminan pistas y carátulas antiguas.</translation>
     </message>
     <message>
         <source>With a code</source>

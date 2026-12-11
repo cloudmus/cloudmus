@@ -611,6 +611,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Não foi possível escrever o ficheiro em %1</translation>
     </message>
     <message>
+        <source>Covers</source>
+        <translation>Capas</translation>
+    </message>
+    <message>
         <source>Dark</source>
         <translation>Escuro</translation>
     </message>
@@ -830,10 +834,6 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
     <message>
         <source>For your own listening only.</source>
         <translation>Apenas para a sua escuta pessoal.</translation>
-    </message>
-    <message>
-        <source>General</source>
-        <translation>Geral</translation>
     </message>
     <message>
         <source>Get started</source>
@@ -1063,10 +1063,6 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
     <message>
         <source>Music services and the files on your phone</source>
         <translation>Serviços de música e os ficheiros do seu telemóvel</translation>
-    </message>
-    <message>
-        <source>Music storage</source>
-        <translation>Armazenamento de música</translation>
     </message>
     <message>
         <source>Name</source>
@@ -1384,10 +1380,6 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>Port</source>
         <translation>Porta</translation>
-    </message>
-    <message>
-        <source>Preloading</source>
-        <translation>Pré-carregamento</translation>
     </message>
     <message>
         <source>Press play to start the station</source>
@@ -1771,6 +1763,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
         <translation>A iniciar…</translation>
     </message>
     <message>
+        <source>Startup and tray</source>
+        <translation>Início e área de notificação</translation>
+    </message>
+    <message>
         <source>Stop</source>
         <translation>Parar</translation>
     </message>
@@ -1987,6 +1983,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
         <translation>Hoje</translation>
     </message>
     <message>
+        <source>Tracks</source>
+        <translation>Faixas</translation>
+    </message>
+    <message>
         <source>Tracks ahead in a playlist</source>
         <translation>Faixas à frente numa playlist</translation>
     </message>
@@ -2101,10 +2101,6 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>Welcome to CloudMus</source>
         <translation>Bem-vindo ao CloudMus</translation>
-    </message>
-    <message>
-        <source>When space runs low, old tracks and covers are removed.</source>
-        <translation>Quando o espaço escasseia, as faixas e capas antigas são removidas.</translation>
     </message>
     <message>
         <source>With a code</source>

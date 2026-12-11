@@ -1,27 +1,34 @@
-#include "Settings/PreloadPage.h"
+#include "Settings/PlaybackPage.h"
 
+#include <QCheckBox>
 #include <QFormLayout>
 #include <QLabel>
 #include <QSpinBox>
 #include <QVBoxLayout>
 
 #include "Preload.h"
+#include "Settings.h"
+#include "Settings/PageWidgets.h"
 #include "Spacing.h"
 #include "Typography.h"
 
 namespace Ui::Settings {
 
-PreloadPage::PreloadPage(ViewModel::Preload& preload, QObject* parent)
+PlaybackPage::PlaybackPage(Config::Settings& settings, ViewModel::Preload& preload, QObject* parent)
     : Page(parent)
+    , settings_(settings)
     , preload_(preload)
 {
 }
 
-QString PreloadPage::title() const { return tr("Preloading"); }
+QString PlaybackPage::title() const { return tr("Playback"); }
 
-QWidget* PreloadPage::createWidget(QWidget* parent)
+QWidget* PlaybackPage::createWidget(QWidget* parent)
 {
     auto* page = new QWidget(parent);
+
+    resumePlaybackCheck_ = makeCheck(this, page, tr("Resume playback on start if it was playing at exit"),
+        settings_.resumePlaybackAtStartup());
 
     const auto tracksSpin = [this, page](int value) {
         auto* spin = new QSpinBox(page);
@@ -34,11 +41,7 @@ QWidget* PreloadPage::createWidget(QWidget* parent)
     playlistSpin_ = tracksSpin(preload_.playlistTracks());
     radioSpin_ = tracksSpin(preload_.radioTracks());
 
-    auto* hint = new QLabel(
-        tr("Tracks downloaded in advance play on through a bad connection."),
-        page);
-    hint->setProperty("hint", true);
-    hint->setFont(Theme::font(Theme::TextStyle::BodySecondary));
+    auto* hint = makeHint(page, tr("Tracks downloaded in advance play on through a bad connection."));
     hint->setWordWrap(true);
 
     auto* form = new QFormLayout;
@@ -51,22 +54,24 @@ QWidget* PreloadPage::createWidget(QWidget* parent)
     auto* pageLayout = new QVBoxLayout(page);
     pageLayout->setContentsMargins(0, 0, 0, 0);
     pageLayout->setSpacing(Theme::Spacing::space3);
+    pageLayout->addWidget(resumePlaybackCheck_);
     pageLayout->addWidget(hint);
     pageLayout->addLayout(form);
     return page;
 }
 
-bool PreloadPage::isDirty() const
+bool PlaybackPage::isDirty() const
 {
-    if (!playlistSpin_)
-        return false;
-    return playlistSpin_->value() != preload_.playlistTracks() || radioSpin_->value() != preload_.radioTracks();
+    return resumePlaybackCheck_
+        && (resumePlaybackCheck_->isChecked() != settings_.resumePlaybackAtStartup()
+            || playlistSpin_->value() != preload_.playlistTracks() || radioSpin_->value() != preload_.radioTracks());
 }
 
-Rpc::Task<bool> PreloadPage::apply()
+Rpc::Task<bool> PlaybackPage::apply()
 {
-    if (!playlistSpin_)
+    if (!resumePlaybackCheck_)
         co_return true;
+    settings_.setResumePlaybackAtStartup(resumePlaybackCheck_->isChecked());
     preload_.setPlaylistTracks(playlistSpin_->value());
     preload_.setRadioTracks(radioSpin_->value());
     co_return true;

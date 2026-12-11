@@ -305,7 +305,7 @@ ApplicationWindow {
             onNowPlayingDragged: (share) => nowPlayingSheet.follow(share)
             onNowPlayingDragEnded: (velocity, fromOpen) => nowPlayingSheet.settleAfterDrag(velocity, fromOpen)
             onSettingsRequested: stack.open(settingsPage)
-            onPowerSaverRequested: stack.open(settingsPage, { focusPowerSaver: true })
+            onPowerSaverRequested: stack.open(batterySettingsPage)
             onDownloadsRequested: window.openDownloads()
             onUpdateRequested: window.openUpdate()
             onCheckForUpdatesRequested: window.checkForUpdates(true)
@@ -330,7 +330,7 @@ ApplicationWindow {
             objectName: "library"
             onCloseRequested: stack.close()
             onSettingsRequested: stack.open(settingsPage)
-            onPowerSaverRequested: stack.open(settingsPage, { focusPowerSaver: true })
+            onPowerSaverRequested: stack.open(batterySettingsPage)
             onSourceSettingsRequested: {
                 window.backend.sourceSettings.open(window.backend.library.currentSourceId)
                 stack.open(sourceSettingsPage)
@@ -730,15 +730,73 @@ ApplicationWindow {
         SettingsPage {
             objectName: "settings"
             ui: uiSettings
-            localizer: window.localizer
             onCloseRequested: stack.close()
+            onInterfaceRequested: stack.open(interfaceSettingsPage)
+            onPlaybackRequested: stack.open(playbackSettingsPage)
+            onSavingRequested: stack.open(savingSettingsPage)
+            onCachingRequested: stack.open(cachingSettingsPage)
+            onNetworkRequested: stack.open(networkSettingsPage)
+            onBatteryRequested: stack.open(batterySettingsPage)
+            onPrivacyRequested: stack.open(privacySettingsPage)
             onDeveloperRequested: stack.open(developerPage)
-            onDownloadsRequested: window.openDownloads()
             onSourceRequested: (sourceId) => {
                 window.backend.sourceSettings.open(sourceId)
                 stack.open(sourceSettingsPage)
             }
+        }
+    }
+    Component {
+        id: interfaceSettingsPage
+        InterfaceSettingsPage {
+            objectName: "interfaceSettings"
+            ui: uiSettings
+            localizer: window.localizer
+            onCloseRequested: stack.close()
+        }
+    }
+    Component {
+        id: playbackSettingsPage
+        PlaybackSettingsPage {
+            objectName: "playbackSettings"
+            onCloseRequested: stack.close()
+        }
+    }
+    Component {
+        id: savingSettingsPage
+        SavingSettingsPage {
+            objectName: "savingSettings"
+            onCloseRequested: stack.close()
+            onDownloadsRequested: window.openDownloads()
+        }
+    }
+    Component {
+        id: cachingSettingsPage
+        CachingSettingsPage {
+            objectName: "cachingSettings"
+            onCloseRequested: stack.close()
+        }
+    }
+    Component {
+        id: networkSettingsPage
+        NetworkSettingsPage {
+            objectName: "networkSettings"
+            onCloseRequested: stack.close()
             onProxyRequested: (proxy) => stack.open(proxyPage, proxy)
+        }
+    }
+    Component {
+        id: batterySettingsPage
+        BatterySettingsPage {
+            objectName: "batterySettings"
+            ui: uiSettings
+            onCloseRequested: stack.close()
+        }
+    }
+    Component {
+        id: privacySettingsPage
+        PrivacySettingsPage {
+            objectName: "privacySettings"
+            onCloseRequested: stack.close()
         }
     }
     Component {

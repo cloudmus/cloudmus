@@ -1,3 +1,4 @@
+#include <QCheckBox>
 #include <QMouseEvent>
 #include <QSpinBox>
 #include <QTemporaryDir>
@@ -8,14 +9,14 @@
 #include "PreloadCells.h"
 #include "Preloader.h"
 #include "Settings.h"
-#include "Settings/PreloadPage.h"
+#include "Settings/PlaybackPage.h"
 #include "SourceManager.h"
 #include "TestSupport.h"
 
 namespace Tests {
 
 // The views of ViewModel::Preload: the cells after the seek bar and the
-// Preloading settings page.
+// Playback settings page.
 class PreloadUiTest : public QObject {
     Q_OBJECT
 
@@ -112,7 +113,7 @@ private slots:
 
     void theSettingsPageShowsAndSavesWhatTheViewModelHas()
     {
-        Ui::Settings::PreloadPage page(*preload_);
+        Ui::Settings::PlaybackPage page(*settings_, *preload_);
         QVERIFY(!page.isDirty()); // not built yet: nothing to be dirty about
         page.createWidget(host_.get());
         const QList<QSpinBox*> spins = host_->findChildren<QSpinBox*>();
@@ -120,6 +121,16 @@ private slots:
         QCOMPARE(spins.at(0)->value(), 3);
         QCOMPARE(spins.at(1)->value(), 2);
         QCOMPARE(spins.at(0)->maximum(), ViewModel::Preload::kMaxTracks);
+        QVERIFY(!page.isDirty());
+
+        // The start-up checkbox is the page's too.
+        const QList<QCheckBox*> checks = host_->findChildren<QCheckBox*>();
+        QCOMPARE(checks.size(), 1);
+        QCOMPARE(checks.at(0)->isChecked(), settings_->resumePlaybackAtStartup());
+        const bool resume = !settings_->resumePlaybackAtStartup();
+        checks.at(0)->setChecked(resume);
+        QVERIFY(page.isDirty());
+        checks.at(0)->setChecked(!resume);
         QVERIFY(!page.isDirty());
 
         spins.at(0)->setValue(8);
@@ -131,6 +142,9 @@ private slots:
         QCOMPARE(preload_->playlistTracks(), 8);
         QCOMPARE(preload_->radioTracks(), 0);
         QCOMPARE(settings_->preloadPlaylistTracks(), 8);
+        checks.at(0)->setChecked(resume);
+        QVERIFY(await(page.apply()));
+        QCOMPARE(settings_->resumePlaybackAtStartup(), resume);
     }
 
 private:

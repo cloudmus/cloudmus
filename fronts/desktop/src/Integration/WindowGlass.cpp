@@ -359,7 +359,7 @@ public:
 // accent's blur follows. Windows 11 22H2 and later: the documented system backdrop,
 // acrylic, behind the client area as well once the frame extends over
 // it; its light/dark tint follows the frame's, which follows the app's
-// scheme (Ui::Settings::GeneralPage::applyColorScheme()). Before that
+// scheme (Ui::Settings::InterfacePage::applyColorScheme()). Before that
 // (Windows 10, Windows 11 21H2): the undocumented accent policy the shell
 // itself uses — acrylic on Windows 11 21H2; plain blur on Windows 10,
 // weaker than the system apps' acrylic, but its acrylic mode made windows

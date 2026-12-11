@@ -1,7 +1,6 @@
 #include "Settings/CachingPage.h"
 
-#include <QFormLayout>
-#include <QHBoxLayout>
+#include <QGridLayout>
 #include <QLabel>
 #include <QLocale>
 #include <QProgressBar>
@@ -12,6 +11,7 @@
 
 #include "Caching.h"
 #include "Metrics.h"
+#include "Settings/PageWidgets.h"
 #include "Spacing.h"
 #include "Typography.h"
 
@@ -29,6 +29,20 @@ QWidget* CachingPage::createWidget(QWidget* parent)
 {
     auto* page = new QWidget(parent);
 
+    // One grid for all the rows, so the limits line up, as wide as the
+    // widest of them: name, limit, how much is used or free, Clear.
+    auto* grid = new QGridLayout;
+    grid->setContentsMargins(0, 0, 0, 0);
+    grid->setHorizontalSpacing(Theme::Spacing::space3);
+    grid->setVerticalSpacing(Theme::Spacing::space2);
+    grid->setColumnStretch(2, 1);
+    const auto addLimit = [page, grid](const QString& name, QSpinBox* limit) {
+        const int row = grid->rowCount();
+        grid->addWidget(new QLabel(name, page), row, 0);
+        grid->addWidget(limit, row, 1);
+        return row;
+    };
+
     // The range first, then the value: a QSpinBox holds what it is given to
     // its current range, and the default one tops out at 99.
     const auto megabytesSpin = [this, page](int minimum, int maximum, int value) {
@@ -42,103 +56,51 @@ QWidget* CachingPage::createWidget(QWidget* parent)
         connect(spin, &QSpinBox::valueChanged, this, &Page::dirtyChanged);
         return spin;
     };
+    // Created in the order they sit on the page.
     tracksSpin_ = megabytesSpin(0, 1024 * 1024, caching_.tracksMaxMb());
-    reserveSpin_ = megabytesSpin(0, ViewModel::Caching::kMaxReserveMb, caching_.reserveMb());
     coversDiskSpin_ = megabytesSpin(0, 1024 * 1024, caching_.coversDiskMaxMb());
     coversMemorySpin_ = megabytesSpin(
         ViewModel::Caching::kMinCoversMemoryMb, ViewModel::Caching::kMaxCoversMemoryMb, caching_.coversMemoryMb());
     coversMemorySpin_->setSingleStep(32);
+    reserveSpin_ = megabytesSpin(0, ViewModel::Caching::kMaxReserveMb, caching_.reserveMb());
 
-    // --- the disk space for tracks
-    tracksUsedLabel_ = new QLabel(page);
-    tracksUsedLabel_->setProperty("hint", true);
-    tracksUsedLabel_->setFont(Theme::font(Theme::TextStyle::BodySecondary));
-    // How full the space set aside is; red when nearly out. Follows the
-    // limit as applied, not the one being typed in.
-    tracksUsedBar_ = new QProgressBar(page);
-    tracksUsedBar_->setProperty("themed", true); // see StyleSheet.cpp's progressBarBlock()
-    tracksUsedBar_->setProperty("meter", true);
-    tracksUsedBar_->setRange(0, 1000);
-    tracksUsedBar_->setTextVisible(false);
-    // Exactly the height its rounded corners are drawn for.
-    tracksUsedBar_->setFixedHeight(Theme::Metrics::meterHeight);
-    connect(&caching_, &ViewModel::Caching::tracksUsedChanged, tracksUsedLabel_, [this]() { updateTracksUsed(); });
-    connect(&caching_, &ViewModel::Caching::settingsChanged, tracksUsedBar_, [this]() { updateTracksUsed(); });
+    // --- the disk space for tracks and covers: limit, used, Clear, bar
+    const UsageRow tracks = addUsage(
+        page, grid, addLimit(tr("Disk space for tracks"), tracksSpin_), &ViewModel::Caching::clearTracks);
+    tracksUsedLabel_ = tracks.used;
+    tracksUsedBar_ = tracks.bar;
+    connect(&caching_, &ViewModel::Caching::tracksUsedChanged, page, [this]() { updateTracksUsed(); });
+    connect(&caching_, &ViewModel::Caching::settingsChanged, page, [this]() { updateTracksUsed(); });
     updateTracksUsed();
 
-    // Takes effect at once, like any action that isn't a setting.
-    auto* clearTracksButton = new QPushButton(tr("Clear"), page);
-    clearTracksButton->setProperty("variant", "secondary");
-    clearTracksButton->setFont(Theme::font(Theme::TextStyle::Button));
-    connect(clearTracksButton, &QPushButton::clicked, &caching_, &ViewModel::Caching::clearTracks);
-
-    auto* tracksRow = new QHBoxLayout;
-    tracksRow->setSpacing(Theme::Spacing::space2);
-    tracksRow->addWidget(tracksSpin_);
-    tracksRow->addWidget(tracksUsedLabel_, 1);
-    tracksRow->addWidget(clearTracksButton);
-    auto* tracksField = new QVBoxLayout;
-    tracksField->setSpacing(Theme::Spacing::space2);
-    tracksField->addLayout(tracksRow);
-    tracksField->addWidget(tracksUsedBar_);
-
-    // --- the disk space kept free
-    auto* reserveHint = new QLabel(tr("When space runs low, old tracks and covers are removed."),
-        page);
-    reserveHint->setProperty("hint", true);
-    reserveHint->setFont(Theme::font(Theme::TextStyle::BodySecondary));
-    reserveHint->setWordWrap(true);
-    // What there is to keep free, beside how much to keep.
-    freeLabel_ = new QLabel(page);
-    freeLabel_->setProperty("hint", true);
-    freeLabel_->setFont(Theme::font(Theme::TextStyle::BodySecondary));
-    connect(&caching_, &ViewModel::Caching::diskFreeChanged, freeLabel_, [this]() { updateFree(); });
-    updateFree();
-    auto* reserveRow = new QHBoxLayout;
-    reserveRow->setSpacing(Theme::Spacing::space2);
-    reserveRow->addWidget(reserveSpin_);
-    reserveRow->addWidget(freeLabel_, 1);
-    auto* reserveField = new QVBoxLayout;
-    reserveField->setSpacing(Theme::Spacing::space2);
-    reserveField->addLayout(reserveRow);
-    reserveField->addWidget(reserveHint);
-
-    // --- the disk space for covers
-    coversUsedLabel_ = new QLabel(page);
-    coversUsedLabel_->setProperty("hint", true);
-    coversUsedLabel_->setFont(Theme::font(Theme::TextStyle::BodySecondary));
-    // No bar: what the covers take is walked when the page opens, so a bar
-    // wouldn't follow it as it changes — a number is all there is to show.
-    connect(&caching_, &ViewModel::Caching::coversDiskUsedChanged, coversUsedLabel_,
-        [this]() { updateCoversUsed(); });
-    // The walk runs when the page is opened, not whenever the dialog is.
+    const UsageRow covers = addUsage(
+        page, grid, addLimit(tr("Disk space for covers"), coversDiskSpin_), &ViewModel::Caching::clearCovers);
+    coversUsedLabel_ = covers.used;
+    coversUsedBar_ = covers.bar;
+    // What the covers take is walked on demand, not on every file written:
+    // here, when the page is built — not whenever the dialog is — and by
+    // the view model after a new limit or a Clear. So the bar is as fresh
+    // as the page's opening and follows the limit as applied.
+    connect(&caching_, &ViewModel::Caching::coversDiskUsedChanged, page, [this]() { updateCoversUsed(); });
+    connect(&caching_, &ViewModel::Caching::settingsChanged, page, [this]() { updateCoversUsed(); });
     caching_.refreshUsage();
     updateCoversUsed();
 
-    auto* clearCoversButton = new QPushButton(tr("Clear"), page);
-    clearCoversButton->setProperty("variant", "secondary");
-    clearCoversButton->setFont(Theme::font(Theme::TextStyle::Button));
-    connect(clearCoversButton, &QPushButton::clicked, &caching_, &ViewModel::Caching::clearCovers);
+    addLimit(tr("Memory for covers"), coversMemorySpin_);
 
-    auto* coversDiskRow = new QHBoxLayout;
-    coversDiskRow->setSpacing(Theme::Spacing::space2);
-    coversDiskRow->addWidget(coversDiskSpin_);
-    coversDiskRow->addWidget(coversUsedLabel_, 1);
-    coversDiskRow->addWidget(clearCoversButton);
-
-    auto* form = new QFormLayout;
-    form->setContentsMargins(0, 0, 0, 0);
-    form->setHorizontalSpacing(Theme::Spacing::space3);
-    form->setVerticalSpacing(Theme::Spacing::space2);
-    form->addRow(tr("Disk space for tracks"), tracksField);
-    form->addRow(tr("Keep free on the disk"), reserveField);
-    form->addRow(tr("Disk space for covers"), coversDiskRow);
-    form->addRow(tr("Memory for covers"), coversMemorySpin_);
+    // --- the disk space kept free, a block of its own: an empty row sets it
+    // apart, as a gap does between the blocks of the other pages
+    grid->setRowMinimumHeight(grid->rowCount(), Theme::Spacing::space3);
+    // What there is to keep free, beside how much to keep.
+    freeLabel_ = makeHint(page);
+    connect(&caching_, &ViewModel::Caching::diskFreeChanged, freeLabel_, [this]() { updateFree(); });
+    updateFree();
+    grid->addWidget(freeLabel_, addLimit(tr("Keep free on the disk"), reserveSpin_), 2);
 
     auto* pageLayout = new QVBoxLayout(page);
     pageLayout->setContentsMargins(0, 0, 0, 0);
     pageLayout->setSpacing(Theme::Spacing::space3);
-    pageLayout->addLayout(form);
+    pageLayout->addLayout(grid);
     auto* spaceWarning = new QLabel(page);
     spaceWarning->setProperty("error", true);
     spaceWarning->setFont(Theme::font(Theme::TextStyle::BodySecondary));
@@ -153,23 +115,54 @@ QWidget* CachingPage::createWidget(QWidget* parent)
     return page;
 }
 
+CachingPage::UsageRow CachingPage::addUsage(
+    QWidget* page, QGridLayout* grid, int row, void (ViewModel::Caching::*clear)())
+{
+    UsageRow usage;
+    usage.used = makeHint(page);
+    // How full the space set aside is; red when nearly out. Follows the
+    // limit as applied, not the one being typed in.
+    usage.bar = new QProgressBar(page);
+    usage.bar->setProperty("themed", true); // see StyleSheet.cpp's progressBarBlock()
+    usage.bar->setProperty("meter", true);
+    usage.bar->setRange(0, 1000);
+    usage.bar->setTextVisible(false);
+    // Exactly the height its rounded corners are drawn for.
+    usage.bar->setFixedHeight(Theme::Metrics::meterHeight);
+
+    // Takes effect at once, like any action that isn't a setting.
+    auto* clearButton = new QPushButton(tr("Clear"), page);
+    clearButton->setProperty("variant", "secondary");
+    clearButton->setFont(Theme::font(Theme::TextStyle::Button));
+    connect(clearButton, &QPushButton::clicked, &caching_, clear);
+
+    grid->addWidget(usage.used, row, 2);
+    grid->addWidget(clearButton, row, 3);
+    grid->addWidget(usage.bar, row + 1, 1, 1, 3);
+    return usage;
+}
+
+void CachingPage::showUsage(QLabel* used, QProgressBar* bar, qint64 bytes, double fraction)
+{
+    used->setText(tr("%1 used").arg(QLocale().formattedDataSize(bytes)));
+    bar->setValue(qRound(fraction * bar->maximum()));
+    const bool nearlyFull = fraction > ViewModel::Caching::kNearlyFull;
+    if (bar->property("nearlyFull").toBool() != nearlyFull) {
+        bar->setProperty("nearlyFull", nearlyFull);
+        // A dynamic property in a selector is only re-read on a re-polish.
+        bar->style()->unpolish(bar);
+        bar->style()->polish(bar);
+    }
+}
+
 void CachingPage::updateTracksUsed()
 {
-    tracksUsedLabel_->setText(tr("%1 used").arg(QLocale().formattedDataSize(caching_.tracksUsedBytes())));
-    const double fraction = caching_.tracksUsedFraction();
-    tracksUsedBar_->setValue(qRound(fraction * tracksUsedBar_->maximum()));
-    const bool nearlyFull = fraction > kNearlyFull;
-    if (tracksUsedBar_->property("nearlyFull").toBool() != nearlyFull) {
-        tracksUsedBar_->setProperty("nearlyFull", nearlyFull);
-        // A dynamic property in a selector is only re-read on a re-polish.
-        tracksUsedBar_->style()->unpolish(tracksUsedBar_);
-        tracksUsedBar_->style()->polish(tracksUsedBar_);
-    }
+    showUsage(tracksUsedLabel_, tracksUsedBar_, caching_.tracksUsedBytes(), caching_.tracksUsedFraction());
 }
 
 void CachingPage::updateCoversUsed()
 {
-    coversUsedLabel_->setText(tr("%1 used").arg(QLocale().formattedDataSize(caching_.coversDiskUsedBytes())));
+    showUsage(coversUsedLabel_, coversUsedBar_, caching_.coversDiskUsedBytes(), caching_.coversDiskUsedFraction());
 }
 
 void CachingPage::updateFree()

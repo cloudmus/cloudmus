@@ -40,7 +40,8 @@
 #include "RpcClient.h"
 #include "SentryConfig.h"
 #include "Settings.h"
-#include "Settings/GeneralPage.h"
+#include "Settings/InterfacePage.h"
+#include "Settings/StartupPage.h"
 #include "SingleInstance.h"
 #include "SourceManager.h"
 #include "StarPromptFlow.h"
@@ -294,8 +295,8 @@ int main(int argc, char** argv)
     Playback::PlaybackController& playback = core.playback();
 
     // Before glass, whose default depends on it, and the stylesheet.
-    Ui::Settings::GeneralPage::applyColorScheme(settings.colorScheme());
-    Ui::Settings::GeneralPage::applyTrayPanel(settings.trayPanel());
+    Ui::Settings::InterfacePage::applyColorScheme(settings.colorScheme());
+    Ui::Settings::StartupPage::applyTrayPanel(settings.trayPanel());
     auto& powerSaver = Power::PowerSaver::instance();
     powerSaver.setMode(settings.powerSaverMode());
     powerSaver.setFps(settings.ambientFps());

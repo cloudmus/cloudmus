@@ -242,7 +242,7 @@ Anyway (or `xattr -dr com.apple.quarantine /Applications/CloudMus.app`).
 On macOS, Now Playing (`NowPlayingCenterMac.mm`, MediaPlayer.framework)
 stands in for MPRIS: Control Center, the media keys, AirPods, the Touch Bar
 and the lock screen. The Dock's menu has the playing track and its controls,
-and Settings → General can put its cover on the Dock icon (`DockTileMac.cpp`).
+and Settings → Startup and tray can put its cover on the Dock icon (`DockTileMac.cpp`).
 Track notifications go through UserNotifications
 (`NotificationToastMac.mm`), which needs the bundle signed: the build signs
 it ad hoc. Launch at login is a launchd agent,
@@ -259,7 +259,7 @@ While the window is in the tray (the menu bar), the app stays in the Dock
 and Cmd+Tab, cover and all, as music players do; a click on its Dock icon
 (a reopen event, `DockIconMac.mm`) brings the window back. A click on the
 menu bar icon opens its
-menu, as on macOS; Settings → General can make it show the window instead.
+menu, as on macOS; Settings → Startup and tray can make it show the window instead.
 
 ## Tests
 

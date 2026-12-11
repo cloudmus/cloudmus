@@ -319,9 +319,12 @@ add_library(cloudmus-ui STATIC
     src/Ui/Settings/PageStack.cpp
     src/Ui/Settings/BatteryPage.cpp
     src/Ui/Settings/CachingPage.cpp
-    src/Ui/Settings/GeneralPage.cpp
+    src/Ui/Settings/InterfacePage.cpp
+    src/Ui/Settings/StartupPage.cpp
+    src/Ui/Settings/PrivacyPage.cpp
+    src/Ui/Settings/PageWidgets.cpp
     src/Ui/Settings/DownloadsPage.cpp
-    src/Ui/Settings/PreloadPage.cpp
+    src/Ui/Settings/PlaybackPage.cpp
     src/Ui/Settings/SourcePage.cpp
     src/Ui/Settings/SettingsForm.cpp
     src/Ui/Settings/NetworkPage.cpp

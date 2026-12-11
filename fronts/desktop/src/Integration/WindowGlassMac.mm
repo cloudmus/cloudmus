@@ -38,7 +38,7 @@ namespace {
     // all but opaque in light mode — and goes flat while the window is
     // inactive, as native windows do; a popup's covers just its panel, rounded by a
     // mask, and stays active (popups never take focus). Light or dark after
-    // the app's appearance (Ui::Settings::GeneralPage::applyColorScheme()).
+    // the app's appearance (Ui::Settings::InterfacePage::applyColorScheme()).
     class MacBackend : public Backend {
     public:
         void apply(QWindow* window, const QRegion& region) override
