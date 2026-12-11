@@ -1,5 +1,6 @@
 import pytest
 import requests
+from ytmusicapi import YTMusic
 
 from rpc_common.generated.models import ArtistDetails
 
@@ -239,11 +240,84 @@ async def test_get_artist_skips_items_without_a_browse_id_and_dedupes():
     assert result["albums"][0]["title"] == "Album"
 
 
+def _thumbnails(*sizes):
+    thumbnails = [{"url": f"https://yt3.googleusercontent.com/x=w{w}-h{h}-p-l90-rj", "width": w, "height": h} for w, h in sizes]
+    return {"musicThumbnailRenderer": {"thumbnail": {"thumbnails": thumbnails}}}
+
+
+def _video(video_id):
+    # A video of a channel's shelf, as YouTube sends it.
+    return {
+        "musicTwoRowItemRenderer": {
+            "title": {"runs": [{"text": f"Video {video_id}"}]},
+            "subtitle": {"runs": [{"text": "Uploader"}, {"text": " • "}, {"text": "82 views"}]},
+            "navigationEndpoint": {"watchEndpoint": {"videoId": video_id}},
+        }
+    }
+
+
+class _ChannelClient(YTMusic):
+    """The real ytmusicapi over a plain channel's page, requests aside."""
+
+    def __init__(self, sections, **header):
+        super().__init__()
+        header = {"title": {"runs": [{"text": "Uploader "}]}, **header}
+        contents = {"tabs": [{"tabRenderer": {"content": {"sectionListRenderer": {"contents": sections}}}}]}
+        self._page = {
+            "header": {"musicVisualHeaderRenderer": header},
+            "contents": {"singleColumnBrowseResultsRenderer": contents},
+        }
+
+    def _send_request(self, endpoint, body, additionalParams=""):
+        assert (endpoint, body) == ("browse", {"browseId": CHANNEL})
+        return self._page
+
+
+def _videos_shelf(*video_ids):
+    title = {"runs": [{"text": "Videos"}]}
+    return {
+        "musicCarouselShelfRenderer": {
+            "header": {"musicCarouselShelfBasicHeaderRenderer": {"title": title}},
+            "contents": [_video(v) for v in video_ids],
+        }
+    }
+
+
+@pytest.mark.asyncio
+async def test_get_artist_serves_a_plain_channel():
+    # The uploader of a track, no artist of YouTube Music's: the page is of
+    # another shape, and get_artist() falls over it.
+    client = _ChannelClient(
+        [_videos_shelf("v1", "v2")],
+        thumbnail=_thumbnails((540, 225), (1440, 600)),
+        foregroundThumbnail=_thumbnails((120, 120)),
+    )
+    result = await artists.get_artist(client, CHANNEL)
+    ArtistDetails.from_dict(result)
+    assert result["name"] == "Uploader"
+    assert result["coverUrl"].endswith("=w1440-h600-p-l90-rj")
+    assert result["albums"] == [] and result["similar"] == [] and result["links"] == []
+    assert result["popular"]["id"] == f"artist:{CHANNEL}"
+    assert result["popular"]["trackCount"] == 2
+    tracks = await catalog.list_tracks(client, result["popular"]["id"])
+    assert [t["id"] for t in tracks["tracks"]] == ["v1", "v2"]
+
+
+@pytest.mark.asyncio
+async def test_get_artist_plain_channel_without_videos_or_a_wide_picture():
+    result = await artists.get_artist(_ChannelClient([], foregroundThumbnail=_thumbnails((120, 120))), CHANNEL)
+    assert result.get("popular") is None
+    assert result["coverUrl"]
+
+
 @pytest.mark.asyncio
 async def test_get_artist_unknown_artist():
     class _Missing:
         def get_artist(self, channel_id):
             raise KeyError("no such page")  # ytmusicapi's not-found shape
+
+        def _send_request(self, endpoint, body):
+            return {"responseContext": {}, "microformat": {}}  # YouTube's: a page with nothing on it
 
     with pytest.raises(LookupError):
         await artists.get_artist(_Missing(), CHANNEL)

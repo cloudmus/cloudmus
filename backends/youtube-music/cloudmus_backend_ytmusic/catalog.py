@@ -273,11 +273,24 @@ async def list_playlists(client: YTMusic) -> dict:
     return {"playlists": [p.to_dict() for p in playlists]}
 
 
+def _channel_videos(client: YTMusic, channel_id: str) -> list[dict]:
+    # A plain channel's videos: the page shows the first few, the whole
+    # shelf is one get_user_videos() away. They come without a duration.
+    videos = client.get_user(channel_id).get("videos") or {}
+    if videos.get("browseId") and videos.get("params"):
+        return client.get_user_videos(videos["browseId"], videos["params"])
+    return videos.get("results") or []
+
+
 async def _artist_tracks(client: YTMusic, artist_id: str) -> dict:
     # The popular tracks getArtist() names "artist:<id>" — the rare artist
-    # whose songs shelf has no playlist id of its own to hand the front.
+    # whose songs shelf has no playlist id of its own to hand the front, and
+    # a plain channel (see artists._channel()), which has videos for songs.
     def fetch() -> list[dict]:
-        artist = client.get_artist(artist_id)
+        try:
+            artist = client.get_artist(artist_id)
+        except (KeyError, IndexError):
+            return _channel_videos(client, artist_id)
         return (artist.get("songs") or {}).get("results") or []
 
     try:

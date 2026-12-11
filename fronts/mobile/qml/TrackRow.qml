@@ -177,7 +177,8 @@ ItemDelegate {
                 spacing: 0
                 Text {
                     Layout.alignment: Qt.AlignRight
-                    text: Theme.formatTime(row.durationMs)
+                    // Not every list a source has comes with durations.
+                    text: row.durationMs > 0 ? Theme.formatTime(row.durationMs) : ""
                     color: Theme.inkTertiary
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSmall

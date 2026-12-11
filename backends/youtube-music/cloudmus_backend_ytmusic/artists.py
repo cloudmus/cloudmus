@@ -3,7 +3,10 @@ page YouTube Music itself shows — get_artist(). The biography's hyperlinks
 become the links, the songs shelf is named as the `popular` playlist (its
 tracks are what catalog.list_tracks() serves), the albums and singles
 sections are the discography (each one a get_artist_albums() call when the
-section points at the full list), and related artists the similar ones."""
+section points at the full list), and related artists the similar ones.
+
+A track anybody uploaded names the uploader's channel as its artist, and that
+has a page of another shape: a name, a picture and videos."""
 from __future__ import annotations
 
 import asyncio
@@ -156,6 +159,41 @@ def _popular(
     )
 
 
+def _header_thumbnails(header: dict, key: str) -> list[dict]:
+    thumbnail = (header.get(key) or {}).get("musicThumbnailRenderer") or {}
+    return (thumbnail.get("thumbnail") or {}).get("thumbnails") or []
+
+
+def _channel(client: YTMusic, channel_id: str) -> ArtistDetails:
+    # The page of a channel that isn't an artist's, its videos as the popular
+    # tracks. Asked for as it is: get_user() leaves the picture out. No such
+    # channel is a page without a header, so a KeyError here too.
+    page = client._send_request("browse", {"browseId": channel_id})
+    header = page["header"]["musicVisualHeaderRenderer"]
+    name = "".join(run.get("text") or "" for run in header["title"]["runs"]).strip()
+    # The wide picture, as an artist's page has; the avatar if there's none.
+    thumbnails = _header_thumbnails(header, "thumbnail") or _header_thumbnails(header, "foregroundThumbnail")
+    photo = _photo({"thumbnails": thumbnails})
+    large_photo = _large_photo_url(thumbnails)
+    sections = page["contents"]["singleColumnBrowseResultsRenderer"]["tabs"][0]["tabRenderer"]["content"][
+        "sectionListRenderer"
+    ]["contents"]
+    videos = client.parser.parse_channel_contents(sections).get("videos") or {}
+    return ArtistDetails(
+        id=channel_id,
+        name=name,
+        links=[],
+        albums=[],
+        similar=[],
+        coverUrl=photo,
+        largeCoverUrl=large_photo,
+        webUrl=f"https://music.youtube.com/channel/{channel_id}",
+        # Without the shelf's own id, which is the channel's: list_tracks()
+        # serves them for "artist:<id>" (see catalog._artist_tracks).
+        popular=_popular(channel_id, name, {"songs": {"results": videos.get("results")}}, photo, large_photo),
+    )
+
+
 async def get_artist(client: YTMusic, artist_id: str) -> dict:
     # An empty id has nowhere to go (docs/protocol.md §7.1) — and isn't
     # worth a request YouTube only answers an error to.
@@ -166,11 +204,14 @@ async def get_artist(client: YTMusic, artist_id: str) -> dict:
         try:
             artist = client.get_artist(artist_id)
         except (KeyError, IndexError):
-            # ytmusicapi's answer to an unknown artist: there is no page,
-            # and its parser walks into nothing. Anything else — the
+            # ytmusicapi's parser walks into nothing on a page that isn't an
+            # artist's: a plain channel's, or none at all. Anything else — the
             # network, YouTube itself — is not "no such artist", so it
             # propagates to the server's own error handling.
-            raise LookupError(artist_id) from None
+            try:
+                return _channel(client, artist_id)
+            except (KeyError, IndexError):
+                raise LookupError(artist_id) from None
         name = artist.get("name") or ""
         photo = _photo(artist)
         large_photo = _large_photo_url(artist.get("thumbnails"))
