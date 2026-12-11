@@ -37,6 +37,9 @@ Page {
     Component.onCompleted: backend.prepareLevel(page.depth + 1)
     StackView.onRemoved: if (backend.playlistScreens) backend.playlistScreens.close(page.depth)
 
+    // Back shuts the filter first; true if it did (the page stays).
+    function backInside() { return header.backInside() }
+
     // The source went away.
     Connections {
         target: page.screen
@@ -66,139 +69,44 @@ Page {
         spacing: 0
 
         // The header, over art from the name.
-        Item {
+        CatalogHeader {
+            id: header
             Layout.fillWidth: true
-            implicitHeight: Theme.dp(page.wide ? 128 : 144)
-            AuraBackground {
-                anchors.fill: parent
-                anchors.topMargin: -Theme.insetTop
-                seed: page.name
-                edgeFade: Theme.dp(16)
+            wide: page.wide
+            round: true
+            seed: page.name
+            title: page.name
+            subtitle: page.artist !== null ? page.artist.facts : ""
+            coverSource: page.artist !== null ? page.artist.coverUrl : ""
+            coverIcon: "person"
+            largeCoverSource: page.artist !== null && page.artist.largeCoverUrl ? page.artist.largeCoverUrl : ""
+            captionLines: page.artist !== null ? page.artist.captionLines : []
+            loading: page.loading
+            canPlay: page.canPlay
+            filterObjectName: "artistFilter"
+            onBackRequested: {
+                if (!page.backInside())
+                    page.closeRequested()
             }
-            RowLayout {
-                anchors.fill: parent
-                anchors.margins: Theme.dp(8)
-                spacing: Theme.dp(10)
-                ColumnLayout {
-                    Layout.fillHeight: true
-                    spacing: 0
-                    IconButton {
-                        objectName: "artistBack"
-                        iconName: "arrow_back"
-                        color: "#FFFFFF"
-                        onClicked: page.closeRequested()
-                    }
-                    Item { Layout.fillHeight: true }
-                    // Here the name and what's under it have the width.
-                    IconButton {
-                        objectName: "artistStar"
-                        visible: page.artist !== null && page.artist.canSave === true
-                        iconName: page.artist !== null && page.artist.isSaved === true ? "star" : "star_border"
-                        color: "#FFFFFF"
-                        onClicked: page.artist.toggleSaved()
-                    }
-                }
-                Cover {
-                    id: headerCover
-                    objectName: "headerCover"
-                    Layout.preferredWidth: Theme.dp(104)
-                    Layout.preferredHeight: Theme.dp(104)
-                    crop: true
-                    // The one over the screen is this one, moved.
-                    opacity: headerPicture.away ? 0 : 1
-                    TapHandler {
-                        enabled: headerCover.source !== ""
-                        onTapped: {
-                            page.artist.requestLargeCover()
-                            headerPicture.open()
-                        }
-                    }
-                    FullScreenPicture {
-                        id: headerPicture
-                        objectName: "headerPicture"
-                        origin: headerCover
-                        originRadius: headerCover.radius
-                        zoomable: true
-                        picture: headerCover.source
-                        largePicture: page.artist !== null && page.artist.largeCoverUrl ? page.artist.largeCoverUrl : ""
-                        captionLines: page.artist !== null ? page.artist.captionLines : []
-                    }
-                    radius: width / 2
-                    source: page.artist !== null ? page.artist.coverUrl : ""
-                    icon: "person"
-                    seed: page.name
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: parent.radius
-                        z: 3
-                        visible: page.loading
-                        color: "#33000000"
-                        // The cover is round: along its edge.
-                        CircularLoader {
-                            anchors.fill: parent
-                            running: page.loading
-                            color: "#FFFFFF"
-                        }
-                    }
-                }
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.dp(2)
-                    ShadowText {
-                        Layout.fillWidth: true
-                        text: page.name
-                        textFormat: Text.PlainText
-                        color: "#FFFFFF"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontTitle + Theme.dp(3)
-                        font.weight: Font.Bold
-                        elide: Text.ElideRight
-                        maximumLineCount: 2
-                        wrapMode: Text.Wrap
-                        TapHandler { onLongPressed: page.copyRequested(page.name) }
-                    }
-                    ShadowText {
-                        Layout.fillWidth: true
-                        visible: text !== ""
-                        text: page.artist !== null ? page.artist.facts : ""
-                        textFormat: Text.PlainText
-                        color: "#D9FFFFFF"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSmall
-                        elide: Text.ElideRight
-                        maximumLineCount: 3
-                        wrapMode: Text.Wrap
-                    }
-                }
-                IconButton {
-                    objectName: "artistPlay"
-                    iconName: "play_arrow"
-                    filled: true
-                    size: Theme.touchLarge
-                    enabled: page.canPlay
-                    onClicked: page.screen.playAll()
-                }
+            onPlayRequested: page.screen.playAll()
+            onTitleHeld: page.copyRequested(page.name)
+            onLargeCoverRequested: page.artist.requestLargeCover()
+            onSearchEverywhereRequested: (query) => page.searchEverywhereRequested(query)
+            // The filter is of all that's on the page.
+            onFilterEdited: (text) => {
+                if (page.artist === null)
+                    return
+                list.fromTop = 0
+                page.artist.setFilter(text)
             }
-        }
 
-        // The filter, of all that's on the page.
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: Theme.barHeight
-            color: Theme.surface100
-            FilterField {
-                id: filter
-                objectName: "artistFilter"
-                searchEverywhereEnabled: true
-                onSearchEverywhereRequested: (query) => page.searchEverywhereRequested(query)
-                anchors.fill: parent
-                anchors.margins: Theme.dp(8)
-                onTextChanged: {
-                    if (page.artist === null)
-                        return
-                    list.fromTop = 0
-                    page.artist.setFilter(text)
-                }
+            IconButton {
+                objectName: "artistStar"
+                visible: page.artist !== null && page.artist.canSave === true
+                size: header.actionSize
+                iconName: page.artist !== null && page.artist.isSaved === true ? "star" : "star_border"
+                color: "#FFFFFF"
+                onClicked: page.artist.toggleSaved()
             }
         }
 
@@ -395,7 +303,7 @@ Page {
                 objectName: "artistNothingFound"
                 parent: list
                 anchors.fill: parent
-                shown: filter.text.trim() !== "" && list.count === 0 && page.artist !== null
+                shown: header.filterField.text.trim() !== "" && list.count === 0 && page.artist !== null
                        && page.artist.albumCount === 0 && page.artist.similarCount === 0
             }
             delegate: TrackRow {

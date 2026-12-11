@@ -115,6 +115,57 @@ bool startScreenGone(QQuickWindow* window)
     return splash && QTest::qWaitFor([&] { return !splash->isVisible(); }, 10000);
 }
 
+// What the header of an album, a playlist, a folder or an artist does with its
+// filter (CatalogHeader.qml): hidden as the page opens, shown with focus by the
+// search button, typing filters, the button again empties and hides it, and
+// Back shuts it before the page.
+void checkHeaderFilter(QQuickWindow* window, QQuickItem* stack, QQuickItem* page, const QString& filterName,
+    const QString& nothingFoundName)
+{
+    auto* filter = findItem(page, filterName);
+    auto* search = findItem(page, QStringLiteral("headerSearch"));
+    auto* nothing = findItem(page, nothingFoundName);
+    QVERIFY(filter && search && nothing);
+    const int depth = stack->property("depth").toInt();
+
+    // As the page opens nothing is typed into: no field, no focus, no keyboard.
+    QVERIFY(!filter->isVisible());
+    QVERIFY(!filter->hasActiveFocus());
+    QVERIFY(!window->activeFocusItem() || window->activeFocusItem() == window->contentItem()
+            || !window->activeFocusItem()->inherits("QQuickTextInput"));
+    QVERIFY(!QGuiApplication::inputMethod()->isVisible());
+    QCOMPARE(search->property("iconName").toString(), QStringLiteral("search"));
+
+    // The button brings it, focused, and turns into the one that closes it.
+    QMetaObject::invokeMethod(search, "clicked");
+    QTRY_VERIFY(filter->isVisible());
+    QTRY_VERIFY(filter->hasActiveFocus());
+    QCOMPARE(search->property("iconName").toString(), QStringLiteral("close"));
+
+    // What's typed filters.
+    filter->setProperty("text", QStringLiteral("no such thing, nowhere"));
+    QTRY_VERIFY(nothing->isVisible());
+    // Closing empties it, and hides it, and the filter lets go.
+    QMetaObject::invokeMethod(search, "clicked");
+    QTRY_VERIFY(!filter->isVisible());
+    QCOMPARE(filter->property("text").toString(), QString());
+    QVERIFY(!filter->hasActiveFocus());
+    QTRY_VERIFY(!nothing->isVisible());
+    QCOMPARE(search->property("iconName").toString(), QStringLiteral("search"));
+
+    // Text that arrives otherwise shows the field, and Back closes it before
+    // the page: the filter is emptied, and the page stays.
+    filter->setProperty("text", QStringLiteral("no such thing, nowhere"));
+    QTRY_VERIFY(filter->isVisible());
+    QTRY_VERIFY(nothing->isVisible());
+    QMetaObject::invokeMethod(stack, "goBack");
+    QTRY_VERIFY(!filter->isVisible());
+    QCOMPARE(filter->property("text").toString(), QString());
+    QTRY_VERIFY(!nothing->isVisible());
+    QCOMPARE(stack->property("depth").toInt(), depth);
+    // (With none open, Back is the page's.)
+}
+
 void forEachItem(QQuickItem* root, const std::function<void(QQuickItem*)>& visit)
 {
     visit(root);
@@ -4098,6 +4149,46 @@ private slots:
         QCOMPARE(core.playlistScreens().at(0).title(), QStringLiteral("First"));
     }
 
+    // The filter of a list page is out of the way until the search button asks
+    // for it.
+    void aPlaylistsFilterComesWithItsButton()
+    {
+        QTemporaryDir dir;
+        App::MobileCore core({ dir.filePath("core.ini") });
+        Remote::Host host(core, dir.filePath("core.sock"));
+        Ui::Backend backend(dir.filePath("core.sock"));
+        Ui::Platform platform(dir.path());
+        QTRY_VERIFY_WITH_TIMEOUT(backend.ready(), 5000);
+        QTRY_COMPARE(core.core().sources().playlists(QStringLiteral("fake")).size(), 2);
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("aura"), new Ui::AuraImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new Ui::CoverImageProvider);
+        engine.setInitialProperties({
+            { "backend", QVariant::fromValue<QObject*>(&backend) },
+            { "platform", QVariant::fromValue<QObject*>(&platform) },
+        });
+        engine.loadFromModule("Cloudmus.Mobile", "Main");
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(420, 860);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(startScreenGone(window));
+        auto* stack = window->findChild<QQuickItem*>("stack");
+        QVERIFY(stack);
+
+        QMetaObject::invokeMethod(backend.playlistScreen(), "openPlaylist", Q_ARG(QString, QStringLiteral("fake")),
+            Q_ARG(QString, QStringLiteral("p1")));
+        QMetaObject::invokeMethod(window->findChild<QQuickItem*>("playlist"), "libraryRequested");
+        QTRY_COMPARE(stack->property("depth").toInt(), 2);
+        QMetaObject::invokeMethod(window->findChild<QQuickItem*>("library"), "playlistRequested");
+        QTRY_COMPARE(stack->property("depth").toInt(), 3);
+        auto* page = window->findChild<QQuickItem*>("playlistScreen");
+        QVERIFY(page);
+        QTRY_COMPARE(backend.openTracks()->rowCount(), 2);
+        checkHeaderFilter(window, stack, page, QStringLiteral("filter"), QStringLiteral("nothingFound"));
+    }
+
     // From a track to its artist, their album, and to the artist again: each a
     // page over the last, and back through them.
     void artistAndAlbumPages()
@@ -4146,6 +4237,10 @@ private slots:
         QTest::qWait(600);
         QVERIFY(tracks->property("atYBeginning").toBool());
 
+        // The filter comes with the header's button.
+        checkHeaderFilter(window, stack, page, QStringLiteral("artistFilter"), QStringLiteral("artistNothingFound"));
+        if (QTest::currentTestFailed())
+            return;
         // What's typed is for all of the page.
         auto* filter = findItem(page, QStringLiteral("artistFilter"));
         auto* artist0 = page->property("artist").value<QObject*>();
@@ -4307,7 +4402,7 @@ private slots:
         QCOMPARE(artist0->property("isSaved").toBool(), wasSaved);
         QMetaObject::invokeMethod(picture, "open");
         QTRY_VERIFY(picture->property("opened").toBool());
-        tap(onPage(findItem(page, QStringLiteral("artistBack"))));
+        tap(onPage(findItem(page, QStringLiteral("headerBack"))));
         QTRY_VERIFY(!picture->property("visible").toBool());
         QTest::qWait(300);
         QCOMPARE(depth(), pages);
