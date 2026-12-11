@@ -266,6 +266,7 @@ void ActivePlaylist::loadCachedTracks()
                     const Track track = Track::fromJson(entry.value(QStringLiteral("track")).toObject());
                     tracks_.append({ sourceId, track });
                     trackStates_.observe(sourceId, track, /*onlyIfUnknown=*/true);
+                    coverArtCache_.assignSource(sourceId, { track });
                 } catch (const Rpc::ProtocolParseError&) {
                     continue;
                 }

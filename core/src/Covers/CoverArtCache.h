@@ -146,7 +146,7 @@ private:
 
     // `requestUrl`: where to fetch from — `url` itself, or where it
     // redirected to (followed by hand, so the hop keeps the source's proxy).
-    void fetch(const QString& url, const QUrl& requestUrl, int redirectsLeft);
+    void fetch(const QString& url, const QUrl& requestUrl, int redirectsLeft, int retriesLeft);
     QNetworkProxy proxyFor(const QUrl& url) const;
     static QString cacheKey(const QString& url, const Render& render);
     // Remembers the fitted image as the cached pixmap of exactly its size.
@@ -176,6 +176,9 @@ private:
     ProxyProvider proxyProvider_;
     // Network loads started, for the tests' sake.
     int fetches_ = 0;
+    // How long a fetch may go without a byte, and how soon it's tried again.
+    int timeoutMs_ = 30000;
+    int retryDelayMs_ = 5000;
     qint64 memoryLimit_ = 0;
     qint64 diskLimit_ = kDefaultDiskBytes;
 };
