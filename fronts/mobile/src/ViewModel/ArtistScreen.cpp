@@ -1,7 +1,6 @@
 #include "ArtistScreen.h"
 
-#include <QUrl>
-
+#include "FileUrl.h"
 #include "Core.h"
 #include "ImageCaption.h"
 #include "PlaylistScreen.h"
@@ -75,8 +74,7 @@ QString ArtistScreen::localCoverUrl(const QString& url) const
 {
     if (url.isEmpty())
         return { };
-    const QString file = core_.coverArtCache().localFile(url);
-    return file.isEmpty() ? QString() : QUrl::fromLocalFile(file).toString();
+    return coverFileUrl(core_.coverArtCache(), url);
 }
 
 QVariantList ArtistScreen::captionLines() const

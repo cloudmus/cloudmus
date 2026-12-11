@@ -2,10 +2,10 @@
 
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QUrl>
 
 #include <algorithm>
 
+#include "FileUrl.h"
 #include "ActivePlaylist.h"
 #include "AuthStates.h"
 #include "CoverArtCache.h"
@@ -22,8 +22,6 @@
 namespace ViewModel {
 
 namespace {
-
-QString fileUrl(const QString& path) { return path.isEmpty() ? QString() : QUrl::fromLocalFile(path).toString(); }
 
 QJsonObject connectionJson(const Net::Connection& connection)
 {
@@ -85,7 +83,7 @@ LibraryScreen::LibraryScreen(Sources& sources, ActivePlaylist& activePlaylist, N
             asked_.insert(sourceId);
         rebuild();
     });
-    const auto resolve = [this](const QString& url) { return fileUrl(covers_.localFile(url)); };
+    const auto resolve = [this](const QString& url) { return coverFileUrl(covers_, url); };
     savedArtistRows_.setCovers("coverUrl", resolve);
     savedAlbumRows_.setCovers("coverUrl", resolve);
     connect(&covers_, &Covers::CoverArtCache::pixmapReady, this, [this](const QString& url) {
@@ -391,7 +389,7 @@ QVariantHash LibraryScreen::playlistRow(const Playlist& playlist)
         { QStringLiteral("trackCount"), playlist.trackCount },
         { QStringLiteral("sizeText"), ViewModel::playlistSizeText(playlist) },
         { QStringLiteral("kind"), playlist.kind },
-        { QStringLiteral("coverUrl"), fileUrl(covers_.localFile(playlist.coverUrl.value_or(QString()))) },
+        { QStringLiteral("coverUrl"), coverFileUrl(covers_, playlist.coverUrl.value_or(QString())) },
         { QStringLiteral("coverIcon"), ViewModel::playlistCoverIcon(playlist) },
         { QStringLiteral("isActive"), active.sourceId == currentSourceId_ && active.playlist.id == playlist.id },
         { QStringLiteral("isStarting"), startingPlaylistId_ == playlist.id },

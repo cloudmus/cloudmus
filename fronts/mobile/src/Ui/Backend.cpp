@@ -50,6 +50,11 @@ Backend::Backend(App::MobileCore& core, QObject* parent)
     , savedArtists_(&core.library().savedArtistRows())
     , savedAlbums_(&core.library().savedAlbumRows())
     , downloads_(&core.downloadsScreen().jobRows())
+    , searchScreen_(&core.searchScreen())
+    , searchSources_(&core.searchScreen().sourceRows())
+    , searchArtists_(&core.searchScreen().artistRows())
+    , searchAlbums_(&core.searchScreen().albumRows())
+    , searchTracks_(&core.searchScreen().trackRows())
     , openTracks_(&core.playlistScreen().rows())
     , openFolders_(&core.playlistScreen().folderRows())
     , openEntries_(&core.playlistScreen().entries())
@@ -90,6 +95,11 @@ Backend::Backend(const QString& socketPath, QObject* parent)
     acquire(mainScreen_, Remote::Names::mainScreen);
     acquire(downloadsScreen_, Remote::Names::downloadsScreen);
     acquireModel(downloads_, Remote::Names::downloads);
+    acquire(searchScreen_, Remote::Names::searchScreen);
+    acquireModel(searchSources_, Remote::Names::searchSources);
+    acquireModel(searchArtists_, Remote::Names::searchArtists);
+    acquireModel(searchAlbums_, Remote::Names::searchAlbums);
+    acquireModel(searchTracks_, Remote::Names::searchTracks);
     acquire(playlistScreen_, Remote::Names::playlistScreen);
     acquire(playlistScreens_, Remote::Names::playlistScreens);
     acquireModel(openTracks_, Remote::Names::openTracks);
@@ -143,6 +153,11 @@ Backend::~Backend()
         delete mainScreen_.data();
         delete downloadsScreen_.data();
         delete downloads_.data();
+        delete searchScreen_.data();
+        delete searchSources_.data();
+        delete searchArtists_.data();
+        delete searchAlbums_.data();
+        delete searchTracks_.data();
         delete playlistScreen_.data();
         delete playlistScreens_.data();
         for (const Level& level : std::as_const(levels_)) {

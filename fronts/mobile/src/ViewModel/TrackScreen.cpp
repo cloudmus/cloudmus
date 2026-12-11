@@ -1,9 +1,8 @@
 #include "TrackScreen.h"
 
-#include <QUrl>
-
 #include <algorithm>
 
+#include "FileUrl.h"
 #include "ArtistRows.h"
 #include "Core.h"
 #include "ImageCaption.h"
@@ -52,8 +51,7 @@ QString TrackScreen::coverUrl() const
 
 QString TrackScreen::localCoverUrl(const QString& cover) const
 {
-    const QString file = core_.coverArtCache().localFile(cover);
-    return file.isEmpty() ? QString() : QUrl::fromLocalFile(file).toString();
+    return coverFileUrl(core_.coverArtCache(), cover);
 }
 
 void TrackScreen::requestLargeCover()
@@ -126,6 +124,24 @@ void TrackScreen::showOpenRowAt(int depth, int filteredRow)
     if (row < 0 || row >= tracks.rowCount())
         return;
     show(tracks.sourceIdAt(row), tracks.trackAt(row), [&playlist, row] { playlist.open().playRow(row); });
+}
+
+void TrackScreen::showSearchRow(int row)
+{
+    const auto& tracks = core_.search().tracks();
+    if (row < 0 || row >= tracks.size())
+        return;
+    const QString sourceId = tracks[row].sourceId;
+    const QString trackId = tracks[row].track.id;
+    show(sourceId, tracks[row].track, [this, sourceId, trackId] {
+        const auto& current = core_.search().tracks();
+        for (int i = 0; i < current.size(); ++i) {
+            if (current[i].sourceId == sourceId && current[i].track.id == trackId) {
+                core_.search().playTrack(i);
+                return;
+            }
+        }
+    });
 }
 
 QVariantList TrackScreen::artistChoices() const
