@@ -83,6 +83,8 @@ Item {
         // Whatever was coming in is what the front now crosses. All in one go,
         // with the mask shut, between two frames.
         _direction = direction
+        _titleKept = title === incomingTitle.text
+        _artistKept = artist === incomingArtist.text
         _progress = 0
         // Where it had got to, for the old text not to jump as it goes.
         outgoingTitle.text = incomingTitle.text
@@ -128,6 +130,14 @@ Item {
             root.scrollPhase = (1 - Math.cos(Math.PI * phase)) / 2
         }
     }
+
+    // A line whose text stays through a wipe isn't wiped: the old and the new
+    // copy of it, each half there along the front, would make it flicker. It's
+    // drawn by a layer of its own, with no mask, while the wipe lasts.
+    property bool _titleKept: false
+    property bool _artistKept: false
+    readonly property bool _titleSteady: wipe.running && _titleKept
+    readonly property bool _artistSteady: wipe.running && _artistKept
 
     property int _direction: 1
     property real _progress: 1
@@ -212,6 +222,27 @@ Item {
         }
     }
 
+    Column {
+        objectName: "steadyLayer"
+        width: root.width
+        spacing: Theme.dp(2)
+        MarqueeText {
+            opacity: root._titleSteady ? 1 : 0
+            phase: root.scrollPhase
+            width: parent.width
+            text: incomingTitle.text
+            color: root.titleColor
+            font: incomingTitle.font
+        }
+        MarqueeText {
+            opacity: root._artistSteady ? 1 : 0
+            phase: root.scrollPhase
+            width: parent.width
+            text: incomingArtist.text
+            color: root.artistColor
+            font: incomingArtist.font
+        }
+    }
     Item {
         objectName: "outgoingLayer"
         x: -root._pad
@@ -236,12 +267,14 @@ Item {
             spacing: Theme.dp(2)
             MarqueeText {
                 id: outgoingTitle
+                opacity: root._titleSteady ? 0 : 1
                 width: parent.width
                 color: root.titleColor
                 font: incomingTitle.font
             }
             MarqueeText {
                 id: outgoingArtist
+                opacity: root._artistSteady ? 0 : 1
                 width: parent.width
                 color: root.artistColor
                 font: incomingArtist.font
@@ -271,6 +304,7 @@ Item {
             MarqueeText {
                 id: incomingTitle
                 objectName: "incomingTitle"
+                opacity: root._titleSteady ? 0 : 1
                 phase: root.scrollPhase
                 width: parent.width
                 color: root.titleColor
@@ -281,6 +315,7 @@ Item {
             MarqueeText {
                 id: incomingArtist
                 objectName: "incomingArtist"
+                opacity: root._artistSteady ? 0 : 1
                 phase: root.scrollPhase
                 width: parent.width
                 color: root.artistColor
