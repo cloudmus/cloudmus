@@ -233,6 +233,7 @@ Page {
                                 Chip {
                                     required property var model
                                     checkable: false
+                                    iconSource: "qrc:/icons/public.svg"
                                     text: model.kind === "official" ? qsTr("Official site") : model.title || ""
                                     readonly property string url: model.url || ""
                                     onClicked: if (url !== "") Qt.openUrlExternally(url)
@@ -241,6 +242,7 @@ Page {
                             Chip {
                                 visible: links.webUrl !== ""
                                 checkable: false
+                                iconSource: "qrc:/icons/open_in_new.svg"
                                 text: qsTr("Artist page")
                                 onClicked: Qt.openUrlExternally(links.webUrl)
                             }
