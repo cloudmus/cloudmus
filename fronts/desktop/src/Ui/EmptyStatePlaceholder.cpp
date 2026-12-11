@@ -3,6 +3,7 @@
 #include <QIcon>
 #include <QLabel>
 #include <QPainter>
+#include <QPushButton>
 #include <QVBoxLayout>
 
 #include "Tokens.h"
@@ -25,34 +26,63 @@ constexpr int kHintPixelSize = 15;
 EmptyStatePlaceholder::EmptyStatePlaceholder(QWidget* parent)
     : QWidget(parent)
 {
-    auto* logoLabel = new QLabel(this);
-    // Same resource path main.cpp already uses for the window icon — the
-    // brand mark, unaffected by the Material Icons icon migration.
-    logoLabel->setPixmap(QIcon(QStringLiteral(":/icons/icons/logo.svg")).pixmap(kLogoSize, kLogoSize));
-    logoLabel->setAlignment(Qt::AlignHCenter);
+    addHint(tr("Select a playlist"), true);
+}
 
-    auto* titleLabel = new QLabel(tr("CloudMus"), this);
-    QFont titleFont = Theme::font(Theme::TextStyle::Display);
-    titleFont.setPixelSize(kTitlePixelSize);
-    titleLabel->setFont(titleFont);
-    titleLabel->setAlignment(Qt::AlignHCenter);
+EmptyStatePlaceholder::EmptyStatePlaceholder(const QString& hint, QWidget* parent)
+    : QWidget(parent)
+{
+    addHint(hint, false);
+}
 
-    auto* hintLabel = new QLabel(tr("Select a playlist"), this);
-    hintLabel->setObjectName(QStringLiteral("secondaryLabel")); // ink-secondary — see Theme::StyleSheet
+void EmptyStatePlaceholder::addHint(const QString& hint, bool branded)
+{
+    auto* column = new QVBoxLayout;
+    if (branded) {
+        auto* logoLabel = new QLabel(this);
+        logoLabel->setPixmap(QIcon(QStringLiteral(":/icons/icons/logo.svg")).pixmap(kLogoSize, kLogoSize));
+        logoLabel->setAlignment(Qt::AlignHCenter);
+
+        auto* titleLabel = new QLabel(tr("CloudMus"), this);
+        QFont titleFont = Theme::font(Theme::TextStyle::Display);
+        titleFont.setPixelSize(kTitlePixelSize);
+        titleLabel->setFont(titleFont);
+        titleLabel->setAlignment(Qt::AlignHCenter);
+        column->addWidget(logoLabel);
+        column->addWidget(titleLabel);
+    }
+
+    hint_ = new QLabel(hint, this);
+    hint_->setObjectName(QStringLiteral("secondaryLabel"));
+    hint_->setTextFormat(Qt::PlainText);
+    hint_->setWordWrap(true);
     QFont hintFont = Theme::font(Theme::TextStyle::BodySecondary);
     hintFont.setPixelSize(kHintPixelSize);
-    hintLabel->setFont(hintFont);
-    hintLabel->setAlignment(Qt::AlignHCenter);
+    hint_->setFont(hintFont);
+    hint_->setAlignment(Qt::AlignHCenter);
+    column->addWidget(hint_);
 
-    auto* column = new QVBoxLayout;
-    column->addWidget(logoLabel);
-    column->addWidget(titleLabel);
-    column->addWidget(hintLabel);
+    if (!branded) {
+        retry_ = new QPushButton(tr("Retry"), this);
+        retry_->setObjectName(QStringLiteral("searchRetry"));
+        retry_->setProperty("variant", "secondary");
+        retry_->hide();
+        column->addWidget(retry_, 0, Qt::AlignHCenter);
+        connect(retry_, &QPushButton::clicked, this, &EmptyStatePlaceholder::retryRequested);
+    }
 
     auto* outer = new QVBoxLayout(this);
     outer->addStretch(1);
     outer->addLayout(column);
     outer->addStretch(1);
+}
+
+void EmptyStatePlaceholder::setHint(const QString& hint) { hint_->setText(hint); }
+
+void EmptyStatePlaceholder::setRetryAvailable(bool available)
+{
+    if (retry_)
+        retry_->setVisible(available);
 }
 
 void EmptyStatePlaceholder::paintEvent(QPaintEvent*)

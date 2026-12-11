@@ -10,6 +10,7 @@
 namespace Tests {
 QObject* makeAuthCardTest();
 QObject* makeWindowHostTest();
+QObject* makeSearchPageTest();
 QObject* makeThemedToolTipTest();
 QObject* makeHoldToQuitTest();
 QObject* makeFocusTest();
@@ -50,7 +51,7 @@ int main(int argc, char** argv)
              Tests::makeCoverArtCacheTest, Tests::makeDisabledLookTest, Tests::makeAutostartTest,
              Tests::makeToastNotifierTest, Tests::makeThemedToolTipTest, Tests::makeQrCodeViewTest,
              Tests::makeAmbientTickerTest, Tests::makeSettingsDialogTest, Tests::makeHoldToQuitTest,
-             Tests::makeIntroductionOverlayTest, Tests::makeAuthCardTest, Tests::makeMenuPlacementTest }) {
+             Tests::makeIntroductionOverlayTest, Tests::makeAuthCardTest, Tests::makeMenuPlacementTest, Tests::makeSearchPageTest }) {
         std::unique_ptr<QObject> test(make());
         failures += QTest::qExec(test.get(), argc, argv);
     }

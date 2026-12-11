@@ -3,7 +3,10 @@
 #include <QWidget>
 
 #include "Models.h"
+#include "Search.h"
 
+class QHBoxLayout;
+class QLabel;
 class QLineEdit;
 class QListView;
 class QProgressBar;
@@ -11,6 +14,7 @@ class QPushButton;
 class QShortcut;
 class QStackedWidget;
 class QToolButton;
+class QVBoxLayout;
 
 namespace Covers {
 class CoverArtCache;
@@ -25,7 +29,10 @@ namespace Ui {
 
 class AnimatedPresenter;
 class ArtistPanel;
+class EmptyStatePlaceholder;
+class FlowLayout;
 class HeroPanel;
+class SearchPanel;
 class SourcePanel;
 using ViewModel::TrackListModel;
 class TrackRowDelegate;
@@ -71,6 +78,12 @@ public:
     void setStar(bool available, bool on);
     // Under another sheet: out of the way of Escape and Tab, all it shows kept.
     void setCovered(bool covered);
+    void showSearch(const QString& query);
+    void focusSearch(bool selectAll = false);
+    void setSearchSources(const QList<ViewModel::Search::Source>& sources);
+    void setSearchState(ViewModel::Search::State state, bool searching, const QStringList& failures, const QString& error);
+    SearchPanel* searchPanel() const { return searchPanel_; }
+
     // A backend's page — sourcePanel(), filled by MainWindow. The header
     // shows the source like a playlist: a generated cover with the
     // source's own icon (`iconPath`, may be empty) — or its full-color logo
@@ -112,6 +125,10 @@ signals:
     // A backend's page: its menu is wanted, from this button.
     void sourceMenuRequested(QWidget* button);
     void closeRequested();
+    void searchEdited(const QString& text);
+    void searchSubmitted();
+    void searchRetryRequested();
+    void searchSourceToggled(const QString& sourceId, bool enabled);
     // The slide-out animation finished (not emitted by a no-op dismiss()).
     void dismissed();
     // present()/dismiss() called: the logical state changed, before any animation ends.
@@ -125,6 +142,7 @@ protected:
 private:
     void setHeader(const QString& title, const QString& subtitle, const QString& coverUrl, const QString& coverSeed,
         const QString& iconPath = QString(), const QString& logoPath = QString());
+    void focusSearchResults();
     int sourceRow(const QModelIndex& viewIndex) const;
 
     class HeaderInfo;
@@ -137,6 +155,14 @@ private:
     QToolButton* backButton_ = nullptr;
     QToolButton* sourceMenuButton_ = nullptr;
     QLineEdit* filterEdit_ = nullptr;
+    QHBoxLayout* headerRow_ = nullptr;
+    QVBoxLayout* headerBlock_ = nullptr;
+    QLineEdit* searchEdit_ = nullptr;
+    QWidget* searchChips_ = nullptr;
+    FlowLayout* searchChipLayout_ = nullptr;
+    QLabel* searchFailures_ = nullptr;
+    SearchPanel* searchPanel_ = nullptr;
+    EmptyStatePlaceholder* searchPlaceholder_ = nullptr;
     QStackedWidget* pages_ = nullptr;
     QWidget* trackPage_ = nullptr; // artistPanel_ (an artist's page) and trackView_
     ArtistPanel* artistPanel_ = nullptr;

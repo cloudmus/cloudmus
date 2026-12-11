@@ -3,6 +3,7 @@
 #include <QWidget>
 
 #include "Models.h"
+#include "TileSection.h"
 
 class QLabel;
 class QPushButton;
@@ -13,8 +14,6 @@ class CoverArtCache;
 }
 
 namespace Ui {
-
-class FlowLayout;
 
 // What a source tells of an artist, beside their popular tracks in
 // PlaylistSheet (whose header has the name and the photo): the description,
@@ -42,13 +41,6 @@ signals:
     void similarMenuRequested(const SavedArtist& artist, const QPoint& globalPos);
 
 private:
-    // A titled section of things laid out in rows; shown by refill().
-    struct Section {
-        QWidget* box = nullptr;
-        FlowLayout* flow = nullptr;
-    };
-    Section addSection(const QString& title, QWidget* column, int spacing);
-    static void empty(const Section& section);
     void showDescription();
     QString foldedDescription() const;
     void applyFilter();
@@ -61,9 +53,9 @@ private:
     QLabel* description_ = nullptr;
     QVariantAnimation* unfold_ = nullptr;
     QPushButton* moreButton_ = nullptr;
-    Section links_;
-    Section albums_;
-    Section similar_;
+    TileSection links_;
+    TileSection albums_;
+    TileSection similar_;
     ArtistDetails artist_ {};
     QString filter_;
     bool expanded_ = false;

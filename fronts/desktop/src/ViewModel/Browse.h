@@ -36,7 +36,7 @@ class Browse;
 class Messages;
 class Sources;
 
-enum class BrowsePage { None, Playlist, Source, Artist };
+enum class BrowsePage { None, Playlist, Source, Artist, Search };
 
 class BrowseEntry : public QObject {
     Q_OBJECT
@@ -87,6 +87,7 @@ public:
     const QList<Entry*>& entries() const { return stack_; }
     Entry* current() const { return stack_.isEmpty() ? nullptr : stack_.last(); }
     Page page() const { return top().page(); }
+    bool hasSearchPage() const { return !stack_.isEmpty() && stack_.first()->page() == Page::Search; }
     const PlaylistContext& context() const { return top().context(); }
     const QString& sourceId() const { return top().sourceId(); }
     const QList<Row>& rows() const { return top().rows(); }
@@ -102,6 +103,7 @@ public:
     const OpenArtist& artist() const { return top().artist(); }
     void back();
     void openSource(const QString& sourceId);
+    void openSearch();
     void close();
     // The source deleted these tracks: they leave the open playlist.
     void dropTracks(const QString& sourceId, const QStringList& trackIds);

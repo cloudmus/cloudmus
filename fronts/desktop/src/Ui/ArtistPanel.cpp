@@ -18,7 +18,6 @@
 #include "OverlayScrollBar.h"
 #include "PictureTile.h"
 #include "ScrollEdgeFade.h"
-#include "SectionTitle.h"
 #include "SmoothScroller.h"
 #include "Spacing.h"
 #include "ThemedToolTip.h"
@@ -124,9 +123,9 @@ ArtistPanel::ArtistPanel(Covers::CoverArtCache* coverCache, QWidget* parent)
     about->addWidget(descriptionBox_);
     about->addWidget(moreButton_, 0, Qt::AlignLeft);
     layout->addLayout(about);
-    links_ = addSection(QString(), column, Theme::Spacing::space2);
-    albums_ = addSection(tr("Albums and singles"), column, 0);
-    similar_ = addSection(tr("Similar artists"), column, 0);
+    links_ = TileSection::create(QString(), column, Theme::Spacing::space2);
+    albums_ = TileSection::create(tr("Albums and singles"), column, 0);
+    similar_ = TileSection::create(tr("Similar artists"), column, 0);
     about->addWidget(links_.box);
     layout->addWidget(albums_.box);
     layout->addWidget(similar_.box);
@@ -137,39 +136,6 @@ ArtistPanel::ArtistPanel(Covers::CoverArtCache* coverCache, QWidget* parent)
     outer->addWidget(scroll);
 
     reset();
-}
-
-ArtistPanel::Section ArtistPanel::addSection(const QString& title, QWidget* column, int spacing)
-{
-    Section section;
-    section.box = new QWidget(column);
-    auto* layout = new QVBoxLayout(section.box);
-    layout->setContentsMargins(0, 0, 0, 0);
-    layout->setSpacing(Theme::Spacing::space1);
-    if (!title.isEmpty()) {
-        auto* heading = new QHBoxLayout;
-        heading->setContentsMargins(kTilePadding, 0, kTilePadding, 0);
-        heading->addWidget(new SectionTitle(title, section.box));
-        layout->addLayout(heading);
-    }
-    auto* rows = new QWidget(section.box);
-    section.flow = new FlowLayout(rows);
-    section.flow->setSpacing(spacing);
-    layout->addWidget(rows);
-    return section;
-}
-
-void ArtistPanel::empty(const Section& section)
-{
-    while (QLayoutItem* item = section.flow->takeAt(0)) {
-        // Later: this may be answering a click on one of them.
-        if (QWidget* widget = item->widget()) {
-            widget->hide();
-            widget->deleteLater();
-        }
-        delete item;
-    }
-    section.flow->invalidate();
 }
 
 void ArtistPanel::reset()
@@ -189,7 +155,7 @@ void ArtistPanel::setArtist(const ArtistDetails& artist, bool loading, const QSt
     artist_ = artist;
     showDescription();
 
-    empty(links_);
+    links_.clear();
     const auto addLink = [this](const QString& title, const QString& url, const QString& symbol) {
         auto* button = new QPushButton(title, links_.flow->parentWidget());
         button->setProperty("variant", "chip");
@@ -210,7 +176,7 @@ void ArtistPanel::setArtist(const ArtistDetails& artist, bool loading, const QSt
         links_.flow->itemAt(i)->widget()->show();
     links_.box->setVisible(links_.flow->count() > 0);
 
-    empty(albums_);
+    albums_.clear();
     for (const Playlist& album : artist.albums) {
         auto* tile = new PictureTile(coverCache_, album.title, album.year ? QString::number(*album.year) : QString(),
             album.coverUrl.value_or(QString()), QStringLiteral("album"), /*round=*/false,
@@ -221,7 +187,7 @@ void ArtistPanel::setArtist(const ArtistDetails& artist, bool loading, const QSt
         albums_.flow->addWidget(tile);
     }
 
-    empty(similar_);
+    similar_.clear();
     for (const SimilarArtist& other : artist.similar) {
         auto* tile = new PictureTile(coverCache_, other.name, QString(), other.coverUrl.value_or(QString()),
             QStringLiteral("person"), /*round=*/true, similar_.flow->parentWidget());
@@ -263,7 +229,7 @@ void ArtistPanel::setFilter(const QString& filter)
 
 void ArtistPanel::applyFilter()
 {
-    const auto show = [](const Section& section, const std::function<bool(int)>& matches) {
+    const auto show = [](const TileSection& section, const std::function<bool(int)>& matches) {
         bool any = false;
         for (int i = 0; i < section.flow->count(); ++i) {
             const bool shown = matches(i);

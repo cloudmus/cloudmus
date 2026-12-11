@@ -65,6 +65,7 @@
 #include "PlaybackSampler.h"
 #include "PlaylistBar.h"
 #include "PlaylistSheet.h"
+#include "SearchPanel.h"
 #include "PowerSaver.h"
 #include "RpcMethods.h"
 #include "ScrollEdgeFade.h"
@@ -159,6 +160,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     , sources_(core.sources())
     , activePlaylist_(core.activePlaylist())
     , browse_(core.browse())
+    , search_(core.search())
     , trackActions_(core.trackActions())
     , trackDeletion_(core.trackDeletion())
     , savedItems_(core.savedItems())
@@ -614,6 +616,12 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
         playlistBar_->openFilter();
     });
 
+    auto* searchShortcut = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_K), this);
+    connect(searchShortcut, &QShortcut::activated, this, [this]() {
+        if (!introductionOverlay_->isPresented())
+            openSearch();
+    });
+
     // Sidebar, hero, list, sheet, then the transport bar at the bottom — the
     // bar is created first, which would put it first in the chain. The bar's
     // own widgets (menu button included) follow its layout.
@@ -1006,6 +1014,10 @@ PlaylistSheet* MainWindow::makeSheet(BrowseEntry* entry)
         nowPlaying_.sourceId(), nowPlaying_.hasTrack() ? nowPlaying_.track().id : QString(), /*started=*/false);
     sheet->trackDelegate()->setPlaying(nowPlaying_.playing());
     attachHoverCard(sheet->trackView());
+    if (entry->page() == ViewModel::Browse::Page::Search) {
+        connect(sheet, &PlaylistSheet::closeRequested, entry, [this] { browse_.back(); });
+        return sheet;
+    }
 
     // What the page is told goes to its entry, as long as that's there.
     connect(sheet, &PlaylistSheet::trackActivated, entry, &BrowseEntry::playRow);
@@ -1092,11 +1104,83 @@ PlaylistSheet* MainWindow::makeSheet(BrowseEntry* entry)
     return sheet;
 }
 
+void MainWindow::openSearch()
+{
+    browse_.openSearch();
+    settleSheets();
+    if (!sheets_.isEmpty() && sheets_.last().first->page() == ViewModel::Browse::Page::Search)
+        sheets_.last().second->focusSearch(true);
+}
+
+void MainWindow::bindSearch(PlaylistSheet* sheet)
+{
+    sheet->showSearch(search_.query());
+    auto* panel = sheet->searchPanel();
+    connect(sheet, &PlaylistSheet::searchEdited, &search_, &ViewModel::Search::setQuery);
+    connect(sheet, &PlaylistSheet::searchSubmitted, &search_, &ViewModel::Search::submit);
+    connect(sheet, &PlaylistSheet::searchRetryRequested, &search_, &ViewModel::Search::retry);
+    connect(sheet, &PlaylistSheet::searchSourceToggled, &search_, &ViewModel::Search::setSourceEnabled);
+    const auto play = [this](const QString& sourceId, const QString& trackId) {
+        const auto& results = search_.tracks();
+        const auto row = std::find_if(results.cbegin(), results.cend(), [&](const auto& result) {
+            return result.sourceId == sourceId && result.track.id == trackId;
+        });
+        if (row != results.cend())
+            search_.playTrack(int(row - results.cbegin()));
+    };
+    const auto* trackModel = sheet->trackModel();
+    connect(sheet, &PlaylistSheet::trackActivated, sheet, [trackModel, play](int row) {
+        play(trackModel->sourceIdAt(row), trackModel->trackAt(row).id);
+    });
+    connect(panel, &SearchPanel::artistActivated, &browse_, &ViewModel::Browse::openArtist);
+    connect(panel, &SearchPanel::albumActivated, &browse_, &ViewModel::Browse::openAlbum);
+    connect(panel, &SearchPanel::artistMenuRequested, sheet,
+        [this](const QString& id, const SavedArtist& artist, const QPoint& pos) { showArtistMenu(id, artist, pos); });
+    connect(panel, &SearchPanel::albumMenuRequested, sheet,
+        [this](const QString& id, const Playlist& album, const QPoint& pos) { showAlbumMenu(id, album, pos); });
+    connect(sheet, &PlaylistSheet::trackContextMenuRequested, sheet,
+        [this, trackModel, play](int row, const QPoint& pos) {
+            const QString sourceId = trackModel->sourceIdAt(row);
+            const Track& track = trackModel->trackAt(row);
+            showTrackMenu(sourceId, track, pos, [play, sourceId, trackId = track.id] { play(sourceId, trackId); });
+        });
+
+    const auto updateState = [this, sheet] {
+        sheet->setSearchState(search_.state(), search_.searching(), search_.failures(), search_.error());
+    };
+    const auto updateResults = [this, sheet, panel] {
+        QList<TrackListModel::MixedSourceEntry> rows;
+        rows.reserve(search_.tracks().size());
+        for (const auto& row : search_.tracks())
+            rows.append({ row.sourceId, row.track, {} });
+        sheet->trackModel()->updateMixedSourceTracks(rows);
+        panel->setResults(search_.artists(), search_.albums());
+        chainTabOrder(sheet);
+    };
+    const auto updateSources = [this, sheet] {
+        const auto& sources = search_.sources();
+        sheet->setSearchSources(sources);
+        const auto enabled = std::count_if(sources.cbegin(), sources.cend(),
+            [](const ViewModel::Search::Source& source) { return source.enabled; });
+        sheet->trackModel()->setShowSources(enabled > 1 ? &sources_ : nullptr);
+        chainTabOrder(sheet);
+    };
+    connect(&search_, &ViewModel::Search::resultsChanged, sheet, updateResults);
+    connect(&search_, &ViewModel::Search::sourcesChanged, sheet, updateSources);
+    connect(&search_, &ViewModel::Search::stateChanged, sheet, updateState);
+    updateResults();
+    updateSources();
+    updateState();
+}
+
 void MainWindow::showPage(BrowseEntry* entry, PlaylistSheet* sheet)
 {
     const ActiveContext& context = entry->context();
     switch (entry->page()) {
         case ViewModel::Browse::Page::None:
+            break;
+        case ViewModel::Browse::Page::Search:
+            bindSearch(sheet);
             break;
         case ViewModel::Browse::Page::Source:
             showSourcePage(entry->sourceId(), sheet);
@@ -1334,6 +1418,10 @@ void MainWindow::onSourceChanged(const QString& sourceId)
 void MainWindow::onSidebarActivated(const QModelIndex& index)
 {
     const auto kind = static_cast<ViewModel::SidebarModel::Kind>(index.data(ViewModel::SidebarModel::KindRole).toInt());
+    if (kind == ViewModel::SidebarModel::Kind::Search) {
+        openSearch();
+        return;
+    }
     if (kind == ViewModel::SidebarModel::Kind::History) {
         browse_.openHistory();
         return;
@@ -1549,7 +1637,7 @@ std::optional<MainWindow::ImageSubject> MainWindow::heroSubject() const
         return std::nullopt;
     }
     const ActiveContext& active = activePlaylist_.context();
-    if (!active.isValid() || active.isRadio() || active.isHistory)
+    if (!active.isValid() || active.isRadio() || active.isHistory || !ViewModel::playlistHasSource(active.playlist))
         return std::nullopt;
     ImageSubject subject = albumSubject(active.sourceId, active.playlist);
     if (subject.caption.coverUrl.isEmpty())
@@ -1731,6 +1819,13 @@ QModelIndex MainWindow::sidebarTarget() const
     // The sidebar selects what's on screen: the sheet's page while it's
     // open, the active playlist otherwise.
     using Kind = ViewModel::SidebarModel::Kind;
+    if (browse_.hasSearchPage()) {
+        for (int row = 0; row < sidebarModel_->rowCount(); ++row) {
+            const QModelIndex index = sidebarModel_->index(row, 0);
+            if (index.data(ViewModel::SidebarModel::KindRole).toInt() == int(Kind::Search))
+                return index;
+        }
+    }
     const auto playlistIndex = [this](const ActiveContext& context) {
         if (!ViewModel::playlistHasSource(context.playlist))
             return QModelIndex();
@@ -1741,6 +1836,8 @@ QModelIndex MainWindow::sidebarTarget() const
     };
     QModelIndex target;
     switch (browse_.page()) {
+        case ViewModel::Browse::Page::Search:
+            break;
         case ViewModel::Browse::Page::Playlist:
             target = playlistIndex(browse_.context());
             break;

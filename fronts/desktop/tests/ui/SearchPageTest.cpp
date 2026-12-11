@@ -1,0 +1,237 @@
+#include <QDir>
+#include <QFile>
+#include <QJsonDocument>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListView>
+#include <QPushButton>
+#include <QScrollBar>
+#include <QStandardPaths>
+#include <QTest>
+#include <QToolButton>
+#include <QTreeView>
+
+#include "DesktopCore.h"
+#include "FakeBackend.h"
+#include "MainWindow.h"
+#include "PictureTile.h"
+#include "PlaylistSheet.h"
+#include "SearchPanel.h"
+#include "TestSupport.h"
+#include "TrackListModel.h"
+
+namespace Tests {
+
+namespace {
+using Page = ViewModel::Browse::Page;
+const QString kFirst = QStringLiteral("search-first");
+const QString kSecond = QStringLiteral("search-second");
+
+QModelIndex searchRow(const QTreeView& sidebar)
+{
+    using Sidebar = ViewModel::SidebarModel;
+    for (int row = 0; row < sidebar.model()->rowCount(); ++row) {
+        const auto index = sidebar.model()->index(row, 0);
+        if (index.data(Sidebar::KindRole).toInt() == int(Sidebar::Kind::Search))
+            return index;
+    }
+    return {};
+}
+}
+
+class SearchPageTest : public QObject {
+    Q_OBJECT
+
+private slots:
+    void init()
+    {
+        installFakeBackendManifests({
+            { kFirst, QStringLiteral("First Search") },
+            { kSecond, QStringLiteral("Second Search"), 40 },
+        });
+        const QDir dir(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
+            + QStringLiteral("/cloudmus/backends.d"));
+        QVERIFY(QFile::copy(QStringLiteral(":/icons/symbols/album.svg"), dir.filePath(QStringLiteral("first.svg"))));
+        QVERIFY(QFile::copy(QStringLiteral(":/icons/symbols/person.svg"), dir.filePath(QStringLiteral("second.svg"))));
+        setIcon(dir, kFirst, QStringLiteral("first.svg"));
+        setIcon(dir, kSecond, QStringLiteral("second.svg"));
+
+        Config::Settings settings;
+        settings.setIntroductionSeen(true);
+        settings.setSidebarSelection({});
+        settings.setDisabledSearchSources({});
+        settings.setResumePlaybackAtStartup(false);
+    }
+
+    void cleanup() { installFakeBackendManifest(); }
+
+    void opensFromSidebarAndShortcutAndEscapeClearsBeforeClosing()
+    {
+        App::DesktopCore core;
+        Ui::MainWindow window(core);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        auto* sidebar = window.findChild<QTreeView*>(QStringLiteral("sidebarView"));
+        const QModelIndex index = searchRow(*sidebar);
+        QVERIFY(index.isValid());
+        QTest::mouseClick(sidebar->viewport(), Qt::LeftButton, {}, sidebar->visualRect(index).center());
+        QTRY_COMPARE(core.browse().page(), Page::Search);
+        auto* field = searchEdit(window);
+        QVERIFY(field);
+        QTRY_VERIFY(field->hasFocus());
+        QCOMPARE(sidebar->currentIndex(), index);
+        QCOMPARE(core.browse().selectionKey(), QStringLiteral("search"));
+        QTest::keyClicks(field, "sea");
+        QCOMPARE(core.search().query(), QStringLiteral("sea"));
+
+        field->deselect();
+        QTest::keyClick(field, Qt::Key_K, Qt::ControlModifier);
+        QTRY_COMPARE(field->selectedText(), QStringLiteral("sea"));
+        QCOMPARE(core.browse().entries().size(), 1);
+        QTest::keyClick(field, Qt::Key_Escape);
+        QTRY_VERIFY(field->text().isEmpty());
+        QCOMPARE(core.search().query(), QString());
+        QCOMPARE(core.browse().page(), Page::Search);
+        QTest::keyClick(field, Qt::Key_Escape);
+        QTRY_COMPARE(core.browse().page(), Page::None);
+
+        sidebar->setCurrentIndex(index);
+        sidebar->setFocus();
+        QTest::keyClick(sidebar, Qt::Key_Return);
+        QTRY_COMPARE(core.browse().page(), Page::Search);
+        core.browse().close();
+        QTest::keyClick(sidebar, Qt::Key_K, Qt::ControlModifier);
+        QTRY_COMPARE(core.browse().page(), Page::Search);
+    }
+
+    void resultsKeepTheirSheetAndPlayTracksAndReflectChipChoices()
+    {
+        App::DesktopCore core;
+        Ui::MainWindow window(core);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        core.sourceManager().startAll();
+        QTRY_COMPARE(core.search().sources().size(), 2);
+        QTest::keyClick(&window, Qt::Key_K, Qt::ControlModifier);
+        QTRY_COMPARE(core.browse().page(), Page::Search);
+        auto* sheet = window.findChild<Ui::PlaylistSheet*>(QStringLiteral("searchSheet"));
+        QVERIFY(sheet);
+        auto* field = searchEdit(window);
+        QTRY_VERIFY(field->hasFocus());
+        QTest::keyClicks(field, "sea");
+        // The normal debounced route is enough to show the results.
+        QTRY_VERIFY(hasSource(sheet, kFirst) && hasSource(sheet, kSecond));
+        QVERIFY(!sheet->trackModel()->index(0, 0).data(ViewModel::TrackListModel::SourceIconPathRole).toString().isEmpty());
+        auto* artist = sheet->searchPanel()->findChild<Ui::PictureTile*>(QStringLiteral("searchArtistTile"));
+        auto* album = sheet->searchPanel()->findChild<Ui::PictureTile*>(QStringLiteral("searchAlbumTile"));
+        QVERIFY(artist);
+        QVERIFY(album);
+        QVERIFY(!artist->badgeIconPath().isEmpty());
+        QVERIFY(!album->badgeIconPath().isEmpty());
+
+        QTest::keyClick(field, Qt::Key_Down);
+        QTRY_VERIFY(sheet->trackView()->hasFocus());
+        const QModelIndex selected = sheet->trackView()->model()->index(sheet->trackView()->model()->rowCount() - 1, 0);
+        sheet->trackView()->setCurrentIndex(selected);
+        sheet->trackView()->scrollTo(selected);
+        const int scroll = sheet->trackView()->verticalScrollBar()->value();
+        const auto trackId = selected.data(ViewModel::TrackListModel::TrackIdRole).toString();
+        QTest::mouseClick(artist, Qt::LeftButton);
+        QTRY_COMPARE(core.browse().page(), Page::Artist);
+        auto* sidebar = window.findChild<QTreeView*>(QStringLiteral("sidebarView"));
+        QCOMPARE(sidebar->currentIndex(), searchRow(*sidebar));
+        auto* artistSheet = findVisibleArtist(window);
+        QTRY_VERIFY((artistSheet = findVisibleArtist(window)));
+        artistSheet->findChild<QToolButton*>(QStringLiteral("sheetBack"))->click();
+        QTRY_COMPARE(core.browse().page(), Page::Search);
+        // The same sheet, including its current row, remains below the artist.
+        QTRY_VERIFY(sheet->isVisible());
+        QCOMPARE(sheet->trackView()->currentIndex().data(ViewModel::TrackListModel::TrackIdRole).toString(), trackId);
+        QCOMPARE(sheet->trackView()->verticalScrollBar()->value(), scroll);
+        QTest::mouseClick(artist, Qt::LeftButton);
+        QTRY_COMPARE(core.browse().page(), Page::Artist);
+        QTest::keyClick(&window, Qt::Key_K, Qt::ControlModifier);
+        QTRY_COMPARE(core.browse().page(), Page::Search);
+        QTRY_VERIFY(field->hasFocus());
+        QCOMPARE(field->selectedText(), QStringLiteral("sea"));
+        QCOMPARE(core.browse().entries().size(), 1);
+
+        auto* first = chip(sheet, kFirst);
+        auto* second = chip(sheet, kSecond);
+        QVERIFY(first && second);
+        first->setFocus();
+        QTest::keyClick(first, Qt::Key_Space);
+        QTRY_VERIFY(!first->isChecked());
+        QTRY_VERIFY(!hasSource(sheet, kFirst) && hasSource(sheet, kSecond));
+        second->setFocus();
+        QTest::keyClick(second, Qt::Key_Return);
+        QVERIFY(second->isChecked());
+        QVERIFY(sheet->trackModel()->index(0, 0).data(ViewModel::TrackListModel::SourceIconPathRole).toString().isEmpty());
+        for (const auto* tile : sheet->searchPanel()->findChildren<Ui::PictureTile*>()) {
+            if (tile->isVisible())
+                QVERIFY(tile->badgeIconPath().isEmpty());
+        }
+
+        auto* view = sheet->trackView();
+        view->scrollToTop();
+        const auto row = view->model()->index(0, 0);
+        const auto hit = view->visualRect(row).center();
+        QTest::mouseClick(view->viewport(), Qt::LeftButton, {}, hit);
+        QTest::mouseDClick(view->viewport(), Qt::LeftButton, {}, hit);
+        QTRY_COMPARE(core.browse().page(), Page::None);
+        QCOMPARE(core.activePlaylist().context().sourceId, kSecond);
+        QCOMPARE(core.activePlaylist().context().playlist.kind, QStringLiteral("search"));
+        for (Rpc::RpcClient* client : core.sourceManager().clients())
+            await(client->shutdown());
+    }
+
+private:
+    static void setIcon(const QDir& dir, const QString& id, const QString& icon)
+    {
+        QFile file(dir.filePath(id + QStringLiteral(".json")));
+        QVERIFY(file.open(QIODevice::ReadWrite));
+        auto manifest = QJsonDocument::fromJson(file.readAll()).object();
+        manifest.insert(QStringLiteral("icon"), icon);
+        QVERIFY(file.resize(0));
+        QVERIFY(file.seek(0));
+        QVERIFY(file.write(QJsonDocument(manifest).toJson()) > 0);
+    }
+
+    static QLineEdit* searchEdit(QWidget& window)
+    {
+        return window.findChild<QLineEdit*>(QStringLiteral("searchEdit"));
+    }
+
+    static Ui::PlaylistSheet* findVisibleArtist(QWidget& window)
+    {
+        for (auto* sheet : window.findChildren<Ui::PlaylistSheet*>()) {
+            if (sheet->isVisible() && sheet->objectName() != QStringLiteral("searchSheet") && sheet->isPresented())
+                return sheet;
+        }
+        return nullptr;
+    }
+
+    static QPushButton* chip(Ui::PlaylistSheet* sheet, const QString& id)
+    {
+        for (auto* button : sheet->findChildren<QPushButton*>(QStringLiteral("searchSourceChip"))) {
+            if (button->property("sourceId").toString() == id)
+                return button;
+        }
+        return nullptr;
+    }
+
+    static bool hasSource(Ui::PlaylistSheet* sheet, const QString& id)
+    {
+        for (int row = 0; row < sheet->trackModel()->rowCount(); ++row) {
+            if (sheet->trackModel()->sourceIdAt(row) == id)
+                return true;
+        }
+        return false;
+    }
+};
+
+QObject* makeSearchPageTest() { return new SearchPageTest; }
+
+} // namespace Tests
+
+#include "SearchPageTest.moc"
