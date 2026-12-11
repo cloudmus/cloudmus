@@ -24,9 +24,6 @@ Item {
     property int artistSize: Theme.fontBody
     property int titleWeight: Font.Bold
     property int duration: 600
-    // What comes while this is on shows at once: a page filling in as it
-    // loads isn't a change to show.
-    property bool instant: false
     // The artist can be tapped.
     property bool artistLink: false
     signal artistTapped()
@@ -78,11 +75,8 @@ Item {
         wipe.stop()
         _progress = 1
         // Nothing to wipe away, or nothing to wipe to, or it changed while the
-        // app was away: no wipe. Nor with the same title: the line under it
-        // filled in or changed (a page's details come after its name), and a
-        // wipe would cross a title that stays as it is.
-        if (atOnce || instant || !Theme.settled || (incomingTitle.text === "" && incomingArtist.text === "") || (title === "" && artist === "")
-                || title === incomingTitle.text) {
+        // app was away: no wipe.
+        if (atOnce || !Theme.settled || (incomingTitle.text === "" && incomingArtist.text === "") || (title === "" && artist === "")) {
             _showAtOnce()
             return
         }

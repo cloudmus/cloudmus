@@ -56,6 +56,15 @@ ColumnLayout {
     property string filterObjectName: "filter"
     readonly property alias filterField: filterField
     property bool filterOpen: false
+    // The line under the title comes a moment after the page, so that it's
+    // always seen to arrive with the wipe, whether the page had it already or
+    // got it a moment later.
+    property bool _lineShown: false
+    Timer {
+        running: true
+        interval: Theme.durationPage
+        onTriggered: header._lineShown = true
+    }
     readonly property real _margin: Theme.dp(8)
     // The gap between what's drawn, from the screen's edge to Play and on to the
     // other edge: Back's glyph sits inside its touch area, which counts.
@@ -181,8 +190,7 @@ ColumnLayout {
                     objectName: "headerTitle"
                     Layout.fillWidth: true
                     title: header.title
-                    artist: header.subtitle
-                    instant: header.loading
+                    artist: header._lineShown ? header.subtitle : ""
                     titleColor: "#FFFFFF"
                     artistColor: "#D9FFFFFF"
                     artistSize: Theme.fontSmall

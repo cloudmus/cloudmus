@@ -147,12 +147,14 @@ Page {
             seed: page.screen ? page.screen.title : ""
             title: page.screen ? page.screen.title : ""
             // An album's artist and year; there's no room for both.
-            // Nothing while it loads: a count of 0 for a moment, then the real
-            // one, reads as a change.
-            subtitle: page.screen && !page.screen.isRadio && !(page.loading && page.screen.count === 0)
+            // No "0 tracks" before the count is known: an empty playlist says so
+            // in its list.
+            subtitle: page.screen && !page.screen.isRadio
                 ? (page.screen.subtitle ? page.screen.subtitle
-                   : qsTr("%1 tracks").arg(page.screen.count)
-                     + (page.screen.sizeText ? " · " + page.screen.sizeText : ""))
+                   : page.screen.count > 0
+                     ? qsTr("%1 tracks").arg(page.screen.count)
+                       + (page.screen.sizeText ? " · " + page.screen.sizeText : "")
+                     : "")
                 : ""
             // An album's artist is a tap away.
             subtitleTappable: page.artists.length > 0
