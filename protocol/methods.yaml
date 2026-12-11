@@ -105,18 +105,24 @@ methods:
       type: object
       required: [artists, albums]
       properties:
-        artists:
-          type: array
-          items:
-            type: object
-            x-name: SavedArtist
-            required: [id, name]
-            properties:
-              id: {type: string}
-              name: {type: string}
-              coverUrl: {type: string}
-            additionalProperties: false
+        artists: {type: array, items: {$ref: "schema/saved_artist.yaml"}}
         albums: {type: array, items: {$ref: "schema/playlist.yaml"}}   # kind: album
+    timeoutMs: 20000
+
+  catalog.search:
+    # optional (2.5+): the first page of matches, best match first
+    requiresCapability: browse.search
+    params:
+      type: object
+      required: [query]
+      properties: {query: {type: string}}
+    result:
+      type: object
+      required: [artists, albums, tracks]
+      properties:
+        artists: {type: array, items: {$ref: "schema/saved_artist.yaml"}}
+        albums: {type: array, items: {$ref: "schema/playlist.yaml"}}   # kind: album
+        tracks: {type: array, items: {$ref: "schema/track.yaml"}}
     timeoutMs: 20000
 
   catalog.setSaved:

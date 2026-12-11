@@ -5571,7 +5571,7 @@ int main(int argc, char** argv)
     // The same binary doubles as the backend the tests start.
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], Tests::kFakeBackendArgument) == 0)
-            return Tests::runFakeBackend();
+            return Tests::runFakeBackend(argc - i - 1, argv + i + 1);
     }
     // The texts the tests look for are English, whatever the machine speaks.
     qputenv("LC_ALL", "en_US.UTF-8");

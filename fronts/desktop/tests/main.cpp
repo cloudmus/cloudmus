@@ -25,7 +25,7 @@ int main(int argc, char** argv)
     // FakeBackend.h.
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], Tests::kFakeBackendArgument) == 0)
-            return Tests::runFakeBackend();
+            return Tests::runFakeBackend(argc - i - 1, argv + i + 1);
     }
 
     // ...and as the crashing program CrashReporterTest needs.
