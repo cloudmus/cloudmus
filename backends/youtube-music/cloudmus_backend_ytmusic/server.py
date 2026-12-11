@@ -13,7 +13,7 @@ from rpc_common.generated.models import StreamReadyParams, SubmitParams
 from rpc_common.server import BackendError, BackendServer
 
 from .i18n import tr, translator
-from . import artists, catalog, client as client_module, config, playback
+from . import artists, catalog, client as client_module, config, playback, search
 from .auth import BrowserAuthSession
 from .radio import RadioSession
 
@@ -40,7 +40,7 @@ CAPABILITIES = {
         "playlists": True,
         "likedTracks": True,
         "radio": True,
-        "search": False,
+        "search": True,
         "editPlaylists": True,
         "artists": True,
         "albums": True,
@@ -164,6 +164,11 @@ def build_server() -> BackendServer:
                 tr("Artist not found"),
                 errors.app_error_data(retryable=False, detail=f"artistId={params['artistId']}"),
             )
+
+    @server.method("catalog.search")
+    @with_account
+    async def handle_search(params: dict, request_id: int) -> dict:
+        return await search.search(client_module.get_client(), params["query"])
 
     @server.method("catalog.getTrackPlaylists")
     @with_account

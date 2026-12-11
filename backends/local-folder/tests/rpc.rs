@@ -682,3 +682,115 @@ fn browses_media_store_tracks_without_readable_files() {
     assert_eq!(backend.send("catalog.getArtist", json!({"artistId": "Host artist"}))["error"]["code"], 1300);
     assert_eq!(backend.send("catalog.listTracks", json!({"playlistId": album_id}))["error"]["code"], 1300);
 }
+
+#[test]
+fn search_returns_ranked_tracks_albums_and_artists() {
+    let temp = tempfile::tempdir().unwrap();
+    let index = write_file(temp.path(), "library.json", json!({
+        "scope": "own", "folders": [], "items": [
+            {"id": "@android/media/external/audio/media/1", "own": true,
+             "title": "Abc Song", "artist": "Zed", "album": "Album One",
+             "mimeType": "audio/mpeg", "uri": "content://media/external/audio/media/1"},
+            {"id": "@android/media/external/audio/media/2", "own": true,
+             "title": "Song Two", "artist": "ABC Band", "album": "Album One",
+             "mimeType": "audio/mpeg", "uri": "content://media/external/audio/media/2"},
+            {"id": "@android/media/external/audio/media/3", "own": true,
+             "title": "Something abc else", "artist": "Other", "album": "Other Album",
+             "mimeType": "audio/mpeg", "uri": "content://media/external/audio/media/3"},
+            {"id": "@android/media/external/audio/media/4", "own": true,
+             "title": "abc", "artist": "Plain", "album": "Other Album",
+             "mimeType": "audio/mpeg", "uri": "content://media/external/audio/media/4"}
+        ]
+    }).to_string().as_bytes());
+
+    let mut backend = Backend::start(temp.path(), None, Some(&index));
+    let caps = backend.call("initialize", json!({"locale": "en"}));
+    assert_eq!(caps["capabilities"]["browse"]["search"], true);
+
+    let result = backend.call("catalog.search", json!({"query": "abc"}));
+    let tracks = result["tracks"].as_array().unwrap();
+    assert_eq!(tracks.len(), 4);
+    // exact title, then prefix, then the rest (stable by folded title, then id)
+    assert_eq!(tracks[0]["title"], "abc");
+    assert_eq!(tracks[1]["title"], "Abc Song");
+    assert_eq!(tracks[2]["title"], "Something abc else");
+    assert_eq!(tracks[3]["title"], "Song Two");
+
+    // double spaces do not break exact ranking
+    let exact = backend.call("catalog.search", json!({"query": "abc  song"}));
+    let exact_tracks = exact["tracks"].as_array().unwrap();
+    assert_eq!(exact_tracks[0]["title"], "Abc Song");
+
+    let albums = result["albums"].as_array().unwrap();
+    assert!(albums.iter().any(|album| album["title"] == "Album One"));
+    let artists = result["artists"].as_array().unwrap();
+    assert!(artists.iter().any(|artist| artist["name"] == "ABC Band"));
+}
+
+#[test]
+fn search_matches_two_words_case_and_yo_and_filename_fallback() {
+    let temp = tempfile::tempdir().unwrap();
+    let music = temp.path().join("Music");
+    write_file(&music, "без-тегов/МояПесня.mp3", b"");
+    let index = write_file(temp.path(), "library.json", json!({
+        "scope": "own", "folders": [], "items": [
+            {"id": "@android/media/external/audio/media/10", "own": true,
+             "title": "Песня про ёжика", "artist": "Лесной Хор", "album": "Сказки",
+             "mimeType": "audio/mpeg", "uri": "content://media/external/audio/media/10"},
+            {"id": "@android/media/external/audio/media/11", "own": true,
+             "title": "Другая", "artist": "Иван", "album": "Сказки",
+             "mimeType": "audio/mpeg", "uri": "content://media/external/audio/media/11"}
+        ]
+    }).to_string().as_bytes());
+
+    let mut backend = Backend::start(temp.path(), Some(&music), Some(&index));
+
+    let result = backend.call("catalog.search", json!({"query": "иван другая"}));
+    let tracks = result["tracks"].as_array().unwrap();
+    assert_eq!(tracks.len(), 1);
+    assert_eq!(tracks[0]["title"], "Другая");
+
+    let result = backend.call("catalog.search", json!({"query": "ЕЖИКА"}));
+    let tracks = result["tracks"].as_array().unwrap();
+    assert_eq!(tracks.len(), 1);
+    assert_eq!(tracks[0]["title"], "Песня про ёжика");
+
+    let result = backend.call("catalog.search", json!({"query": "мояпесня"}));
+    let tracks = result["tracks"].as_array().unwrap();
+    assert_eq!(tracks.len(), 1);
+    assert_eq!(tracks[0]["title"], "МояПесня");
+}
+
+#[test]
+fn search_album_and_artist_ids_work_and_empty_cases() {
+    let temp = tempfile::tempdir().unwrap();
+    let index = write_file(temp.path(), "library.json", json!({
+        "scope": "own", "folders": [], "items": [
+            {"id": "@android/media/external/audio/media/20", "own": true,
+             "title": "Track A", "artist": "Singer One", "album": "Album Alpha",
+             "mimeType": "audio/mpeg", "uri": "content://media/external/audio/media/20"},
+            {"id": "@android/media/external/audio/media/21", "own": true,
+             "title": "Track B", "artist": "Singer One", "album": "Album Alpha",
+             "mimeType": "audio/mpeg", "uri": "content://media/external/audio/media/21"}
+        ]
+    }).to_string().as_bytes());
+
+    let mut backend = Backend::start(temp.path(), None, Some(&index));
+    let result = backend.call("catalog.search", json!({"query": "Singer"}));
+    let artist = result["artists"].as_array().unwrap().iter().find(|artist| artist["name"] == "Singer One").unwrap().clone();
+    assert_eq!(artist["id"], "Singer One");
+    let artist_info = backend.call("catalog.getArtist", json!({"artistId": artist["id"]}));
+    assert_eq!(artist_info["name"], "Singer One");
+
+    let album = result["albums"].as_array().unwrap().iter().find(|album| album["title"] == "Album Alpha").unwrap().clone();
+    let album_tracks = backend.call("catalog.listTracks", json!({"playlistId": album["id"]}));
+    assert_eq!(album_tracks["tracks"].as_array().unwrap().len(), 2);
+
+    let empty = backend.call("catalog.search", json!({"query": "   "}));
+    assert_eq!(empty, json!({"artists": [], "albums": [], "tracks": []}));
+    let nothing = backend.call("catalog.search", json!({"query": "zzzz-no-match"}));
+    assert_eq!(nothing, json!({"artists": [], "albums": [], "tracks": []}));
+
+    let err = backend.send("catalog.search", json!({}));
+    assert_eq!(err["error"]["code"], -32602);
+}
