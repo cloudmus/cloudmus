@@ -198,6 +198,8 @@ Page {
                             }
                             Rectangle {
                                 visible: sourceRow.shownCurrent
+                                // On the side of the page the source opens.
+                                anchors.right: parent.right
                                 width: Theme.dp(3)
                                 height: parent.height
                                 color: Theme.accent
