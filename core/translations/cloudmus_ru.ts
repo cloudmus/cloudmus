@@ -1623,6 +1623,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Поиск исполнителей, альбомов и треков</translation>
     </message>
     <message>
+        <source>Search everywhere</source>
+        <translation>Искать везде</translation>
+    </message>
+    <message>
         <source>Search failed in all selected sources.</source>
         <translation>Поиск не удался ни в одном из выбранных сервисов.</translation>
     </message>

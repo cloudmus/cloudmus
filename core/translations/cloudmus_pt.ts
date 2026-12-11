@@ -1615,6 +1615,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
         <translation>Pesquisar artistas, álbuns e faixas</translation>
     </message>
     <message>
+        <source>Search everywhere</source>
+        <translation>Pesquisar em todo o lado</translation>
+    </message>
+    <message>
         <source>Search failed in all selected sources.</source>
         <translation>A pesquisa falhou em todos os serviços escolhidos.</translation>
     </message>

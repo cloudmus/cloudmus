@@ -1,5 +1,7 @@
 #include "Browse.h"
 
+#include <algorithm>
+
 #include "ActivePlaylist.h"
 #include "Settings.h"
 #include "SavedItems.h"
@@ -151,18 +153,26 @@ void Browse::openSource(const QString& sourceId)
     push(makeEntry(Page::Source, id));
 }
 
-void Browse::openSearch()
+bool Browse::hasSearchPage() const
 {
-    if (!hasSearchPage()) {
-        close();
+    return std::any_of(stack_.cbegin(), stack_.cend(), [](const Entry* entry) {
+        return entry->page() == Page::Search;
+    });
+}
+
+void Browse::openSearch(bool keepCurrent)
+{
+    if (page() == Page::Search)
+        return;
+    if (hasSearchPage()) {
+        while (page() != Page::Search)
+            removeAt(stack_.size() - 1);
+        announceCurrent();
+    } else {
+        if (!keepCurrent)
+            close();
         push(makeEntry(Page::Search, {}));
-        return;
     }
-    if (stack_.size() == 1)
-        return;
-    while (stack_.size() > 1)
-        removeAt(stack_.size() - 1);
-    announceCurrent();
 }
 
 void Browse::openArtist(const QString& sourceId, const QString& artistId, const QString& name)

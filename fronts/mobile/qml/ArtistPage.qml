@@ -15,6 +15,7 @@ Page {
     signal albumRequested(string albumId)
     signal similarRequested(string artistId)
     signal copyRequested(string text)
+    signal searchEverywhereRequested(string query)
 
     // See PlaylistPage: one stack of depths for both.
     property int depth: 0
@@ -188,6 +189,8 @@ Page {
             FilterField {
                 id: filter
                 objectName: "artistFilter"
+                searchEverywhereEnabled: true
+                onSearchEverywhereRequested: (query) => page.searchEverywhereRequested(query)
                 anchors.fill: parent
                 anchors.margins: Theme.dp(8)
                 onTextChanged: {

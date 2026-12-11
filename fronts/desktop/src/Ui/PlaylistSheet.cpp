@@ -46,6 +46,7 @@
 #include "Spacing.h"
 #include "TabOrder.h"
 #include "Tokens.h"
+#include "TrackFilterField.h"
 #include "TrackListModel.h"
 #include "TrackRowDelegate.h"
 #include "Typography.h"
@@ -412,11 +413,11 @@ PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
     filterEdit_ = new QLineEdit(this);
     filterEdit_->setProperty("variant", "filter"); // see StyleSheet.cpp's inputsBlock()
     filterEdit_->setPlaceholderText(tr("Filter by title, artist or album"));
-    filterEdit_->setClearButtonEnabled(true);
-    auto* searchAction = filterEdit_->addAction(QIcon(), QLineEdit::LeadingPosition);
+    filterEdit_->setObjectName(QStringLiteral("sheetFilter"));
     filterEdit_->setFont(Theme::font(Theme::TextStyle::Body));
+    configureTrackFilterField(filterEdit_, [this](const QString& text) { emit searchEverywhereRequested(text); });
 
-    Theme::followTheme(this, [this, searchAction]() {
+    Theme::followTheme(this, [this]() {
         setStar(!starButton_->isHidden(), starred_);
         playAllButton_->setIcon(
             Theme::icon(QStringLiteral("play_arrow"), Theme::IconColor::OnAccent, Theme::Metrics::iconGlyphSize));
@@ -426,7 +427,6 @@ PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
             Theme::icon(QStringLiteral("arrow_back"), Theme::IconColor::Ink, Theme::Metrics::iconGlyphSize));
         sourceMenuButton_->setIcon(
             Theme::icon(QStringLiteral("more_vert"), Theme::IconColor::Ink, Theme::Metrics::iconGlyphSize));
-        searchAction->setIcon(Theme::icon(QStringLiteral("search"), Theme::IconColor::InkTertiary, 16));
     });
 
     trackModel_ = new TrackListModel(this);
@@ -728,6 +728,12 @@ void PlaylistSheet::showSearch(const QString& query)
     busyIndicator_->setParent(pages_);
     pages_->installEventFilter(this);
     busyIndicator_->setGeometry(0, 0, pages_->width(), 4);
+}
+
+void PlaylistSheet::setSearchText(const QString& text)
+{
+    searchEdit_->setText(text);
+    searchEdit_->setCursorPosition(text.size());
 }
 
 void PlaylistSheet::focusSearch(bool selectAll)

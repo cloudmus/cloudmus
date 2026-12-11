@@ -250,7 +250,7 @@ private:
     // from — or, if another has taken their place, just go once it's there.
     void settleSheets();
     PlaylistSheet* makeSheet(BrowseEntry* entry);
-    void openSearch();
+    void openSearch(QString query = {});
     void bindSearch(PlaylistSheet* sheet);
     void showPage(BrowseEntry* entry, PlaylistSheet* sheet);
     // The open playlist's rows and their count.

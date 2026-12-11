@@ -1615,6 +1615,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
         <translation>Rechercher artistes, albums et titres</translation>
     </message>
     <message>
+        <source>Search everywhere</source>
+        <translation>Chercher partout</translation>
+    </message>
+    <message>
         <source>Search failed in all selected sources.</source>
         <translation>La recherche a échoué dans tous les services choisis.</translation>
     </message>

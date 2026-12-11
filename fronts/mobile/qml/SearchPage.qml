@@ -11,6 +11,7 @@ Page {
 
     property QtObject backend
     property QtObject platform
+    property string initialQuery
     signal closeRequested()
     signal trackMenuRequested()
     signal artistRequested(int row)
@@ -30,11 +31,23 @@ Page {
     onFailuresChanged: if (failures.length > 0) failedNames = failures.join(", ")
     Component.onCompleted: {
         failedNames = failures.join(", ")
-        field.restore(search.query)
-        // Back from an artist or an album doesn't raise the keyboard: the page
-        // stays as it was, and only a fresh one asks for the query.
-        if (search.query === "")
-            field.forceActiveFocus()
+        if (initialQuery !== "") {
+            searchFor(initialQuery)
+        } else {
+            field.restore(search.query)
+            // Back from an artist or an album doesn't raise the keyboard: the page
+            // stays as it was, and only a fresh one asks for the query.
+            if (search.query === "")
+                field.forceActiveFocus()
+        }
+    }
+
+    function searchFor(query) {
+        dismissKeyboard()
+        field.restore(query)
+        results.toTop()
+        search.setQuery(query)
+        search.submit()
     }
 
     // What's opened from here leaves the field without focus, so the way back
@@ -145,6 +158,7 @@ Page {
                     function restore(query) {
                         restoring = true
                         text = query
+                        cursorPosition = length
                         restoring = false
                     }
                     onTextChanged: {

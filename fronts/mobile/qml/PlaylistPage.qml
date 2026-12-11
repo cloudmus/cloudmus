@@ -19,6 +19,7 @@ Page {
     // To the album's artist; something held, to copy.
     signal artistRequested(string artistId)
     signal copyRequested(string text)
+    signal searchEverywhereRequested(string query)
     readonly property var artists: page.screen !== null && page.screen.artistChoices ? page.screen.artistChoices : []
 
     // Where it is in the stack of Playlist pages: 0 the one the Library opens,
@@ -376,6 +377,8 @@ Page {
             FilterField {
                 id: filter
                 objectName: "filter"
+                searchEverywhereEnabled: true
+                onSearchEverywhereRequested: (query) => page.searchEverywhereRequested(query)
                 anchors.fill: parent
                 anchors.margins: Theme.dp(8)
                 onTextChanged: page.screen.setFilter(text)

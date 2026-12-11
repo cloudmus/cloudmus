@@ -4,12 +4,15 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListView>
+#include <QPointer>
 #include <QPushButton>
 #include <QScrollBar>
 #include <QStandardPaths>
 #include <QTest>
 #include <QToolButton>
 #include <QTreeView>
+
+#include <algorithm>
 
 #include "CoverArtCache.h"
 #include "DesktopCore.h"
@@ -186,6 +189,106 @@ private slots:
             await(client->shutdown());
     }
 
+    void searchesEverywhereFromTrackFilters()
+    {
+        App::DesktopCore core;
+        Ui::MainWindow window(core);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        core.sourceManager().startAll();
+        QTRY_COMPARE(core.search().sources().size(), 2);
+        QTRY_VERIFY(!core.sources().playlists(kFirst).isEmpty());
+
+        core.browse().openPlaylist(kFirst, core.sources().playlists(kFirst).first());
+        QTRY_COMPARE(core.browse().page(), Page::Playlist);
+        auto* filter = window.findChild<QLineEdit*>(QStringLiteral("sheetFilter"));
+        QVERIFY(filter);
+        auto* button = searchEverywhereButton(filter);
+        QVERIFY(button);
+        QVERIFY(!button->isVisible());
+        QTest::keyClicks(filter, "sea");
+        QTRY_VERIFY(button->isVisible());
+        const auto buttons = filter->findChildren<QToolButton*>();
+        const auto clear = std::find_if(buttons.cbegin(), buttons.cend(), [button](const QToolButton* candidate) {
+            return candidate->isVisible() && candidate->x() > button->x();
+        });
+        QVERIFY(clear != buttons.cend());
+        QTest::mouseClick(*clear, Qt::LeftButton);
+        QVERIFY(filter->text().isEmpty());
+        QVERIFY(!button->isVisible());
+        QTest::keyClicks(filter, "sea");
+        QTest::mouseClick(button, Qt::LeftButton);
+        QCOMPARE(core.browse().page(), Page::Search);
+        QCOMPARE(core.search().query(), QStringLiteral("sea"));
+        auto* field = searchEdit(window);
+        QVERIFY(field);
+        QCOMPARE(field->text(), QStringLiteral("sea"));
+        QCOMPARE(field->cursorPosition(), field->text().size());
+        QTRY_VERIFY(field->hasFocus());
+        auto* sheet = window.findChild<Ui::PlaylistSheet*>(QStringLiteral("searchSheet"));
+        QVERIFY(sheet);
+        QTRY_VERIFY(hasSource(sheet, kFirst) && hasSource(sheet, kSecond));
+
+        auto* artist = sheet->searchPanel()->findChild<Ui::PictureTile*>(QStringLiteral("searchArtistTile"));
+        QVERIFY(artist);
+        QTest::mouseClick(artist, Qt::LeftButton);
+        QTRY_COMPARE(core.browse().page(), Page::Artist);
+        const auto visibleArtistFilter = [&]() -> QLineEdit* {
+            for (auto* candidate : window.findChildren<QLineEdit*>(QStringLiteral("sheetFilter"))) {
+                if (candidate != filter && candidate->isVisible())
+                    return candidate;
+            }
+            return nullptr;
+        };
+        QLineEdit* artistFilter = nullptr;
+        QTRY_VERIFY((artistFilter = visibleArtistFilter()));
+        QTest::keyClicks(artistFilter, "ocean");
+        auto* artistButton = searchEverywhereButton(artistFilter);
+        QVERIFY(artistButton);
+        QTRY_VERIFY(artistButton->isVisible());
+        QTest::mouseClick(artistButton, Qt::LeftButton);
+        QCOMPARE(core.browse().page(), Page::Search);
+        QCOMPARE(searchEdit(window), field);
+        QCOMPARE(field->text(), QStringLiteral("ocean"));
+        QCOMPARE(core.search().query(), field->text());
+        QCOMPARE(field->cursorPosition(), field->text().size());
+        QTRY_VERIFY(field->hasFocus());
+
+        const QPointer<QLineEdit> leavingField(field);
+        core.browse().back();
+        QTRY_VERIFY(filter->isVisible());
+        QCOMPARE(filter->text(), QStringLiteral("sea"));
+        QTRY_VERIFY(leavingField.isNull());
+        core.browse().close();
+        Playlist active;
+        active.id = QStringLiteral("active-filter");
+        active.title = QStringLiteral("Active playlist");
+        active.kind = QStringLiteral("playlist");
+        Track track;
+        track.id = QStringLiteral("track-1");
+        track.title = QStringLiteral("Sea");
+        core.activePlaylist().activate({ kFirst, active }, { { kFirst, track } }, 0);
+        auto* activeFilter = window.findChild<QLineEdit*>(QStringLiteral("trackListFilter"));
+        QVERIFY(activeFilter);
+        QTest::keySequence(&window, QKeySequence::Find);
+        QTRY_VERIFY(activeFilter->hasFocus());
+        auto* activeButton = searchEverywhereButton(activeFilter);
+        QVERIFY(activeButton);
+        QVERIFY(!activeButton->isVisible());
+        QTest::keyClicks(activeFilter, "sea");
+        QTRY_VERIFY(activeButton->isVisible());
+        QTest::mouseClick(activeButton, Qt::LeftButton);
+        QCOMPARE(core.browse().page(), Page::Search);
+        QCOMPARE(core.search().query(), QStringLiteral("sea"));
+        QCOMPARE(searchEdit(window)->text(), QStringLiteral("sea"));
+        QCOMPARE(activeFilter->text(), QStringLiteral("sea"));
+        auto* activeSearch = window.findChild<Ui::PlaylistSheet*>(QStringLiteral("searchSheet"));
+        QVERIFY(activeSearch);
+        QTRY_VERIFY(hasSource(activeSearch, kFirst) && hasSource(activeSearch, kSecond));
+        for (Rpc::RpcClient* client : core.sourceManager().clients())
+            await(client->shutdown());
+    }
+
     // More tiles than fit in the first rows wait behind "Show all"; what was
     // shown and still is keeps its tile, so its picture doesn't blink.
     void manyResultsAreFoldedAndKeepTheirTiles()
@@ -257,6 +360,15 @@ private:
         QVERIFY(file.resize(0));
         QVERIFY(file.seek(0));
         QVERIFY(file.write(QJsonDocument(manifest).toJson()) > 0);
+    }
+
+    static QToolButton* searchEverywhereButton(QLineEdit* field)
+    {
+        for (auto* button : field->findChildren<QToolButton*>()) {
+            if (button->accessibleName() == QStringLiteral("Search everywhere"))
+                return button;
+        }
+        return nullptr;
     }
 
     static QLineEdit* searchEdit(QWidget& window)

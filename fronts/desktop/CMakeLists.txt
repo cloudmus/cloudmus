@@ -284,6 +284,7 @@ add_library(cloudmus-ui STATIC
     src/Ui/GeneratedCoverArt.cpp
     src/Ui/ArtistPanel.cpp
     src/Ui/SearchPanel.cpp
+    src/Ui/TrackFilterField.cpp
     src/Ui/TileSection.cpp
     src/Ui/SourcePanel.cpp
     src/Ui/AuthCard.cpp

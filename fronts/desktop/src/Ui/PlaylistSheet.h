@@ -79,6 +79,7 @@ public:
     // Under another sheet: out of the way of Escape and Tab, all it shows kept.
     void setCovered(bool covered);
     void showSearch(const QString& query);
+    void setSearchText(const QString& text);
     void focusSearch(bool selectAll = false);
     // The results of another query: the list and the panel at their tops.
     void showSearchFromTop();
@@ -131,6 +132,7 @@ signals:
     void searchEdited(const QString& text);
     void searchSubmitted();
     void searchRetryRequested();
+    void searchEverywhereRequested(const QString& text);
     void searchSourceToggled(const QString& sourceId, bool enabled);
     // The slide-out animation finished (not emitted by a no-op dismiss()).
     void dismissed();

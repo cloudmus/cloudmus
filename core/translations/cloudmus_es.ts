@@ -1615,6 +1615,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Buscar artistas, álbumes y canciones</translation>
     </message>
     <message>
+        <source>Search everywhere</source>
+        <translation>Buscar en todas partes</translation>
+    </message>
+    <message>
         <source>Search failed in all selected sources.</source>
         <translation>La búsqueda ha fallado en todos los servicios elegidos.</translation>
     </message>

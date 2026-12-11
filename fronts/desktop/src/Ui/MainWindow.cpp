@@ -82,6 +82,7 @@
 #include "ToastNotifier.h"
 #include "Tokens.h"
 #include "TrackFetch.h"
+#include "TrackFilterField.h"
 #include "TrackFilterModel.h"
 #include "TrackHoverCard.h"
 #include "ArtistPanel.h"
@@ -464,12 +465,8 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     trackListFilterEdit_->setObjectName(QStringLiteral("trackListFilter"));
     trackListFilterEdit_->setProperty("variant", "filter"); // see StyleSheet.cpp's inputsBlock()
     trackListFilterEdit_->setPlaceholderText(tr("Filter by title, artist or album"));
-    trackListFilterEdit_->setClearButtonEnabled(true);
     trackListFilterEdit_->setFont(Theme::font(Theme::TextStyle::Body));
-    auto* filterSearchAction = trackListFilterEdit_->addAction(QIcon(), QLineEdit::LeadingPosition);
-    Theme::followTheme(trackListFilterEdit_, [filterSearchAction]() {
-        filterSearchAction->setIcon(Theme::icon(QStringLiteral("search"), Theme::IconColor::InkTertiary, 16));
-    });
+    configureTrackFilterField(trackListFilterEdit_, [this](const QString& text) { openSearch(text); });
     connect(trackListFilterEdit_, &QLineEdit::textChanged, trackListFilter_, &ViewModel::TrackFilterModel::setNeedle);
     // What was found starts at the top, not wherever the whole list was scrolled.
     connect(trackListFilterEdit_, &QLineEdit::textChanged, trackListView_, &QAbstractItemView::scrollToTop);
@@ -1021,6 +1018,8 @@ PlaylistSheet* MainWindow::makeSheet(BrowseEntry* entry)
         return sheet;
     }
 
+    connect(sheet, &PlaylistSheet::searchEverywhereRequested, this, &MainWindow::openSearch);
+
     // What the page is told goes to its entry, as long as that's there.
     connect(sheet, &PlaylistSheet::trackActivated, entry, &BrowseEntry::playRow);
     connect(sheet, &PlaylistSheet::playAllClicked, entry, &BrowseEntry::playAll);
@@ -1106,12 +1105,20 @@ PlaylistSheet* MainWindow::makeSheet(BrowseEntry* entry)
     return sheet;
 }
 
-void MainWindow::openSearch()
+void MainWindow::openSearch(QString query)
 {
-    browse_.openSearch();
+    if (!query.isEmpty()) {
+        search_.setQuery(query);
+        search_.submit();
+    }
+    browse_.openSearch(!query.isEmpty());
     settleSheets();
-    if (!sheets_.isEmpty() && sheets_.last().first->page() == ViewModel::Browse::Page::Search)
-        sheets_.last().second->focusSearch(true);
+    if (!sheets_.isEmpty() && sheets_.last().first->page() == ViewModel::Browse::Page::Search) {
+        auto* sheet = sheets_.last().second;
+        if (!query.isEmpty())
+            sheet->setSearchText(query);
+        sheet->focusSearch(query.isEmpty());
+    }
 }
 
 void MainWindow::bindSearch(PlaylistSheet* sheet)
