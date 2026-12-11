@@ -54,6 +54,9 @@ public:
 
     const QString& query() const { return query_; }
     const QList<Source>& sources() const { return sources_; }
+    // Whether results say which source they are from: with one searched
+    // there's nothing to tell apart.
+    bool showSources() const;
     const QList<ArtistRow>& artists() const { return artists_; }
     const QList<AlbumRow>& albums() const { return albums_; }
     const QList<TrackRow>& tracks() const { return tracks_; }

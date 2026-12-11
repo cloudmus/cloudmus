@@ -181,7 +181,9 @@ private slots:
         QTRY_COMPARE(search().sources().size(), 2);
         submit(QStringLiteral("one"));
         QTRY_COMPARE(search().tracks().size(), 6);
+        QVERIFY(search().showSources());
         search().setSourceEnabled(kFirst, false);
+        QVERIFY(!search().showSources());
         QCOMPARE(trackSources(), QStringList({ kSecond, kSecond, kSecond }));
         search().setSourceEnabled(kSecond, false);
         QVERIFY(enabled(kSecond));

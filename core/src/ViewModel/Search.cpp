@@ -94,6 +94,11 @@ bool Search::searching() const
         });
 }
 
+bool Search::showSources() const
+{
+    return std::count_if(sources_.cbegin(), sources_.cend(), [](const Source& source) { return source.enabled; }) > 1;
+}
+
 Search::State Search::state() const
 {
     if (query_.isEmpty())

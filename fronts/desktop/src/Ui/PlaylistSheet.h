@@ -82,7 +82,8 @@ public:
     void focusSearch(bool selectAll = false);
     // The results of another query: the list and the panel at their tops.
     void showSearchFromTop();
-    void setSearchSources(const QList<ViewModel::Search::Source>& sources);
+    // `showSources`: the results say which source they are from.
+    void setSearchSources(const QList<ViewModel::Search::Source>& sources, bool showSources);
     void setSearchState(ViewModel::Search::State state, bool searching, const QStringList& failures, const QString& error);
     SearchPanel* searchPanel() const { return searchPanel_; }
 
