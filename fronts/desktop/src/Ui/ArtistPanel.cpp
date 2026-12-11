@@ -87,7 +87,9 @@ ArtistPanel::ArtistPanel(Covers::CoverArtCache* coverCache, QWidget* parent)
         showDescription();
     });
     moreButton_ = new QPushButton(column);
-    moreButton_->setProperty("variant", "chip");
+    // An outline (the unchecked filter chip): it's about the text above, not
+    // a link like the chips under it.
+    moreButton_->setProperty("variant", "filterChip");
     moreButton_->setFont(Theme::font(Theme::TextStyle::Button));
     connect(moreButton_, &QPushButton::clicked, this, [this]() {
         const int from = descriptionBox_->height();
