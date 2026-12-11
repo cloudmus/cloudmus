@@ -135,18 +135,13 @@ bool SearchPanel::eventFilter(QObject* watched, QEvent* event)
     return QScrollArea::eventFilter(watched, event);
 }
 
-void SearchPanel::setSources(const QList<ViewModel::Search::Source>& sources)
+void SearchPanel::setSources(const QList<ViewModel::Search::Source>& sources, bool showSources)
 {
     badges_.clear();
-    int enabled = 0;
-    for (const auto& source : sources) {
-        if (source.enabled) {
-            ++enabled;
+    if (showSources) {
+        for (const auto& source : sources)
             badges_.insert(source.id, source.iconPath);
-        }
     }
-    if (enabled < 2)
-        badges_.clear();
     updateBadges();
 }
 

@@ -759,7 +759,7 @@ void PlaylistSheet::showSearchFromTop()
     trackView_->verticalScrollBar()->setValue(0);
 }
 
-void PlaylistSheet::setSearchSources(const QList<ViewModel::Search::Source>& sources)
+void PlaylistSheet::setSearchSources(const QList<ViewModel::Search::Source>& sources, bool showSources)
 {
     bool same = searchChipLayout_->count() == sources.size();
     for (int i = 0; same && i < sources.size(); ++i)
@@ -800,7 +800,7 @@ void PlaylistSheet::setSearchSources(const QList<ViewModel::Search::Source>& sou
         updateChip(chip);
     }
     searchChips_->setVisible(sources.size() >= 2);
-    searchPanel_->setSources(sources);
+    searchPanel_->setSources(sources, showSources);
 }
 
 void PlaylistSheet::setSearchState(ViewModel::Search::State state, bool searching, const QStringList& failures,

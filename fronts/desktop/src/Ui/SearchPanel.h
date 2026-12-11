@@ -22,7 +22,7 @@ public:
 
     void setResults(const QList<ViewModel::Search::ArtistRow>& artists,
         const QList<ViewModel::Search::AlbumRow>& albums);
-    void setSources(const QList<ViewModel::Search::Source>& sources);
+    void setSources(const QList<ViewModel::Search::Source>& sources, bool showSources);
     bool hasResults() const;
     // To the top, the sections folded: for the results of another query.
     void showFromTop();

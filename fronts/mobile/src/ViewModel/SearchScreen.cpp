@@ -1,6 +1,5 @@
 #include "SearchScreen.h"
 
-#include <algorithm>
 #include <utility>
 
 #include "Core.h"
@@ -67,17 +66,10 @@ QString SearchScreen::state() const
 
 bool SearchScreen::searching() const { return core_.search().searching(); }
 QStringList SearchScreen::failures() const { return core_.search().failures(); }
+bool SearchScreen::showSources() const { return core_.search().showSources(); }
 int SearchScreen::trackCount() const { return int(core_.search().tracks().size()); }
 int SearchScreen::artistCount() const { return int(core_.search().artists().size()); }
 int SearchScreen::albumCount() const { return int(core_.search().albums().size()); }
-
-bool SearchScreen::showSources() const
-{
-    const auto& sources = core_.search().sources();
-    return std::count_if(sources.cbegin(), sources.cend(), [](const Search::Source& source) {
-        return source.enabled;
-    }) > 1;
-}
 
 void SearchScreen::announceState()
 {

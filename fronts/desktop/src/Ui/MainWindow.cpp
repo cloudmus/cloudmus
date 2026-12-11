@@ -1167,11 +1167,8 @@ void MainWindow::bindSearch(PlaylistSheet* sheet)
         chainTabOrder(sheet);
     };
     const auto updateSources = [this, sheet] {
-        const auto& sources = search_.sources();
-        sheet->setSearchSources(sources);
-        const auto enabled = std::count_if(sources.cbegin(), sources.cend(),
-            [](const ViewModel::Search::Source& source) { return source.enabled; });
-        sheet->trackModel()->setShowSources(enabled > 1 ? &sources_ : nullptr);
+        sheet->setSearchSources(search_.sources(), search_.showSources());
+        sheet->trackModel()->setShowSources(search_.showSources() ? &sources_ : nullptr);
         chainTabOrder(sheet);
     };
     connect(&search_, &ViewModel::Search::resultsChanged, sheet, updateResults);
