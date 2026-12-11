@@ -22,7 +22,7 @@ ColumnLayout {
     property string title
     property string subtitle
     property bool subtitleTappable: false
-    readonly property Item subtitleItem: subtitleText
+    readonly property Item subtitleItem: texts
     property string coverSource
     property string coverIcon
     property string largeCoverSource
@@ -57,6 +57,9 @@ ColumnLayout {
     readonly property alias filterField: filterField
     property bool filterOpen: false
     readonly property real _margin: Theme.dp(8)
+    // The gap between what's drawn, from the screen's edge to Play and on to the
+    // other edge: Back's glyph sits inside its touch area, which counts.
+    readonly property real _gap: Theme.dp(12)
     readonly property real _pictureSide: wide ? Theme.dp(88) : Theme.dp(80)
 
     function openFilter() {
@@ -100,10 +103,16 @@ ColumnLayout {
 
         RowLayout {
             anchors.fill: parent
-            anchors.margins: header._margin
-            spacing: Theme.dp(10)
+            anchors.topMargin: header._margin
+            anchors.bottomMargin: header._margin
+            anchors.rightMargin: header._gap
+            spacing: 0
             IconButton {
+                id: back
                 objectName: "headerBack"
+                // Its touch area starts at the edge; the glyph is that far in.
+                readonly property real inset: (width - iconSize) / 2
+                Layout.leftMargin: header._gap - inset
                 iconName: "arrow_back"
                 color: "#FFFFFF"
                 onClicked: header.backRequested()
@@ -111,6 +120,7 @@ ColumnLayout {
             Cover {
                 id: headerCover
                 objectName: "headerCover"
+                Layout.leftMargin: header._gap - back.inset
                 Layout.preferredWidth: header._pictureSide
                 Layout.preferredHeight: header._pictureSide
                 crop: header.round
@@ -162,48 +172,26 @@ ColumnLayout {
             // What it's called, under the title what it is, and the actions.
             ColumnLayout {
                 Layout.fillWidth: true
+                Layout.leftMargin: header._gap
                 spacing: Theme.dp(2)
-                ShadowText {
+                // One line each, moving along when it doesn't fit, as the track's
+                // title does on the main screen.
+                TrackTitleBlock {
+                    id: texts
+                    objectName: "headerTitle"
                     Layout.fillWidth: true
-                    text: header.title
-                    textFormat: Text.PlainText
-                    color: "#FFFFFF"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontTitle + Theme.dp(3)
-                    font.weight: Font.Bold
-                    elide: Text.ElideRight
-                    // Three rows beside the picture: the title, the line under it,
-                    // the actions.
-                    maximumLineCount: 1
-                    TapHandler { onLongPressed: header.titleHeld() }
-                }
-                ShadowText {
-                    id: subtitleText
-                    objectName: "headerSubtitle"
-                    Layout.fillWidth: true
-                    visible: text !== ""
-                    text: header.subtitle
-                    textFormat: Text.PlainText
-                    color: "#D9FFFFFF"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSmall
-                    elide: Text.ElideRight
-                    TapHandler {
-                        id: subtitleTap
-                        enabled: header.subtitleTappable
-                        onTapped: header.subtitleClicked()
-                    }
-                    Ripple {
-                        anchors.margins: -Theme.dp(4)
-                        pressed: subtitleTap.pressed
-                        pressX: subtitleTap.point.pressPosition.x
-                        pressY: subtitleTap.point.pressPosition.y
-                        radius: Theme.radius
-                        color: "#FFFFFF"
-                    }
+                    title: header.title
+                    artist: header.subtitle
+                    titleColor: "#FFFFFF"
+                    artistColor: "#D9FFFFFF"
+                    artistSize: Theme.fontSmall
+                    artistLink: header.subtitleTappable
+                    onArtistTapped: header.subtitleClicked()
+                    copyable: header.title !== ""
+                    onHeld: header.titleHeld()
                 }
                 RowLayout {
-                    Layout.leftMargin: -Theme.dp(8)
+                    Layout.leftMargin: -(header.actionSize - Theme.dp(20)) / 2
                     spacing: 0
                     IconButton {
                         objectName: header.starObjectName
@@ -229,6 +217,7 @@ ColumnLayout {
             }
             IconButton {
                 objectName: "headerPlay"
+                Layout.leftMargin: header._gap
                 iconName: "play_arrow"
                 filled: true
                 size: Theme.touchLarge
