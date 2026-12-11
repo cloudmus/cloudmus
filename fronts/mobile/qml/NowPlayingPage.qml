@@ -33,6 +33,36 @@ Item {
     readonly property real travel: Math.max(1, height - Theme.miniPlayerHeight)
     readonly property string seed: nowPlaying && nowPlaying.backgroundSeed ? nowPlaying.backgroundSeed
         : backend.playlist ? backend.playlist.title : ""
+    // Where a seek along the mini player would land, ms.
+    property real _scrubMs: 0
+    // Finger down, or let go and the seek not there yet: the bar stays where it
+    // was put, not back to where the track still is for a moment.
+    readonly property bool _scrubbing: seekSwipe.axis === Qt.Horizontal || _landing
+    property bool _landing: false
+    Timer {
+        id: landingTimeout
+        interval: 1500
+        onTriggered: page._landing = false
+    }
+    // Landed once the core has said so and the sampler has taken it: the sampler
+    // is set at once by the seek, but the core's still-old report resets it, so it
+    // alone says nothing yet.
+    function _checkLanded() {
+        if (!_landing || !nowPlaying)
+            return
+        if (Math.abs(nowPlaying.positionMs - _scrubMs) < 1000 && Math.abs(PlaybackPosition.positionMs - _scrubMs) < 1000) {
+            _landing = false
+            landingTimeout.stop()
+        }
+    }
+    Connections {
+        target: PlaybackPosition
+        function onPositionMsChanged() { page._checkLanded() }
+    }
+    Connections {
+        target: page.nowPlaying
+        function onPositionMsChanged() { page._checkLanded() }
+    }
     function _part(from, to) { return Math.max(0, Math.min(1, (progress - from) / (to - from))) }
 
     // What there is of it, on up under the status bar once open (it's see-through).
@@ -75,6 +105,8 @@ Item {
             opacity: 1 - page._part(0, 0.25)
             visible: opacity > 0
             Rectangle {
+                id: miniTrough
+                objectName: "miniTrough"
                 width: parent.width - (cells.visible ? cells.width + parent.spacing : 0)
                 height: Theme.dp(4)
                 color: Qt.rgba(1, 1, 1, 0.25)
@@ -89,7 +121,8 @@ Item {
                     objectName: "miniProgress"
                     height: parent.height
                     width: page.nowPlaying && PlaybackPosition.durationFor(page.nowPlaying) > 0
-                        ? parent.width * PlaybackPosition.valueFor(page.nowPlaying) / PlaybackPosition.durationFor(page.nowPlaying) : 0
+                        ? parent.width * (page._scrubbing ? page._scrubMs : PlaybackPosition.valueFor(page.nowPlaying))
+                            / PlaybackPosition.durationFor(page.nowPlaying) : 0
                     color: Theme.accentOnAura
                 }
             }
@@ -131,13 +164,33 @@ Item {
             pressY: tap.point.pressPosition.y + surface.y
             color: "#FFFFFF"
         }
+        // Closed, sideways along the bar seeks: the whole width is the whole track,
+        // from where it was. It's asked for once, as the finger lifts (a replica
+        // isn't to be flooded); the bubble says where it'd go meanwhile.
+        AxisSwipe {
+            id: seekSwipe
+            objectName: "miniSeekSwipe"
+            allowed: page.swipeEnabled && page.progress <= 0 && page.nowPlaying !== null
+                && PlaybackPosition.durationFor(page.nowPlaying) > 0
+            property real startMs: 0
+            onBegan: page._scrubMs = startMs = PlaybackPosition.valueFor(page.nowPlaying)
+            onMoved: (distance) => {
+                const total = PlaybackPosition.durationFor(page.nowPlaying)
+                page._scrubMs = Math.max(0, Math.min(total, startMs + distance / page.width * total))
+            }
+            onReleased: {
+                page._landing = true
+                landingTimeout.restart()
+                PlaybackPosition.seek(page.nowPlaying, page._scrubMs)
+            }
+        }
         // Up from the bar, down from the top: it follows the finger until let go.
         // As the finger lifts the handler zeroes its translation first, then says
         // it's over: that zero isn't a move, and the speed is the last one a move had.
         DragHandler {
             id: swipe
             // One way for a whole gesture, whichever it began as.
-            enabled: page.swipeEnabled && !trackPanel.swipedSideways
+            enabled: page.swipeEnabled && !trackPanel.swipedSideways && seekSwipe.axis === 0
             target: null
             xAxis.enabled: false
             property real from: 0
@@ -250,5 +303,16 @@ Item {
                 artistSizeAbove: Theme.dp(18)
             }
         }
+    }
+
+    // Over the bar, outside what clips the surface: the time a seek would land
+    // on, its pointer on the bar's end of it.
+    ValueBubble {
+        objectName: "miniSeekBubble"
+        readonly property real total: page.nowPlaying ? PlaybackPosition.durationFor(page.nowPlaying) : 0
+        shown: seekSwipe.axis === Qt.Horizontal
+        tipX: total > 0 ? miniTrough.width * page._scrubMs / total : 0
+        tipY: surface.y - Theme.dp(4)
+        text: Theme.formatTime(page._scrubMs) + " / " + Theme.formatTime(total)
     }
 }

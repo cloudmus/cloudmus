@@ -284,6 +284,7 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/ToastStack.qml
         qml/OnboardingPage.qml
         qml/UpdatePage.qml
+        qml/ValueBubble.qml
         qml/WelcomePanel.qml
     SOURCES
         src/Ui/LogModel.cpp

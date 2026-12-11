@@ -1488,6 +1488,56 @@ private slots:
         QTRY_VERIFY(list->property("contentY").toReal() > 0);
     }
 
+    // Sideways along the folded mini player seeks, by the width being the
+    // whole track: a bubble says the time while the finger is down, and it
+    // doesn't open Now Playing.
+    void miniPlayerSeeksBySideSwipe()
+    {
+        QTemporaryDir dir;
+        App::MobileCore core({ dir.filePath("core.ini") });
+        Ui::Backend backend(core);
+        Ui::Platform platform(dir.path());
+        playFake(core);
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("aura"), new Ui::AuraImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new Ui::CoverImageProvider);
+        engine.addImageProvider(QStringLiteral("qr"), new Ui::QrImageProvider);
+        engine.setInitialProperties({
+            { "backend", QVariant::fromValue<QObject*>(&backend) },
+            { "platform", QVariant::fromValue<QObject*>(&platform) },
+        });
+        engine.loadFromModule("Cloudmus.Mobile", "Main");
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(420, 860);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(startScreenGone(window));
+        auto* sheet = window->findChild<QQuickItem*>("nowPlayingSheet");
+        QVERIFY(sheet);
+        QTRY_VERIFY(window->findChild<QQuickItem*>("nowPlaying") != nullptr);
+        auto* page = window->findChild<QQuickItem*>("nowPlaying");
+        auto* bubble = findItem(page, QStringLiteral("miniSeekBubble"));
+        QVERIFY(bubble);
+        QTRY_VERIFY(core.nowPlaying().durationMs() > 0);
+        const qint64 before = core.nowPlaying().positionMs();
+
+        // Across the cover and title, where the finger can come down on nothing
+        // that takes it: right, half the width.
+        const int y = 860 - 80;
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, QPoint(100, y));
+        for (int i = 1; i <= 12; ++i) {
+            QTest::qWait(30);
+            QTest::mouseMove(window, QPoint(100 + 210 * i / 12, y));
+        }
+        QTRY_VERIFY(bubble->property("shown").toBool());
+        QVERIFY(!bubble->property("text").toString().isEmpty());
+        QCOMPARE(sheet->property("progress").toReal(), 0.0);
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, QPoint(310, y));
+        QTRY_VERIFY(!bubble->property("shown").toBool());
+        QCOMPARE(sheet->property("progress").toReal(), 0.0);
+        QTRY_VERIFY(core.nowPlaying().positionMs() > before);
+    }
+
     // On a head unit a swipe works all over the panel's side of the screen, in
     // either layout, also where the panel itself has moved away from: not on the
     // list beside it.
