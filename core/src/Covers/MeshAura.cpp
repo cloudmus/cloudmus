@@ -2,8 +2,10 @@
 
 #include <cmath>
 
+#include <QCache>
 #include <QColor>
 #include <QDate>
+#include <QMutex>
 #include <QPainter>
 #include <QRadialGradient>
 #include <QtMath>
@@ -100,9 +102,28 @@ void boxBlurInto(const QImage& source, QImage& target, int radius)
 // Shared by the image and whoever fades its edges, so the two always match.
 constexpr qreal kBlurRadius = 45.0;
 
+// The cover placeholders coverPlaceholder() keeps: 16 MiB of images, a
+// pageful of tiles and the thumbnails around them, at the sizes asked.
+constexpr int kPlaceholderCacheBytes = 16 * 1024 * 1024;
+
+// The side a placeholder's smooth part is drawn at before it's scaled up.
+// Smaller than any tile: blurred with a radius of 45 at full size, the art
+// holds nothing finer than this, and side by side with a full-size render
+// it differs by no more than its own grain.
+constexpr qreal kPlaceholderRenderSide = 64.0;
+
+// The longest side the art's smooth part is drawn at before it's scaled up.
+constexpr int kSmoothSide = 480;
+
 } // namespace
 
 qreal meshAuraBlurRadius() { return kBlurRadius; }
+
+qreal meshAuraRenderScale(const QSize& size)
+{
+    const int side = qMax(size.width(), size.height());
+    return side > kSmoothSide ? qreal(kSmoothSide) / side : 1.0;
+}
 
 QImage gaussianBlur(const QImage& source, qreal radius)
 {
@@ -118,8 +139,14 @@ QImage gaussianBlur(const QImage& source, qreal radius)
     return image;
 }
 
-QImage meshAuraEdgeFade(const QSize& size, const QColor& color, const Blur& blur, qreal radius)
+QImage meshAuraEdgeFade(const QSize& size, const QColor& color, const Blur& blur, qreal radius, qreal renderScale)
 {
+    if (renderScale < 1.0) {
+        const QSize full(qMax(size.width(), 1), qMax(size.height(), 1));
+        const QSize small(qMax(qRound(full.width() * renderScale), 1), qMax(qRound(full.height() * renderScale), 1));
+        return meshAuraEdgeFade(small, color, blur, radius * renderScale)
+            .scaled(full, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    }
     const int w = qMax(size.width(), 1);
     const int h = qMax(size.height(), 1);
     const int pad = qCeil(radius * 2.0);
@@ -230,6 +257,35 @@ QImage meshAuraImage(const QString& title, const QSize& size, const Blur& blur, 
     image.fill(baseColor);
     QPainter(&image).drawImage(0, 0, blurred);
     applyNoise(image, rng);
+    return image;
+}
+
+QImage coverPlaceholder(const QString& seed, const QSize& size)
+{
+    // Today's date in the key mirrors the one meshAuraImage() folds into
+    // its seed: the art turns over at midnight, and the cache must not keep
+    // serving yesterday's until its entries age out.
+    const QString key = seed + QChar(u'\x1f') + QString::number(size.width()) + QChar(u'x')
+        + QString::number(size.height()) + QChar(u'\x1f') + QDate::currentDate().toString(Qt::ISODate);
+
+    static QMutex mutex;
+    static QCache<QString, QImage> cache(kPlaceholderCacheBytes);
+
+    {
+        const QMutexLocker lock(&mutex);
+        if (const QImage* cached = cache.object(key))
+            return *cached;
+    }
+
+    // Rendered outside the lock: a miss takes its milliseconds, and a hit
+    // from another thread must not wait behind it. Two threads after one
+    // key render the same image twice; the second insert replaces the
+    // first, harmlessly.
+    const int side = qMax(size.width(), size.height());
+    QImage image = meshAuraImage(seed, size, &gaussianBlur, side > 0 ? qMin(1.0, kPlaceholderRenderSide / side) : 1.0);
+
+    const QMutexLocker lock(&mutex);
+    cache.insert(key, new QImage(image), int(image.sizeInBytes()));
     return image;
 }
 

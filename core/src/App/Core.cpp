@@ -27,14 +27,17 @@ Core::Core(QObject* parent)
     , preload_(playback_, settings_)
     , outbox_(sourceManager_, QFileInfo(settings_.filePath()).absolutePath() + QStringLiteral("/outbox.json"))
     , audioPulse_(playback_)
+    , caching_(playback_, coverArtCache_, settings_)
     , sourceSession_(sourceManager_, playback_, authStates_, trackStates_, coverArtCache_, messages_)
     , downloads_(sourceManager_, sourceSession_, trackStates_, coverArtCache_, settings_, messages_)
     , nowPlaying_(playback_, sourceManager_, trackStates_, playbackHistory_, settings_, downloads_, messages_)
     , playlistEditing_(sourceManager_, messages_)
     , sources_(sourceManager_, sourceSession_, authStates_, playlistEditing_, coverArtCache_, settings_, messages_)
+    , savedItems_(sourceManager_, coverArtCache_, outbox_, messages_,
+          QFileInfo(settings_.filePath()).absolutePath() + QStringLiteral("/saved-items.json"))
     , activePlaylist_(playback_, sourceManager_, trackStates_, coverArtCache_, playbackHistory_, settings_, sources_,
           playlistEditing_, messages_, playlistTracks_)
-    , activeTracks_(activePlaylist_, playback_, trackStates_, preload_, coverArtCache_)
+    , activeTracks_(activePlaylist_, playback_, trackStates_, preload_, caching_, coverArtCache_)
     , trackActions_(sourceManager_, playback_, activePlaylist_, downloads_, playlistEditing_)
     , trackDeletion_(sourceManager_, sources_, messages_)
     , sourcePage_(sourceSession_)
@@ -49,11 +52,14 @@ Core::Core(QObject* parent)
     // A later switch (the Settings dialog) reaches the running backends too.
     connect(&translator_, &I18n::Translator::languageChanged, &sourceManager_, &Rpc::SourceManager::setLocale);
 
+    sources_.setSavedItems(savedItems_);
+
     // Signed out: its playlists are not the user's any more, nor what was
     // still to be sent for them.
     connect(&authStates_, &Rpc::AuthStates::signedOut, this, [this](const QString& sourceId) {
         playlistTracks_.removeSource(sourceId);
         outbox_.removeSource(sourceId);
+        savedItems_.removeRemote(sourceId);
     });
     // A source that stops leaves nothing to stream the rest of its track from.
     connect(&sourceManager_, &Rpc::SourceManager::sourceStopped, this, [this](const QString& sourceId) {
@@ -102,11 +108,11 @@ Core::Core(QObject* parent)
     // Each time it gets worse, and once at the start: the view may only be
     // coming up then, hence later.
     const auto warnOfSpace = [this]() {
-        const QString warning = preload_.spaceWarning();
+        const QString warning = caching_.spaceWarning();
         if (!warning.isEmpty())
             messages_.error(warning);
     };
-    connect(&preload_, &ViewModel::Preload::spaceWarningChanged, this, warnOfSpace);
+    connect(&caching_, &ViewModel::Caching::spaceWarningChanged, this, warnOfSpace);
     QTimer::singleShot(0, this, warnOfSpace);
 
     // The network: what says it's gone, what says it's there, and going over

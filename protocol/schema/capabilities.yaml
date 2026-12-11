@@ -35,6 +35,14 @@ properties:
       # optional (1.22+): catalog.deleteTracks / catalog.deletePlaylist on
       # what's marked deletable
       delete: {type: boolean}
+      # optional (2.3+): catalog.getArtist for an artist's id
+      artists: {type: boolean}
+      # optional (2.3+): catalog.listTracks for an album's id (Track.album)
+      albums: {type: boolean}
+      # optional (2.4+): the service keeps the artists / the albums the user
+      # saved — catalog.listSaved, catalog.setSaved
+      savedArtists: {type: boolean}
+      savedAlbums: {type: boolean}
     additionalProperties: false
   feedback:
     type: object

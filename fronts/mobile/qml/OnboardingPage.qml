@@ -429,7 +429,7 @@ Item {
                         border.color: "#FFFFFF"
                         border.width: Theme.dp(3)
                     }
-                    ProgressRing {
+                    CircularLoader {
                         id: ring
                         anchors.fill: parent
                         anchors.margins: Theme.dp(6)

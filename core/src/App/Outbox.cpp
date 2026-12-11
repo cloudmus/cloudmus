@@ -78,6 +78,7 @@ void Outbox::enqueue(const QString& sourceId, const QString& method, const QJson
 
 void Outbox::removeSource(const QString& sourceId)
 {
+    ++sourceGenerations_[sourceId];
     if (items_.removeIf([&](const Item& item) { return item.sourceId == sourceId; }) > 0)
         changed();
 }
@@ -102,6 +103,7 @@ Rpc::Task<void> Outbox::flush(QString sourceId)
         if (index < 0)
             break;
         const Item item = items_[index];
+        const quint64 generation = sourceGenerations_.value(sourceId);
         // Whatever happened to the queue meanwhile (a newer one in its place),
         // it's this one that was sent.
         const auto sameItem = [&item](const Item& i) { return i.id == item.id; };
@@ -110,13 +112,19 @@ Rpc::Task<void> Outbox::flush(QString sourceId)
             co_await client->callRaw(item.method, item.params, kCallTimeoutMs);
             if (!alive)
                 co_return;
+            // A response for an account that signed out cannot settle a new account's state.
+            if (sourceGenerations_.value(sourceId) != generation)
+                continue;
             qCInfo(lcOutbox) << "sent" << item.method << "to" << sourceId;
             items_.removeIf(sameItem);
             changed();
-            emit delivered(item);
+            if (sourceGenerations_.value(sourceId) == generation)
+                emit delivered(item);
         } catch (const Rpc::RpcCallException& e) {
             if (!alive)
                 co_return;
+            if (sourceGenerations_.value(sourceId) != generation)
+                continue;
             const Rpc::RpcError& error = e.error();
             if (e.isOffline()) {
                 qCInfo(lcOutbox) << "still offline:" << sourceId;
@@ -131,7 +139,8 @@ Rpc::Task<void> Outbox::flush(QString sourceId)
                 qCWarning(lcOutbox) << "dropping" << item.method << "for" << sourceId << ":" << error.message;
                 items_.removeIf(sameItem);
                 changed();
-                emit dropped(item, error.message);
+                if (sourceGenerations_.value(sourceId) == generation)
+                    emit dropped(item, error.message);
             } else {
                 // A timeout, a hiccup: tried again next time, not now.
                 for (Item& i : items_) {
@@ -145,6 +154,8 @@ Rpc::Task<void> Outbox::flush(QString sourceId)
             // The source went away mid-call: next time.
             if (!alive)
                 co_return;
+            if (sourceGenerations_.value(sourceId) != generation)
+                continue;
             qCDebug(lcOutbox) << "sending" << item.method << "failed:" << e.what();
             keepGoing = false;
         }

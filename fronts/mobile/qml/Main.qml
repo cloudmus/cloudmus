@@ -151,6 +151,43 @@ ApplicationWindow {
         color: Theme.surface100
     }
 
+    // A press anywhere takes back what's selected in a text, as everywhere on
+    // Android: Qt's own texts only do it for a press on themselves, and one
+    // that's just for reading not even then.
+    Item {
+        parent: window.contentItem
+        anchors.fill: parent
+        z: 10000
+        // Sees every press and keeps none.
+        PointHandler {
+            objectName: "deselecting"
+            onActiveChanged: if (active) window.deselect(point.scenePosition)
+        }
+    }
+    function deselect(at) {
+        const item = window.activeFocusItem
+        if (!item || item.deselect === undefined || !item.selectedText)
+            return
+        const inside = item.contains(item.mapFromItem(null, at.x, at.y))
+        if (inside && item.readOnly !== true)
+            return
+        dropSelection(item)
+    }
+    function dropSelection(item) {
+        if (!item || item.deselect === undefined || !item.selectedText)
+            return
+        item.deselect()
+        if (item.readOnly === true)
+            item.focus = false
+    }
+
+    // Copied: done with the selection, as Android's own texts are.
+    Connections {
+        target: window.platform
+        ignoreUnknownSignals: true
+        function onClipboardChanged() { Qt.callLater(window.dropSelection, window.activeFocusItem) }
+    }
+
     StackView {
         id: stack
         parent: pages
@@ -247,6 +284,9 @@ ApplicationWindow {
             onOpenRequested: nowPlayingSheet.open()
             onCloseRequested: nowPlayingSheet.close()
             onTrackMenuRequested: trackSheet.open()
+            onArtistRequested: window.openPlayingArtist()
+            onAlbumRequested: window.openPlayingAlbum()
+            onCopyRequested: (text) => window.copy(text)
             onDragged: (share) => nowPlayingSheet.follow(share)
             onDragEnded: (velocity, fromOpen) => nowPlayingSheet.settleAfterDrag(velocity, fromOpen)
         }
@@ -265,7 +305,7 @@ ApplicationWindow {
             onNowPlayingDragged: (share) => nowPlayingSheet.follow(share)
             onNowPlayingDragEnded: (velocity, fromOpen) => nowPlayingSheet.settleAfterDrag(velocity, fromOpen)
             onSettingsRequested: stack.open(settingsPage)
-            onPowerSaverRequested: stack.open(settingsPage, { focusPowerSaver: true })
+            onPowerSaverRequested: stack.open(batterySettingsPage)
             onDownloadsRequested: window.openDownloads()
             onUpdateRequested: window.openUpdate()
             onCheckForUpdatesRequested: window.checkForUpdates(true)
@@ -273,6 +313,9 @@ ApplicationWindow {
             onIntroRequested: window.onboardingOpen = true
             onLibraryRequested: window.openLibrary()
             onTrackMenuRequested: trackSheet.open()
+            onArtistRequested: window.openPlayingArtist()
+            onAlbumRequested: window.openPlayingAlbum()
+            onCopyRequested: (text) => window.copy(text)
             Component.onCompleted: window.mainPageItem = this
         }
     }
@@ -287,12 +330,20 @@ ApplicationWindow {
             objectName: "library"
             onCloseRequested: stack.close()
             onSettingsRequested: stack.open(settingsPage)
-            onPowerSaverRequested: stack.open(settingsPage, { focusPowerSaver: true })
+            onPowerSaverRequested: stack.open(batterySettingsPage)
             onSourceSettingsRequested: {
                 window.backend.sourceSettings.open(window.backend.library.currentSourceId)
                 stack.open(sourceSettingsPage)
             }
             onPlaylistRequested: stack.open(playlistPage)
+            onSavedArtistRequested: (artistId) => {
+                window.backend.library.openSavedArtist(artistId)
+                stack.open(artistPage, { depth: 0 })
+            }
+            onSavedAlbumRequested: (playlistId) => {
+                window.backend.library.openSavedAlbum(playlistId)
+                stack.open(playlistPage, { depth: 0 })
+            }
             onDownloadsRequested: window.openDownloads()
             onAboutRequested: stack.open(aboutPage)
         }
@@ -303,9 +354,90 @@ ApplicationWindow {
             objectName: depth === 0 ? "playlistScreen" : "playlistScreen" + depth
             onCloseRequested: stack.close()
             onFolderRequested: (depth) => stack.open(playlistPage, { depth: depth })
+            onCopyRequested: (text) => window.copy(text)
+            onArtistRequested: (artistId) => {
+                const at = window.catalogDepth()
+                if (!window.backend.canOpen(at))
+                    return
+                window.backend.playlistScreens.openAlbumArtist(depth, artistId, at)
+                stack.open(artistPage, { depth: at })
+            }
             onTrackMenuRequested: trackSheet.open()
             onDownloadsRequested: window.openDownloads()
         }
+    }
+    Component {
+        id: artistPage
+        ArtistPage {
+            objectName: "artistPage" + depth
+            onCloseRequested: stack.close()
+            onTrackMenuRequested: trackSheet.open()
+            onAlbumRequested: (albumId) => {
+                const at = window.catalogDepth()
+                if (!window.backend.canOpen(at))
+                    return
+                window.backend.playlistScreens.openArtistAlbum(depth, albumId, at)
+                stack.open(playlistPage, { depth: at })
+            }
+            onCopyRequested: (text) => window.copy(text)
+            onSimilarRequested: (artistId) => {
+                const at = window.catalogDepth()
+                if (!window.backend.canOpen(at))
+                    return
+                window.backend.playlistScreens.openSimilar(depth, artistId, at)
+                stack.open(artistPage, { depth: at })
+            }
+        }
+    }
+    // Something held: on the clipboard, and said so.
+    function copy(text) {
+        window.platform.copyText(text)
+        if (!window.platform.showsCopied)
+            appToast.show(qsTr("Copied: %1").arg(text))
+    }
+    // The depth of the next page of a playlist or an artist: how many there are.
+    function catalogDepth() {
+        let pages = 0
+        for (let i = 0; i < stack.depth; ++i) {
+            const item = stack.get(i)
+            if (item && item.catalogPage === true)
+                ++pages
+        }
+        return pages
+    }
+    // To the artist or the album of the track the sheet has.
+    function openTrackArtist(artistId) {
+        const at = catalogDepth()
+        if (!backend.canOpen(at))
+            return
+        backend.trackScreen.openArtist(at, artistId)
+        trackSheet.close()
+        nowPlayingSheet.close()
+        stack.open(artistPage, { depth: at })
+    }
+    function openTrackAlbum() {
+        const at = catalogDepth()
+        if (!backend.canOpen(at))
+            return
+        backend.trackScreen.openAlbum(at)
+        trackSheet.close()
+        nowPlayingSheet.close()
+        stack.open(playlistPage, { depth: at })
+    }
+    // The album of the playing track, if its source has one.
+    function openPlayingAlbum() {
+        backend.trackScreen.showPlaying()
+        if (backend.trackScreen.canOpenAlbum)
+            openTrackAlbum()
+    }
+    // The playing track's artist; of several, the sheet lists them.
+    function openPlayingArtist() {
+        const artists = backend.mainScreen.playingArtists
+        backend.trackScreen.showPlaying()
+        if (artists.length === 1)
+            openTrackArtist(artists[0].id)
+        else
+            trackSheet.open()
     }
     // Now Playing's background, ready before it's asked for: drawing one takes a
     // moment, and it would come only once the page had risen. Kept current with
@@ -389,6 +521,8 @@ ApplicationWindow {
     TrackSheet {
         id: trackSheet
         objectName: "trackSheet"
+        onArtistRequested: (artistId) => window.openTrackArtist(artistId)
+        onAlbumRequested: window.openTrackAlbum()
         behind: pages
         backend: window.backend
         platform: window.platform
@@ -596,15 +730,73 @@ ApplicationWindow {
         SettingsPage {
             objectName: "settings"
             ui: uiSettings
-            localizer: window.localizer
             onCloseRequested: stack.close()
+            onInterfaceRequested: stack.open(interfaceSettingsPage)
+            onPlaybackRequested: stack.open(playbackSettingsPage)
+            onSavingRequested: stack.open(savingSettingsPage)
+            onCachingRequested: stack.open(cachingSettingsPage)
+            onNetworkRequested: stack.open(networkSettingsPage)
+            onBatteryRequested: stack.open(batterySettingsPage)
+            onPrivacyRequested: stack.open(privacySettingsPage)
             onDeveloperRequested: stack.open(developerPage)
-            onDownloadsRequested: window.openDownloads()
             onSourceRequested: (sourceId) => {
                 window.backend.sourceSettings.open(sourceId)
                 stack.open(sourceSettingsPage)
             }
+        }
+    }
+    Component {
+        id: interfaceSettingsPage
+        InterfaceSettingsPage {
+            objectName: "interfaceSettings"
+            ui: uiSettings
+            localizer: window.localizer
+            onCloseRequested: stack.close()
+        }
+    }
+    Component {
+        id: playbackSettingsPage
+        PlaybackSettingsPage {
+            objectName: "playbackSettings"
+            onCloseRequested: stack.close()
+        }
+    }
+    Component {
+        id: savingSettingsPage
+        SavingSettingsPage {
+            objectName: "savingSettings"
+            onCloseRequested: stack.close()
+            onDownloadsRequested: window.openDownloads()
+        }
+    }
+    Component {
+        id: cachingSettingsPage
+        CachingSettingsPage {
+            objectName: "cachingSettings"
+            onCloseRequested: stack.close()
+        }
+    }
+    Component {
+        id: networkSettingsPage
+        NetworkSettingsPage {
+            objectName: "networkSettings"
+            onCloseRequested: stack.close()
             onProxyRequested: (proxy) => stack.open(proxyPage, proxy)
+        }
+    }
+    Component {
+        id: batterySettingsPage
+        BatterySettingsPage {
+            objectName: "batterySettings"
+            ui: uiSettings
+            onCloseRequested: stack.close()
+        }
+    }
+    Component {
+        id: privacySettingsPage
+        PrivacySettingsPage {
+            objectName: "privacySettings"
+            onCloseRequested: stack.close()
         }
     }
     Component {

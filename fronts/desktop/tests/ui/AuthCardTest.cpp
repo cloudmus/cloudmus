@@ -175,7 +175,7 @@ private slots:
         Playlist playlist;
         playlist.id = QStringLiteral("p");
         playlist.title = QStringLiteral("Morning");
-        panel.setPlaylists({ playlist }, false);
+        panel.setPlaylists({ }, { playlist }, false);
         panel.showSignIn(prompt(), available());
         auto* card = panel.findChild<Ui::AuthCard*>();
         auto* tags = panel.findChild<Ui::CapabilityTags*>();

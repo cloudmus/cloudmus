@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QString>
 
+#include "LargeCover.h"
 #include "OpenPlaylist.h"
 #include "PlaylistEntries.h"
 #include "RowsModel.h"
@@ -20,15 +21,24 @@ namespace ViewModel {
 // plain types and filtered rows that a replica can carry.
 class PlaylistScreen : public QObject {
     Q_OBJECT
+    Q_PROPERTY(QString subtitle READ subtitle NOTIFY subtitleChanged)
+    Q_PROPERTY(bool isListed READ isListed NOTIFY isListedChanged)
+    // What a picture shown large says of it (Covers::ImageCaption::linesVariant()).
+    Q_PROPERTY(QVariantList captionLines READ captionLines NOTIFY captionLinesChanged)
     Q_PROPERTY(QString title READ title NOTIFY titleChanged)
     Q_PROPERTY(int count READ count NOTIFY countChanged)
     // How much the playlist's files take, "" when the source doesn't say.
     Q_PROPERTY(QString sizeText READ sizeText NOTIFY sizeTextChanged)
     Q_PROPERTY(QString coverUrl READ coverUrl NOTIFY coverUrlChanged)
+    Q_PROPERTY(QString largeCoverUrl READ largeCoverUrl NOTIFY largeCoverUrlChanged)
+    Q_PROPERTY(bool canSave READ canSave NOTIFY canSaveChanged)
+    Q_PROPERTY(bool isSaved READ isSaved NOTIFY isSavedChanged)
     Q_PROPERTY(QString coverIcon READ coverIcon NOTIFY coverIconChanged)
     Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
     Q_PROPERTY(bool isRadio READ isRadio NOTIFY isRadioChanged)
     Q_PROPERTY(bool isHistory READ isHistory NOTIFY isHistoryChanged)
+    Q_PROPERTY(bool canStar READ canStar NOTIFY canStarChanged)
+    Q_PROPERTY(QVariantList artistChoices READ artistChoices NOTIFY artistChoicesChanged)
     Q_PROPERTY(bool isFavorite READ isFavorite NOTIFY isFavoriteChanged)
     // How many of entries()' first rows are subfolders; the tracks follow.
     Q_PROPERTY(int folderCount READ folderCount NOTIFY folderCountChanged)
@@ -55,15 +65,29 @@ public:
     PlaylistEntries& entries() { return entries_; }
     int folderCount() const { return folders_.rowCount(); }
 
+    QString subtitle() const { return albumSubtitle(open_.context().playlist); }
+    bool isListed() const
+    {
+        return open_.context().isValid() && !isHistory() && playlistIsListed(open_.context().playlist);
+    }
+    void openAlbum(const QString& sourceId, const Playlist& album);
+    void prepareOpen();
+
     QString title() const;
     int count() const { return int(open_.rows().size()); }
     QString sizeText() const;
     QString coverUrl() const;
+    QString largeCoverUrl() const { return largeCover_.url(); }
+    bool canSave() const;
+    bool isSaved() const;
     QString coverIcon() const;
     bool loading() const { return open_.isLoading(); }
     bool isRadio() const { return open_.context().isRadio(); }
     bool isHistory() const { return open_.context().isHistory; }
     bool isFavorite() const;
+    bool canStar() const;
+    QList<PlaylistArtist> albumArtists() const;
+    QVariantList artistChoices() const;
     bool canDownload() const;
     bool downloading() const { return downloading_; }
     double downloadProgress() const { return downloadProgress_; }
@@ -71,6 +95,10 @@ public:
     bool canDeleteTracks() const;
 
 public slots:
+    void requestLargeCover();
+    // What the picture shown large says of itself (Covers::ImageCaption::linesVariant()).
+    QVariantList captionLines() const;
+    void toggleSaved();
     void openPlaylist(const QString& sourceId, const QString& playlistId);
     void openHistory();
     // Asked first, by the page. `rows`: of the filtered rows; the ones that
@@ -87,7 +115,13 @@ public slots:
     void downloadAll();
 
 signals:
+    void largeCoverUrlChanged();
+    void canSaveChanged();
+    void isSavedChanged();
     void titleChanged();
+    void captionLinesChanged();
+    void subtitleChanged();
+    void isListedChanged();
     void countChanged();
     void sizeTextChanged();
     void coverUrlChanged();
@@ -96,6 +130,8 @@ signals:
     void isRadioChanged();
     void isHistoryChanged();
     void isFavoriteChanged();
+    void canStarChanged();
+    void artistChoicesChanged();
     void canDownloadChanged();
     void folderCountChanged();
     void downloadingChanged();
@@ -114,6 +150,7 @@ private:
     void show(const QString& sourceId, const QString& playlistId);
 
     App::Core& core_;
+    LargeCover largeCover_;
     OpenPlaylist open_;
     TrackListModel tracks_;
     TrackFilterModel filter_;

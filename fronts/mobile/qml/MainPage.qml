@@ -41,6 +41,10 @@ Page {
     // The update pointed at beside the bar's other icons (UpdatePage).
     signal updateRequested()
     signal trackMenuRequested()
+    // The playing track's artist tapped.
+    signal artistRequested()
+    signal albumRequested()
+    signal copyRequested(string text)
 
     readonly property QtObject nowPlaying: backend.nowPlaying
     readonly property QtObject playlist: backend.playlist
@@ -383,6 +387,10 @@ Page {
                 glassLayer: glassLayer
                 glassBehind: [heroAura, hero]
                 swipeSurface: hero
+                onArtistRequested: page.artistRequested()
+                onAlbumRequested: page.albumRequested()
+                trackScreen: page.backend.trackScreen
+                onCopyRequested: (text) => page.copyRequested(text)
                 neighbors: page.backend.mainScreen
                 playlistTitle: page.playlist && page.playlist.title ? page.playlist.title : ""
                 preloadFractions: page.backend.mainScreen ? page.backend.mainScreen.preloadFractions : []
@@ -567,10 +575,7 @@ Page {
                 clip: true
                 color: Theme.surface100
             }
-            TextField {
-                selectionColor: Theme.accent
-                selectedTextColor: Theme.inkOnAccent
-                cursorDelegate: TextCursor { }
+            FilterField {
                 id: filterField
                 objectName: "mainFilter"
                 parent: page.wide ? filterInBar : filterUnderBar
@@ -580,13 +585,6 @@ Page {
                 anchors.bottom: parent.bottom
                 anchors.margins: page.wide ? 0 : Theme.dp(8)
                 height: Theme.barHeight - Theme.dp(16)
-                placeholderText: qsTr("Filter by title, artist or album")
-                placeholderTextColor: Theme.inkTertiary
-                color: Theme.ink
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
-                inputMethodHints: Qt.ImhNoPredictiveText
-                background: Rectangle { radius: Theme.radius; color: Theme.surface200 }
                 onTextChanged: if (page.backend.mainScreen) page.backend.mainScreen.setFilter(text)
             }
 

@@ -295,6 +295,13 @@ public:
     void setPreloadRadioTracks(int tracks);
     int preloadCacheMaxMb() const;
     void setPreloadCacheMaxMb(int megabytes);
+    // Caching (ViewModel::Caching): how much disk the covers' caches may
+    // take, in megabytes, and how much memory their pictures. Defaults are
+    // Covers::CoverArtCache's own, so the two can't drift apart.
+    int coversDiskMaxMb() const;
+    void setCoversDiskMaxMb(int megabytes);
+    int coversMemoryMb() const;
+    void setCoversMemoryMb(int megabytes);
     // How much of the disk is kept free, in megabytes (Playback::DiskSpace):
     // caches give way before it, downloads stop at it.
     int diskReserveMb() const;

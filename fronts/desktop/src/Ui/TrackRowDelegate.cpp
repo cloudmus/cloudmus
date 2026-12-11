@@ -470,7 +470,8 @@ void TrackRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
     const QFontMetrics secondaryMetrics(secondaryFont);
     const QFontMetrics captionMetrics(captionFont);
 
-    const QString durationText = formatDuration(track.durationMs);
+    // Not every list a source has comes with durations.
+    const QString durationText = track.durationMs > 0 ? formatDuration(track.durationMs) : QString();
     const int durationWidth = captionMetrics.horizontalAdvance(durationText);
 
     // History rows (see TrackListModel::PlayedAtRole) get a second stacked

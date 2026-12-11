@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QDateTime>
+#include <QHash>
 #include <QJsonObject>
 #include <QList>
 #include <QObject>
@@ -88,6 +89,7 @@ private:
     quint64 nextId_ = 1;
     // A flush under way, by source: another ask waits for the next time.
     QSet<QString> flushing_;
+    QHash<QString, quint64> sourceGenerations_;
 };
 
 } // namespace App

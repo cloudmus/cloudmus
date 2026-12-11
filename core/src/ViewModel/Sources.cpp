@@ -1,5 +1,9 @@
 #include "Sources.h"
 
+#include "SavedItems.h"
+
+#include "PlaylistContext.h"
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -55,6 +59,8 @@ Sources::Sources(Rpc::SourceManager& sourceManager, App::SourceSession& sourceSe
         const QList<Playlist> saved = savedList(manifest.id);
         for (const Playlist& playlist : saved)
             coverArtCache_.assignSource(manifest.id, playlist.coverUrl.value_or(QString()));
+        if (savedItems_)
+            model_.setSaved(manifest.id, savedItems_->artists(manifest.id), savedItems_->albums(manifest.id));
         model_.setSource(manifest.id, sourceManager_.displayName(manifest), saved);
         playlistEditing_.setPlaylists(manifest.id, saved);
         model_.setSourceLoading(manifest.id, sourceManager_.displayName(manifest), true);
@@ -98,6 +104,19 @@ Sources::Sources(Rpc::SourceManager& sourceManager, App::SourceSession& sourceSe
         [this](const QString& sourceId, const Track&, const QString& playlistId, bool, int trackCount) {
             model_.setPlaylistTrackCount(sourceId, playlistId, trackCount);
         });
+}
+
+void Sources::setSavedItems(Library::SavedItems& items)
+{
+    savedItems_ = &items;
+    connect(this, &Sources::playlistsLoaded, &items, [&items, this](const QString& sourceId) {
+        if (!authStates_.state(sourceId).hasProblem)
+            items.refresh(sourceId);
+    });
+    connect(&items, &Library::SavedItems::changed, this, [this, &items](const QString& sourceId) {
+        model_.setSaved(sourceId, items.artists(sourceId), items.albums(sourceId));
+        emit sourceChanged(sourceId);
+    });
 }
 
 void Sources::refresh(const QString& sourceId)
@@ -206,8 +225,37 @@ Rpc::Task<void> Sources::load(Rpc::RpcClient* client, bool quiet)
     emit playlistsLoaded(sourceId, playlists);
 }
 
+QList<Playlist> Sources::favoritePlaylists(const QString& sourceId) const
+{
+    const QList<Playlist> all = playlists(sourceId);
+    QList<Playlist> favorites;
+    for (const QString& id : model_.favoritesFor(sourceId)) {
+        const auto it = std::find_if(all.cbegin(), all.cend(), [&](const Playlist& p) { return p.id == id; });
+        if (it != all.cend())
+            favorites.append(*it);
+    }
+    return favorites;
+}
+
+QList<Playlist> Sources::otherPlaylists(const QString& sourceId) const
+{
+    const QList<Playlist> all = playlists(sourceId);
+    QList<Playlist> others;
+    for (const Playlist& playlist : all) {
+        const bool inside = playlist.parentId
+            && std::any_of(all.cbegin(), all.cend(), [&](const Playlist& p) { return p.id == *playlist.parentId; });
+        if (!inside && !isFavorite(sourceId, playlist.id))
+            others.append(playlist);
+    }
+    return others;
+}
+
 bool Sources::toggleFavorite(const QString& sourceId, const QString& playlistId)
 {
+    const QList<Playlist> all = playlists(sourceId);
+    const auto it = std::find_if(all.cbegin(), all.cend(), [&](const Playlist& p) { return p.id == playlistId; });
+    if (it == all.cend() || !playlistIsListed(*it))
+        return false;
     QStringList favorites = model_.favoritesFor(sourceId);
     const bool removed = favorites.removeOne(playlistId);
     if (!removed)
@@ -217,9 +265,7 @@ bool Sources::toggleFavorite(const QString& sourceId, const QString& playlistId)
     emit sourceChanged(sourceId);
     if (!removed)
         return false;
-    const QList<Playlist> all = playlists(sourceId);
-    const auto it = std::find_if(all.cbegin(), all.cend(), [&](const Playlist& p) { return p.id == playlistId; });
-    return it != all.cend() && it->kind != QStringLiteral("playlist");
+    return it->kind != QStringLiteral("playlist");
 }
 
 void Sources::setCollapsed(const QString& nodeKey, bool collapsed)

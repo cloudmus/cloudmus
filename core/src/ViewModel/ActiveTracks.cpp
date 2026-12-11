@@ -6,13 +6,15 @@
 namespace ViewModel {
 
 ActiveTracks::ActiveTracks(ActivePlaylist& activePlaylist, Playback::PlaybackController& playback,
-    Library::TrackStates& trackStates, Preload& preload, Covers::CoverArtCache& covers, QObject* parent)
+    Library::TrackStates& trackStates, Preload& preload, Caching& caching, Covers::CoverArtCache& covers,
+    QObject* parent)
     : TrackListModel(parent)
     , activePlaylist_(activePlaylist)
     , playback_(playback)
 {
     setTrackStates(&trackStates);
     setPreload(&preload);
+    setCaching(&caching);
     setCovers(&covers);
     connect(&activePlaylist_, &ActivePlaylist::entriesChanged, this, &ActiveTracks::refill);
     connect(&playback_, &Playback::PlaybackController::trackChanged, this, &ActiveTracks::markCurrent);

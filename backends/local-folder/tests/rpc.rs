@@ -40,6 +40,8 @@ impl Backend {
         let result = backend.call("initialize", json!({"locale": "ru_RU.UTF-8"}));
         assert_eq!(result["source"]["id"], "local-folder");
         assert_eq!(result["capabilities"]["hostMedia"], true);
+        assert_eq!(result["capabilities"]["browse"]["artists"], true);
+        assert_eq!(result["capabilities"]["browse"]["albums"], true);
         assert_ne!(
             result["source"]["description"],
             "Music files on this device"
@@ -539,4 +541,144 @@ fn the_wave_plays_everything_once_then_anything() {
         backend.send("catalog.startRadio", json!({"seed": "A/One"}))["error"]["code"],
         1300
     );
+}
+
+fn tagged_wav(root: &Path, file: &str, fields: &[(&str, &str)]) -> PathBuf {
+    use id3::TagLike;
+
+    // A small PCM WAV keeps the tags on the same read path as real files.
+    let mut wav = b"RIFF".to_vec();
+    wav.extend_from_slice(&196u32.to_le_bytes());
+    wav.extend_from_slice(b"WAVEfmt ");
+    wav.extend_from_slice(&[
+        16, 0, 0, 0, 1, 0, 1, 0, 0x40, 0x1f, 0, 0, 0x80, 0x3e, 0, 0, 2, 0, 16, 0,
+    ]);
+    wav.extend_from_slice(b"data");
+    wav.extend_from_slice(&160u32.to_le_bytes());
+    wav.resize(204, 0);
+    let path = write_file(root, file, &wav);
+    let mut tag = id3::Tag::new();
+    for &(id, value) in fields {
+        tag.set_text(id, value);
+    }
+    tag.write_to_path(&path, id3::Version::Id3v24).unwrap();
+    path
+}
+
+#[test]
+fn browses_tagged_albums_and_all_of_an_artists_tracks() {
+    let temp = tempfile::tempdir().unwrap();
+    let music = temp.path().join("Music");
+    let common = [("TALB", "Shared title"), ("TPE2", "Ada"), ("TDRC", "2024")];
+    let first = tagged_wav(&music, "Ada/Z.wav", &[
+        &common[..],
+        &[("TPE1", "Ada\0Béa"), ("TPOS", "1/2"), ("TRCK", "1/9")],
+    ].concat());
+    tagged_wav(&music, "Ada/A.wav", &[
+        &common[..], &[("TPE1", "Ada"), ("TPOS", "1"), ("TRCK", "2")],
+    ].concat());
+    tagged_wav(&music, "Ada/Disc 2/A.wav", &[
+        &common[..], &[("TPE1", "Ada"), ("TPOS", "2"), ("TRCK", "1")],
+    ].concat());
+    tagged_wav(&music, "Ada/Earlier.wav", &[
+        ("TALB", "Older title"), ("TPE1", "Ada"), ("TDRC", "1999"),
+    ]);
+    tagged_wav(&music, "Other/Nested/Song.wav", &[
+        ("TALB", "Shared title"), ("TPE1", "Cy"), ("TPE2", "Cy"),
+    ]);
+    let mut tag = id3::Tag::read_from_path(&first).unwrap();
+    use id3::TagLike;
+    tag.add_frame(id3::frame::Picture {
+        mime_type: "image/png".into(),
+        picture_type: id3::frame::PictureType::CoverFront,
+        description: String::new(),
+        data: b"\x89PNG\r\n\x1a\n".to_vec(),
+    });
+    tag.write_to_path(&first, id3::Version::Id3v24).unwrap();
+
+    let mut backend = Backend::start(temp.path(), Some(&music), None);
+    let ada = backend.call("catalog.getArtist", json!({"artistId": "Ada"}));
+    let albums = ada["albums"].as_array().unwrap();
+    assert_eq!(albums.len(), 2);
+    assert_eq!(albums[0]["title"], "Shared title");
+    assert_eq!(albums[0]["year"], 2024);
+    assert_eq!(albums[0]["trackCount"], 3);
+    assert_eq!(albums[0]["coverIcon"], "album");
+    assert!(albums[0]["coverUrl"].as_str().unwrap().starts_with("file:"));
+    assert_eq!(albums[0]["artists"], json!([{"id": "Ada", "name": "Ada"}]));
+    assert_eq!(albums[1]["year"], 1999);
+    assert_eq!(ada["popular"]["trackCount"], 4);
+    let cy = backend.call("catalog.getArtist", json!({"artistId": "Cy"}));
+    assert_ne!(cy["albums"][0]["id"], albums[0]["id"]);
+    let album = backend.call("catalog.listTracks", json!({"playlistId": albums[0]["id"]}));
+    assert_eq!(album["playlist"], albums[0]);
+    let files: Vec<_> = album["tracks"].as_array().unwrap().iter()
+        .map(|track| track["id"].as_str().unwrap()).collect();
+    assert_eq!(files, ["Ada/Z.wav", "Ada/A.wav", "Ada/Disc 2/A.wav"]);
+    assert_eq!(album["tracks"][0]["album"]["id"], albums[0]["id"]);
+    let legacy = backend.call("catalog.listTracks", json!({"playlistId": "Shared title"}));
+    assert_eq!(legacy["playlist"], album["playlist"]);
+    let bea = backend.call("catalog.getArtist", json!({"artistId": "Béa"}));
+    assert_eq!(bea["popular"]["id"], "@artist/Béa");
+    assert_eq!(bea["popular"]["kind"], "artistTracks");
+    assert_eq!(bea["popular"]["title"], "Béa");
+    let popular = backend.call("catalog.listTracks", json!({"playlistId": bea["popular"]["id"]}));
+    assert_eq!(popular["tracks"], json!([album["tracks"][0]]));
+
+    // Change tags and then delete the file within the same backend session.
+    tagged_wav(&music, "Ada/Z.wav", &[("TPE1", "Changed artist")]);
+    assert_eq!(backend.send("catalog.getArtist", json!({"artistId": "Béa"}))["error"]["code"], 1300);
+    assert_eq!(backend.call("catalog.getArtist", json!({"artistId": "Changed artist"}))["popular"]["trackCount"], 1);
+    fs::remove_file(first).unwrap();
+    assert_eq!(backend.send("catalog.listTracks", json!({"playlistId": "@artist/Changed artist"}))["error"]["code"], 1300);
+}
+
+#[test]
+fn uses_folder_identity_for_albums_without_an_album_artist() {
+    let temp = tempfile::tempdir().unwrap();
+    let music = temp.path().join("Music");
+    tagged_wav(&music, "First/One.wav", &[("TALB", "Debut"), ("TPE1", "First")]);
+    tagged_wav(&music, "Second/One.wav", &[("TALB", "Debut"), ("TPE1", "Second")]);
+    tagged_wav(&music, "@artist/First/Plain.wav", &[]);
+    let mut backend = Backend::start(temp.path(), Some(&music), None);
+    let first = backend.call("catalog.getArtist", json!({"artistId": "First"}));
+    let second = backend.call("catalog.getArtist", json!({"artistId": "Second"}));
+    assert_ne!(first["albums"][0]["id"], second["albums"][0]["id"]);
+    let popular = backend.call("catalog.listTracks", json!({"playlistId": "@artist/First"}));
+    assert_eq!(popular["tracks"][0]["id"], "First/One.wav");
+    let folders = backend.call("catalog.listPlaylists", json!({}));
+    let folder = folders["playlists"].as_array().unwrap().iter()
+        .find(|folder| folder["parentId"] == "@artist").unwrap();
+    let plain = backend.call("catalog.listTracks", json!({"playlistId": folder["id"]}));
+    assert_eq!(plain["tracks"][0]["artists"], json!([{"id": "", "name": "Unknown"}]));
+    assert!(plain["tracks"][0].get("album").is_none());
+    assert_eq!(backend.send("catalog.getArtist", json!({"artistId": ""}))["error"]["code"], 1300);
+}
+
+#[test]
+fn browses_media_store_tracks_without_readable_files() {
+    let temp = tempfile::tempdir().unwrap();
+    let id = "@android/media/external/audio/media/1";
+    let cover = "content://media/external/audio/albumart/1";
+    let index = write_file(temp.path(), "library.json", json!({
+        "scope": "own",
+        "items": [{
+            "id": id, "uri": "content://media/external/audio/media/1", "own": true,
+            "title": "Host track", "artist": "Host artist", "album": "Host album",
+            "relativePath": "Music/CloudMus/Artist/Album/", "coverUrl": cover
+        }]
+    }).to_string().as_bytes());
+    let mut backend = Backend::start(temp.path(), None, Some(&index));
+    let artist = backend.call("catalog.getArtist", json!({"artistId": "Host artist"}));
+    assert_eq!(artist["popular"]["trackCount"], 1);
+    assert_eq!(artist["albums"][0]["coverUrl"], cover);
+    let album_id = &artist["albums"][0]["id"];
+    let album = backend.call("catalog.listTracks", json!({"playlistId": album_id}));
+    assert_eq!(album["tracks"][0]["id"], id);
+    assert_eq!(album["tracks"][0]["album"]["id"], *album_id);
+
+    fs::write(&index, br#"{"scope":"own","items":[]}"#).unwrap();
+    backend.call("media.setLibrary", json!({"path": index, "revision": 2}));
+    assert_eq!(backend.send("catalog.getArtist", json!({"artistId": "Host artist"}))["error"]["code"], 1300);
+    assert_eq!(backend.send("catalog.listTracks", json!({"playlistId": album_id}))["error"]["code"], 1300);
 }

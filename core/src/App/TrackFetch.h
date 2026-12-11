@@ -43,11 +43,17 @@ private:
     QString dir_;
 };
 
+struct FetchedTracks {
+    QVector<Playback::QueueEntry> entries;
+    // What the source says of the playlist itself, if it does.
+    std::optional<Playlist> playlist;
+};
+
 // A playlist's tracks as queue entries (catalog.listLiked for Liked,
 // catalog.listTracks otherwise; not for a radio station), with their
 // like state and covers noted on the way. Throws on an RPC failure; empty
 // if the source isn't running. With `cache`, what it got is saved there.
-Rpc::Task<QVector<Playback::QueueEntry>> fetchTracks(Rpc::SourceManager& sourceManager,
+Rpc::Task<FetchedTracks> fetchTracks(Rpc::SourceManager& sourceManager,
     Library::TrackStates& trackStates, Covers::CoverArtCache& coverArtCache, QString sourceId, Playlist playlist,
     const PlaylistTrackCache* cache = nullptr);
 

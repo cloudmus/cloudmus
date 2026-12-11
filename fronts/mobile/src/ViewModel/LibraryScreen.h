@@ -30,6 +30,7 @@ namespace ViewModel {
 
 class ActivePlaylist;
 class NowPlaying;
+class PlaylistScreens;
 class SourcePage;
 class Sources;
 
@@ -82,11 +83,19 @@ class LibraryScreen : public QObject {
     // What the source picked says it can do, as ids the page words itself
     // ("radio", "download", ...); empty while it isn't running.
     Q_PROPERTY(QStringList capabilities READ capabilities NOTIFY capabilitiesChanged)
+    Q_PROPERTY(int savedArtistCount READ savedArtistCount NOTIFY savedArtistCountChanged)
+    Q_PROPERTY(int savedAlbumCount READ savedAlbumCount NOTIFY savedAlbumCountChanged)
 
 public:
     LibraryScreen(Sources& sources, ActivePlaylist& activePlaylist, NowPlaying& nowPlaying, Rpc::AuthStates& authStates,
         SourcePage& sourcePage, Rpc::SourceManager& sourceManager, Covers::CoverArtCache& covers,
         const Config::Settings& settings, QObject* parent = nullptr);
+
+    void setPlaylistScreens(PlaylistScreens& screens) { playlistScreens_ = &screens; }
+    RowsModel& savedArtistRows() { return savedArtistRows_; }
+    RowsModel& savedAlbumRows() { return savedAlbumRows_; }
+    int savedArtistCount() const { return savedArtistRows_.rowCount(); }
+    int savedAlbumCount() const { return savedAlbumRows_.rowCount(); }
 
     RowsModel& sourceRows() { return sourceRows_; }
     RowsModel& favoriteRows() { return favoriteRows_; }
@@ -120,6 +129,8 @@ public:
     void playPlaylistOf(const QString& sourceId, const QString& playlistId);
 
 public slots:
+    void openSavedArtist(const QString& artistId);
+    void openSavedAlbum(const QString& playlistId);
     void selectSource(const QString& sourceId);
     // The active playlist's source, if there is one: where the Library opens
     // from the main screen.
@@ -150,6 +161,8 @@ public slots:
     void watchSignIn(const QString& sourceId);
 
 signals:
+    void savedArtistCountChanged();
+    void savedAlbumCountChanged();
     void watchedSignInChanged();
     void currentSourceIdChanged();
     void currentSourceNameChanged();
@@ -198,6 +211,9 @@ private:
     RowsModel sourceRows_;
     RowsModel favoriteRows_;
     RowsModel otherRows_;
+    RowsModel savedArtistRows_;
+    RowsModel savedAlbumRows_;
+    PlaylistScreens* playlistScreens_ = nullptr;
     // Sources asked for their ways to sign in (prepareSignIn()) that are
     // still up and still need it.
     QSet<QString> asked_;

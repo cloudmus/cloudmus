@@ -24,6 +24,7 @@ class TrackListModel;
 namespace Ui {
 
 class AnimatedPresenter;
+class ArtistPanel;
 class HeroPanel;
 class SourcePanel;
 using ViewModel::TrackListModel;
@@ -56,6 +57,20 @@ public:
     // description and Play (which emits playAllClicked()) — as the main
     // screen shows an idle active station. Only the back button stays.
     void showRadio(const Playlist& station);
+    // The same page's header anew, the rows and the filter left as they are.
+    void setTracksHeader(const QString& title, const QString& subtitle, const QString& coverUrl,
+        const QString& coverSeed, const QString& coverIcon);
+    // An artist's page: artistPanel(), filled by MainWindow, beside their
+    // popular tracks. Then setArtistHeader() as what's known of them comes in;
+    // without tracks the panel has the whole width.
+    void showArtist();
+    void setArtistHeader(const QString& name, const QString& facts, const QString& coverUrl, bool hasTracks);
+    // The start of the subtitle that can be clicked (an album's artists); empty: none.
+    void setSubtitleLink(const QString& text);
+    // The header's star: shown if `available`, filled if `on`.
+    void setStar(bool available, bool on);
+    // Under another sheet: out of the way of Escape and Tab, all it shows kept.
+    void setCovered(bool covered);
     // A backend's page — sourcePanel(), filled by MainWindow. The header
     // shows the source like a playlist: a generated cover with the
     // source's own icon (`iconPath`, may be empty) — or its full-color logo
@@ -72,9 +87,13 @@ public:
     TrackListModel* trackModel() const { return trackModel_; }
     TrackRowDelegate* trackDelegate() const { return trackDelegate_; }
     SourcePanel* sourcePanel() const { return sourcePanel_; }
+    ArtistPanel* artistPanel() const { return artistPanel_; }
     QListView* trackView() const { return trackView_; }
 
     void present();
+    // In the place of `previous`, another of the sidebar's pages, going the way
+    // the sidebar does: down (1) or up (-1).
+    void presentInPlaceOf(PlaylistSheet* previous, int direction);
     void dismiss();
     bool isPresented() const;
 
@@ -84,6 +103,12 @@ signals:
     void trackContextMenuRequested(int row, const QPoint& globalPos);
     void playAllClicked();
     void downloadAllClicked();
+    void starClicked();
+    void subtitleLinkClicked(const QPoint& globalPos);
+    // The header's cover is clicked: to be looked at, from `rect` (in the window).
+    void coverClicked(const QRect& rect);
+    // present()'s animation is over.
+    void presentFinished();
     // A backend's page: its menu is wanted, from this button.
     void sourceMenuRequested(QWidget* button);
     void closeRequested();
@@ -107,10 +132,19 @@ private:
     HeaderInfo* headerInfo_ = nullptr;
     QPushButton* playAllButton_ = nullptr;
     QToolButton* downloadAllButton_ = nullptr;
+    QToolButton* starButton_ = nullptr;
+    bool starred_ = false;
     QToolButton* backButton_ = nullptr;
     QToolButton* sourceMenuButton_ = nullptr;
     QLineEdit* filterEdit_ = nullptr;
     QStackedWidget* pages_ = nullptr;
+    QWidget* trackPage_ = nullptr; // artistPanel_ (an artist's page) and trackView_
+    ArtistPanel* artistPanel_ = nullptr;
+    QWidget* tracksBox_ = nullptr; // trackView_ under its heading
+    QWidget* popularTitle_ = nullptr; // an artist's page
+    // The popular tracks are there to list.
+    bool hasTracks_ = true;
+    void showPopular();
     QListView* trackView_ = nullptr;
     HeroPanel* radioHero_ = nullptr; // over the whole sheet, under backButton_
     QProgressBar* busyIndicator_ = nullptr;

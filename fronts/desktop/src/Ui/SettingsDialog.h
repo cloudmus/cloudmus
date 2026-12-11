@@ -29,6 +29,7 @@ namespace Rpc {
 class SourceManager;
 } // namespace Rpc
 namespace ViewModel {
+class Caching;
 class Downloads;
 class Preload;
 }
@@ -68,7 +69,7 @@ public:
 
     // `openAt`: a Settings::Page::id() to show first instead of the top.
     SettingsDialog(Config::Settings& settings, App::Analytics& analytics, Rpc::SourceManager& sourceManager,
-        ViewModel::Downloads& downloads, ViewModel::Preload& preload,
+        ViewModel::Downloads& downloads, ViewModel::Preload& preload, ViewModel::Caching& caching,
         Hotkeys::Registry& hotkeys, QWidget* parent = nullptr, const QString& openAt = { },
         ApplyMode applyMode = platformApplyMode());
 

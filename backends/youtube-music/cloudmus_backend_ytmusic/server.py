@@ -13,7 +13,7 @@ from rpc_common.generated.models import StreamReadyParams, SubmitParams
 from rpc_common.server import BackendError, BackendServer
 
 from .i18n import tr, translator
-from . import catalog, client as client_module, config, playback
+from . import artists, catalog, client as client_module, config, playback
 from .auth import BrowserAuthSession
 from .radio import RadioSession
 
@@ -36,7 +36,17 @@ CAPABILITIES = {
         "selfPlayback": False,
         "controls": {"pause": False, "seek": False, "volume": False},
     },
-    "browse": {"playlists": True, "likedTracks": True, "radio": True, "search": False, "editPlaylists": True},
+    "browse": {
+        "playlists": True,
+        "likedTracks": True,
+        "radio": True,
+        "search": False,
+        "editPlaylists": True,
+        "artists": True,
+        "albums": True,
+        "savedArtists": True,
+        "savedAlbums": True,
+    },
     "feedback": {"like": True, "dislike": True, "skip": True, "played": True},
     # Saved by the front from the stream playback.resolveStream returns
     # (docs/protocol.md §7.5).
@@ -143,6 +153,18 @@ def build_server() -> BackendServer:
                 errors.app_error_data(retryable=False, detail=f"playlistId={params['playlistId']}"),
             )
 
+    @server.method("catalog.getArtist")
+    @with_account
+    async def handle_get_artist(params: dict, request_id: int) -> dict:
+        try:
+            return await artists.get_artist(client_module.get_client(), params["artistId"])
+        except LookupError:
+            raise BackendError(
+                errors.RESOURCE_NOT_FOUND,
+                tr("Artist not found"),
+                errors.app_error_data(retryable=False, detail=f"artistId={params['artistId']}"),
+            )
+
     @server.method("catalog.getTrackPlaylists")
     @with_account
     async def handle_get_track_playlists(params: dict, request_id: int) -> dict:
@@ -171,6 +193,25 @@ def build_server() -> BackendServer:
     @with_account
     async def handle_list_liked(params: dict, request_id: int) -> dict:
         return await catalog.list_liked(client_module.get_client())
+
+    @server.method("catalog.listSaved")
+    @with_account
+    async def handle_list_saved(params: dict, request_id: int) -> dict:
+        return await catalog.list_saved(client_module.get_client())
+
+    @server.method("catalog.setSaved")
+    @with_account
+    async def handle_set_saved(params: dict, request_id: int) -> dict:
+        try:
+            return await catalog.set_saved(
+                client_module.get_client(), params["kind"], params["id"], params["saved"]
+            )
+        except LookupError:
+            raise BackendError(
+                errors.RESOURCE_NOT_FOUND,
+                tr("Artist or album not found"),
+                errors.app_error_data(retryable=False, detail=f"kind={params['kind']} id={params['id']}"),
+            )
 
     @server.method("catalog.startRadio")
     @with_account

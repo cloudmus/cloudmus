@@ -8,7 +8,7 @@ class QVariantAnimation;
 
 namespace Ui {
 
-class QrOverlay;
+class PictureOverlay;
 
 // A text as a QR code (Qr::picture, as on mobile) for another device's camera.
 // A click grows it out of its place over the whole of its window, and another,
@@ -37,6 +37,8 @@ private:
     QRect pictureRect() const;
     void expand();
     void collapse();
+    // The code for the size it has over the window.
+    void redrawLarge();
 
     QString content_;
     // The code as last drawn: again only for another text, size or screen
@@ -44,7 +46,9 @@ private:
     QPixmap picture_;
     qreal pressScale_ = 1.0;
     QVariantAnimation* press_ = nullptr;
-    QPointer<QrOverlay> overlay_;
+    QPointer<PictureOverlay> overlay_;
+    // The latest large picture asked for.
+    int request_ = 0;
 };
 
 } // namespace Ui

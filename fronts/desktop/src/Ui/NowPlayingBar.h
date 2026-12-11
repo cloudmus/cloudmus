@@ -91,8 +91,7 @@ public:
     void setLikeState(bool capabilitySupported, bool liked);
     void setDislikeState(bool capabilitySupported, bool disliked);
     // While a like/dislike RPC call is in flight: disables the button and
-    // swaps its glyph to the same "refresh" busy indicator
-    // playPauseButton_/HeroPanel's play button already use for loading
+    // rings it with the CircularLoader, as the play buttons are while loading
     // (see setLoading() below). Leaves the checked state alone — Qt
     // already flipped it to the clicked target before likeClicked/
     // dislikeClicked fired, so the accent tint (IconHoverButton's checked

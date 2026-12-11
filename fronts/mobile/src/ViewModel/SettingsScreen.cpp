@@ -10,6 +10,7 @@
 
 #include "Analytics.h"
 #include "AuthStates.h"
+#include "Caching.h"
 #include "Core.h"
 #include "Preload.h"
 #include "SourceManager.h"
@@ -41,12 +42,22 @@ SettingsScreen::SettingsScreen(App::Core& core, SourceSettings& sourceSettings, 
     connect(&preload, &Preload::settingsChanged, this, [this]() {
         emit playlistTracksChanged();
         emit radioTracksChanged();
-        emit cacheMaxMbChanged();
-        emit reserveMbChanged();
-        emit cacheUsedTextChanged();
     });
-    connect(&preload, &Preload::cacheUsedChanged, this, &SettingsScreen::cacheUsedTextChanged);
-    connect(&preload, &Preload::diskFreeChanged, this, &SettingsScreen::diskFreeTextChanged);
+    Caching& caching = core_.caching();
+    connect(&caching, &Caching::settingsChanged, this, [this]() {
+        emit tracksMaxMbChanged();
+        emit coversDiskMaxMbChanged();
+        emit coversMemoryMbChanged();
+        emit reserveMbChanged();
+        // The shares of the limits moved with them.
+        emit tracksUsedFractionChanged();
+        emit coversDiskUsedFractionChanged();
+    });
+    connect(&caching, &Caching::tracksUsedChanged, this, &SettingsScreen::tracksUsedTextChanged);
+    connect(&caching, &Caching::tracksUsedChanged, this, &SettingsScreen::tracksUsedFractionChanged);
+    connect(&caching, &Caching::coversDiskUsedChanged, this, &SettingsScreen::coversDiskUsedTextChanged);
+    connect(&caching, &Caching::coversDiskUsedChanged, this, &SettingsScreen::coversDiskUsedFractionChanged);
+    connect(&caching, &Caching::diskFreeChanged, this, &SettingsScreen::diskFreeTextChanged);
 
     Rpc::SourceManager& manager = core_.sourceManager();
     connect(&manager, &Rpc::SourceManager::sourceStarting, this, [this]() { rebuildSources(); });
@@ -60,8 +71,9 @@ SettingsScreen::SettingsScreen(App::Core& core, SourceSettings& sourceSettings, 
     // Texts the core builds itself are in the new language from the next
     // rebuild; these are the ones on the Settings page.
     connect(&core_.translator(), &I18n::Translator::languageChanged, this, [this]() {
-        emit cacheUsedTextChanged();
+        emit tracksUsedTextChanged();
         emit diskFreeTextChanged();
+        emit coversDiskUsedTextChanged();
         rebuildSources();
     });
     rebuildSources();
@@ -72,23 +84,41 @@ int SettingsScreen::playlistTracks() const { return core_.preload().playlistTrac
 
 int SettingsScreen::radioTracks() const { return core_.preload().radioTracks(); }
 
-int SettingsScreen::cacheMaxMb() const { return core_.preload().cacheMaxMb(); }
+int SettingsScreen::tracksMaxMb() const { return core_.caching().tracksMaxMb(); }
 
-int SettingsScreen::reserveMb() const { return core_.preload().reserveMb(); }
+int SettingsScreen::coversDiskMaxMb() const { return core_.caching().coversDiskMaxMb(); }
+
+int SettingsScreen::coversMemoryMb() const { return core_.caching().coversMemoryMb(); }
+
+int SettingsScreen::coversMemoryMinMb() const { return Caching::kMinCoversMemoryMb; }
+
+int SettingsScreen::coversMemoryMaxMb() const { return Caching::kMaxCoversMemoryMb; }
+
+double SettingsScreen::nearlyFullFraction() const { return Caching::kNearlyFull; }
+
+int SettingsScreen::reserveMb() const { return core_.caching().reserveMb(); }
 
 QString SettingsScreen::diskFreeText() const
 {
-    const qint64 free = core_.preload().diskFreeBytes();
+    const qint64 free = core_.caching().diskFreeBytes();
     return free < 0 ? QString() : QLocale().formattedDataSize(free);
 }
 
-QString SettingsScreen::cacheUsedText() const
+QString SettingsScreen::tracksUsedText() const
 {
     // The default locale follows the language (I18n::Translator).
-    return QLocale().formattedDataSize(core_.preload().cacheUsedBytes());
+    return QLocale().formattedDataSize(core_.caching().tracksUsedBytes());
 }
 
-double SettingsScreen::cacheUsedFraction() const { return core_.preload().cacheUsedFraction(); }
+double SettingsScreen::tracksUsedFraction() const { return core_.caching().tracksUsedFraction(); }
+
+QString SettingsScreen::coversDiskUsedText() const
+{
+    // The default locale follows the language (I18n::Translator).
+    return QLocale().formattedDataSize(core_.caching().coversDiskUsedBytes());
+}
+
+double SettingsScreen::coversDiskUsedFraction() const { return core_.caching().coversDiskUsedFraction(); }
 
 bool SettingsScreen::analytics() const { return core_.settings().analyticsEnabled(); }
 
@@ -96,11 +126,19 @@ void SettingsScreen::setPlaylistTracks(int tracks) { core_.preload().setPlaylist
 
 void SettingsScreen::setRadioTracks(int tracks) { core_.preload().setRadioTracks(tracks); }
 
-void SettingsScreen::setCacheMaxMb(int megabytes) { core_.preload().setCacheMaxMb(megabytes); }
+void SettingsScreen::setTracksMaxMb(int megabytes) { core_.caching().setTracksMaxMb(megabytes); }
 
-void SettingsScreen::setReserveMb(int megabytes) { core_.preload().setReserveMb(megabytes); }
+void SettingsScreen::setCoversDiskMaxMb(int megabytes) { core_.caching().setCoversDiskMaxMb(megabytes); }
 
-void SettingsScreen::clearCache() { core_.preload().clearCache(); }
+void SettingsScreen::setCoversMemoryMb(int megabytes) { core_.caching().setCoversMemoryMb(megabytes); }
+
+void SettingsScreen::setReserveMb(int megabytes) { core_.caching().setReserveMb(megabytes); }
+
+void SettingsScreen::clearTracks() { core_.caching().clearTracks(); }
+
+void SettingsScreen::clearCovers() { core_.caching().clearCovers(); }
+
+void SettingsScreen::refreshCachesUsage() { core_.caching().refreshUsage(); }
 
 void SettingsScreen::setAnalytics(bool on)
 {

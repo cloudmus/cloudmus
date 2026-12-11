@@ -5,6 +5,7 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFutureWatcher>
+#include <QCoreApplication>
 #include <QGuiApplication>
 #include <QLoggingCategory>
 #include <QProcess>
@@ -55,6 +56,7 @@ Platform::Platform(QString logDirectory, QObject* parent)
     : QObject(parent)
     , logDirectory_(std::move(logDirectory))
 {
+    connect(QGuiApplication::clipboard(), &QClipboard::dataChanged, this, &Platform::clipboardChanged);
 #ifdef Q_OS_ANDROID
     if (!bridgeString("takePythonProbeRequest").isEmpty())
         QTimer::singleShot(0, this, &Platform::runPythonProbe);
@@ -310,6 +312,15 @@ void Platform::limitAccessibility()
 }
 
 void Platform::copyText(const QString& text) const { QGuiApplication::clipboard()->setText(text); }
+
+bool Platform::showsCopied() const
+{
+#ifdef Q_OS_ANDROID
+    return QNativeInterface::QAndroidApplication::sdkVersion() >= 33;
+#else
+    return false;
+#endif
+}
 
 void Platform::runPythonProbe()
 {

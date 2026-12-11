@@ -18,13 +18,13 @@
 
 #include <cmath>
 
+#include "CircularLoader.h"
 #include "FrameClock.h"
 #include "Icons.h"
 #include "Metrics.h"
 #include "NowPlaying.h"
 #include "PowerSaver.h"
 #include "PreloadCells.h"
-#include "ProgressEase.h"
 #include "Registry.h"
 #include "Spacing.h"
 #include "TabOrder.h"
@@ -76,9 +76,15 @@ public:
         // setLikeState()/setDislikeState()) without a hover/leave event
         // ever firing.
         connect(this, &QPushButton::toggled, this, [this](bool) { refreshIcon(); });
+        loader_ = new CircularLoader(this);
+        loader_->attachTo(this);
     }
 
-    // Playback-state-driven icon changes (play/pause/refresh) go through
+    // A ring along the button's edge: the request it made is under way
+    // (`progress` < 0), or how far something has got (0..1). The glyph stays.
+    void setBusy(bool busy, double progress = -1) { loader_->setActive(busy, progress); }
+
+    // Playback-state-driven icon changes (play/pause) go through
     // this, not setIcon() directly, so a subsequent hover/leave doesn't
     // reset the glyph back to whatever name the button was constructed
     // with.
@@ -138,108 +144,9 @@ private:
 
     QString iconName_;
     Scheme scheme_;
+    CircularLoader* loader_ = nullptr;
 };
 
-// The download button, with a ring around it while downloads are under way
-// — filled to their progress like a browser's, or a spinning arc while
-// there's nothing to measure yet.
-class DownloadButton : public IconHoverButton {
-public:
-    explicit DownloadButton(QWidget* parent)
-        : IconHoverButton(QStringLiteral("file_download"), Scheme::Neutral, parent)
-    {
-        ticker_ = new AmbientTicker(this);
-        clock_.start();
-        connect(ticker_, &AmbientTicker::frame, this, [this]() {
-            if (pending_)
-                applyReport();
-            const double dtMs = clock_.restart();
-            if (progress_ >= 0) {
-                shown_ = easeProgress(shown_, progress_, dtMs);
-                if (std::abs(progress_ - shown_) < 0.001)
-                    shown_ = progress_;
-            }
-            if (!needsAnimation())
-                ticker_->stop();
-            update();
-        });
-        spinClock_.start();
-    }
-
-    void setRing(bool active, double progress)
-    {
-        if (wantedActive_ == active && wantedProgress_ == progress)
-            return;
-        wantedActive_ = active;
-        wantedProgress_ = progress;
-        pending_ = true;
-        if (Power::PowerSaver::instance().active()) {
-            startTicker();
-            return;
-        }
-        applyReport();
-        if (needsAnimation())
-            startTicker();
-        else
-            ticker_->stop();
-        update();
-    }
-
-protected:
-    void paintEvent(QPaintEvent* event) override
-    {
-        IconHoverButton::paintEvent(event);
-        if (!active_)
-            return;
-        QPainter painter(this);
-        painter.setRenderHint(QPainter::Antialiasing);
-        constexpr qreal kWidth = 2.5;
-        const QRectF ring = QRectF(rect()).adjusted(kWidth / 2 + 1, kWidth / 2 + 1, -kWidth / 2 - 1, -kWidth / 2 - 1);
-        const Theme::Palette& pal = Theme::palette();
-        painter.setPen(QPen(pal.border, kWidth));
-        painter.drawEllipse(ring);
-        QPen arc(pal.accent, kWidth);
-        arc.setCapStyle(Qt::RoundCap);
-        painter.setPen(arc);
-        // Qt's angles: 1/16 degree, counter-clockwise from 3 o'clock.
-        if (progress_ < 0) {
-            const int start = int((90.0 - std::fmod(spinClock_.elapsed() * 360.0 / 1100, 360.0)) * 16);
-            painter.drawArc(ring, start, -90 * 16);
-        } else {
-            painter.drawArc(ring, 90 * 16, -int(qBound(0.0, shown_, 1.0) * 360 * 16));
-        }
-    }
-
-private:
-    void startTicker()
-    {
-        if (!ticker_->isRunning()) {
-            clock_.restart();
-            ticker_->start();
-        }
-    }
-    void applyReport()
-    {
-        pending_ = false;
-        if (!active_ || progress_ < 0 || wantedProgress_ < shown_)
-            shown_ = qMax(0.0, wantedProgress_);
-        active_ = wantedActive_;
-        progress_ = wantedProgress_;
-    }
-    bool needsAnimation() const
-    {
-        return pending_ || (active_ && (progress_ < 0 || std::abs(progress_ - shown_) >= 0.001));
-    }
-    bool pending_ = false;
-    bool wantedActive_ = false;
-    double wantedProgress_ = -1;
-    AmbientTicker* ticker_;
-    QElapsedTimer clock_;
-    QElapsedTimer spinClock_;
-    double shown_ = 0;
-    bool active_ = false;
-    double progress_ = -1;
-};
 } // namespace
 
 NowPlayingBar::NowPlayingBar(QWidget* parent)
@@ -283,7 +190,8 @@ NowPlayingBar::NowPlayingBar(QWidget* parent)
     dislikeButton_->setCheckable(true);
     // Not checkable, unlike like/dislike — a repeat download is a normal
     // thing to ask for again, not a state to toggle off.
-    downloadButton_ = new DownloadButton(this);
+    downloadButton_ = new IconHoverButton(QStringLiteral("file_download"), IconHoverButton::Scheme::Neutral, this);
+    downloadButton_->setObjectName(QStringLiteral("downloadButton"));
     connect(previousButton_, &QPushButton::clicked, this, &NowPlayingBar::previousClicked);
     connect(playPauseButton_, &QPushButton::clicked, this, &NowPlayingBar::playPauseClicked);
     connect(nextButton_, &QPushButton::clicked, this, &NowPlayingBar::nextClicked);
@@ -309,12 +217,10 @@ NowPlayingBar::NowPlayingBar(QWidget* parent)
     // (setChecked() under the hood) never loop back into another RPC call.
     connect(likeButton_, &QPushButton::clicked, this, &NowPlayingBar::likeClicked);
     connect(dislikeButton_, &QPushButton::clicked, this, &NowPlayingBar::dislikeClicked);
-    connect(downloadButton_, &QPushButton::clicked, this,
-        [this]() { emit downloadClicked(downloadButton_); });
+    connect(downloadButton_, &QPushButton::clicked, this, [this]() { emit downloadClicked(downloadButton_); });
     playlistsButton_ = new IconHoverButton(QStringLiteral("playlist_add"), IconHoverButton::Scheme::Neutral, this);
     playlistsButton_->setToolTip(tr("Add to playlist"));
-    connect(playlistsButton_, &QPushButton::clicked, this,
-        [this]() { emit playlistsClicked(playlistsButton_); });
+    connect(playlistsButton_, &QPushButton::clicked, this, [this]() { emit playlistsClicked(playlistsButton_); });
     // Nothing loaded yet at construction — setTrackAvailable()/
     // setQueueAvailable()/setTrackWebUrl() (driven by PlaybackController's
     // own state, see MainWindow) enable these once there's something to
@@ -535,9 +441,9 @@ void NowPlayingBar::refreshLikeButton()
     likeButton_->setChecked(liked_);
     refreshToolTips();
     static_cast<IconHoverButton*>(likeButton_)
-        ->setIconName(likeBusy_ ? QStringLiteral("refresh")
-                : liked_        ? QStringLiteral("favorite") // filled once liked, outline otherwise
-                                : QStringLiteral("favorite_border"));
+        ->setIconName(liked_ ? QStringLiteral("favorite") // filled once liked, outline otherwise
+                             : QStringLiteral("favorite_border"));
+    static_cast<IconHoverButton*>(likeButton_)->setBusy(likeBusy_);
 }
 
 void NowPlayingBar::setDislikeState(bool capabilitySupported, bool disliked)
@@ -560,9 +466,9 @@ void NowPlayingBar::refreshDislikeButton()
     dislikeButton_->setChecked(disliked_);
     refreshToolTips();
     static_cast<IconHoverButton*>(dislikeButton_)
-        ->setIconName(dislikeBusy_ ? QStringLiteral("refresh")
-                : disliked_        ? QStringLiteral("heart_off") // filled once disliked, outline otherwise
-                                   : QStringLiteral("heart_off_outline"));
+        ->setIconName(disliked_ ? QStringLiteral("heart_off") // filled once disliked, outline otherwise
+                                : QStringLiteral("heart_off_outline"));
+    static_cast<IconHoverButton*>(dislikeButton_)->setBusy(dislikeBusy_);
 }
 
 void NowPlayingBar::setPlaylistsState(bool capabilitySupported) { playlistsButton_->setEnabled(capabilitySupported); }
@@ -578,7 +484,9 @@ void NowPlayingBar::setDownloadState(bool capabilitySupported)
 void NowPlayingBar::setDownloadActivity(bool active, double progress)
 {
     downloadsActive_ = active;
-    static_cast<DownloadButton*>(downloadButton_)->setRing(active, progress);
+    // A ring around it while downloads are under way — filled to their
+    // progress, or going round while there's nothing to measure yet.
+    static_cast<IconHoverButton*>(downloadButton_)->setBusy(active, progress);
     refreshDownloadButton();
 }
 
@@ -599,9 +507,7 @@ void NowPlayingBar::setLoading(bool loading)
 {
     loading_ = loading;
     updatePlayAvailability();
-    static_cast<IconHoverButton*>(playPauseButton_)
-        ->setIconName(
-            loading ? QStringLiteral("refresh") : (playing_ ? QStringLiteral("pause") : QStringLiteral("play_arrow")));
+    static_cast<IconHoverButton*>(playPauseButton_)->setBusy(loading);
 }
 
 void NowPlayingBar::fitTimeLabels(qint64 longestMs)

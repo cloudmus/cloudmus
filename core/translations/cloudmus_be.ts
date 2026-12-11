@@ -84,6 +84,10 @@ You can try again later or download the new version yourself.</source>
         <translation>%1 кбіт/с</translation>
     </message>
     <message>
+        <source>%1 listeners</source>
+        <translation>Слухачоў: %1</translation>
+    </message>
+    <message>
         <source>%1 of %2</source>
         <translation>%1 з %2</translation>
     </message>
@@ -280,6 +284,14 @@ You can try again later or download the new version yourself.</source>
         <translation>Альбом</translation>
     </message>
     <message>
+        <source>Albums</source>
+        <translation>Альбомы</translation>
+    </message>
+    <message>
+        <source>Albums and singles</source>
+        <translation>Альбомы і сінглы</translation>
+    </message>
+    <message>
         <source>All</source>
         <translation>Усе</translation>
     </message>
@@ -336,6 +348,14 @@ You can try again later or download the new version yourself.</source>
         <translation>Прыменіцца пасля перазапуску праграмы.</translation>
     </message>
     <message>
+        <source>Artist page</source>
+        <translation>Старонка выканаўцы</translation>
+    </message>
+    <message>
+        <source>Artists</source>
+        <translation>Выканаўцы</translation>
+    </message>
+    <message>
         <source>Authors</source>
         <translation>Аўтары</translation>
     </message>
@@ -370,6 +390,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>By source</source>
         <translation>Па крыніцы</translation>
+    </message>
+    <message>
+        <source>Caching</source>
+        <translation>Кэшаванне</translation>
     </message>
     <message>
         <source>Can&apos;t create the folder %1</source>
@@ -516,6 +540,14 @@ You can try again later or download the new version yourself.</source>
         <translation>Удзельнікі</translation>
     </message>
     <message>
+        <source>Copied: %1</source>
+        <translation>Скапіявана: %1</translation>
+    </message>
+    <message>
+        <source>Copy artist</source>
+        <translation>Капіяваць выканаўцу</translation>
+    </message>
+    <message>
         <source>Copy code</source>
         <translation>Скапіяваць код</translation>
     </message>
@@ -526,6 +558,14 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Copy message</source>
         <translation>Скапіяваць паведамленне</translation>
+    </message>
+    <message>
+        <source>Copy title</source>
+        <translation>Капіяваць назву</translation>
+    </message>
+    <message>
+        <source>Copy track title</source>
+        <translation>Капіяваць назву трэка</translation>
     </message>
     <message>
         <source>Copy version</source>
@@ -574,6 +614,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Couldn&apos;t write the file to %1</source>
         <translation>Не ўдалося запісаць файл у %1</translation>
+    </message>
+    <message>
+        <source>Covers</source>
+        <translation>Вокладкі</translation>
     </message>
     <message>
         <source>Dark</source>
@@ -642,6 +686,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Direct</source>
         <translation>Наўпрост</translation>
+    </message>
+    <message>
+        <source>Disk space for covers</source>
+        <translation>Месца на дыску для вокладак</translation>
     </message>
     <message>
         <source>Disk space for tracks</source>
@@ -796,10 +844,6 @@ You can try again later or download the new version yourself.</source>
         <translation>Толькі для асабістага праслухоўвання.</translation>
     </message>
     <message>
-        <source>General</source>
-        <translation>Агульныя</translation>
-    </message>
-    <message>
         <source>Get started</source>
         <translation>Пачаць</translation>
     </message>
@@ -842,6 +886,18 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Global shortcuts work in any window.</source>
         <translation>Глабальныя спалучэнні працуюць у любым акне.</translation>
+    </message>
+    <message>
+        <source>Go to album</source>
+        <translation>Перайсці да альбома</translation>
+    </message>
+    <message>
+        <source>Go to artist</source>
+        <translation>Перайсці да выканаўцы</translation>
+    </message>
+    <message>
+        <source>Go to artist: %1</source>
+        <translation>Перайсці да выканаўцы: %1</translation>
     </message>
     <message>
         <source>Hide</source>
@@ -989,6 +1045,10 @@ You can try again later or download the new version yourself.</source>
         <translation>МБ</translation>
     </message>
     <message>
+        <source>Memory for covers</source>
+        <translation>Памяць для вокладак</translation>
+    </message>
+    <message>
         <source>Mini player on every screen</source>
         <translation>Міні-плэер на ўсіх экранах</translation>
     </message>
@@ -1011,10 +1071,6 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Music services and the files on your phone</source>
         <translation>Музычныя сэрвісы і файлы на тэлефоне</translation>
-    </message>
-    <message>
-        <source>Music storage</source>
-        <translation>Сховішча музыкі</translation>
     </message>
     <message>
         <source>Name</source>
@@ -1170,6 +1226,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Зараз выключана: прылада не эканоміць зарад.</translation>
     </message>
     <message>
+        <source>Official site</source>
+        <translation>Афіцыйны сайт</translation>
+    </message>
+    <message>
         <source>Offline too</source>
         <translation>І без сеткі</translation>
     </message>
@@ -1200,6 +1260,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Only favorites are shown in the sidebar, apart from a source&apos;s regular playlists. Everything else — stations, mixes, liked tracks — is listed on the source&apos;s page: click “%1” in the sidebar, and use the star next to an entry to bring it back.</source>
         <translation>На бакавой панэлі паказаны толькі абраныя элементы і звычайныя плэйлісты крыніцы. Усё астатняе — станцыі, міксы, падабаныя трэкі — пералічана на старонцы крыніцы: націсніце «%1» на бакавой панэлі і скарыстайце зорку каля запісу, каб вярнуць яго.</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Адкрыць</translation>
     </message>
     <message>
         <source>Open %1</source>
@@ -1318,12 +1382,12 @@ Do you agree to use downloads only this way?</source>
         <translation>Грае музыку</translation>
     </message>
     <message>
-        <source>Port</source>
-        <translation>Порт</translation>
+        <source>Popular tracks</source>
+        <translation>Папулярныя трэкі</translation>
     </message>
     <message>
-        <source>Preloading</source>
-        <translation>Перадзагрузка</translation>
+        <source>Port</source>
+        <translation>Порт</translation>
     </message>
     <message>
         <source>Press play to start the station</source>
@@ -1583,6 +1647,14 @@ Do you agree to use downloads only this way?</source>
         <translation>Паказваць апавяшчэнне пры змене трэка</translation>
     </message>
     <message>
+        <source>Show less</source>
+        <translation>Згарнуць</translation>
+    </message>
+    <message>
+        <source>Show more</source>
+        <translation>Паказаць цалкам</translation>
+    </message>
+    <message>
         <source>Show or hide the player</source>
         <translation>Паказаць або схаваць плэер</translation>
     </message>
@@ -1647,6 +1719,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Уваход на гэтай прыладзе, у браўзеры CloudMus Sign-in.</translation>
     </message>
     <message>
+        <source>Similar artists</source>
+        <translation>Падобныя выканаўцы</translation>
+    </message>
+    <message>
         <source>Skip</source>
         <translation>Прапусціць</translation>
     </message>
@@ -1665,6 +1741,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Source</source>
         <translation>Крыніца</translation>
+    </message>
+    <message>
+        <source>Source unavailable</source>
+        <translation>Крыніца недаступная</translation>
     </message>
     <message>
         <source>Sources</source>
@@ -1689,6 +1769,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Starting…</source>
         <translation>Запуск…</translation>
+    </message>
+    <message>
+        <source>Startup and tray</source>
+        <translation>Запуск і трэй</translation>
     </message>
     <message>
         <source>Stop</source>
@@ -1907,6 +1991,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Сёння</translation>
     </message>
     <message>
+        <source>Tracks</source>
+        <translation>Трэкі</translation>
+    </message>
+    <message>
         <source>Tracks ahead in a playlist</source>
         <translation>Трэкаў наперад у плэйлісце</translation>
     </message>
@@ -1995,6 +2083,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Выйшла версія &lt;b&gt;%1&lt;/b&gt;, у вас &lt;b&gt;%2&lt;/b&gt;.</translation>
     </message>
     <message>
+        <source>View image</source>
+        <translation>Паглядзець малюнак</translation>
+    </message>
+    <message>
         <source>Volume</source>
         <translation>Гучнасць</translation>
     </message>
@@ -2017,10 +2109,6 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Welcome to CloudMus</source>
         <translation>Вітаем у CloudMus</translation>
-    </message>
-    <message>
-        <source>When space runs low, old tracks and covers are removed.</source>
-        <translation>Калі месца мала, старыя трэкі і вокладкі выдаляюцца.</translation>
     </message>
     <message>
         <source>With a code</source>

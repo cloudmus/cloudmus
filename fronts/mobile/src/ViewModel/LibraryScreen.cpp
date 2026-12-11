@@ -10,6 +10,8 @@
 #include "AuthStates.h"
 #include "CoverArtCache.h"
 #include "NowPlaying.h"
+#include "PlaylistScreens.h"
+#include "SavedItems.h"
 #include "ProxyRouting.h"
 #include "RpcMethods.h"
 #include "SourceManager.h"
@@ -69,6 +71,8 @@ LibraryScreen::LibraryScreen(Sources& sources, ActivePlaylist& activePlaylist, N
     , sourceRows_({ "sourceId", "name", "iconUrl", "needsSignIn", "isLoading", "hasError", "isCurrent" })
     , favoriteRows_(kPlaylistRoles)
     , otherRows_(kPlaylistRoles)
+    , savedArtistRows_({ "artistId", "name", "coverUrl" })
+    , savedAlbumRows_({ "playlistId", "title", "subtitle", "coverUrl" })
 {
     connect(&sources_, &Sources::sourceChanged, this, &LibraryScreen::rebuild);
     connect(&sources_, &Sources::sourceRemoved, this, &LibraryScreen::rebuild);
@@ -81,7 +85,14 @@ LibraryScreen::LibraryScreen(Sources& sources, ActivePlaylist& activePlaylist, N
             asked_.insert(sourceId);
         rebuild();
     });
-    connect(&covers_, &Covers::CoverArtCache::pixmapReady, this, &LibraryScreen::rebuild);
+    const auto resolve = [this](const QString& url) { return fileUrl(covers_.localFile(url)); };
+    savedArtistRows_.setCovers("coverUrl", resolve);
+    savedAlbumRows_.setCovers("coverUrl", resolve);
+    connect(&covers_, &Covers::CoverArtCache::pixmapReady, this, [this](const QString& url) {
+        savedArtistRows_.coverReady(url);
+        savedAlbumRows_.coverReady(url);
+        rebuild();
+    });
     connect(&sourcePage_, &SourcePage::busyChanged, this, &LibraryScreen::authBusyChanged);
     connect(&sourcePage_, &SourcePage::busyChanged, this, &LibraryScreen::authPreparingChanged);
     rebuild();
@@ -203,6 +214,30 @@ QString LibraryScreen::authError() const { return authStates_.state(currentSourc
 bool LibraryScreen::canSignOut() const { return sourcePage_.canSignOut(currentSourceId_); }
 
 QStringList LibraryScreen::capabilities() const { return sourcePage_.capabilityIds(currentSourceId_); }
+
+void LibraryScreen::openSavedArtist(const QString& artistId)
+{
+    if (!playlistScreens_ || !sources_.savedItems())
+        return;
+    for (const auto& artist : sources_.savedItems()->artists(currentSourceId_)) {
+        if (artist.id == artistId) {
+            playlistScreens_->openArtist(0, currentSourceId_, artistId, artist.name);
+            return;
+        }
+    }
+}
+
+void LibraryScreen::openSavedAlbum(const QString& playlistId)
+{
+    if (!playlistScreens_ || !sources_.savedItems())
+        return;
+    for (const auto& album : sources_.savedItems()->albums(currentSourceId_)) {
+        if (album.id == playlistId) {
+            playlistScreens_->openAlbum(0, currentSourceId_, album);
+            return;
+        }
+    }
+}
 
 void LibraryScreen::selectSource(const QString& sourceId)
 {
@@ -411,29 +446,33 @@ void LibraryScreen::rebuild()
     // Another source needs new delegates: their covers otherwise keep the
     // previous source's pictures while the new ones load.
     const bool sourceChanged = currentSourceId_ != announcedSourceId_;
-    const QList<Playlist> playlists = sources_.playlists(currentSourceId_);
     QList<QVariantHash> favorites;
-    // In the user's order.
-    for (const QString& id : model.favoritesFor(currentSourceId_)) {
-        const auto it = std::find_if(
-            playlists.cbegin(), playlists.cend(), [&](const Playlist& playlist) { return playlist.id == id; });
-        if (it != playlists.cend())
-            favorites.append(playlistRow(*it));
-    }
+    for (const Playlist& playlist : sources_.favoritePlaylists(currentSourceId_))
+        favorites.append(playlistRow(playlist));
     favoriteRows_.setRows(favorites, sourceChanged);
     QList<QVariantHash> others;
-    const auto listed = [&playlists](const QString& id) {
-        return std::any_of(
-            playlists.cbegin(), playlists.cend(), [&id](const Playlist& playlist) { return playlist.id == id; });
-    };
-    for (const Playlist& playlist : playlists) {
-        // One inside another is on its parent's page (PlaylistScreen::folderRows()).
-        if (playlist.parentId && listed(*playlist.parentId))
-            continue;
-        if (!sources_.isFavorite(currentSourceId_, playlist.id))
-            others.append(playlistRow(playlist));
-    }
+    // One inside another is on its parent's page (PlaylistScreen::folderRows()).
+    for (const Playlist& playlist : sources_.otherPlaylists(currentSourceId_))
+        others.append(playlistRow(playlist));
     otherRows_.setRows(others, sourceChanged);
+    QList<QVariantHash> savedArtists;
+    QList<QVariantHash> savedAlbums;
+    if (const auto* saved = sources_.savedItems()) {
+        for (const auto& artist : saved->artists(currentSourceId_)) {
+            savedArtists.append({ { QStringLiteral("artistId"), artist.id },
+                { QStringLiteral("name"), artist.name },
+                { QStringLiteral("coverUrl"), artist.coverUrl.value_or(QString()) } });
+        }
+        for (const auto& album : saved->albums(currentSourceId_)) {
+            savedAlbums.append({ { QStringLiteral("playlistId"), album.id },
+                { QStringLiteral("title"), album.title }, { QStringLiteral("subtitle"), albumSubtitle(album) },
+                { QStringLiteral("coverUrl"), album.coverUrl.value_or(QString()) } });
+        }
+    }
+    savedArtistRows_.setRows(savedArtists, sourceChanged);
+    savedAlbumRows_.setRows(savedAlbums, sourceChanged);
+    emit savedArtistCountChanged();
+    emit savedAlbumCountChanged();
 
     // Asked again if it goes down, or once it needs signing in anew.
     if (sourceStarting() || !authNeeded())

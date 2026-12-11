@@ -6,14 +6,22 @@ from __future__ import annotations
 import asyncio
 import re
 
-from ytmusicapi import YTMusic
+from ytmusicapi import LikeStatus, YTMusic
 
-from rpc_common.generated.models import Album, Artist, Playlist, Track
+from rpc_common.generated.models import Album, Artist, Playlist, PlaylistArtist, SavedArtist, Track
 
 from .i18n import tr
 
 LIKED_PLAYLIST_ID = "__liked__"
 LIKED_PLAYLIST_TITLE = "Liked Songs"
+
+# The popular-tracks pseudo-playlist get_artist() names — its tracks are
+# what list_tracks() serves for this id (docs/protocol.md §7.1), for the
+# rare artist whose songs shelf has no playlist id of its own.
+ARTIST_ID_PREFIX = "artist:"
+# ytmusicapi's album browse ids (an album's `playlistId`, what a track's
+# album.id carries); get_album() answers them, get_playlist() doesn't.
+ALBUM_ID_PREFIX = "MPRE"
 
 # YouTube's own "Liked Music" entry in get_library_playlists() — the same
 # songs as our LIKED_PLAYLIST_ID entry, which only lends it its cover.
@@ -45,6 +53,12 @@ SUPERMIX_TITLE = "My Supermix"
 # suffix names ("...=w120-h120-l90-rj"), and the lists carry it no larger
 # than 120 px. This is the size YouTube Music's own pages ask for.
 COVER_SIZE = 544
+# The same art for a whole screen (largeCoverUrl, 2.4+) — the size
+# YouTube Music's own album page asks for.
+LARGE_COVER_SIZE = 1200
+# An artist's photo comes up to 2880 px wide; a whole screen needs no
+# more than this many.
+PHOTO_MAX_WIDTH = 1600
 _SIZED_COVER = re.compile(r"^(https://[^/]+\.(?:googleusercontent|ggpht)\.com/[^=]+=)w(\d+)-h(\d+)(.*)$")
 
 
@@ -56,6 +70,33 @@ def _cover_url(thumbnails: list[dict] | None) -> str | None:
     if match and max(int(match[2]), int(match[3])) < COVER_SIZE:
         return f"{match[1]}w{COVER_SIZE}-h{COVER_SIZE}{match[4]}"
     return url
+
+
+def _large_cover_url(thumbnails: list[dict] | None) -> str | None:
+    # coverUrl's own art, square like the art it comes from. Only where
+    # Google's image host names the size in the URL — another host can't
+    # be asked for one, so it gets no large sibling.
+    if not thumbnails:
+        return None
+    match = _SIZED_COVER.match(thumbnails[-1].get("url") or "")
+    if not match:
+        return None
+    return f"{match[1]}w{LARGE_COVER_SIZE}-h{LARGE_COVER_SIZE}{match[4]}"
+
+
+def _large_photo_url(thumbnails: list[dict] | None) -> str | None:
+    # The largest picture there is, no wider than PHOTO_MAX_WIDTH — with
+    # the height that keeps its w/h, not a square: a photo (unlike album
+    # art) is not square, and stretching it would distort it.
+    if not thumbnails:
+        return None
+    match = _SIZED_COVER.match(thumbnails[-1].get("url") or "")
+    if not match:
+        return None
+    width, height = int(match[2]), int(match[3])
+    if width <= PHOTO_MAX_WIDTH:
+        return match[0]
+    return f"{match[1]}w{PHOTO_MAX_WIDTH}-h{round(height * PHOTO_MAX_WIDTH / width)}{match[4]}"
 
 
 def _as_int(value: object) -> int:
@@ -110,8 +151,53 @@ def to_playlist(playlist: dict) -> Playlist:
         trackCount=_as_int(playlist.get("count")),
         kind="playlist",
         coverUrl=_cover_url(playlist.get("thumbnails")),
+        largeCoverUrl=_large_cover_url(playlist.get("thumbnails")),
         # Only the user's own playlists — not ones saved from others.
         editable=bool(playlist.get("owned")),
+    )
+
+
+def _album_artists(artists: list[dict] | None) -> list[PlaylistArtist] | None:
+    result = [PlaylistArtist(id=a.get("id") or "", name=a.get("name") or "") for a in (artists or [])]
+    return result or None
+
+
+def _album_year(value: object) -> int | None:
+    # YouTube names a year as a string; only a four-digit one is a year.
+    if isinstance(value, str) and len(value) == 4 and value.isdigit():
+        return int(value)
+    return None
+
+
+def release_type(item: dict, singles_section: bool = False) -> str:
+    # YouTube labels a release "Album", "Single" or "EP"; the protocol has
+    # no EP, and one is closest to a regular album. An item of the Singles
+    # & EPs section that only names a year is still a single.
+    if item.get("type") == "Single" or (singles_section and not item.get("type")):
+        return "single"
+    return "album"
+
+
+def to_album(
+    album_id: str, album: dict, artists: list[PlaylistArtist] | None, *, singles_section: bool = False, track_count: int = 0
+) -> Playlist:
+    # An album as a Playlist (docs/protocol.md §6, kind: "album") — on an
+    # artist's page, as the `playlist` of its list_tracks(), and among the
+    # saved albums. The artist page's album items don't carry a track
+    # count (0: unknown until it's opened); the album branch of
+    # list_tracks() passes what it listed.
+    return Playlist(
+        id=album_id,
+        title=album.get("title") or "",
+        description=album.get("description") or None,
+        coverUrl=_cover_url(album.get("thumbnails")),
+        largeCoverUrl=_large_cover_url(album.get("thumbnails")),
+        trackCount=track_count,
+        kind="album",
+        coverIcon="album",
+        artists=artists,
+        year=_album_year(album.get("year")),
+        releaseType=release_type(album, singles_section),
     )
 
 
@@ -187,9 +273,74 @@ async def list_playlists(client: YTMusic) -> dict:
     return {"playlists": [p.to_dict() for p in playlists]}
 
 
+def _channel_videos(client: YTMusic, channel_id: str) -> list[dict]:
+    # A plain channel's videos: the page shows the first few, the whole
+    # shelf is one get_user_videos() away. They come without a duration.
+    videos = client.get_user(channel_id).get("videos") or {}
+    if videos.get("browseId") and videos.get("params"):
+        return client.get_user_videos(videos["browseId"], videos["params"])
+    return videos.get("results") or []
+
+
+async def _artist_tracks(client: YTMusic, artist_id: str) -> dict:
+    # The popular tracks getArtist() names "artist:<id>" — the rare artist
+    # whose songs shelf has no playlist id of its own to hand the front, and
+    # a plain channel (see artists._channel()), which has videos for songs.
+    def fetch() -> list[dict]:
+        try:
+            artist = client.get_artist(artist_id)
+        except (KeyError, IndexError):
+            return _channel_videos(client, artist_id)
+        return (artist.get("songs") or {}).get("results") or []
+
+    try:
+        songs = await asyncio.to_thread(fetch)
+    except Exception:
+        raise LookupError(artist_id)
+    songs = _available_tracks(songs)
+    return {"tracks": [to_track(s).to_dict() for s in songs]}
+
+
+async def _album_tracks(client: YTMusic, album_id: str) -> dict:
+    def fetch() -> dict:
+        album = client.get_album(album_id)
+        # get_album()'s tracks name the album only as a bare title string
+        # and carry no art of their own — to_track() wants both as the
+        # album's.
+        cover = album.get("thumbnails")
+        songs = []
+        for song in _available_tracks(album.get("tracks") or []):
+            song = dict(song)
+            song["album"] = {"id": album_id, "name": album.get("title") or ""}
+            song["thumbnails"] = song.get("thumbnails") or cover
+            songs.append(song)
+        playlist = to_album(
+            album_id,
+            album,
+            _album_artists(album.get("artists")),
+            track_count=len(songs),
+        )
+        return {"tracks": [to_track(s).to_dict() for s in songs], "playlist": playlist.to_dict()}
+
+    try:
+        return await asyncio.to_thread(fetch)
+    except Exception:
+        raise LookupError(album_id)
+
+
 async def list_tracks(client: YTMusic, playlist_id: str) -> dict:
     if playlist_id == LIKED_PLAYLIST_ID:
         return await list_liked(client)
+    # An artist's popular tracks ("artist:<id>") and an album ("MPRE…", a
+    # track's album.id) are listed here the same way a playlist is
+    # (docs/protocol.md §7.1).
+    if playlist_id.startswith(ARTIST_ID_PREFIX):
+        artist_id = playlist_id[len(ARTIST_ID_PREFIX) :]
+        if not artist_id:
+            raise LookupError(playlist_id)
+        return await _artist_tracks(client, artist_id)
+    if playlist_id.startswith(ALBUM_ID_PREFIX):
+        return await _album_tracks(client, playlist_id)
 
     def fetch() -> dict:
         limit = RADIO_TRACKS if playlist_id.startswith(RADIO_ID_PREFIX) else None
@@ -210,6 +361,91 @@ async def list_liked(client: YTMusic) -> dict:
     liked = await asyncio.to_thread(fetch)
     songs = _available_tracks(liked.get("tracks") or [])
     return {"tracks": [to_track(s).to_dict() for s in songs]}
+
+
+# --- saved artists and albums (docs/protocol.md §7.1) ---
+
+
+def _saved_albums(albums: list[dict]) -> list[Playlist]:
+    saved = []
+    for album in albums:
+        # The browseId is the id a track's album.id and get_album() know
+        # the album by; its playlistId is only the one rating takes.
+        if album.get("browseId"):
+            saved.append(to_album(album["browseId"], album, _album_artists(album.get("artists"))))
+    return saved
+
+
+def _saved_artists(subscriptions: list[dict]) -> list[SavedArtist]:
+    saved = []
+    for item in subscriptions:
+        # The name is in "artist" (get_library_subscriptions' shape); the
+        # id is the channel's browseId, sometimes "MPLA"-prefixed — the
+        # same id a track's artists[] carry once the prefix is off
+        # (get_artist() strips it the same way).
+        browse_id = item.get("browseId")
+        if not browse_id:
+            continue
+        saved.append(
+            SavedArtist(
+                id=browse_id.removeprefix("MPLA"),
+                name=item.get("artist") or "",
+                coverUrl=_cover_url(item.get("thumbnails")),
+            )
+        )
+    return saved
+
+
+async def list_saved(client: YTMusic) -> dict:
+    def fetch() -> tuple[list[Playlist], list[SavedArtist]]:
+        # The library's own "recently added" order is the latest saved
+        # first (docs/protocol.md §7.1). A failure of either call is the
+        # method's error — a partial list would pass for the complete
+        # one, and the front would drop what it kept of the kind that
+        # failed.
+        albums = client.get_library_albums(limit=None, order="recently_added")
+        subscriptions = client.get_library_subscriptions(limit=None, order="recently_added")
+        return _saved_albums(albums), _saved_artists(subscriptions)
+
+    saved_albums, saved_artists = await asyncio.to_thread(fetch)
+    return {"artists": [a.to_dict() for a in saved_artists], "albums": [a.to_dict() for a in saved_albums]}
+
+
+async def set_saved(client: YTMusic, kind: str, id: str, saved: bool) -> dict:
+    # An empty id has nowhere to go (docs/protocol.md §7.1) — and isn't
+    # worth a request YouTube only answers an error to.
+    if not id:
+        raise LookupError(id)
+
+    def change() -> None:
+        try:
+            if kind == "artist":
+                # The subscription endpoints take the channelId the artist
+                # page answers, not the id the rest of the API knows the
+                # artist by (get_artist()'s docstring warns about it).
+                channel_id = client.get_artist(id)["channelId"]
+                if saved:
+                    client.subscribe_artist(channel_id)
+                else:
+                    client.unsubscribe_artists([channel_id])
+            elif kind == "album":
+                # An album is saved by rating the audio playlist that
+                # plays it; one without an audioPlaylistId can't be.
+                playlist_id = client.get_album(id).get("audioPlaylistId")
+                if not playlist_id:
+                    raise LookupError(id)
+                client.rate_playlist(playlist_id, LikeStatus.LIKE if saved else LikeStatus.INDIFFERENT)
+            else:
+                raise ValueError(kind)
+        except (KeyError, IndexError):
+            # ytmusicapi's answer to an unknown page: there is no page,
+            # and its parser walks into nothing. Anything else — the
+            # network, YouTube itself — is not "no such thing", so it
+            # propagates to the server's own error handling.
+            raise LookupError(id) from None
+
+    await asyncio.to_thread(change)
+    return {}
 
 
 # --- editing playlists (docs/protocol.md §7.6) ---

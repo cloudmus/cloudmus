@@ -1,14 +1,13 @@
 #include "Settings/BatteryPage.h"
 
 #include <QComboBox>
-#include <QHBoxLayout>
 #include <QLabel>
-#include <QStyledItemDelegate>
 #include <QVBoxLayout>
 
 #include <algorithm>
 
 #include "PowerSaver.h"
+#include "Settings/PageWidgets.h"
 #include "Spacing.h"
 #include "SystemPowerSaver.h"
 #include "Typography.h"
@@ -32,27 +31,13 @@ QWidget* BatteryPage::createWidget(QWidget* parent)
     auto* layout = new QVBoxLayout(widget);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(Theme::Spacing::space2);
-    const auto combo = [&](const QString& label) {
-        auto* row = new QHBoxLayout;
-        row->setSpacing(Theme::Spacing::space3);
-        auto* text = new QLabel(label, widget);
-        text->setFont(Theme::font(Theme::TextStyle::Body));
-        auto* field = new QComboBox(widget);
-        field->setFont(Theme::font(Theme::TextStyle::Body));
-        field->setItemDelegate(new QStyledItemDelegate(field));
-        row->addWidget(text);
-        row->addWidget(field);
-        row->addStretch();
-        layout->addLayout(row);
-        return field;
-    };
-    mode_ = combo(tr("Mode"));
+    mode_ = addComboRow(layout, widget, tr("Mode"));
     using Mode = Power::PowerSaver::Mode;
     mode_->addItem(tr("Off"), int(Mode::Off));
     mode_->addItem(tr("On"), int(Mode::On));
     mode_->addItem(tr("Auto"), int(Mode::Auto));
     mode_->setCurrentIndex(mode_->findData(int(settings_.powerSaverMode())));
-    fps_ = combo(tr("Slowed animations"));
+    fps_ = addComboRow(layout, widget, tr("Slowed animations"));
     // The usual rates, and whatever else the config file says.
     QList<int> rates = Power::PowerSaver::fpsChoices();
     if (!rates.contains(settings_.ambientFps())) {

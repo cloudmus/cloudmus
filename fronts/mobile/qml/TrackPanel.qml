@@ -13,6 +13,9 @@ Item {
     id: panel
 
     property QtObject nowPlaying
+    // A panel that stops showing the track (the main page's, as the phone turns
+    // upright) takes its picture back: there's nothing for it to show any more.
+    onNowPlayingChanged: if (!nowPlaying) coverPicture.close()
     // The active playlist: for a radio, shuffle's button asks it for new tracks.
     property QtObject playlist
     property bool sideBySide: false
@@ -45,6 +48,14 @@ Item {
     // the list that says so is folded away. Empty: nothing is shown.
     property string playlistTitle
     signal menuRequested()
+    // The artist tapped: a link while there's a page to go to (neighbors).
+    signal artistRequested()
+    // The album of what plays, tapped in the picture shown large.
+    signal albumRequested()
+    // The playing track's details (TrackScreen), for the caption of its picture.
+    property QtObject trackScreen: null
+    // The title held.
+    signal copyRequested(string text)
     // How far the tracks after this one have got (PreloadCells).
     property var preloadFractions: []
     property color inkColor: overAura ? "#FFFFFF" : Theme.ink
@@ -165,11 +176,43 @@ Item {
         Behavior on breath { NumberAnimation { duration: 400; easing.type: Easing.OutBack } }
         scale: panel._fold(breath, 1)
 
+        // Its picture over the screen, in full panel only: in the mini player a tap
+        // is for opening the page.
+        TapHandler {
+            enabled: panel.trackScreen !== null && panel.nowPlaying !== null && panel.nowPlaying.coverUrl !== ""
+                && panel._atRest && panel.collapse <= 0
+            onTapped: {
+                panel.trackScreen.showPlaying()
+                panel.trackScreen.requestLargeCover()
+                coverPicture.open()
+            }
+        }
+        FullScreenPicture {
+            id: coverPicture
+            objectName: "trackCoverViewer"
+            origin: coverBox
+            originRadius: Theme.coverRadius
+            originFits: !cover.crop
+            zoomable: true
+            picture: panel.nowPlaying ? panel.nowPlaying.coverUrl : ""
+            largePicture: panel.trackScreen && panel.trackScreen.largeCoverUrl ? panel.trackScreen.largeCoverUrl : ""
+            captionLines: panel.trackScreen ? panel.trackScreen.captionLines : []
+            // The artist: as on this panel, which goes to the one or lists several.
+            onCaptionClicked: (target) => {
+                if (target === "artist")
+                    panel.artistRequested()
+                else
+                    panel.albumRequested()
+            }
+        }
+
         // The pictures, apart from what's over them: the level's glass looks at this
         // and at nothing of its own.
         Item {
             id: art
             anchors.fill: parent
+            // The one over the screen is this one, moved.
+            opacity: coverPicture.away ? 0 : 1
             Cover {
                 id: cover
                 objectName: "trackCoverPicture"
@@ -712,6 +755,11 @@ Item {
                             title: panel.nowPlaying ? panel.nowPlaying.title : ""
                             artist: panel.nowPlaying ? panel.nowPlaying.artist : ""
                             direction: panel._textDirection
+                            artistLink: panel.collapse <= 0 && panel.neighbors !== null
+                                && panel.neighbors.playingArtists !== undefined && panel.neighbors.playingArtists.length > 0
+                            onArtistTapped: panel.artistRequested()
+                            copyable: panel.collapse <= 0 && title !== ""
+                            onHeld: panel.copyRequested(artist !== "" ? artist + " — " + title : title)
                             titleColor: panel.inkColor
                             artistColor: panel.inkSecondaryColor
                             titleSize: Math.round(panel._titleSizeAt(1))
@@ -953,13 +1001,13 @@ Item {
         iconSize: Math.round(size * 0.55)
         onClicked: panel.nowPlaying.togglePause()
 
-        Spinner {
+        CircularLoader {
             anchors.fill: parent
-            anchors.margins: -Theme.dp(4)
-            opacity: panel._fullOnly
+            // Not while the button goes between the two sizes.
+            opacity: Math.max(panel._fullOnly, panel._miniOnly)
             running: panel.nowPlaying && panel.nowPlaying.loading === true
-            // Around the accent button, in what stands out from it.
-            color: panel.inkColor
+            // Along the edge, in what stands out from the button's fill.
+            color: panel.collapse < 0.5 ? Theme.inkOnAccent : Theme.accent
         }
     }
     TransportButton {

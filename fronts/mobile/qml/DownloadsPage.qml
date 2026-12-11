@@ -102,7 +102,7 @@ Page {
                     Item {
                         Layout.preferredWidth: Theme.dp(28)
                         Layout.preferredHeight: Theme.dp(28)
-                        ProgressRing {
+                        CircularLoader {
                             anchors.fill: parent
                             running: job.isRunning === true
                             progress: job._measured ? job.progress : -1

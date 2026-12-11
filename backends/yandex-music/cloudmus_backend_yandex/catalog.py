@@ -5,16 +5,19 @@ from __future__ import annotations
 
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 import logging
 from typing import Callable, TypeVar
 
-from yandex_music import Client, Playlist as YPlaylist, Track as YTrack
+from yandex_music import Album as YAlbum, Artist as YArtist, Client, Like, Playlist as YPlaylist, Track as YTrack
 
-from rpc_common.generated.models import Album, Artist, Playlist, Track
+from rpc_common.generated.models import Album, Artist, Playlist, PlaylistArtist, SavedArtist, Track
 
 from .i18n import tr
 
 COVER_SIZE = "400x400"
+# The same picture, big enough for a whole screen (largeCoverUrl, 2.4+).
+LARGE_COVER_SIZE = "1000x1000"
 
 T = TypeVar("T")
 
@@ -25,6 +28,13 @@ def _bare_id(track_id: object) -> str:
     # Likes/dislikes lists carry "trackId:albumId" while a Track's own
     # track_id may or may not include the album part — compare bare ids.
     return str(track_id).split(":", 1)[0]
+
+
+def _is_digits(value: str) -> bool:
+    # Yandex's artist, album and playlist-kind ids are plain ASCII digits.
+    # Not str.isdigit(), which also accepts superscripts and the like —
+    # characters int() then rejects.
+    return value.isascii() and value.isdigit()
 
 
 class LikeCache:
@@ -93,12 +103,32 @@ LIKED_PLAYLIST_ID = "__liked__"
 # The account's "Мне нравится" as a regular playlist — only its cover is
 # used; its tracks come from users_likes_tracks() (see list_liked()).
 LIKES_PLAYLIST_KIND = 3
+# The popular-tracks pseudo-playlist get_artist() names — its tracks are
+# what list_tracks() serves for this id (docs/protocol.md §7.1).
+ARTIST_ID_PREFIX = "artist:"
 
 
-def _cover_url(cover_uri: str | None) -> str | None:
+def _cover_url(cover_uri: str | None, size: str = COVER_SIZE) -> str | None:
     if not cover_uri:
         return None
-    return f"https://{cover_uri.replace('%%', COVER_SIZE)}"
+    return f"https://{cover_uri.replace('%%', size)}"
+
+
+def _large_cover_url(cover_uri: str | None) -> str | None:
+    return _cover_url(cover_uri, LARGE_COVER_SIZE)
+
+
+def _photo_uri(artist: YArtist) -> str | None:
+    cover = artist.cover
+    return (cover.uri if cover is not None else None) or artist.og_image or artist.op_image
+
+
+def _photo(artist: YArtist) -> str | None:
+    return _cover_url(_photo_uri(artist))
+
+
+def _large_photo(artist: YArtist) -> str | None:
+    return _large_cover_url(_photo_uri(artist))
 
 
 def _web_url(t: YTrack) -> str | None:
@@ -143,7 +173,7 @@ def to_track(t: YTrack, *, liked: bool | None = None) -> Track:
     )
 
 
-def _playlist_cover(p: YPlaylist) -> str | None:
+def _playlist_cover_uri(p: YPlaylist) -> str | None:
     # A playlist's own picture (a personal playlist's generated art, an
     # uploaded image) when it has one, else the first album of its mosaic
     # — og_image is that same first album.
@@ -152,22 +182,50 @@ def _playlist_cover(p: YPlaylist) -> str | None:
     if not uri:
         items = getattr(cover, "items_uri", None) or []
         uri = items[0] if items else None
-    return _cover_url(uri)
+    return uri
 
 
 def to_playlist(p: YPlaylist, *, editable: bool = True, featured: bool | None = None) -> Playlist:
     # users_playlists_list() only lists the account's own playlists, so
     # every one of them can be edited (docs/protocol.md §7.6) — unlike a
     # personal playlist, which belongs to a Yandex system user.
+    cover_uri = _playlist_cover_uri(p)
     return Playlist(
         id=p.playlist_id,
         title=p.title or tr("(untitled)"),
         description=getattr(p, "description", None) or None,
-        coverUrl=_playlist_cover(p),
+        coverUrl=_cover_url(cover_uri),
+        largeCoverUrl=_large_cover_url(cover_uri),
         trackCount=p.track_count or 0,
         kind="playlist",
         editable=editable,
         featured=featured,
+    )
+
+
+def to_album(a: YAlbum) -> Playlist:
+    # An album as a Playlist (docs/protocol.md §6, kind: "album") — on an
+    # artist's page, as the `playlist` of its list_tracks(), and among the
+    # saved albums. The version ("Deluxe Edition", ...) is part of what
+    # tells one release from another of the same title.
+    artists = [
+        PlaylistArtist(id=str(x.id), name=x.name or "") for x in (a.artists or []) if x.id is not None
+    ]
+    cover_uri = a.cover_uri or a.og_image
+    return Playlist(
+        id=str(a.id),
+        title=(a.title or "") + (f" ({a.version})" if a.version else ""),
+        description=a.description or a.short_description or None,
+        coverUrl=_cover_url(cover_uri),
+        largeCoverUrl=_large_cover_url(cover_uri),
+        trackCount=a.track_count or 0,
+        kind="album",
+        coverIcon="album",
+        artists=artists or None,
+        year=a.year or a.original_release_year or None,
+        # Known a.type values are 'single' and 'compilation'; anything
+        # else — or nothing — is a regular album.
+        releaseType={"single": "single", "compilation": "compilation"}.get(a.type, "album"),
     )
 
 
@@ -250,10 +308,13 @@ def playlist_tracks(playlist: YPlaylist) -> list[YTrack]:
 
 
 def _find_playlist(client: Client, playlist_id: str) -> YPlaylist | None:
+    # Every id to_playlist() hands out is "<uid>:<kind>"; a bare numeric id
+    # is an album (see list_tracks), never a kind of the account's own
+    # playlist — the old meaning of a colon-less id.
     uid_str, sep, kind_str = playlist_id.partition(":")
-    if sep:
-        return client.users_playlists(int(kind_str), user_id=uid_str)
-    return client.users_playlists(int(uid_str))
+    if not sep or not _is_digits(kind_str):
+        raise LookupError(playlist_id)
+    return client.users_playlists(int(kind_str), user_id=uid_str)
 
 
 def _best_effort(what: str, fetch: Callable[[], T], default: T) -> T:
@@ -282,7 +343,7 @@ async def list_playlists(client: Client) -> dict:
             cover = pool.submit(
                 _best_effort,
                 "liked cover",
-                lambda: _playlist_cover(client.users_playlists(LIKES_PLAYLIST_KIND)),
+                lambda: _cover_url(_playlist_cover_uri(client.users_playlists(LIKES_PLAYLIST_KIND))),
                 None,
             )
             radio = pool.submit(_best_effort, "stations", lambda: _stations(client.rotor_stations_dashboard()), [])
@@ -299,7 +360,52 @@ async def list_playlists(client: Client) -> dict:
     return {"playlists": [p.to_dict() for p in playlists]}
 
 
+async def _artist_tracks(client: Client, artist_id: str) -> dict:
+    # The popular tracks get_artist() names "artist:<id>" — one page of a
+    # hundred is what the artist's page itself shows.
+    if not _is_digits(artist_id):
+        raise LookupError(artist_id)
+
+    def fetch() -> list[YTrack]:
+        page = client.artists_tracks(artist_id, page=0, page_size=100)
+        if page is None:
+            raise LookupError(artist_id)
+        likes.ensure_loaded(client)
+        return page.tracks or []
+
+    tracks = await asyncio.to_thread(fetch)
+    return {"tracks": [to_track(t).to_dict() for t in tracks]}
+
+
+async def _album_tracks(client: Client, album_id: str) -> dict:
+    def fetch() -> dict:
+        album = client.albums_with_tracks(album_id)
+        if album is None or album.error:
+            raise LookupError(album_id)
+        # volumes are the discs — flattened in order.
+        tracks = [t for volume in (album.volumes or []) for t in (volume or [])]
+        for t in tracks:
+            if not t.albums:
+                # The track list inside an album doesn't name the album on
+                # every track; to_track() wants it there.
+                t.albums = [album]
+        playlist = to_album(album)
+        # What is actually listed, not the metadata count, which can lag.
+        playlist.trackCount = len(tracks)
+        likes.ensure_loaded(client)
+        return {"tracks": [to_track(t).to_dict() for t in tracks], "playlist": playlist.to_dict()}
+
+    return await asyncio.to_thread(fetch)
+
+
 async def list_tracks(client: Client, playlist_id: str) -> dict:
+    # An artist's popular tracks ("artist:<id>") and an album (a bare
+    # numeric id, browse.albums) are listed here the same way a playlist
+    # is (docs/protocol.md §7.1).
+    if playlist_id.startswith(ARTIST_ID_PREFIX):
+        return await _artist_tracks(client, playlist_id[len(ARTIST_ID_PREFIX) :])
+    if _is_digits(playlist_id):
+        return await _album_tracks(client, playlist_id)
     playlist = await asyncio.to_thread(_find_playlist, client, playlist_id)
     if playlist is None:
         raise LookupError(playlist_id)
@@ -320,6 +426,92 @@ async def list_liked(client: Client) -> dict:
     # unconditionally, rather than leaving it unset like to_track()'s
     # default (see its docstring).
     return {"tracks": [to_track(t, liked=True).to_dict() for t in tracks]}
+
+
+# --- saved artists and albums (docs/protocol.md §7.1) ---
+
+# A like without a usable timestamp counts as the oldest, so it keeps the
+# API's own order at the end of a stable descending sort.
+_NO_TIMESTAMP = datetime.min.replace(tzinfo=timezone.utc)
+
+
+def _like_time(like: Like) -> datetime | None:
+    timestamp = like.timestamp
+    if not timestamp:
+        return None
+    try:
+        moment = datetime.fromisoformat(timestamp)
+    except ValueError:
+        return None
+    # A naive one couldn't be compared against the aware ones.
+    return moment if moment.tzinfo is not None else moment.replace(tzinfo=timezone.utc)
+
+
+def _latest_first(likes: list[Like]) -> list[Like]:
+    return sorted(likes, key=lambda like: _like_time(like) or _NO_TIMESTAMP, reverse=True)
+
+
+def _saved_artists(likes: list[Like]) -> list[SavedArtist]:
+    saved = []
+    for like in likes:
+        artist = like.artist
+        # An empty like (its payload didn't come) or an error one (the
+        # artist is gone) is nothing to show or open.
+        if artist is None or artist.error or artist.id is None:
+            continue
+        saved.append(SavedArtist(id=str(artist.id), name=artist.name or "", coverUrl=_photo(artist)))
+    return saved
+
+
+def _saved_albums(likes: list[Like]) -> list[Playlist]:
+    saved = []
+    for like in likes:
+        album = like.album
+        if album is None or album.error or album.id is None:
+            continue
+        saved.append(to_album(album))
+    return saved
+
+
+async def list_saved(client: Client) -> dict:
+    def fetch() -> tuple[list[SavedArtist], list[Playlist]]:
+        # Both at once: the slower decides, not the sum. A failure of
+        # either is the method's own error — a partial list would pass for
+        # the complete one, and the front would drop what it kept of the
+        # kind that failed (docs/protocol.md §7.1).
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            artist_likes = pool.submit(lambda: client.users_likes_artists())
+            album_likes = pool.submit(lambda: client.users_likes_albums(rich=True))
+            return (
+                _saved_artists(_latest_first(artist_likes.result())),
+                _saved_albums(_latest_first(album_likes.result())),
+            )
+
+    saved_artists, saved_albums = await asyncio.to_thread(fetch)
+    return {"artists": [a.to_dict() for a in saved_artists], "albums": [a.to_dict() for a in saved_albums]}
+
+
+async def set_saved(client: Client, kind: str, id: str, saved: bool) -> dict:
+    # The artist and album ids this backend hands out are numeric —
+    # anything else isn't one of ours, and Yandex would only answer an
+    # error to it.
+    if not _is_digits(id):
+        raise LookupError(id)
+
+    def change() -> bool:
+        if kind == "artist":
+            action = client.users_likes_artists_add if saved else client.users_likes_artists_remove
+        elif kind == "album":
+            action = client.users_likes_albums_add if saved else client.users_likes_albums_remove
+        else:
+            raise ValueError(kind)
+        return action(id)
+
+    if not await asyncio.to_thread(change):
+        # The API answered but didn't do it — a silent success here would
+        # leave the front believing its save took.
+        raise RuntimeError(f"Yandex did not {'save' if saved else 'remove'} {kind} {id}")
+    return {}
 
 
 # --- editing playlists (docs/protocol.md §7.6) ---

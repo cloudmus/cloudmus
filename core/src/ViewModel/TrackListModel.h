@@ -6,9 +6,10 @@
 #include <QHash>
 #include <QLocale>
 #include <QString>
+#include <QStringList>
 #include <QVector>
 
-#include "Models.h"
+#include "PlaylistContext.h"
 
 namespace Covers {
 class CoverArtCache;
@@ -19,6 +20,7 @@ class TrackStates;
 
 namespace ViewModel {
 
+class Caching;
 class Preload;
 
 // "1 track" / "12 tracks". Not "%n track(s)": English, which has no catalog,
@@ -51,6 +53,23 @@ inline QString playlistCountText(const Playlist& playlist)
     return size.isEmpty() ? count : count + QStringLiteral(" · ") + size;
 }
 
+inline QString albumSubtitle(const Playlist& playlist)
+{
+    QStringList names;
+    if (playlist.artists) {
+        for (const PlaylistArtist& artist : *playlist.artists) {
+            if (!artist.name.isEmpty())
+                names.append(artist.name);
+        }
+    }
+    QStringList parts;
+    if (!names.isEmpty())
+        parts.append(names.join(QStringLiteral(", ")));
+    if (playlist.year)
+        parts.append(QString::number(*playlist.year));
+    return parts.join(QStringLiteral(" · "));
+}
+
 // The glyph over a playlist's generated cover: the one its source names
 // (Playlist.coverIcon), else one for its kind — a plain aura alone looked like
 // a cover that hadn't loaded. Names beyond the protocol's (`playlist`,
@@ -63,6 +82,10 @@ inline QString playlistCoverIcon(const Playlist& playlist)
         return QStringLiteral("liked");
     if (playlist.kind == QLatin1String("radioStation"))
         return QStringLiteral("wave");
+    if (playlist.kind == QLatin1String("album"))
+        return QStringLiteral("album");
+    if (playlist.kind == QLatin1String("artistTracks"))
+        return QStringLiteral("person");
     return QStringLiteral("playlist");
 }
 
@@ -77,6 +100,7 @@ inline QString coverIconSymbol(const QString& coverIcon)
         { QStringLiteral("device"), QStringLiteral("smartphone") },
         { QStringLiteral("folder"), QStringLiteral("folder") },
         { QStringLiteral("album"), QStringLiteral("album") },
+        { QStringLiteral("person"), QStringLiteral("person") },
         { QStringLiteral("playlist"), QStringLiteral("playlist_play") },
         { QStringLiteral("liked"), QStringLiteral("favorite") },
         { QStringLiteral("history"), QStringLiteral("history") },
@@ -114,7 +138,8 @@ public:
         UnavailableRole,
         // From ViewModel::Preload (see setPreload()): whether the track is
         // downloaded (bool), and how far a download under way has got
-        // (0..1; invalid when none is).
+        // (0..1; invalid when none is). What's cached turns over as a
+        // whole — told by setCaching() — so a row repaints on that too.
         CachedRole,
         DownloadProgressRole,
         // The track's fields in plain types, for QML.
@@ -171,6 +196,11 @@ public:
     // Where CachedRole/DownloadProgressRole come from; without one they're
     // empty.
     void setPreload(Preload* preload);
+    // The cache the preloaded tracks go to: whenever it drops or gains
+    // something (ViewModel::Caching::tracksUsedChanged), a row shown other
+    // than the track now is repaints. Without one, what's cached turning
+    // over leaves the rows as they were.
+    void setCaching(Caching* caching);
     // Where CoverFileRole comes from; without one it's empty.
     void setCovers(Covers::CoverArtCache* covers);
     // Which track IsCurrentRole marks: none if empty.
@@ -193,6 +223,7 @@ private:
 
     Library::TrackStates* states_ = nullptr;
     Preload* preload_ = nullptr;
+    Caching* caching_ = nullptr;
     Covers::CoverArtCache* covers_ = nullptr;
     QString currentSourceId_;
     QString currentTrackId_;

@@ -12,4 +12,6 @@ STRINGS = {
     'YouTube Music has signed this session out. Sign in again.': 'O YouTube Music terminou esta sessão. Inicie a sessão de novo.',
     'Get streams with your account': 'Obter streams com a sua conta',
     "Helps when YouTube asks to verify that you're human. The account may get restricted or banned.": 'Ajuda quando o YouTube pede para verificar que é humano. A conta pode ser restringida ou banida.',
+    'Artist not found': 'Artista não encontrado',
+    'Artist or album not found': 'Artista ou álbum não encontrado',
 }

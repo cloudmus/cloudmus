@@ -12,6 +12,7 @@
 #include "AuthStates.h"
 #include "ConnectionStatus.h"
 #include "CoverArtCache.h"
+#include "Caching.h"
 #include "Downloads.h"
 #include "ListeningTime.h"
 #include "Messages.h"
@@ -31,6 +32,7 @@
 #include "TrackDeletion.h"
 #include "SourceSession.h"
 #include "Sources.h"
+#include "SavedItems.h"
 #include "TrackStates.h"
 #include "Translator.h"
 
@@ -63,6 +65,7 @@ public:
     ViewModel::NowPlaying& nowPlaying() { return nowPlaying_; }
     ViewModel::Downloads& downloads() { return downloads_; }
     ViewModel::Preload& preload() { return preload_; }
+    ViewModel::Caching& caching() { return caching_; }
     PlaylistEditing& playlistEditing() { return playlistEditing_; }
     const PlaylistTrackCache& playlistTracks() const { return playlistTracks_; }
     ViewModel::Sources& sources() { return sources_; }
@@ -74,6 +77,7 @@ public:
     ListeningTime& listeningTime() { return listeningTime_; }
     Connectivity& connectivity() { return connectivity_; }
     ViewModel::ConnectionStatus& connectionStatus() { return connectionStatus_; }
+    Library::SavedItems& savedItems() { return savedItems_; }
     Outbox& outbox() { return outbox_; }
 
 private:
@@ -111,12 +115,14 @@ private:
     // Cached files asked of fileProbe_ already (once is enough for a run).
     QSet<QString> probedFiles_;
     Covers::CoverArtCache coverArtCache_;
+    ViewModel::Caching caching_;
     ViewModel::Messages messages_;
     SourceSession sourceSession_;
     ViewModel::Downloads downloads_;
     ViewModel::NowPlaying nowPlaying_;
     PlaylistEditing playlistEditing_;
     ViewModel::Sources sources_;
+    Library::SavedItems savedItems_;
     ViewModel::ActivePlaylist activePlaylist_;
     ViewModel::ActiveTracks activeTracks_;
     ViewModel::TrackActions trackActions_;

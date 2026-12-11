@@ -47,6 +47,8 @@ Backend::Backend(App::MobileCore& core, QObject* parent)
     , sources_(&core.library().sourceRows())
     , favorites_(&core.library().favoriteRows())
     , otherPlaylists_(&core.library().otherRows())
+    , savedArtists_(&core.library().savedArtistRows())
+    , savedAlbums_(&core.library().savedAlbumRows())
     , downloads_(&core.downloadsScreen().jobRows())
     , openTracks_(&core.playlistScreen().rows())
     , openFolders_(&core.playlistScreen().folderRows())
@@ -83,6 +85,8 @@ Backend::Backend(const QString& socketPath, QObject* parent)
     acquireModel(sources_, Remote::Names::sources);
     acquireModel(favorites_, Remote::Names::favorites);
     acquireModel(otherPlaylists_, Remote::Names::otherPlaylists);
+    acquireModel(savedArtists_, Remote::Names::savedArtists);
+    acquireModel(savedAlbums_, Remote::Names::savedAlbums);
     acquire(mainScreen_, Remote::Names::mainScreen);
     acquire(downloadsScreen_, Remote::Names::downloadsScreen);
     acquireModel(downloads_, Remote::Names::downloads);
@@ -134,6 +138,8 @@ Backend::~Backend()
         delete sources_.data();
         delete favorites_.data();
         delete otherPlaylists_.data();
+        delete savedArtists_.data();
+        delete savedAlbums_.data();
         delete mainScreen_.data();
         delete downloadsScreen_.data();
         delete downloads_.data();
@@ -144,6 +150,12 @@ Backend::~Backend()
             delete level.tracks.data();
             delete level.folders.data();
             delete level.entries.data();
+        }
+        for (const ArtistLevel& level : std::as_const(artistLevels_)) {
+            delete level.screen.data();
+            delete level.albums.data();
+            delete level.similar.data();
+            delete level.links.data();
         }
         delete openTracks_.data();
         delete openFolders_.data();
@@ -243,6 +255,60 @@ Backend::Level* Backend::level(int depth)
     return &level;
 }
 
+bool Backend::canOpen(int depth) const { return depth >= 0 && depth < Remote::Names::playlistLevels; }
+
+Backend::ArtistLevel* Backend::artistLevel(int depth)
+{
+    if (!ready_ || !canOpen(depth))
+        return nullptr;
+    if (auto it = artistLevels_.find(depth); it != artistLevels_.end())
+        return &it.value();
+    ArtistLevel& level = artistLevels_[depth];
+#ifndef Q_OS_ANDROID
+    if (core_ != nullptr) {
+        ViewModel::ArtistScreen& screen = core_->playlistScreens().artistAt(depth);
+        level.screen = &screen;
+        level.albums = &screen.albumRows();
+        level.similar = &screen.similarRows();
+        level.links = &screen.linkRows();
+        level.screenValid = true;
+        level.modelsInitialized = 3;
+        return &level;
+    }
+#endif
+    if (!node_)
+        return &level;
+
+    const auto tell = [this, depth] {
+        if (artistLevels_.value(depth).ready()) {
+            ++levelsRevision_;
+            emit levelsRevisionChanged();
+        }
+    };
+    QRemoteObjectDynamicReplica* screen = node_->acquireDynamic(
+        Remote::Names::atDepth(Remote::Names::artistScreen, depth));
+    screen->setParent(this);
+    level.screen = screen;
+    connect(screen, &QRemoteObjectReplica::stateChanged, this,
+        [this, depth, tell](QRemoteObjectReplica::State state) {
+            artistLevels_[depth].screenValid = state == QRemoteObjectReplica::Valid;
+            tell();
+        });
+    const auto acquire = [&](QPointer<QAbstractItemModel>& slot, const QString& name) {
+        auto* model = node_->acquireModel(Remote::Names::atDepth(name, depth));
+        model->setParent(this);
+        slot = model;
+        connect(model, &QAbstractItemModelReplica::initialized, this, [this, depth, tell] {
+            ++artistLevels_[depth].modelsInitialized;
+            tell();
+        });
+    };
+    acquire(level.albums, Remote::Names::artistAlbums);
+    acquire(level.similar, Remote::Names::artistSimilar);
+    acquire(level.links, Remote::Names::artistLinks);
+    return &level;
+}
+
 namespace {
 // Handed to QML by a method, an object without a parent would be the JS
 // engine's to delete; these are the core's or this one's.
@@ -285,6 +351,30 @@ QAbstractItemModel* Backend::openEntriesAt(int depth)
         return kept(openEntries());
     const Level* found = ready_ ? level(depth) : nullptr;
     return kept(found != nullptr && found->ready() ? found->entries.data() : nullptr);
+}
+
+QObject* Backend::artistScreenAt(int depth)
+{
+    const ArtistLevel* found = artistLevel(depth);
+    return kept(found && found->ready() ? found->screen.data() : nullptr);
+}
+
+QAbstractItemModel* Backend::artistAlbumsAt(int depth)
+{
+    const ArtistLevel* found = artistLevel(depth);
+    return kept(found && found->ready() ? found->albums.data() : nullptr);
+}
+
+QAbstractItemModel* Backend::artistSimilarAt(int depth)
+{
+    const ArtistLevel* found = artistLevel(depth);
+    return kept(found && found->ready() ? found->similar.data() : nullptr);
+}
+
+QAbstractItemModel* Backend::artistLinksAt(int depth)
+{
+    const ArtistLevel* found = artistLevel(depth);
+    return kept(found && found->ready() ? found->links.data() : nullptr);
 }
 
 void Backend::prepareLevel(int depth) { level(depth); }

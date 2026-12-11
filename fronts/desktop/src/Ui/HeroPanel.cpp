@@ -5,6 +5,7 @@
 
 #include <QFontMetrics>
 #include <QIcon>
+#include <QMouseEvent>
 #include <QPaintEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -12,6 +13,7 @@
 #include <QResizeEvent>
 #include <QTimer>
 
+#include "CircularLoader.h"
 #include "CoverArtCache.h"
 #include "CoverPlaceholder.h"
 #include "Debounce.h"
@@ -38,6 +40,11 @@ constexpr int kItemSpacing = Theme::Spacing::space2;
 // banner in particular), then a touch too small at 1.0 (12px → 13px).
 constexpr qreal kFontScale = 2.0 / 1.2 * 0.87;
 constexpr qreal kSubtitleFontScale = 1.1;
+// A track's artist and album, larger than a playlist's description, each led
+// by an icon that says which it is.
+constexpr qreal kLinkFontScale = 1.35;
+constexpr int kLinkIconSide = 18;
+constexpr int kLinkIconGap = Theme::Spacing::space2;
 // Fraction of the panel's shorter dimension the real-cover overlay
 // renders at (see overlayTargetSide()). Same history: 0.5 → ×1.5 → ×(1/1.2).
 constexpr qreal kCoverFraction = 0.75 / 1.2;
@@ -65,6 +72,7 @@ const TransitionEffect kBackgroundExit { 500, QEasingCurve::Linear, { 1.0, 1.0 }
 // line counts the last line is elided.
 constexpr int kTitleMaxLines = 2;
 constexpr int kSubtitleMaxLines = 3;
+constexpr int kAlbumMaxLines = 2;
 
 const QColor kWhiteText = QColor(255, 255, 255);
 const QColor kWhiteSubtext = QColor(255, 255, 255, 220);
@@ -77,6 +85,7 @@ HeroPanel::HeroPanel(Covers::CoverArtCache* coverCache, QWidget* parent)
     , coverLayer_(this, kCoverEnter, kCoverExit)
     , titleLayer_(this, kTextEnter, kTextExit)
     , subtitleLayer_(this, kTextEnter, kTextExit)
+    , albumLayer_(this, kTextEnter, kTextExit)
 {
     // Theme::Typography::font(Display/BodySecondary) as the base for this
     // widget's own proportional up-scaling — the immersive hero keeps its
@@ -88,6 +97,8 @@ HeroPanel::HeroPanel(Covers::CoverArtCache* coverCache, QWidget* parent)
     titleFont_.setPixelSize(qRound(titleFont_.pixelSize() * kFontScale));
 
     subtitleFont_ = Theme::font(Theme::TextStyle::BodySecondary, font());
+    linkFont_ = subtitleFont_;
+    linkFont_.setPixelSize(qRound(subtitleFont_.pixelSize() * kLinkFontScale));
     subtitleFont_.setPixelSize(qRound(subtitleFont_.pixelSize() * kSubtitleFontScale));
 
     // The one real child widget — see the class doc for why it isn't
@@ -102,8 +113,13 @@ HeroPanel::HeroPanel(Covers::CoverArtCache* coverCache, QWidget* parent)
     playButton_->setFixedSize(Theme::Metrics::playButtonSize, Theme::Metrics::playButtonSize);
     connect(playButton_, &QPushButton::clicked, this, &HeroPanel::playClicked);
     playButton_->hide(); // nothing to show until applyContent()
-    // Disabled only while busy — see setPlayBusy().
-    Theme::followTheme(playButton_, [this]() { setPlayBusy(!playButton_->isEnabled()); });
+    Theme::followTheme(playButton_, [this]() {
+        playButton_->setIcon(
+            Theme::icon(QStringLiteral("play_arrow"), Theme::IconColor::OnAccent, Theme::Metrics::playGlyphSize));
+    });
+    // Busy: the ring along its edge, the glyph stays — see setPlayBusy().
+    playLoader_ = new CircularLoader(playButton_);
+    playLoader_->attachTo(playButton_);
 
     titleHint_ = new QWidget(this);
     titleHint_->setObjectName(QStringLiteral("heroTitleHint"));
@@ -128,8 +144,12 @@ HeroPanel::HeroPanel(Covers::CoverArtCache* coverCache, QWidget* parent)
         refreshCoverOverlay();
     });
 
+    setMouseTracking(true); // the artist and the album are links
+
     setFillMode(false);
-    backgroundLayer_.show(generateMeshAuraGradientCover(QString(), size()), /*animate=*/false);
+    // The background is drawn once the panel is shown, at its real size —
+    // see renderBackground().
+    sizedLayersStale_ = true;
 }
 
 void HeroPanel::setPlaylist(const Playlist& playlist)
@@ -157,7 +177,13 @@ void HeroPanel::setTrack(const Track& track, bool showPlayButton)
 
     const QString bgSeed = ViewModel::NowPlaying::backgroundSeed(track);
 
-    applyContent(Content { track.title, artistNames, coverUrl, bgSeed, /*isPromo=*/showPlayButton });
+    // A single is often its own album: not the same line twice.
+    QString album = track.album ? track.album->title : QString();
+    if (album == track.title)
+        album.clear();
+
+    applyContent(
+        Content { track.title, artistNames, coverUrl, bgSeed, /*isPromo=*/showPlayButton, /*isTrack=*/true, album });
 }
 
 void HeroPanel::clearNowPlaying()
@@ -168,15 +194,19 @@ void HeroPanel::clearNowPlaying()
     currentCoverUrl_.clear();
     titleText_.clear();
     subtitleText_.clear();
+    albumText_.clear();
+    isTrack_ = false;
+    setHoveredLink(Link::None);
     titleHint_->hide();
     setAccessibleName(QString());
     coverLayer_.hide();
     titleLayer_.hide();
     subtitleLayer_.hide();
+    albumLayer_.hide();
     playButton_->hide();
     if (!currentBgSeed_.isEmpty()) {
         currentBgSeed_.clear();
-        backgroundLayer_.show(generateMeshAuraGradientCover(QString(), size()));
+        renderBackground();
     }
     relayout();
     updateGeometry();
@@ -194,16 +224,20 @@ void HeroPanel::applyContent(const Content& content)
     isPromo_ = content.isPromo;
     titleText_ = content.title;
     subtitleText_ = content.subtitle;
+    albumText_ = content.album;
+    isTrack_ = content.isTrack;
+    setHoveredLink(Link::None);
     setAccessibleName(titleText_);
     setTextLayer(titleLayer_, titleText_);
-    setTextLayer(subtitleLayer_, subtitleText_);
+    setTextLayer(subtitleLayer_, subtitleText_, isTrack_ ? QStringLiteral("person") : QString());
+    setTextLayer(albumLayer_, albumText_, QStringLiteral("album"));
 
     // Same seed/cover (e.g. the next track off the same album) keeps the
     // existing background and cover as they are instead of re-animating
     // them into an identical copy of themselves.
     if (content.bgSeed != currentBgSeed_) {
         currentBgSeed_ = content.bgSeed;
-        backgroundLayer_.show(generateMeshAuraGradientCover(currentBgSeed_, size()));
+        renderBackground();
     }
 
     if (content.coverUrl != currentCoverUrl_) {
@@ -220,15 +254,15 @@ void HeroPanel::applyContent(const Content& content)
     updateGeometry();
 }
 
-void HeroPanel::setTextLayer(LayerTransition<TextLayer>& layer, const QString& text)
+void HeroPanel::setTextLayer(LayerTransition<TextLayer>& layer, const QString& text, const QString& icon)
 {
     const TextLayer* current = layer.current();
-    if (current && current->text == text)
+    if (current && current->text == text && current->icon == icon)
         return;
     if (text.isEmpty())
         layer.hide();
     else
-        layer.show(TextLayer { text, QRect(), Qt::AlignLeft, 1 });
+        layer.show(TextLayer { text, QRect(), Qt::AlignLeft, 1, icon });
 }
 
 void HeroPanel::setPlayButtonVisible(bool visible)
@@ -240,8 +274,7 @@ void HeroPanel::setPlayButtonVisible(bool visible)
 void HeroPanel::setPlayBusy(bool busy)
 {
     playButton_->setEnabled(!busy);
-    playButton_->setIcon(Theme::icon(busy ? QStringLiteral("refresh") : QStringLiteral("play_arrow"),
-        Theme::IconColor::OnAccent, Theme::Metrics::playGlyphSize));
+    playLoader_->setActive(busy);
 }
 
 void HeroPanel::setFillMode(bool fill)
@@ -265,8 +298,6 @@ int HeroPanel::heightForWidth(int w) const
     const bool hasCover = coverSide > 0;
     const bool showButton = isPromo_ && playButtonVisible_;
 
-    const int titleHeight = TextLayout::wrappedHeight(titleFont_, titleText_, availWidth, kTitleMaxLines);
-    const int subtitleHeight = TextLayout::wrappedHeight(subtitleFont_, subtitleText_, availWidth, kSubtitleMaxLines);
     // size(), not sizeHint(): the button is fixed at 40x40 (design system's
     // circular play-button spec) via setFixedSize() in the constructor,
     // not laid out by a QLayout that would otherwise respect that
@@ -277,23 +308,37 @@ int HeroPanel::heightForWidth(int w) const
     int total = 0;
     if (hasCover)
         total += coverSide + kItemSpacing;
-    if (titleHeight > 0)
-        total += titleHeight + kItemSpacing;
-    if (subtitleHeight > 0)
-        total += subtitleHeight + kItemSpacing;
-    total += buttonHeight;
+    total += textsHeight(availWidth) + buttonHeight;
     return total + 2 * kStandardMargin;
+}
+
+int HeroPanel::subtitleHeight(int availWidth) const
+{
+    return isTrack_ ? TextLayout::wrappedHeight(linkFont_, subtitleText_, linkTextWidth(availWidth), kSubtitleMaxLines)
+                    : TextLayout::wrappedHeight(subtitleFont_, subtitleText_, availWidth, kSubtitleMaxLines);
+}
+
+int HeroPanel::albumHeight(int availWidth) const
+{
+    return TextLayout::wrappedHeight(linkFont_, albumText_, linkTextWidth(availWidth), kAlbumMaxLines);
+}
+
+int HeroPanel::linkTextWidth(int availWidth) { return qMax(0, availWidth - kLinkIconSide - kLinkIconGap); }
+
+int HeroPanel::textsHeight(int availWidth) const
+{
+    int total = 0;
+    for (const int height : { TextLayout::wrappedHeight(titleFont_, titleText_, availWidth, kTitleMaxLines),
+             subtitleHeight(availWidth), albumHeight(availWidth) }) {
+        if (height > 0)
+            total += height + kItemSpacing;
+    }
+    return total;
 }
 
 int HeroPanel::textBlockHeight(int availWidth) const
 {
-    const int titleHeight = TextLayout::wrappedHeight(titleFont_, titleText_, availWidth, kTitleMaxLines);
-    const int subtitleHeight = TextLayout::wrappedHeight(subtitleFont_, subtitleText_, availWidth, kSubtitleMaxLines);
-    int total = 0;
-    if (titleHeight > 0)
-        total += titleHeight + kItemSpacing;
-    if (subtitleHeight > 0)
-        total += subtitleHeight + kItemSpacing;
+    int total = textsHeight(availWidth);
     if (isPromo_ && playButtonVisible_)
         total += playButton_->size().height();
     return total;
@@ -364,15 +409,29 @@ void HeroPanel::showCoverPlaceholder()
     }
 }
 
+void HeroPanel::renderBackground()
+{
+    // A hidden panel still has the size it was created or last laid out
+    // with (a child starts at 100x30): rendering now would show a tiny
+    // picture stretched over the page, then another one, then the sharp
+    // one. It's drawn once the panel shows (showEvent()).
+    if (!isVisible()) {
+        sizedLayersStale_ = true;
+        return;
+    }
+    backgroundLayer_.show(generateMeshAuraGradientCover(currentBgSeed_, size(), Covers::meshAuraRenderScale(size())));
+}
+
 void HeroPanel::regenerateSizedLayers()
 {
+    sizedLayersStale_ = false;
     // Always keep the background matched to the current size, even with
     // no content set (currentBgSeed_ is just empty then — still a valid,
     // deterministic seed) — otherwise the panel shows a stale render from
     // whatever size it happened to be at construction/last content change.
     edgeFade_ = generateMeshAuraEdgeFade(size(), edgeFadeColor_);
     // Crossfades from the stretched old render to the sharp new one.
-    backgroundLayer_.show(generateMeshAuraGradientCover(currentBgSeed_, size()));
+    backgroundLayer_.show(generateMeshAuraGradientCover(currentBgSeed_, size(), Covers::meshAuraRenderScale(size())));
     if (!currentCoverUrl_.isEmpty())
         refreshCoverOverlay();
     else
@@ -387,17 +446,14 @@ void HeroPanel::relayout()
     const bool showButton = isPromo_ && playButtonVisible_;
 
     const int titleHeight = TextLayout::wrappedHeight(titleFont_, titleText_, avail.width(), kTitleMaxLines);
-    const int subtitleHeight
-        = TextLayout::wrappedHeight(subtitleFont_, subtitleText_, avail.width(), kSubtitleMaxLines);
+    const int subtitleHeight = this->subtitleHeight(avail.width());
+    const int albumHeight = this->albumHeight(avail.width());
     const QSize buttonSize = playButton_->size(); // fixed 40x40 — see heightForWidth()'s comment
 
     int totalHeight = 0;
     if (hasCover)
         totalHeight += coverSide + kItemSpacing;
-    if (titleHeight > 0)
-        totalHeight += titleHeight + kItemSpacing;
-    if (subtitleHeight > 0)
-        totalHeight += subtitleHeight + kItemSpacing;
+    totalHeight += textsHeight(avail.width());
     if (showButton)
         totalHeight += buttonSize.height();
 
@@ -417,6 +473,10 @@ void HeroPanel::relayout()
     subtitleRect_ = subtitleHeight > 0 ? QRect(avail.left(), y, avail.width(), subtitleHeight) : QRect();
     if (subtitleHeight > 0)
         y += subtitleHeight + kItemSpacing;
+
+    albumRect_ = albumHeight > 0 ? QRect(avail.left(), y, avail.width(), albumHeight) : QRect();
+    if (albumHeight > 0)
+        y += albumHeight + kItemSpacing;
 
     const bool titleCut
         = TextLayout::wrapLines(titleFont_, titleText_, avail.width(), kTitleMaxLines + 1).size() > kTitleMaxLines;
@@ -438,6 +498,11 @@ void HeroPanel::relayout()
         subtitle->rect = subtitleRect_;
         subtitle->align = textAlign;
         subtitle->maxLines = kSubtitleMaxLines;
+    }
+    if (TextLayer* album = albumLayer_.current()) {
+        album->rect = albumRect_;
+        album->align = textAlign;
+        album->maxLines = kAlbumMaxLines;
     }
 
     if (showButton) {
@@ -495,28 +560,149 @@ void HeroPanel::paintEvent(QPaintEvent* event)
         painter.restore();
     });
 
-    const auto paintText = [&](const QFont& font, const QColor& color) {
-        return [&painter, font, color](const TextLayer& text, const LayerState& state) {
+    // `link`: the layer shown now, underlined while the mouse is on it.
+    const auto paintText = [&](QFont font, const QColor& color, const TextLayer* link = nullptr) {
+        return [&painter, font, color, link](const TextLayer& text, const LayerState& state) mutable {
             if (!text.rect.isValid())
                 return;
             painter.save();
             applyLayerState(painter, state, QRectF(text.rect).center());
             painter.setPen(color);
-            TextLayout::drawWrapped(painter, font, text.rect, text.align, text.text, text.maxLines);
+            font.setUnderline(&text == link);
+            QRect textRect = text.rect;
+            if (!text.icon.isEmpty()) {
+                // Beside the first line, the two of them centered as one.
+                textRect.setLeft(textRect.left() + kLinkIconSide + kLinkIconGap);
+                const QStringList lines = TextLayout::wrapLines(font, text.text, textRect.width(), text.maxLines);
+                const QFontMetrics metrics(font);
+                int widest = 0;
+                for (const QString& line : lines)
+                    widest = qMax(widest, metrics.horizontalAdvance(line));
+                const int left = text.align & Qt::AlignHCenter ? textRect.left() + (textRect.width() - widest) / 2
+                                                               : textRect.left();
+                Theme::iconFromFile(QStringLiteral(":/icons/symbols/%1.svg").arg(text.icon), color, kLinkIconSide)
+                    .paint(&painter,
+                        QRect(left - kLinkIconGap - kLinkIconSide,
+                            textRect.top() + (metrics.lineSpacing() - kLinkIconSide) / 2, kLinkIconSide,
+                            kLinkIconSide));
+            }
+            TextLayout::drawWrapped(painter, font, textRect, text.align, text.text, text.maxLines);
             painter.restore();
         };
     };
     titleLayer_.forEach(paintText(titleFont_, kWhiteText));
-    subtitleLayer_.forEach(paintText(subtitleFont_, kWhiteSubtext));
+    subtitleLayer_.forEach(paintText(isTrack_ ? linkFont_ : subtitleFont_, kWhiteSubtext,
+        hoveredLink_ == Link::Artist ? subtitleLayer_.current() : nullptr));
+    albumLayer_.forEach(
+        paintText(linkFont_, kWhiteSubtext, hoveredLink_ == Link::Album ? albumLayer_.current() : nullptr));
 }
 
 void HeroPanel::resizeEvent(QResizeEvent* event)
 {
     QWidget::resizeEvent(event);
     relayout();
-    // Unconditional — see regenerateSizedLayers()'s comment on why the
-    // background needs to stay live even with no content set.
-    regenerate_->trigger();
+    // Even with no content set — see regenerateSizedLayers()'s comment on
+    // why the background needs to stay live. But not while hidden: a hidden panel gets its resizes whenever something
+    // renders the window (a photo opening grabs a picture of it), and
+    // drawing the background then stalls whatever is on screen. It's
+    // drawn once the panel shows.
+    if (isVisible()) {
+        regenerate_->trigger();
+    } else {
+        regenerate_->cancel();
+        sizedLayersStale_ = true;
+    }
+}
+
+void HeroPanel::showEvent(QShowEvent* event)
+{
+    QWidget::showEvent(event);
+    if (sizedLayersStale_) {
+        // The render takes a moment and blocks the UI, so let the page
+        // switch paint first; the background then fades in (nothing to
+        // fade from, or a stale render of another station).
+        regenerate_->cancel();
+        QTimer::singleShot(0, this, [this]() {
+            if (sizedLayersStale_ && isVisible())
+                regenerateSizedLayers();
+        });
+    }
+}
+
+QRect HeroPanel::linkRect(Link link) const
+{
+    const bool album = link == Link::Album;
+    const QRect rect = album ? albumRect_ : subtitleRect_;
+    if (!isTrack_ || link == Link::None || !rect.isValid() || !linkCheck_ || !linkCheck_(link))
+        return { };
+    // Just the icon and the words, not the panel's width.
+    const QFontMetrics metrics(linkFont_);
+    int textWidth = 0;
+    for (const QString& line : TextLayout::wrapLines(linkFont_, album ? albumText_ : subtitleText_,
+             linkTextWidth(rect.width()), album ? kAlbumMaxLines : kSubtitleMaxLines))
+        textWidth = qMax(textWidth, metrics.horizontalAdvance(line));
+    textWidth += kLinkIconSide + kLinkIconGap;
+    const int left = fillMode_ ? rect.left() + (rect.width() - textWidth) / 2 : rect.left();
+    return QRect(left, rect.top(), textWidth, rect.height());
+}
+
+HeroPanel::Link HeroPanel::linkAt(const QPoint& pos) const
+{
+    for (const Link link : { Link::Artist, Link::Album }) {
+        if (linkRect(link).contains(pos))
+            return link;
+    }
+    return Link::None;
+}
+
+void HeroPanel::setHoveredLink(Link link)
+{
+    if (link == hoveredLink_)
+        return;
+    hoveredLink_ = link;
+    if (link == Link::None)
+        unsetCursor();
+    else
+        setCursor(Qt::PointingHandCursor);
+    update();
+}
+
+bool HeroPanel::coverClickable(const QPoint& pos) const
+{
+    // A generated cover is nothing to look at.
+    return !currentCoverUrl_.isEmpty() && !coverRect_.isNull() && coverRect_.contains(pos);
+}
+
+void HeroPanel::mouseMoveEvent(QMouseEvent* event)
+{
+    setHoveredLink(linkAt(event->position().toPoint()));
+    setCursor(coverClickable(event->position().toPoint()) ? Qt::PointingHandCursor : Qt::ArrowCursor);
+    QWidget::mouseMoveEvent(event);
+}
+
+void HeroPanel::mousePressEvent(QMouseEvent* event)
+{
+    pressedLink_ = event->button() == Qt::LeftButton ? linkAt(event->position().toPoint()) : Link::None;
+    coverPressed_ = event->button() == Qt::LeftButton && coverClickable(event->position().toPoint());
+    QWidget::mousePressEvent(event);
+}
+
+void HeroPanel::mouseReleaseEvent(QMouseEvent* event)
+{
+    const Link link = linkAt(event->position().toPoint());
+    if (event->button() == Qt::LeftButton && link != Link::None && link == pressedLink_)
+        emit linkClicked(link, event->globalPosition().toPoint());
+    pressedLink_ = Link::None;
+    if (event->button() == Qt::LeftButton && coverPressed_ && coverClickable(event->position().toPoint()))
+        emit coverClicked(coverRect_);
+    coverPressed_ = false;
+    QWidget::mouseReleaseEvent(event);
+}
+
+void HeroPanel::leaveEvent(QEvent* event)
+{
+    setHoveredLink(Link::None);
+    QWidget::leaveEvent(event);
 }
 
 } // namespace Ui

@@ -16,6 +16,8 @@ class QPushButton;
 
 namespace Ui {
 
+class CircularLoader;
+
 class CopyButton;
 class QrCodeView;
 
@@ -75,7 +77,7 @@ private:
     QHash<QString, QLineEdit*> fieldEdits_;
     QHash<QString, QPlainTextEdit*> multilineFieldEdits_;
     QPushButton* actionButton_ = nullptr;
-    QWidget* busyIndicator_ = nullptr;
+    CircularLoader* busyIndicator_ = nullptr;
 };
 
 } // namespace Ui

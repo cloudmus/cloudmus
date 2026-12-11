@@ -56,6 +56,10 @@ fn dispatch(method: &str, params: &Value, tr: impl Fn(&str) -> String) -> RpcRes
             Ok(json!({}))
         }
         "catalog.listPlaylists" => Ok(catalog::playlists(&tr)),
+        "catalog.getArtist" => {
+            let id = required("artistId")?;
+            catalog::artist(id, &tr).ok_or_else(|| missing("Artist not found", "artistId", id))
+        }
         "catalog.listTracks" => {
             let id = required("playlistId")?;
             catalog::tracks(id, &tr).ok_or_else(|| missing("Playlist not found", "playlistId", id))
@@ -185,14 +189,14 @@ fn main() -> io::Result<()> {
             "initialize" => {
                 locale = select_locale(params["locale"].as_str());
                 Ok(json!({
-                    "protocolVersion": "2.1",
+                    "protocolVersion": "2.3",
                     "source": {"id": "local-folder", "name": "Local Folder", "version": "0.1.0",
                         "description": translations[locale][DESCRIPTION].as_str().unwrap_or(DESCRIPTION)},
                     "capabilities": {
                         "playback": {"providesStream": true, "resolveStream": true, "selfPlayback": false,
                             "controls": {"pause": false, "seek": false, "volume": false}},
                         "browse": {"playlists": true, "likedTracks": false, "radio": true, "search": false,
-                            "delete": true},
+                            "delete": true, "artists": true, "albums": true},
                         "feedback": {"like": false, "dislike": false, "skip": false},
                         "download": false, "auth": {"required": false},
                         "network": false, "settings": true, "hostMedia": true,

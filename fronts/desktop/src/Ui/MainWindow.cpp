@@ -12,8 +12,12 @@
 #include <QLineEdit>
 #include <QListView>
 #include <QLoggingCategory>
+#include <QAbstractProxyModel>
 #include <QMenu>
 #include <QMenuBar>
+#include <QPointer>
+#include <QClipboard>
+#include <QGuiApplication>
 #include <QMouseEvent>
 #include <QPaintEvent>
 #include <QPainter>
@@ -38,8 +42,11 @@
 #include <optional>
 
 #include "AboutDialog.h"
+#include "CircularLoader.h"
 #include "ConnectionStatus.h"
 #include "CoverArtCache.h"
+#include "PictureOverlay.h"
+#include "Radius.h"
 #include "Debounce.h"
 #include "DownloadPaths.h"
 #include "DownloadsPanel.h"
@@ -74,6 +81,7 @@
 #include "TrackFetch.h"
 #include "TrackFilterModel.h"
 #include "TrackHoverCard.h"
+#include "ArtistPanel.h"
 #include "TrackListModel.h"
 #include "TrackRowDelegate.h"
 #include "TrackStates.h"
@@ -145,6 +153,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     , nowPlaying_(core.nowPlaying())
     , downloads_(core.downloads())
     , preload_(core.preload())
+    , caching_(core.caching())
     , hotkeys_(core.hotkeys())
     , playlistEditing_(core.playlistEditing())
     , sources_(core.sources())
@@ -152,6 +161,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     , browse_(core.browse())
     , trackActions_(core.trackActions())
     , trackDeletion_(core.trackDeletion())
+    , savedItems_(core.savedItems())
     , sourcePage_(core.sourcePage())
     , coverArtCache_(&core.coverArtCache())
     , playbackHistory_(&core.playbackHistory())
@@ -393,6 +403,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     trackListModel_ = new TrackListModel(this);
     trackListModel_->setTrackStates(trackStates_);
     trackListModel_->setPreload(&preload_);
+    trackListModel_->setCaching(&caching_);
     trackListFilter_ = new ViewModel::TrackFilterModel(this);
     trackListFilter_->setSourceModel(trackListModel_);
     trackRowDelegate_ = new TrackRowDelegate(coverArtCache_, this);
@@ -502,49 +513,33 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     trackListContainerLayout->addWidget(emptyStatePlaceholder_, 1);
     contentSplitter_->hide();
 
-    // Not in the layout: covers the whole container (hero + active list)
-    // when presented, kept filling it by eventFilter()'s resize handling.
-    sheet_ = new PlaylistSheet(coverArtCache_, trackListContainer);
-    sheet_->trackModel()->setTrackStates(trackStates_);
-    sheet_->trackModel()->setPreload(&preload_);
-    const auto sourceName = [this](const QString& sourceId) {
-        const Rpc::RpcClient* client = sourceManager_.client(sourceId);
-        return client != nullptr ? client->sourceName() : QString();
-    };
-    const auto requestQuality = [this](const QString& sourceId, const QString& trackId) {
-        trackStates_->requestStreamQuality(sourceId, trackId);
-    };
-    TrackHoverCard::attach(trackListView_, coverArtCache_, sourceName, requestQuality);
-    TrackHoverCard::attach(sheet_->trackView(), coverArtCache_, sourceName, requestQuality);
+    attachHoverCard(trackListView_);
+    heroPanel_->setLinkCheck([this](HeroPanel::Link link) {
+        const std::optional<Playback::QueueEntry> entry = heroTrack();
+        if (!entry)
+            return false;
+        return link == HeroPanel::Link::Album ? trackActions_.album(entry->sourceId, entry->track).has_value()
+                                              : !trackActions_.artists(entry->sourceId, entry->track).isEmpty();
+    });
+    connect(heroPanel_, &HeroPanel::coverClicked, this, [this]() {
+        if (const std::optional<ImageSubject> subject = heroSubject())
+            showImageViewer(*subject, heroCoverRect());
+    });
+    connect(heroPanel_, &HeroPanel::linkClicked, this, [this](HeroPanel::Link link, const QPoint& globalPos) {
+        const std::optional<Playback::QueueEntry> entry = heroTrack();
+        if (!entry)
+            return;
+        if (link == HeroPanel::Link::Artist)
+            openTrackArtist(entry->sourceId, entry->track, globalPos);
+        else if (const std::optional<Playlist> album = trackActions_.album(entry->sourceId, entry->track))
+            browse_.openAlbum(entry->sourceId, *album);
+    });
     trackListContainer->installEventFilter(this);
-    sourcePanel_ = sheet_->sourcePanel();
-    connect(sourcePanel_, &SourcePanel::submitRequested, &sourcePage_, &ViewModel::SourcePage::submit);
-    connect(sourcePanel_, &SourcePanel::retryRequested, &sourcePage_, &ViewModel::SourcePage::signIn);
-    connect(sourcePanel_, &SourcePanel::browserRequested, &browserSignIn_, &SignIn::BrowserSignIn::start);
     connect(&browserSignIn_, &SignIn::BrowserSignIn::openChanged, this, &MainWindow::updateSourceAuthIndicator);
     connect(&browserSignIn_, &SignIn::BrowserSignIn::availableChanged, this, [this]() {
-        if (browse_.page() == ViewModel::Browse::Page::Source)
-            updateSourceAuthIndicator(browse_.sourceId());
+        if (const QString sourceId = shownSource(); !sourceId.isEmpty())
+            updateSourceAuthIndicator(sourceId);
     });
-    connect(sourcePanel_, &SourcePanel::playlistActivated, &browse_, &ViewModel::Browse::openPlaylist);
-    connect(sourcePanel_, &SourcePanel::favoriteToggled, this, &MainWindow::toggleFavorite);
-    sourcePanel_->setFavoriteCheck([this](const QString& sourceId, const QString& playlistId) {
-        return sources_.isFavorite(sourceId, playlistId);
-    });
-    connect(sheet_, &PlaylistSheet::sourceMenuRequested, this, &MainWindow::showSourceMenu);
-    connect(sheet_, &PlaylistSheet::trackActivated, &browse_, &ViewModel::Browse::playRow);
-    connect(sheet_, &PlaylistSheet::playAllClicked, &browse_, &ViewModel::Browse::playAll);
-    connect(sheet_, &PlaylistSheet::downloadAllClicked, this, [this]() {
-        if (browse_.page() == ViewModel::Browse::Page::Playlist)
-            downloads_.downloadPlaylist(browse_.context().sourceId, browse_.context().playlist);
-    });
-    connect(sheet_, &PlaylistSheet::closeRequested, &browse_, &ViewModel::Browse::close);
-    connect(sheet_, &PlaylistSheet::trackContextMenuRequested, this, [this](int row, const QPoint& globalPos) {
-        TrackListModel* model = sheet_->trackModel();
-        showTrackMenu(model->sourceIdAt(row), model->trackAt(row), globalPos, [this, row]() { browse_.playRow(row); });
-    });
-    // Dismissed however it was (Escape, a click outside): nothing's open.
-    connect(sheet_, &PlaylistSheet::dismissed, &browse_, &ViewModel::Browse::close);
 
     // Not part of trackListPaneLayout: a layout-managed progress bar would
     // shrink the list by its own height whenever it's shown/hidden,
@@ -610,17 +605,11 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     connect(&sources_, &ViewModel::Sources::sourceRemoved, this, &MainWindow::syncSidebarSelection);
     connect(authStates_, &Rpc::AuthStates::changed, this, &MainWindow::updateSourceAuthIndicator);
 
-    // The track list is under the sheet while it's open: out of the way of Tab.
-    connect(sheet_, &PlaylistSheet::presentedChanged, this, [this](bool presented) {
-        trackListView_->setFocusPolicy(presented ? Qt::NoFocus : Qt::StrongFocus);
-        trackListFilterEdit_->setFocusPolicy(presented ? Qt::NoFocus : Qt::StrongFocus);
-        playlistBar_->searchButton()->setFocusPolicy(presented ? Qt::NoFocus : Qt::TabFocus);
-    });
     // Ctrl+F: to the active playlist's filter (the sheet, while open, has
     // its own field focused already).
     auto* findShortcut = new QShortcut(QKeySequence::Find, this);
     connect(findShortcut, &QShortcut::activated, this, [this]() {
-        if (introductionOverlay_->isPresented() || sheet_->isPresented() || !trackListPane_->isVisible())
+        if (introductionOverlay_->isPresented() || !sheets_.isEmpty() || !trackListPane_->isVisible())
             return;
         playlistBar_->openFilter();
     });
@@ -636,8 +625,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     setTabOrder(last, playlistBar_->searchButton());
     setTabOrder(playlistBar_->searchButton(), trackListFilterEdit_);
     setTabOrder(trackListFilterEdit_, trackListView_);
-    last = chainTabOrderAfter(trackListView_, sheet_);
-    chainTabOrderAfter(last, nowPlayingBar_);
+    chainTabOrderAfter(trackListView_, nowPlayingBar_);
 
     bindNowPlaying();
     bindActivePlaylist();
@@ -701,11 +689,14 @@ QWidget* MainWindow::makeConnectionButton(ViewModel::ConnectionStatus& status)
     // Square like the transport buttons beside it (see the menu button).
     button->setFixedSize(Theme::Metrics::iconButtonSize, Theme::Metrics::iconButtonSize);
     button->setIconSize(QSize(Theme::Metrics::iconGlyphSize, Theme::Metrics::iconGlyphSize));
-    const auto refresh = [button, &status]() {
+    auto* loader = new CircularLoader(button);
+    loader->attachTo(button);
+    const auto refresh = [button, loader, &status]() {
         button->setVisible(status.visible());
         // At rest like the transport buttons beside it: a state, not an alarm.
-        button->setIcon(Theme::icon(status.checking() ? QStringLiteral("refresh") : QStringLiteral("cloud_off"),
-            Theme::IconColor::InkSecondary, Theme::Metrics::iconGlyphSize));
+        button->setIcon(Theme::icon(
+            QStringLiteral("cloud_off"), Theme::IconColor::InkSecondary, Theme::Metrics::iconGlyphSize));
+        loader->setActive(status.checking());
         // A heading, a line per service (and for what waits to be sent), and
         // the click's hint apart under a rule, quieter.
         const Theme::Palette& pal = Theme::palette();
@@ -759,9 +750,11 @@ void MainWindow::bindNowPlaying()
     connect(&downloads_, &ViewModel::Downloads::changed, this, showDownloads);
     // Downloads switched on or off: the open playlist's Save button follows.
     connect(&downloads_, &ViewModel::Downloads::changed, this, [this]() {
-        if (browse_.page() == ViewModel::Browse::Page::Playlist) {
-            const ActiveContext& context = browse_.context();
-            sheet_->setDownloadAvailable(!context.isHistory && canDownloadPlaylist(context.sourceId, context.playlist));
+        for (const auto& [entry, sheet] : std::as_const(sheets_)) {
+            const ActiveContext& context = entry->context();
+            if (entry->page() == ViewModel::Browse::Page::Playlist)
+                sheet->setDownloadAvailable(
+                    !context.isHistory && canDownloadPlaylist(context.sourceId, context.playlist));
         }
     });
     showDownloads();
@@ -785,8 +778,10 @@ void MainWindow::bindNowPlaying()
         const QString trackId = hasTrack ? nowPlaying_.track().id : QString();
         trackRowDelegate_->setCurrentlyPlaying(sourceId, trackId, started);
         trackListView_->viewport()->update();
-        sheet_->trackDelegate()->setCurrentlyPlaying(sourceId, trackId, started);
-        sheet_->updateRows();
+        for (const auto& [entry, sheet] : std::as_const(sheets_)) {
+            sheet->trackDelegate()->setCurrentlyPlaying(sourceId, trackId, started);
+            sheet->updateRows();
+        }
     };
     const auto showFeedback = [this]() {
         const NowPlaying::Feedback feedback = nowPlaying_.feedback();
@@ -816,8 +811,10 @@ void MainWindow::bindNowPlaying()
     const auto showPlaying = [this](bool playing) {
         trackRowDelegate_->setPlaying(playing);
         trackListView_->viewport()->update();
-        sheet_->trackDelegate()->setPlaying(playing);
-        sheet_->updateRows();
+        for (const auto& [entry, sheet] : std::as_const(sheets_)) {
+            sheet->trackDelegate()->setPlaying(playing);
+            sheet->updateRows();
+        }
     };
     connect(&nowPlaying_, &NowPlaying::playingChanged, this, showPlaying);
     connect(&nowPlaying_, &NowPlaying::loadingChanged, nowPlayingBar_, &NowPlayingBar::setLoading);
@@ -898,72 +895,335 @@ void MainWindow::bindActivePlaylist()
 void MainWindow::bindBrowse()
 {
     using ViewModel::Browse;
-    connect(&browse_, &Browse::pageChanged, this, &MainWindow::showBrowsePage);
-    connect(&browse_, &Browse::rowsChanged, this, &MainWindow::showBrowseRows);
-    connect(&browse_, &Browse::loadingChanged, this, [this](bool loading) {
-        sheet_->setBusy(loading);
-        showBrowseRows(); // the count in the header: the playlist's, then the list's
-    });
+    connect(&browse_, &Browse::pushed, this, &MainWindow::pushSheet);
+    connect(&browse_, &Browse::popped, this, &MainWindow::popSheet);
+    connect(&browse_, &Browse::pageChanged, this, &MainWindow::syncSidebarSelection);
     connect(&sourcePage_, &ViewModel::SourcePage::busyChanged, this, [this](const QString& sourceId, bool busy) {
-        if (browse_.page() == Browse::Page::Source && browse_.sourceId() == sourceId)
+        if (shownSource() == sourceId)
             sourcePanel_->setAuthActionBusy(busy);
     });
-    // Whatever is open already — e.g. History, restored at startup.
-    showBrowsePage();
-}
-
-void MainWindow::showBrowsePage()
-{
-    switch (browse_.page()) {
-        case ViewModel::Browse::Page::None:
-            if (sheet_->isPresented())
-                sheet_->dismiss();
-            break;
-        case ViewModel::Browse::Page::Source:
-            showSourcePage(browse_.sourceId());
-            break;
-        case ViewModel::Browse::Page::Playlist: {
-            const ActiveContext& context = browse_.context();
-            sheet_->trackModel()->clear();
-            if (context.isRadio()) {
-                sheet_->showRadio(radioPromo(context.playlist));
-            } else if (context.isHistory) {
-                sheet_->showTracks(tr("History"), QString(), QString(), QStringLiteral("history"),
-                    ViewModel::coverIconSymbol(QStringLiteral("history")), /*canPlayAll=*/true);
-            } else {
-                sheet_->showTracks(context.playlist.title, playlistSubtitle(context.playlist.trackCount),
-                    context.playlist.coverUrl.value_or(QString()), context.playlist.title,
-                    ViewModel::coverIconSymbol(ViewModel::playlistCoverIcon(context.playlist)), /*canPlayAll=*/true);
-            }
-            sheet_->setBusy(browse_.isLoading());
-            sheet_->setDownloadAvailable(!context.isHistory && canDownloadPlaylist(context.sourceId, context.playlist));
-            showBrowseRows();
-            sheet_->present();
-            break;
-        }
-    }
+    connect(&savedItems_, &Library::SavedItems::changed, this, [this]() {
+        for (const auto& [entry, sheet] : std::as_const(sheets_))
+            showStar(entry, sheet);
+        showSourceLists();
+        syncSidebarSelection();
+    });
+    // Whatever is open already — e.g. History, restored at startup, or in a
+    // window this one replaces.
+    for (BrowseEntry* entry : browse_.entries())
+        pushSheet(entry);
     syncSidebarSelection();
 }
 
-void MainWindow::showBrowseRows()
+void MainWindow::pushSheet(BrowseEntry* entry)
 {
-    if (browse_.page() != ViewModel::Browse::Page::Playlist || browse_.context().isRadio())
-        return;
-    QList<TrackListModel::MixedSourceEntry> rows;
-    rows.reserve(browse_.rows().size());
-    for (const ViewModel::Browse::Row& row : browse_.rows())
-        rows.append({ row.sourceId, row.track, row.playedAt });
-    sheet_->trackModel()->setMixedSourceTracks(rows);
-    // Until the tracks are in, the count the playlist itself reports.
-    sheet_->setSubtitle(
-        playlistSubtitle(browse_.isLoading() ? browse_.context().playlist.trackCount : int(rows.size())));
+    PlaylistSheet* under = sheets_.isEmpty() ? nullptr : sheets_.last().second;
+    sheetsReplaced_ = !leavingSheets_.isEmpty();
+    PlaylistSheet* sheet = makeSheet(entry);
+    sheets_.append({ entry, sheet });
+    showPage(entry, sheet);
+    // The one under shows till this one has come, then gets out of the way.
+    if (under != nullptr)
+        connect(sheet, &PlaylistSheet::presentFinished, under, [this, sheet, under]() {
+            if (!sheets_.isEmpty() && sheets_.last().second == sheet)
+                under->setCovered(true);
+        });
+    // Where it is in the sidebar, for the next one to know which way to go.
+    const QModelIndex row = sidebarTarget();
+    sheet->setProperty("sidebarY", row.isValid() ? QVariant(sidebarView_->visualRect(row).top()) : QVariant());
+    // Last: presenting snapshots the sheet, so it's filled first.
+    if (sheetsReplaced_) {
+        // Another of the sidebar's in this one's place: up or down, as it went.
+        PlaylistSheet* left = leavingSheets_.first();
+        const bool up = sheet->property("sidebarY").isValid() && left->property("sidebarY").isValid()
+            && sheet->property("sidebarY").toInt() < left->property("sidebarY").toInt();
+        sheet->presentInPlaceOf(left, up ? -1 : 1);
+    } else {
+        sheet->present();
+    }
+    QWidget* last = chainTabOrderAfter(trackListView_, sheet);
+    chainTabOrderAfter(last, nowPlayingBar_);
+    settleSheets();
 }
 
-// The open playlist's tracks, `count` of them, and how much its files take.
-QString MainWindow::playlistSubtitle(int count) const
+void MainWindow::popSheet(BrowseEntry* entry)
 {
-    const QString size = playlistSizeText(browse_.context().playlist);
-    return size.isEmpty() ? trackCountText(count) : trackCountText(count) + QStringLiteral(" · ") + size;
+    const auto it = std::find_if(
+        sheets_.cbegin(), sheets_.cend(), [entry](const auto& open) { return open.first == entry; });
+    if (it == sheets_.cend())
+        return;
+    if (leavingSheets_.isEmpty())
+        sheetsReplaced_ = false;
+    PlaylistSheet* sheet = it->second;
+    const bool wasTop = sheet == sheets_.last().second;
+    sheet->disconnect(this);
+    sheets_.erase(it);
+    if (!wasTop) {
+        sheet->deleteLater(); // from under another
+        return;
+    }
+    leavingSheets_.append(sheet);
+    QMetaObject::invokeMethod(this, &MainWindow::settleSheets, Qt::QueuedConnection);
+}
+
+void MainWindow::settleSheets()
+{
+    const bool open = !sheets_.isEmpty();
+    // The track list is under the sheet while it's open: out of the way of Tab.
+    trackListView_->setFocusPolicy(open ? Qt::NoFocus : Qt::StrongFocus);
+    trackListFilterEdit_->setFocusPolicy(open ? Qt::NoFocus : Qt::StrongFocus);
+    playlistBar_->searchButton()->setFocusPolicy(open ? Qt::NoFocus : Qt::TabFocus);
+
+    const QList<PlaylistSheet*> leaving = std::exchange(leavingSheets_, { });
+    if (leaving.isEmpty())
+        return;
+    if (sheetsReplaced_) {
+        // Under the one coming in their place, which then has all of it.
+        for (PlaylistSheet* sheet : leaving) {
+            sheet->setCovered(sheet != leaving.first());
+            connect(sheets_.last().second, &PlaylistSheet::presentFinished, sheet, &QObject::deleteLater);
+        }
+        return;
+    }
+    if (open)
+        sheets_.last().second->setCovered(false);
+    for (PlaylistSheet* sheet : leaving.sliced(1))
+        sheet->deleteLater();
+    connect(leaving.first(), &PlaylistSheet::dismissed, leaving.first(), &QObject::deleteLater);
+    leaving.first()->dismiss();
+}
+
+PlaylistSheet* MainWindow::makeSheet(BrowseEntry* entry)
+{
+    // Not in the layout: covers the whole container (hero + active list),
+    // kept filling it by eventFilter()'s resize handling.
+    auto* sheet = new PlaylistSheet(coverArtCache_, trackListContainer_);
+    sheet->setGeometry(trackListContainer_->rect());
+    sheet->trackModel()->setTrackStates(trackStates_);
+    sheet->trackModel()->setPreload(&preload_);
+    sheet->trackModel()->setCaching(&caching_);
+    sheet->trackDelegate()->setCurrentlyPlaying(
+        nowPlaying_.sourceId(), nowPlaying_.hasTrack() ? nowPlaying_.track().id : QString(), /*started=*/false);
+    sheet->trackDelegate()->setPlaying(nowPlaying_.playing());
+    attachHoverCard(sheet->trackView());
+
+    // What the page is told goes to its entry, as long as that's there.
+    connect(sheet, &PlaylistSheet::trackActivated, entry, &BrowseEntry::playRow);
+    connect(sheet, &PlaylistSheet::playAllClicked, entry, &BrowseEntry::playAll);
+    connect(sheet, &PlaylistSheet::downloadAllClicked, entry,
+        [this, entry]() { downloads_.downloadPlaylist(entry->context().sourceId, entry->context().playlist); });
+    connect(sheet, &PlaylistSheet::closeRequested, entry, [this]() { browse_.back(); });
+    connect(sheet, &PlaylistSheet::starClicked, entry, [this, entry]() { toggleSaved(entry); });
+    connect(sheet, &PlaylistSheet::coverClicked, entry, [this, entry](const QRect& rect) {
+        const ActiveContext& context = entry->context();
+        if (entry->page() == ViewModel::Browse::Page::Artist) {
+            const ArtistDetails& details = entry->artist().details();
+            ImageSubject subject
+                = artistSubject(entry->sourceId(), SavedArtist { details.id, details.name, details.coverUrl });
+            subject.caption.largeUrl = details.largeCoverUrl.value_or(QString());
+            showImageViewer(subject, rect);
+        } else if (entry->page() == ViewModel::Browse::Page::Playlist && context.isValid() && !context.isRadio()
+            && !context.isHistory) {
+            showImageViewer(albumSubject(context.sourceId, context.playlist), rect);
+        }
+    });
+    connect(sheet, &PlaylistSheet::subtitleLinkClicked, entry, [this, entry](const QPoint& globalPos) {
+        const ActiveContext& context = entry->context();
+        QList<Artist> artists;
+        for (const PlaylistArtist& artist : trackActions_.artists(context.sourceId, context.playlist))
+            artists.append(Artist { artist.id, artist.name });
+        openArtistOf(context.sourceId, artists, globalPos);
+    });
+    connect(sheet, &PlaylistSheet::trackContextMenuRequested, entry,
+        [this, entry, sheet](int row, const QPoint& globalPos) {
+            TrackListModel* model = sheet->trackModel();
+            showTrackMenu(model->sourceIdAt(row), model->trackAt(row), globalPos,
+                [entry = QPointer<BrowseEntry>(entry), row]() {
+                    if (entry)
+                        entry->playRow(row);
+                });
+        });
+    connect(sheet->artistPanel(), &ArtistPanel::albumActivated, entry,
+        [this, entry](const Playlist& album) { browse_.openAlbum(entry->sourceId(), album); });
+    connect(sheet->artistPanel(), &ArtistPanel::similarActivated, entry,
+        [this, entry](const QString& id, const QString& name) { browse_.openArtist(entry->sourceId(), id, name); });
+    connect(sheet->artistPanel(), &ArtistPanel::albumMenuRequested, entry,
+        [this, entry](const Playlist& album, const QPoint& globalPos) {
+            showAlbumMenu(entry->sourceId(), album, globalPos);
+        });
+    connect(sheet->artistPanel(), &ArtistPanel::similarMenuRequested, entry,
+        [this, entry](const SavedArtist& artist, const QPoint& globalPos) {
+            showArtistMenu(entry->sourceId(), artist, globalPos);
+        });
+    connect(sheet->artistPanel(), &ArtistPanel::retryRequested, entry, [entry]() { entry->artist().retry(); });
+
+    // ...and what it has to show comes from it.
+    connect(entry, &BrowseEntry::rowsChanged, sheet, [this, entry, sheet]() { showBrowseRows(entry, sheet); });
+    connect(entry, &BrowseEntry::headerChanged, sheet, [this, entry, sheet]() { showBrowseHeader(entry, sheet); });
+    connect(entry, &BrowseEntry::artistChanged, sheet, [this, entry, sheet]() { showArtist(entry, sheet); });
+    connect(entry, &BrowseEntry::loadingChanged, sheet, [this, entry, sheet](bool loading) {
+        sheet->setBusy(loading || entry->artist().loading());
+        showBrowseRows(entry, sheet); // the count in the header: the playlist's, then the list's
+        showBrowseHeader(entry, sheet);
+    });
+
+    if (entry->page() == ViewModel::Browse::Page::Source) {
+        SourcePanel* panel = sheet->sourcePanel();
+        sourcePanel_ = panel;
+        connect(panel, &SourcePanel::submitRequested, &sourcePage_, &ViewModel::SourcePage::submit);
+        connect(panel, &SourcePanel::retryRequested, &sourcePage_, &ViewModel::SourcePage::signIn);
+        connect(panel, &SourcePanel::browserRequested, &browserSignIn_, &SignIn::BrowserSignIn::start);
+        // Over the source's page, as an album is, to come back to it.
+        connect(panel, &SourcePanel::playlistActivated, &browse_, &ViewModel::Browse::openAlbum);
+        connect(panel, &SourcePanel::favoriteToggled, this, &MainWindow::toggleFavorite);
+        connect(panel, &SourcePanel::artistActivated, &browse_, &ViewModel::Browse::openArtist);
+        connect(panel, &SourcePanel::albumActivated, &browse_, &ViewModel::Browse::openAlbum);
+        connect(panel, &SourcePanel::playlistMenuRequested, this, &MainWindow::showPlaylistMenu);
+        connect(panel, &SourcePanel::albumMenuRequested, this,
+            [this](const QString& sourceId, const Playlist& album, const QPoint& globalPos) {
+                showAlbumMenu(sourceId, album, globalPos);
+            });
+        connect(panel, &SourcePanel::artistMenuRequested, this,
+            [this](const QString& sourceId, const SavedArtist& artist, const QPoint& globalPos) {
+                showArtistMenu(sourceId, artist, globalPos);
+            });
+        connect(sheet, &PlaylistSheet::sourceMenuRequested, this, &MainWindow::showSourceMenu);
+    }
+    return sheet;
+}
+
+void MainWindow::showPage(BrowseEntry* entry, PlaylistSheet* sheet)
+{
+    const ActiveContext& context = entry->context();
+    switch (entry->page()) {
+        case ViewModel::Browse::Page::None:
+            break;
+        case ViewModel::Browse::Page::Source:
+            showSourcePage(entry->sourceId(), sheet);
+            break;
+        case ViewModel::Browse::Page::Artist:
+            sheet->showArtist();
+            showArtist(entry, sheet);
+            showBrowseRows(entry, sheet);
+            break;
+        case ViewModel::Browse::Page::Playlist:
+            if (context.isRadio()) {
+                sheet->showRadio(radioPromo(context.playlist));
+            } else if (context.isHistory) {
+                sheet->showTracks(tr("History"), QString(), QString(), QStringLiteral("history"),
+                    ViewModel::coverIconSymbol(QStringLiteral("history")), /*canPlayAll=*/true);
+            } else {
+                sheet->showTracks(QString(), QString(), QString(), QString(), QString(), /*canPlayAll=*/true);
+                showBrowseHeader(entry, sheet);
+            }
+            sheet->setBusy(entry->isLoading());
+            sheet->setDownloadAvailable(
+                !context.isHistory && canDownloadPlaylist(context.sourceId, context.playlist));
+            showBrowseRows(entry, sheet);
+            break;
+    }
+    showStar(entry, sheet);
+}
+
+void MainWindow::showBrowseRows(BrowseEntry* entry, PlaylistSheet* sheet)
+{
+    const bool artist = entry->page() == ViewModel::Browse::Page::Artist;
+    if (!(artist || entry->page() == ViewModel::Browse::Page::Playlist) || entry->context().isRadio())
+        return;
+    QList<TrackListModel::MixedSourceEntry> rows;
+    rows.reserve(entry->rows().size());
+    for (const ViewModel::Browse::Row& row : entry->rows())
+        rows.append({ row.sourceId, row.track, row.playedAt });
+    sheet->trackModel()->updateMixedSourceTracks(rows);
+    applyReveal(entry, sheet);
+    if (artist) {
+        showBrowseHeader(entry, sheet); // with the first tracks the list comes
+        return;
+    }
+    // Until the tracks are in, the count the playlist itself reports.
+    const Playlist& playlist = entry->context().playlist;
+    sheet->setSubtitle(playlistSubtitle(playlist, entry->isLoading() ? playlist.trackCount : int(rows.size())));
+}
+
+void MainWindow::showArtist(BrowseEntry* entry, PlaylistSheet* sheet)
+{
+    if (entry->page() != ViewModel::Browse::Page::Artist)
+        return;
+    const ViewModel::OpenArtist& artist = entry->artist();
+    sheet->artistPanel()->setArtist(artist.details(), artist.loading(), artist.error());
+    sheet->setBusy(artist.loading() || entry->isLoading());
+    showBrowseHeader(entry, sheet);
+}
+
+void MainWindow::showBrowseHeader(BrowseEntry* entry, PlaylistSheet* sheet)
+{
+    const ActiveContext& context = entry->context();
+    if (entry->page() == ViewModel::Browse::Page::Artist) {
+        const ViewModel::OpenArtist& artist = entry->artist();
+        const ArtistDetails& details = artist.details();
+        sheet->setArtistHeader(details.name, artist.facts(), details.coverUrl.value_or(QString()),
+            artist.loading() || entry->isLoading() || !entry->rows().isEmpty());
+    } else if (entry->page() == ViewModel::Browse::Page::Playlist && context.isValid() && !context.isRadio()
+        && !context.isHistory) {
+        const Playlist& playlist = context.playlist;
+        sheet->setTracksHeader(playlist.title,
+            playlistSubtitle(playlist, entry->rows().isEmpty() ? playlist.trackCount : int(entry->rows().size())),
+            playlist.coverUrl.value_or(QString()), playlist.title,
+            ViewModel::coverIconSymbol(ViewModel::playlistCoverIcon(playlist)));
+        // The artists, without the year after them.
+        Playlist undated = playlist;
+        undated.year.reset();
+        sheet->setSubtitleLink(trackActions_.artists(context.sourceId, playlist).isEmpty()
+                ? QString() : ViewModel::albumSubtitle(undated));
+    }
+}
+
+void MainWindow::showStar(BrowseEntry* entry, PlaylistSheet* sheet)
+{
+    using Kind = Library::SavedItems::Kind;
+    if (entry->page() == ViewModel::Browse::Page::Artist) {
+        const QString id = entry->artist().artistId();
+        sheet->setStar(savedItems_.canSave(entry->sourceId(), Kind::Artist),
+            savedItems_.isSaved(entry->sourceId(), Kind::Artist, id));
+    } else if (entry->context().playlist.kind == QStringLiteral("album")) {
+        sheet->setStar(savedItems_.canSave(entry->sourceId(), Kind::Album),
+            savedItems_.isSaved(entry->sourceId(), Kind::Album, entry->context().playlist.id));
+    }
+}
+
+void MainWindow::toggleSaved(BrowseEntry* entry)
+{
+    using Kind = Library::SavedItems::Kind;
+    if (entry->page() == ViewModel::Browse::Page::Artist) {
+        const ArtistDetails& artist = entry->artist().details();
+        savedItems_.setSaved(entry->sourceId(), SavedArtist { artist.id, artist.name, artist.coverUrl },
+            !savedItems_.isSaved(entry->sourceId(), Kind::Artist, artist.id));
+    } else {
+        const Playlist& album = entry->context().playlist;
+        savedItems_.setSaved(entry->sourceId(), album,
+            !savedItems_.isSaved(entry->sourceId(), Kind::Album, album.id));
+    }
+}
+
+// The playlist's tracks, `count` of them, and how much its files take.
+QString MainWindow::playlistSubtitle(const Playlist& playlist, int count)
+{
+    QStringList parts { ViewModel::albumSubtitle(playlist), trackCountText(count), playlistSizeText(playlist) };
+    parts.removeAll(QString());
+    return parts.join(QStringLiteral(" · "));
+}
+
+void MainWindow::attachHoverCard(QAbstractItemView* view)
+{
+    TrackHoverCard::attach(
+        view, coverArtCache_,
+        [this](const QString& sourceId) {
+            const Rpc::RpcClient* client = sourceManager_.client(sourceId);
+            return client != nullptr ? client->sourceName() : QString();
+        },
+        [this](const QString& sourceId, const QString& trackId) {
+            trackStates_->requestStreamQuality(sourceId, trackId);
+        });
 }
 
 MainWindow::~MainWindow()
@@ -977,28 +1237,47 @@ MainWindow::~MainWindow()
 void MainWindow::updateSourceAuthIndicator(const QString& sourceId)
 {
     // The sidebar's icon is ViewModel::Sources' — just the page here.
-    if (browse_.page() == ViewModel::Browse::Page::Source && browse_.sourceId() == sourceId)
+    if (shownSource() == sourceId)
         refreshAuthSection(sourceId, authStates_->state(sourceId));
 }
 
-void MainWindow::showSourcePage(const QString& sourceId)
+QString MainWindow::shownSource() const
+{
+    for (const auto& [entry, sheet] : sheets_) {
+        if (sourcePanel_ && entry->page() == ViewModel::Browse::Page::Source)
+            return entry->sourceId();
+    }
+    return { };
+}
+
+void MainWindow::showSourceLists()
+{
+    const QString sourceId = shownSource();
+    if (sourceId.isEmpty())
+        return;
+    sourcePanel_->setPlaylists(
+        sources_.favoritePlaylists(sourceId), sources_.otherPlaylists(sourceId), sources_.isLoading(sourceId));
+    sourcePanel_->setSaved(savedItems_.artists(sourceId), savedItems_.albums(sourceId));
+}
+
+void MainWindow::showSourcePage(const QString& sourceId, PlaylistSheet* sheet)
 {
     Rpc::RpcClient* client = sourceManager_.client(sourceId);
     const QString sourceName = client != nullptr ? client->sourceName() : sourceId;
     const QString description = client != nullptr ? client->sourceDescription() : QString();
     const QJsonObject capabilities = client != nullptr ? client->capabilities() : QJsonObject();
-    sheet_->showSource(sourceName, description, sources_.iconPath(sourceId), sources_.logoPath(sourceId));
+    sheet->showSource(sourceName, description, sources_.iconPath(sourceId), sources_.logoPath(sourceId));
     sourcePanel_->setSource(sourceId, sourceName, capabilities);
-    sourcePanel_->setPlaylists(sources_.playlists(sourceId), sources_.isLoading(sourceId));
+    showSourceLists();
 
     refreshAuthSection(sourceId, authStates_->state(sourceId), /*opened=*/true);
     sourcePanel_->setAuthActionBusy(sourcePage_.isBusy(sourceId));
-    // Last: presenting snapshots the sheet, so fill it first.
-    sheet_->present();
 }
 
 void MainWindow::refreshAuthSection(const QString& sourceId, const Rpc::AuthStates::State& state, bool opened)
 {
+    if (!sourcePanel_)
+        return;
     if (!state.hasProblem) {
         // Authenticated, or auth not required at all — nothing to act on.
         askedForSignIn_.remove(sourceId);
@@ -1048,10 +1327,8 @@ void MainWindow::onSourceChanged(const QString& sourceId)
 {
     // Rows rebuilt: their selection went with them.
     syncSidebarSelection();
-    if (browse_.page() == ViewModel::Browse::Page::Source && browse_.sourceId() == sourceId)
-        sourcePanel_->setPlaylists(sources_.playlists(sourceId), sources_.isLoading(sourceId));
-    // Which ones are favorites can change with the list (Playlist.featured).
-    sourcePanel_->favoritesChanged();
+    if (shownSource() == sourceId)
+        showSourceLists();
 }
 
 void MainWindow::onSidebarActivated(const QModelIndex& index)
@@ -1070,6 +1347,16 @@ void MainWindow::onSidebarActivated(const QModelIndex& index)
         analytics_.recordSourceOpened(sourceId);
         return;
     }
+    if (kind == ViewModel::SidebarModel::Kind::SavedArtist) {
+        browse_.openSavedArtist(index.data(ViewModel::SidebarModel::SourceIdRole).toString(),
+            index.data(ViewModel::SidebarModel::ArtistIdRole).toString(), index.data(Qt::DisplayRole).toString());
+        return;
+    }
+    if (kind == ViewModel::SidebarModel::Kind::SavedAlbum) {
+        browse_.openSavedAlbum(index.data(ViewModel::SidebarModel::SourceIdRole).toString(),
+            index.data(ViewModel::SidebarModel::PlaylistDataRole).value<Playlist>());
+        return;
+    }
     if (kind != ViewModel::SidebarModel::Kind::Wave && kind != ViewModel::SidebarModel::Kind::Liked
         && kind != ViewModel::SidebarModel::Kind::Playlist)
         return;
@@ -1086,7 +1373,7 @@ void MainWindow::onSidebarDoubleClicked(const QModelIndex& index)
         return;
     }
     if (kind != ViewModel::SidebarModel::Kind::Wave && kind != ViewModel::SidebarModel::Kind::Liked
-        && kind != ViewModel::SidebarModel::Kind::Playlist)
+        && kind != ViewModel::SidebarModel::Kind::Playlist && kind != ViewModel::SidebarModel::Kind::SavedAlbum)
         return;
     const QString sourceId = index.data(ViewModel::SidebarModel::SourceIdRole).toString();
     const Playlist playlist = index.data(ViewModel::SidebarModel::PlaylistDataRole).value<Playlist>();
@@ -1104,6 +1391,19 @@ void MainWindow::onSidebarContextMenuRequested(const QPoint& pos)
     // Not signed in, a source has nothing to refresh — all its menu has.
     if (kind == ViewModel::SidebarModel::Kind::SourceHeader && authStates_->state(sourceId).hasProblem)
         return;
+
+    if (kind == ViewModel::SidebarModel::Kind::SavedAlbum) {
+        showAlbumMenu(sourceId, index.data(ViewModel::SidebarModel::PlaylistDataRole).value<Playlist>(),
+            sidebarView_->viewport()->mapToGlobal(pos), /*fromSidebar=*/true);
+        return;
+    }
+    if (kind == ViewModel::SidebarModel::Kind::SavedArtist) {
+        showArtistMenu(sourceId,
+            SavedArtist { index.data(ViewModel::SidebarModel::ArtistIdRole).toString(),
+                index.data(Qt::DisplayRole).toString(), std::nullopt },
+            sidebarView_->viewport()->mapToGlobal(pos), /*fromSidebar=*/true);
+        return;
+    }
 
     auto* menu = new QMenu(this);
     menu->setAttribute(Qt::WA_DeleteOnClose);
@@ -1164,7 +1464,172 @@ void MainWindow::onHeroContextMenuRequested(const QPoint& pos)
             tr("Save playlist"), this,
             [this, active]() { downloads_.downloadPlaylist(active.sourceId, active.playlist); });
     }
+    if (const std::optional<Playback::QueueEntry> entry = heroTrack()) {
+        menu->addSeparator();
+        const QIcon copy = Theme::icon(QStringLiteral("content_copy"), Theme::IconColor::Ink, 16);
+        menu->addAction(copy, tr("Copy track title"), this, [title = entry->track.title]() { copyText(title); });
+        QStringList names;
+        for (const Artist& artist : entry->track.artists)
+            names.append(artist.name);
+        if (const QString artists = names.join(QStringLiteral(", ")); !artists.isEmpty())
+            menu->addAction(copy, tr("Copy artist"), this, [artists]() { copyText(artists); });
+    }
+    if (const std::optional<ImageSubject> subject = heroSubject()) {
+        menu->addSeparator();
+        menu->addAction(Theme::icon(QStringLiteral("fullscreen"), Theme::IconColor::Ink, 16), tr("View image"), this,
+            [this, subject = *subject]() { showImageViewer(subject, heroCoverRect()); });
+    }
     Theme::popupMenu(menu, heroPanel_->mapToGlobal(pos));
+}
+
+MainWindow::ImageSubject MainWindow::trackSubject(const QString& sourceId, const Track& track) const
+{
+    ImageSubject subject;
+    Covers::ImageCaption& caption = subject.caption;
+    caption.kind = Covers::ImageCaption::Kind::Track;
+    caption.sourceId = sourceId;
+    caption.title = track.title;
+    caption.trackId = track.id;
+    caption.coverUrl = track.coverUrl.value_or(QString());
+    QStringList names;
+    const QList<Artist> artists = trackActions_.artists(sourceId, track);
+    for (const Artist& artist : artists)
+        names.append(artist.name);
+    caption.artist = names.join(QStringLiteral(", "));
+    if (artists.size() == 1)
+        caption.artistId = artists.first().id;
+    subject.album = trackActions_.album(sourceId, track);
+    if (subject.album) {
+        caption.album = subject.album->title;
+        caption.albumId = subject.album->id;
+    }
+    return subject;
+}
+
+MainWindow::ImageSubject MainWindow::albumSubject(const QString& sourceId, const Playlist& album) const
+{
+    ImageSubject subject { { }, album };
+    Covers::ImageCaption& caption = subject.caption;
+    caption.kind = Covers::ImageCaption::Kind::Album;
+    caption.sourceId = sourceId;
+    caption.title = album.title;
+    caption.albumId = album.id;
+    caption.coverUrl = album.coverUrl.value_or(QString());
+    caption.largeUrl = album.largeCoverUrl.value_or(QString());
+    QStringList names;
+    const QList<PlaylistArtist> artists = trackActions_.artists(sourceId, album);
+    for (const PlaylistArtist& artist : artists)
+        names.append(artist.name);
+    caption.artist = names.join(QStringLiteral(", "));
+    if (artists.size() == 1)
+        caption.artistId = artists.first().id;
+    return subject;
+}
+
+MainWindow::ImageSubject MainWindow::artistSubject(const QString& sourceId, const SavedArtist& artist) const
+{
+    ImageSubject subject;
+    Covers::ImageCaption& caption = subject.caption;
+    caption.kind = Covers::ImageCaption::Kind::Artist;
+    caption.sourceId = sourceId;
+    caption.title = artist.name;
+    caption.artistId = artist.id;
+    caption.coverUrl = artist.coverUrl.value_or(QString());
+    return subject;
+}
+
+std::optional<MainWindow::ImageSubject> MainWindow::heroSubject() const
+{
+    if (const std::optional<Playback::QueueEntry> entry = heroTrack()) {
+        ImageSubject subject = trackSubject(entry->sourceId, entry->track);
+        if (!subject.caption.coverUrl.isEmpty())
+            return subject;
+        return std::nullopt;
+    }
+    const ActiveContext& active = activePlaylist_.context();
+    if (!active.isValid() || active.isRadio() || active.isHistory)
+        return std::nullopt;
+    ImageSubject subject = albumSubject(active.sourceId, active.playlist);
+    if (subject.caption.coverUrl.isEmpty())
+        return std::nullopt;
+    return subject;
+}
+
+QRect MainWindow::heroCoverRect() const
+{
+    return heroPanel_->coverRectInPanel().translated(heroPanel_->mapTo(this, QPoint()));
+}
+
+QRect MainWindow::imageViewerOrigin(const QPoint& globalPos) const { return QRect(mapFromGlobal(globalPos), QSize()); }
+
+void MainWindow::showImageViewer(const ImageSubject& subject, const QRect& from)
+{
+    const Covers::ImageCaption& caption = subject.caption;
+    const QString url = caption.bestUrl();
+    if (url.isEmpty())
+        return;
+    coverArtCache_->assignSource(caption.sourceId, url);
+    auto* overlay = new PictureOverlay(this, nullptr);
+    overlay->setPhoto(true);
+    overlay->setCaption(caption);
+    // The covers of an artist are cropped to their circle; the others show the picture whole.
+    overlay->setFitsPlace(caption.kind != Covers::ImageCaption::Kind::Artist);
+    QPointer<PictureOverlay> guard(overlay);
+    // From a point (a menu's), the picture grows out of a small square there.
+    QRect origin = from;
+    if (origin.isEmpty()) {
+        constexpr int side = 48;
+        origin = QRect(from.topLeft() - QPoint(side / 2, side / 2), QSize(side, side));
+    }
+    overlay->setPlaceRadius(
+        caption.kind == Covers::ImageCaption::Kind::Artist ? origin.width() / 2.0 : Theme::Radius::md);
+    overlay->onCloseRequested = [guard, origin]() {
+        if (guard)
+            guard->dismiss(origin);
+    };
+    overlay->onCaptionClicked
+        = [this, guard, caption, album = subject.album, origin](Covers::ImageCaption::Target target) {
+              if (guard)
+                  guard->dismiss(origin);
+              const QString sourceId = caption.sourceId;
+              switch (target) {
+                  case Covers::ImageCaption::Target::Artist:
+                      if (!caption.artistId.isEmpty())
+                          browse_.openArtist(sourceId, caption.artistId, caption.artist);
+                      break;
+                  case Covers::ImageCaption::Target::Album:
+                      if (album)
+                          browse_.openAlbum(sourceId, *album);
+                      break;
+                  case Covers::ImageCaption::Target::Track:
+                      // There's no page of a track: the album it's on, at the track.
+                      if (album && caption.kind == Covers::ImageCaption::Kind::Track) {
+                          pendingReveal_ = std::make_pair(sourceId, caption.trackId);
+                          browse_.openAlbum(sourceId, *album);
+                      }
+                      break;
+              }
+          };
+    QPixmap picture = QPixmap::fromImage(coverArtCache_->source(url));
+    if (picture.isNull())
+        picture = QPixmap::fromImage(coverArtCache_->source(caption.coverUrl));
+    if (picture.isNull())
+        picture = coverArtCache_->pixmap(caption.coverUrl, QSize(512, 512), Covers::CoverArtCache::Fit::Blurred);
+    if (picture.isNull()) {
+        // Nothing to grow yet: a flat square, replaced by the picture as it arrives.
+        picture = QPixmap(1, 1);
+        picture.fill(Qt::black);
+    }
+    overlay->present(origin, picture);
+    if (coverArtCache_->source(url).isNull()) {
+        coverArtCache_->request(url);
+        connect(coverArtCache_, &Covers::CoverArtCache::pixmapReady, overlay, [this, guard, url](const QString& ready) {
+            if (guard && ready == url)
+                guard->setPicture(QPixmap::fromImage(coverArtCache_->source(url)));
+        });
+    } else {
+        overlay->setPicture(QPixmap::fromImage(coverArtCache_->source(url)));
+    }
 }
 
 void MainWindow::toggleFavorite(const QString& sourceId, const QString& playlistId)
@@ -1259,11 +1724,14 @@ void MainWindow::refreshHero()
     heroPanel_->setPlayButtonVisible(true);
 }
 
-void MainWindow::syncSidebarSelection()
+QModelIndex MainWindow::sidebarTarget() const
 {
     // The sidebar selects what's on screen: the sheet's page while it's
     // open, the active playlist otherwise.
+    using Kind = ViewModel::SidebarModel::Kind;
     const auto playlistIndex = [this](const ActiveContext& context) {
+        if (context.playlist.kind == QStringLiteral("album"))
+            return sidebarModel_->indexForSaved(Kind::SavedAlbum, context.sourceId, context.playlist.id);
         return sidebarModel_->indexForPlaylist(context.isHistory ? QString() : context.sourceId,
             context.isHistory ? QStringLiteral("history") : context.playlist.id);
     };
@@ -1278,11 +1746,21 @@ void MainWindow::syncSidebarSelection()
             // selection on whatever row slid into its place.
             target = sidebarModel_->indexForSource(browse_.sourceId());
             break;
+        case ViewModel::Browse::Page::Artist:
+            target = sidebarModel_->indexForSaved(
+                Kind::SavedArtist, browse_.sourceId(), browse_.artist().artistId());
+            break;
         case ViewModel::Browse::Page::None:
             if (activePlaylist_.context().isValid())
                 target = playlistIndex(activePlaylist_.context());
             break;
     }
+    return target;
+}
+
+void MainWindow::syncSidebarSelection()
+{
+    const QModelIndex target = sidebarTarget();
     if (target.isValid())
         sidebarView_->setCurrentIndex(target);
     else
@@ -1385,6 +1863,116 @@ void MainWindow::confirmDeletePlaylist(const QString& sourceId, const Playlist& 
         trackDeletion_.deletePlaylist(sourceId, playlist);
 }
 
+std::optional<Playback::QueueEntry> MainWindow::heroTrack() const
+{
+    if (playback_.hasCurrentTrack())
+        return Playback::QueueEntry { nowPlaying_.sourceId(), nowPlaying_.track() };
+    return activePlaylist_.savedEntry();
+}
+
+void MainWindow::showAlbumMenu(
+    const QString& sourceId, const Playlist& album, const QPoint& globalPos, bool fromSidebar)
+{
+    addItemMenu(
+        globalPos,
+        [this, sourceId, album, fromSidebar]() {
+            if (fromSidebar)
+                browse_.openSavedAlbum(sourceId, album);
+            else
+                browse_.openAlbum(sourceId, album);
+        },
+        [this, sourceId, album]() { activePlaylist_.activateAndPlay(sourceId, album).detach(); },
+        savedItems_.canSave(sourceId, Library::SavedItems::Kind::Album),
+        savedItems_.isSaved(sourceId, Library::SavedItems::Kind::Album, album.id),
+        [this, sourceId, album](bool saved) { savedItems_.setSaved(sourceId, album, saved); },
+        album.coverUrl.value_or(QString()).isEmpty()
+            ? std::function<void()>()
+            : [this, sourceId, album,
+                  globalPos]() { showImageViewer(albumSubject(sourceId, album), imageViewerOrigin(globalPos)); });
+}
+
+void MainWindow::showPlaylistMenu(const QString& sourceId, const Playlist& playlist, const QPoint& globalPos)
+{
+    addItemMenu(
+        globalPos, [this, sourceId, playlist]() { browse_.openAlbum(sourceId, playlist); },
+        [this, sourceId, playlist]() { activePlaylist_.activateAndPlay(sourceId, playlist).detach(); },
+        /*canSave=*/true, sources_.isFavorite(sourceId, playlist.id),
+        [this, sourceId, id = playlist.id](bool) { toggleFavorite(sourceId, id); });
+}
+
+void MainWindow::showArtistMenu(
+    const QString& sourceId, const SavedArtist& artist, const QPoint& globalPos, bool fromSidebar)
+{
+    addItemMenu(
+        globalPos,
+        [this, sourceId, artist, fromSidebar]() {
+            if (fromSidebar)
+                browse_.openSavedArtist(sourceId, artist.id, artist.name);
+            else
+                browse_.openArtist(sourceId, artist.id, artist.name);
+        },
+        [this, sourceId, id = artist.id]() { activePlaylist_.playArtist(sourceId, id).detach(); },
+        savedItems_.canSave(sourceId, Library::SavedItems::Kind::Artist),
+        savedItems_.isSaved(sourceId, Library::SavedItems::Kind::Artist, artist.id),
+        [this, sourceId, artist](bool saved) { savedItems_.setSaved(sourceId, artist, saved); },
+        artist.coverUrl.value_or(QString()).isEmpty()
+            ? std::function<void()>()
+            : [this, sourceId, artist,
+                  globalPos]() { showImageViewer(artistSubject(sourceId, artist), imageViewerOrigin(globalPos)); });
+}
+
+void MainWindow::addItemMenu(const QPoint& globalPos, std::function<void()> open, std::function<void()> play,
+    bool canSave, bool saved, std::function<void(bool)> setSaved, std::function<void()> viewImage)
+{
+    auto* menu = new QMenu(this);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    menu->addAction(
+        Theme::icon(QStringLiteral("chevron_right"), Theme::IconColor::Ink, 16), tr("Open"), this, std::move(open));
+    menu->addAction(
+        Theme::icon(QStringLiteral("play_arrow"), Theme::IconColor::Ink, 16), tr("Play"), this, std::move(play));
+    if (canSave) {
+        menu->addAction(
+            Theme::icon(saved ? QStringLiteral("star_border") : QStringLiteral("star"), Theme::IconColor::Ink, 16),
+            saved ? tr("Remove from favorites") : tr("Add to favorites"), this,
+            [saved, setSaved = std::move(setSaved)]() { setSaved(!saved); });
+    }
+    if (viewImage) {
+        menu->addAction(Theme::icon(QStringLiteral("fullscreen"), Theme::IconColor::Ink, 16), tr("View image"), this,
+            std::move(viewImage));
+    }
+    Theme::popupMenu(menu, globalPos);
+}
+
+void MainWindow::copyText(const QString& text) { QGuiApplication::clipboard()->setText(text); }
+
+void MainWindow::openTrackArtist(const QString& sourceId, const Track& track, const QPoint& globalPos)
+{
+    openArtistOf(sourceId, trackActions_.artists(sourceId, track), globalPos);
+}
+
+void MainWindow::openArtistOf(const QString& sourceId, const QList<Artist>& artists, const QPoint& globalPos)
+{
+    if (artists.size() == 1) {
+        browse_.openArtist(sourceId, artists.first().id, artists.first().name);
+        return;
+    }
+    if (artists.isEmpty())
+        return;
+    auto* menu = new QMenu(this);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    addArtistActions(menu, sourceId, artists);
+    Theme::popupMenu(menu, globalPos);
+}
+
+void MainWindow::addArtistActions(QMenu* menu, const QString& sourceId, const QList<Artist>& artists)
+{
+    for (const Artist& artist : artists) {
+        // An "&" in a name isn't a mnemonic.
+        menu->addAction(QString(artist.name).replace(QLatin1Char('&'), QStringLiteral("&&")), this,
+            [this, sourceId, artist]() { browse_.openArtist(sourceId, artist.id, artist.name); });
+    }
+}
+
 void MainWindow::showTrackMenu(
     const QString& sourceId, const Track& track, const QPoint& globalPos, std::function<void()> play)
 {
@@ -1425,6 +2013,31 @@ void MainWindow::showTrackMenu(
             playlists->setProperty("filled", true);
             fillPlaylistsMenuAsync(playlists, sourceId, track).detach();
         });
+    }
+
+    const QList<Artist> artists = trackActions_.artists(sourceId, track);
+    const std::optional<Playlist> album = trackActions_.album(sourceId, track);
+    if (!artists.isEmpty() || album) {
+        menu->addSeparator();
+        const QIcon person = Theme::icon(QStringLiteral("person"), Theme::IconColor::Ink, 16);
+        if (artists.size() == 1) {
+            menu->addAction(person, tr("Go to artist"), this, [this, sourceId, artist = artists.first()]() {
+                browse_.openArtist(sourceId, artist.id, artist.name);
+            });
+        } else if (!artists.isEmpty()) {
+            addArtistActions(menu->addMenu(person, tr("Go to artist")), sourceId, artists);
+        }
+        if (album) {
+            menu->addAction(Theme::icon(QStringLiteral("album"), Theme::IconColor::Ink, 16), tr("Go to album"), this,
+                [this, sourceId, album = *album]() { browse_.openAlbum(sourceId, album); });
+        }
+    }
+
+    if (!track.coverUrl.value_or(QString()).isEmpty()) {
+        menu->addAction(Theme::icon(QStringLiteral("fullscreen"), Theme::IconColor::Ink, 16), tr("View image"), this,
+            [this, sourceId, track, globalPos]() {
+                showImageViewer(trackSubject(sourceId, track), imageViewerOrigin(globalPos));
+            });
     }
 
     if (likeSupported || dislikeSupported) {
@@ -1621,7 +2234,7 @@ void MainWindow::showAboutDialog() { Ui::AboutDialog(audioPulse_, logoSound_, th
 void MainWindow::showSettingsDialog(const QString& openAt)
 {
     SettingsDialog dialog(
-        settings_, analytics_, sourceManager_, downloads_, preload_, hotkeys_, this, openAt);
+        settings_, analytics_, sourceManager_, downloads_, preload_, caching_, hotkeys_, this, openAt);
     // While it's up, this window's toasts (an auth error from App::SourceSession,
     // a download finishing) go to the dialog instead: this window is
     // behind it, where they'd go unseen. Restored before the dialog, and
@@ -1733,8 +2346,10 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 {
     if (event->type() == QEvent::Resize) {
         repositionTrackListBusyIndicator();
-        if (watched == trackListContainer_)
-            sheet_->setGeometry(trackListContainer_->rect());
+        if (watched == trackListContainer_) {
+            for (PlaylistSheet* sheet : trackListContainer_->findChildren<PlaylistSheet*>(Qt::FindDirectChildrenOnly))
+                sheet->setGeometry(trackListContainer_->rect());
+        }
     }
     if (watched == sidebarView_->viewport()) {
         if (event->type() == QEvent::MouseMove) {
@@ -1805,6 +2420,27 @@ void MainWindow::setTrackListVisible(bool visible)
     // which read heroPanel_'s size() to decide how large a generated
     // cover/overlay to render (see GeneratedCoverArt.h), and that already
     // sees the post-setSizes() size with no extra step needed.
+}
+
+void MainWindow::applyReveal(BrowseEntry* entry, PlaylistSheet* sheet)
+{
+    if (!pendingReveal_ || entry->sourceId() != pendingReveal_->first)
+        return;
+    TrackListModel* model = sheet->trackModel();
+    for (int row = 0; row < model->rowCount(); ++row) {
+        if (model->trackAt(row).id != pendingReveal_->second)
+            continue;
+        QModelIndex index = model->index(row, 0);
+        if (const auto* proxy = qobject_cast<const QAbstractProxyModel*>(sheet->trackView()->model()))
+            index = proxy->mapFromSource(index);
+        sheet->trackView()->setCurrentIndex(index);
+        sheet->trackView()->scrollTo(index, QAbstractItemView::PositionAtCenter);
+        pendingReveal_.reset();
+        return;
+    }
+    // Not there yet: the rows come in a few batches; gone with the page.
+    if (!entry->isLoading())
+        pendingReveal_.reset();
 }
 
 } // namespace Ui

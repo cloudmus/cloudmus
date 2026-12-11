@@ -131,7 +131,7 @@ Task<void> RpcClient::start(QProcessEnvironment environment, QString locale)
     transport_.start(manifest_.argv, environment);
 
     QJsonObject params {
-        { QStringLiteral("protocolVersion"), QStringLiteral("2.2") },
+        { QStringLiteral("protocolVersion"), QStringLiteral("2.4") },
         { QStringLiteral("front"),
             QJsonObject { { QStringLiteral("name"), QStringLiteral("cloudmus-qt") },
                 { QStringLiteral("version"), QStringLiteral("0.1.0") } } },

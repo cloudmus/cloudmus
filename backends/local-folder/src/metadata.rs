@@ -4,19 +4,57 @@ use lofty::file::{AudioFile, FileType, TaggedFile, TaggedFileExt};
 use lofty::mp4::{Mp4Codec, Mp4File};
 use lofty::probe::Probe;
 use lofty::tag::{Accessor, ItemKey};
-use std::fs::File;
+use std::collections::HashMap;
+use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, Mutex};
+use std::time::SystemTime;
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Metadata {
     pub title: String,
     pub artists: Vec<String>,
     pub album: String,
+    pub album_artist: String,
+    pub year: Option<u32>,
+    pub disc: Option<u32>,
+    pub track: Option<u32>,
     pub duration_ms: u64,
     pub codec: Option<String>,
     pub bitrate: Option<u32>,
     pub cover: Option<Vec<u8>>,
+}
+
+struct CachedTags {
+    stamp: (SystemTime, u64),
+    info: Metadata,
+}
+
+static TAGS: LazyLock<Mutex<HashMap<PathBuf, CachedTags>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+pub fn read_cached(path: &Path) -> Option<Metadata> {
+    let stamp = || {
+        let stat = fs::metadata(path).ok()?;
+        stat.is_file().then_some((stat.modified().ok()?, stat.len()))
+    };
+    let mut cache = TAGS.lock().unwrap();
+    let Some(current) = stamp() else {
+        cache.remove(path);
+        return None;
+    };
+    if let Some(entry) = cache.get(path).filter(|entry| entry.stamp == current) {
+        return Some(entry.info.clone());
+    }
+    let mut info = read(path, false);
+    info.cover = None;
+    if stamp() != Some(current) {
+        cache.remove(path);
+        return None;
+    }
+    cache.insert(path.to_owned(), CachedTags { stamp: current, info: info.clone() });
+    Some(info)
 }
 
 pub fn extension(path: &Path) -> String {
@@ -119,11 +157,19 @@ pub fn read(path: &Path, cover: bool) -> Metadata {
                 .album()
                 .map(|value| value.into_owned())
                 .unwrap_or_default();
-            out.cover = tag
-                .pictures()
-                .first()
-                .filter(|picture| picture.data().len() <= 32 * 1024 * 1024)
-                .map(|picture| picture.data().to_vec());
+            out.album_artist = tag.get_string(ItemKey::AlbumArtist).unwrap_or_default().to_owned();
+            out.year = tag.get_string(ItemKey::ReleaseDate)
+                .and_then(tag_year)
+                .or_else(|| tag.date().map(|date| u32::from(date.year)));
+            out.disc = tag.disk();
+            out.track = tag.track();
+            if cover {
+                out.cover = tag
+                    .pictures()
+                    .first()
+                    .filter(|picture| picture.data().len() <= 32 * 1024 * 1024)
+                    .map(|picture| picture.data().to_vec());
+            }
         }
     } else {
         out.codec = Some(
@@ -237,6 +283,13 @@ fn read_id3(file: &mut File, position: u64, length: u64, out: &mut Metadata, cov
             .map(str::to_owned)
             .collect();
         out.album = tag.album().unwrap_or("").to_owned();
+        out.album_artist = tag.album_artist().unwrap_or_default().to_owned();
+        out.year = tag.date_released().or_else(|| tag.date_recorded())
+            .map(|date| date.year)
+            .or_else(|| tag.year())
+            .and_then(|year| u32::try_from(year).ok());
+        out.disc = tag.disc();
+        out.track = tag.track();
         if cover {
             out.cover = tag.pictures().next().map(|picture| picture.data.clone());
         }
@@ -404,8 +457,19 @@ fn read_asf(file: &mut File, out: &mut Metadata) -> std::io::Result<()> {
                             break;
                         };
                         data = tail;
-                        if kind == 0 && utf16(name) == "WM/AlbumTitle" {
-                            out.album = utf16(value);
+                        let name = utf16(name);
+                        if kind == 0 {
+                            let value = utf16(value);
+                            match name.as_str() {
+                                "WM/AlbumTitle" => out.album = value,
+                                "WM/AlbumArtist" => out.album_artist = value,
+                                "WM/Year" => out.year = value.parse().ok(),
+                                "WM/PartOfSet" => out.disc = tag_number(&value),
+                                "WM/TrackNumber" => out.track = tag_number(&value),
+                                _ => {}
+                            }
+                        } else if kind == 3 && value.len() == 4 && name == "WM/TrackNumber" {
+                            out.track = Some(u32::from_le_bytes(value.try_into().unwrap()));
                         }
                     }
                 }
@@ -422,4 +486,12 @@ fn read_u16(data: &mut &[u8]) -> Option<u16> {
     let (value, tail) = data.split_at_checked(2)?;
     *data = tail;
     Some(u16::from_le_bytes(value.try_into().unwrap()))
+}
+
+pub fn tag_year(value: &str) -> Option<u32> {
+    value.trim().get(..4)?.parse().ok()
+}
+
+pub fn tag_number(value: &str) -> Option<u32> {
+    value.split('/').next()?.trim().parse().ok()
 }

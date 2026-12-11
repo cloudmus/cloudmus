@@ -282,11 +282,14 @@ add_library(cloudmus-ui STATIC
     src/Ui/PlaylistBar.cpp
     src/Ui/EmptyStatePlaceholder.cpp
     src/Ui/GeneratedCoverArt.cpp
+    src/Ui/ArtistPanel.cpp
     src/Ui/SourcePanel.cpp
     src/Ui/AuthCard.cpp
     src/Ui/CapabilityTags.cpp
     src/Ui/FlowLayout.cpp
     src/Ui/CopyButton.cpp
+    src/Ui/PictureOverlay.cpp
+    src/Ui/PictureTile.cpp
     src/Ui/QrCodeView.cpp
     src/Ui/MiniHtml.cpp
     src/Ui/ToastNotifier.cpp
@@ -302,6 +305,8 @@ add_library(cloudmus-ui STATIC
     src/Ui/TextLayout.cpp
     src/Ui/ScrollEdgeFade.cpp
     src/Ui/FrameClock.cpp
+    src/Ui/CircularLoader.cpp
+    src/Ui/CircularLoader.h
     src/Ui/MenuCheckRow.cpp
     src/Theme/Shadow.cpp
     src/Ui/AnimatedPresenter.cpp
@@ -313,9 +318,13 @@ add_library(cloudmus-ui STATIC
     src/Ui/Settings/Page.h
     src/Ui/Settings/PageStack.cpp
     src/Ui/Settings/BatteryPage.cpp
-    src/Ui/Settings/GeneralPage.cpp
+    src/Ui/Settings/CachingPage.cpp
+    src/Ui/Settings/InterfacePage.cpp
+    src/Ui/Settings/StartupPage.cpp
+    src/Ui/Settings/PrivacyPage.cpp
+    src/Ui/Settings/PageWidgets.cpp
     src/Ui/Settings/DownloadsPage.cpp
-    src/Ui/Settings/PreloadPage.cpp
+    src/Ui/Settings/PlaybackPage.cpp
     src/Ui/Settings/SourcePage.cpp
     src/Ui/Settings/SettingsForm.cpp
     src/Ui/Settings/NetworkPage.cpp
@@ -612,6 +621,7 @@ add_executable(cloudmus-qt-ui-tests
     tests/ui/SourcePageTest.cpp
     tests/ui/AmbientTickerTest.cpp
     tests/ui/PreloadUiTest.cpp
+    tests/ui/CachingUiTest.cpp
     tests/ui/AboutDialogTest.cpp
     # Covers are QPixmaps, which need a GUI application.
     tests/ui/CoverArtCacheTest.cpp

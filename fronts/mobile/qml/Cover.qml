@@ -23,8 +23,11 @@ Rectangle {
     property string fallbackIcon
     readonly property string _glyph: ({
         wave: "radio", saved: "file_download", device: "smartphone", folder: "folder", album: "album",
-        playlist: "playlist_play", liked: "favorite", history: "history"
+        playlist: "playlist_play", liked: "favorite", history: "history", person: "person"
     })[icon] || fallbackIcon
+    // A picture that isn't square fills it, cut at its edges, rather than lying
+    // over a blurred copy of itself.
+    property bool crop: false
     // An accent line around it, for the one that's active.
     property bool outlined: false
     // Another cover comes as on the desktop's hero: see CrossfadeImage.
@@ -41,7 +44,7 @@ Rectangle {
     readonly property string _wanted: {
         if (_side <= 0 || (source === "" && seed === ""))
             return ""
-        return "image://cover/" + (source !== "" ? "f" + encodeURIComponent(source) : "s" + encodeURIComponent(seed))
+        return "image://cover/" + (source !== "" ? (crop ? "c" : "f") + encodeURIComponent(source) : "s" + encodeURIComponent(seed))
     }
     // The picture on screen, and whether there is one.
     readonly property string shownSource: picture.shownSource

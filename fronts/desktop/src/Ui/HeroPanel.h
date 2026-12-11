@@ -5,6 +5,8 @@
 #include <QRect>
 #include <QWidget>
 
+#include <functional>
+
 #include "Models.h"
 #include "Transition.h"
 
@@ -22,6 +24,8 @@ class CoverArtCache;
 }
 
 namespace Ui {
+
+class CircularLoader;
 
 // The central "hero" panel: a tall left-hand pane (in MainWindow, beside
 // the track list) that also doubles as a short banner (in SourcePanel).
@@ -73,6 +77,13 @@ public:
     // old Playlist.kind=="radioStation" inference; this widget no longer
     // looks at kind at all.
     void setFillMode(bool fill);
+    // Where the cover is, in the panel; empty if there's none.
+    QRect coverRectInPanel() const { return coverRect_; }
+
+    // A track's artist and album can be clicked while `check` says so of
+    // them, asked as the mouse comes: its source may not be up yet.
+    enum class Link { None, Artist, Album };
+    void setLinkCheck(std::function<bool(Link)> check) { linkCheck_ = std::move(check); }
 
     // Hand-implemented against the same measurement relayout() uses —
     // there's no QLayout here to delegate to.
@@ -82,17 +93,26 @@ public:
 
 signals:
     void playClicked();
+    void linkClicked(Ui::HeroPanel::Link link, const QPoint& globalPos);
+    // The cover (a real one, not the placeholder) was clicked; `rect` is where it is, in the panel.
+    void coverClicked(const QRect& rect);
 
 protected:
     void paintEvent(QPaintEvent* event) override;
     // The background (always) and the cover overlay (when present) depend
     // on size() — debounced (regenerate_) rather than regenerated on
     // every single resizeEvent, since a live window/splitter drag fires a
-    // lot of these in a row. Restarted unconditionally, even with no
-    // content set, so the background never goes stale/unscaled — see
-    // regenerateSizedLayers(). relayout() itself (position math, cheap)
+    // lot of these in a row. Restarted even with no content set, so the
+    // background never goes stale/unscaled — see regenerateSizedLayers();
+    // while hidden, only once it shows (showEvent()). relayout() itself (position math, cheap)
     // still runs synchronously on every resize.
     void resizeEvent(QResizeEvent* event) override;
+    // Draws what a resize while hidden left stale (see resizeEvent()).
+    void showEvent(QShowEvent* event) override;
+    void mouseMoveEvent(QMouseEvent* event) override;
+    void mousePressEvent(QMouseEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
+    void leaveEvent(QEvent* event) override;
 
 private:
     struct Content {
@@ -101,6 +121,8 @@ private:
         QString coverUrl; // empty if none
         QString bgSeed; // playlist title, or track album/track title
         bool isPromo = true;
+        bool isTrack = false; // its subtitle is the artists
+        QString album; // a track's; empty if none
     };
     struct CoverLayer {
         QString url;
@@ -113,10 +135,12 @@ private:
         QRect rect;
         Qt::Alignment align; // horizontal
         int maxLines; // wrapped, the last line elided — see TextLayout
+        QString icon; // a symbol before its first line; empty: none
     };
     void applyContent(const Content& content);
     void setTrack(const Track& track, bool showPlayButton);
     void regenerateSizedLayers();
+    void renderBackground();
     void refreshCoverOverlay();
     // The "no artwork" tile as a cover layer, shown when a cover is slow
     // to arrive (see placeholderTimer_).
@@ -131,17 +155,32 @@ private:
     // Shared measurement math with heightForWidth() (see the .cpp) so the
     // two can't disagree about how tall the content block is.
     void relayout();
+    // How tall the wrapped texts are, with the space under each.
+    int textsHeight(int availWidth) const;
+    int subtitleHeight(int availWidth) const;
+    int albumHeight(int availWidth) const;
+    // What's left of the width beside a link's icon.
+    static int linkTextWidth(int availWidth);
+    // Where the link's text is drawn; empty if it isn't one now.
+    QRect linkRect(Link link) const;
+    Link linkAt(const QPoint& pos) const;
+    bool coverClickable(const QPoint& pos) const;
+    void setHoveredLink(Link link);
     // Swaps `layer` to `text` with a crossfade — or leaves it alone if it
     // already shows exactly that text. Geometry is filled in by relayout().
-    static void setTextLayer(LayerTransition<TextLayer>& layer, const QString& text);
+    static void setTextLayer(
+        LayerTransition<TextLayer>& layer, const QString& text, const QString& icon = QString());
 
     Covers::CoverArtCache* coverCache_;
 
     QPushButton* playButton_ = nullptr; // needs real clicks — see the class doc
+    CircularLoader* playLoader_ = nullptr;
     // Nothing to see: lies over a title that's cut off, for its tooltip.
     QWidget* titleHint_ = nullptr;
 
     Timing::Debounce* regenerate_ = nullptr;
+    // Resized while hidden: the sized layers are redrawn when it shows.
+    bool sizedLayersStale_ = false;
     // Fires when the current cover has been loading for a while: only then
     // is the placeholder shown, so a cover that arrives right away doesn't
     // flash it first.
@@ -157,16 +196,25 @@ private:
     LayerTransition<CoverLayer> coverLayer_;
     LayerTransition<TextLayer> titleLayer_;
     LayerTransition<TextLayer> subtitleLayer_;
+    LayerTransition<TextLayer> albumLayer_;
 
     QRect coverRect_;
     QRect titleRect_;
     QRect subtitleRect_;
+    QRect albumRect_;
 
     QFont titleFont_;
     QFont subtitleFont_;
+    QFont linkFont_; // a track's artists and album
 
     QString titleText_;
     QString subtitleText_;
+    QString albumText_;
+    std::function<bool(Link)> linkCheck_;
+    Link hoveredLink_ = Link::None;
+    Link pressedLink_ = Link::None;
+    bool coverPressed_ = false;
+    bool isTrack_ = false;
     QString currentCoverUrl_;
     QString currentBgSeed_;
     bool isPromo_ = true;

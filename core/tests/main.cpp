@@ -12,10 +12,12 @@ QObject* makeActivePlaylistTest();
 QObject* makeAnalyticsTest();
 QObject* makeAudioFileProbeTest();
 QObject* makeAudioPulseTest();
+QObject* makeCachingTest();
 QObject* makeConnectivityTest();
 QObject* makeCoverArtCacheTest();
 QObject* makeDownloadsTest();
 QObject* makeI18nTest();
+QObject* makeImageCaptionTest();
 QObject* makeIntroArtTest();
 QObject* makeIntroSlidesTest();
 QObject* makeNowPlayingTest();
@@ -25,6 +27,7 @@ QObject* makePathsTest();
 QObject* makePlaybackPreloadTest();
 QObject* makePlaylistEditingTest();
 QObject* makePowerSaverTest();
+QObject* makeLoaderStyleTest();
 QObject* makePowerTimingTest();
 QObject* makePreloaderTest();
 QObject* makePreloadTest();
@@ -32,6 +35,7 @@ QObject* makeProxyTunnelTest();
 QObject* makeQrPictureTest();
 QObject* makeRemotingTest();
 QObject* makeRpcClientTest();
+QObject* makeSavedItemsTest();
 QObject* makeSequenceTest();
 QObject* makeSourceSessionTest();
 QObject* makeSourceSettingsTest();
@@ -62,10 +66,12 @@ int main(int argc, char** argv)
              Tests::makeAnalyticsTest,
              Tests::makeAudioFileProbeTest,
              Tests::makeAudioPulseTest,
+             Tests::makeCachingTest,
              Tests::makeConnectivityTest,
              Tests::makeCoverArtCacheTest,
              Tests::makeDownloadsTest,
              Tests::makeI18nTest,
+             Tests::makeImageCaptionTest,
              Tests::makeIntroArtTest,
              Tests::makeIntroSlidesTest,
              Tests::makeNowPlayingTest,
@@ -75,6 +81,7 @@ int main(int argc, char** argv)
              Tests::makePlaybackPreloadTest,
              Tests::makePlaylistEditingTest,
              Tests::makePowerSaverTest,
+             Tests::makeLoaderStyleTest,
              Tests::makePowerTimingTest,
              Tests::makePreloaderTest,
              Tests::makePreloadTest,
@@ -82,6 +89,7 @@ int main(int argc, char** argv)
              Tests::makeQrPictureTest,
              Tests::makeRemotingTest,
              Tests::makeRpcClientTest,
+             Tests::makeSavedItemsTest,
              Tests::makeSequenceTest,
              Tests::makeSourceSessionTest,
              Tests::makeSourceSettingsTest,

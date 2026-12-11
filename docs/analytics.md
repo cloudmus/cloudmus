@@ -4,7 +4,7 @@ The Android app has the same statistics, and its own crash reports: see "Android
 
 The Qt front sends usage events to Google Analytics when built with a GA4
 measurement ID. This is on by default and can be turned off under
-**Settings → General → Send usage statistics to Google Analytics**. Turning
+**Settings → Privacy → Send usage statistics to Google Analytics**. Turning
 it off stops new requests immediately; turning it back on keeps the same
 random installation ID, which is stored in the Qt front's `config.ini`
 along with a count of the app's runs (GA4's session number).
@@ -169,7 +169,7 @@ report.
 
 When the Qt front crashes, a build made with a Sentry DSN also sends the
 crash to Sentry. This is on by default and can be turned off under
-**Settings → General → Send crash reports to Sentry**; the change applies
+**Settings → Privacy → Send crash reports to Sentry**; the change applies
 from the next start. Builds without a DSN, and runs with the setting off,
 send nothing and keep only the local report (see `docs/development.md`).
 

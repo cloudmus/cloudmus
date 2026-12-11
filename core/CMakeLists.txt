@@ -112,6 +112,7 @@ add_library(cloudmus-core STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Net/ProxyTunnel.cpp
 
     ${CMAKE_CURRENT_SOURCE_DIR}/src/History/PlaybackHistory.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Library/SavedItems.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Library/TrackStates.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Library/DownloadPaths.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Library/TrackFile.cpp
@@ -138,6 +139,7 @@ add_library(cloudmus-core STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/Sources.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/ActivePlaylist.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/ActiveTracks.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/OpenArtist.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/OpenPlaylist.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/TrackActions.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/TrackFilterModel.cpp
@@ -145,6 +147,7 @@ add_library(cloudmus-core STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/SourceSettings.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/Downloads.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/Preload.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/Caching.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/TrackListModel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/UpdateScreen.cpp
 
@@ -272,10 +275,12 @@ if(BUILD_TESTING AND NOT ANDROID)
             tests/AnalyticsTest.cpp
             tests/AudioFileProbeTest.cpp
             tests/AudioPulseTest.cpp
+            tests/CachingTest.cpp
             tests/ConnectivityTest.cpp
             tests/CoverArtCacheTest.cpp
             tests/DownloadsTest.cpp
             tests/I18nTest.cpp
+            tests/ImageCaptionTest.cpp
             tests/IntroArtTest.cpp
             tests/IntroSlidesTest.cpp
             tests/NowPlayingTest.cpp
@@ -284,6 +289,7 @@ if(BUILD_TESTING AND NOT ANDROID)
             tests/PathsTest.cpp
             tests/PlaybackPreloadTest.cpp
             tests/PlaylistEditingTest.cpp
+            tests/LoaderStyleTest.cpp
             tests/PowerSaverTest.cpp
             tests/PowerTimingTest.cpp
             tests/PreloaderTest.cpp
@@ -292,6 +298,7 @@ if(BUILD_TESTING AND NOT ANDROID)
             tests/QrPictureTest.cpp
             tests/RemotingTest.cpp
             tests/RpcClientTest.cpp
+            tests/SavedItemsTest.cpp
             tests/SequenceTest.cpp
             tests/SourceSessionTest.cpp
             tests/SourceSettingsTest.cpp

@@ -10,6 +10,7 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
+#include "CircularLoader.h"
 #include "CopyButton.h"
 #include "FlowLayout.h"
 #include "FrameClock.h"
@@ -26,47 +27,6 @@
 #include "Typography.h"
 
 namespace Ui {
-namespace {
-class BusySpinner : public QWidget {
-public:
-    explicit BusySpinner(QWidget* parent)
-        : QWidget(parent)
-        , ticker_(this)
-    {
-        // A square glyph beside the action button.
-        setFixedSize(Theme::Metrics::iconGlyphSize, Theme::Metrics::iconGlyphSize);
-        connect(&ticker_, &AmbientTicker::frame, this, qOverload<>(&QWidget::update));
-    }
-
-protected:
-    void showEvent(QShowEvent* event) override
-    {
-        QWidget::showEvent(event);
-        clock_.start();
-        ticker_.start();
-    }
-    void hideEvent(QHideEvent* event) override
-    {
-        ticker_.stop();
-        QWidget::hideEvent(event);
-    }
-    void paintEvent(QPaintEvent*) override
-    {
-        QPainter painter(this);
-        painter.setRenderHint(QPainter::Antialiasing);
-        QPen pen(Theme::palette().accent, 2);
-        pen.setCapStyle(Qt::RoundCap);
-        painter.setPen(pen);
-        painter.drawArc(
-            QRectF(rect()).adjusted(2, 2, -2, -2), 90 * 16 - int(clock_.elapsed() % 900 * 360 * 16 / 900), -270 * 16);
-    }
-
-private:
-    AmbientTicker ticker_;
-    QElapsedTimer clock_;
-};
-} // namespace
-
 namespace {
 
 const QString kBrowser = QStringLiteral("browser");
@@ -152,8 +112,9 @@ AuthCard::AuthCard(QWidget* parent)
     actionButton_ = makeButton(this, "primary", "signInAction");
     connect(actionButton_, &QPushButton::clicked, this, &AuthCard::act);
 
-    busyIndicator_ = new BusySpinner(this);
-    busyIndicator_->hide();
+    // Beside the button, not on a round edge: the loader on its own.
+    busyIndicator_ = new CircularLoader(this);
+    busyIndicator_->setFixedSize(Theme::Metrics::iconGlyphSize, Theme::Metrics::iconGlyphSize);
     auto* buttonRow = new QHBoxLayout;
     buttonRow->setSpacing(Theme::Spacing::space2);
     buttonRow->addWidget(actionButton_);
@@ -325,7 +286,7 @@ void AuthCard::refresh()
     actionButton_->setText(action);
     actionButton_->setVisible(!action.isEmpty());
     actionButton_->setEnabled(!busy_);
-    busyIndicator_->setVisible((busy_ && selected_ != kCode) || open);
+    busyIndicator_->setActive((busy_ && selected_ != kCode) || open);
 }
 
 void AuthCard::act()
@@ -350,7 +311,7 @@ void AuthCard::clearForm()
     fieldEdits_.clear();
     qDeleteAll(multilineFieldEdits_);
     multilineFieldEdits_.clear();
-    shownFields_ = {};
+    shownFields_ = { };
 }
 
 void AuthCard::showForm(const QList<AuthField>& fields)

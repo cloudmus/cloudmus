@@ -29,7 +29,7 @@ AbstractButton {
         }
     }
     contentItem: Item {
-        Spinner {
+        CircularLoader {
             anchors.centerIn: parent
             width: Theme.dp(22)
             height: Theme.dp(22)

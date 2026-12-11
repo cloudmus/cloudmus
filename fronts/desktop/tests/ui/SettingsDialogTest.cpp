@@ -1,13 +1,16 @@
 #include <QCheckBox>
 #include <QDialogButtonBox>
+#include <QListView>
 #include <QPushButton>
 #include <QTemporaryDir>
 #include <QTest>
 
 #include "Analytics.h"
 #include "AuthStates.h"
+#include "Caching.h"
 #include "CoverArtCache.h"
 #include "Downloads.h"
+#include "FakeBackend.h"
 #include "Messages.h"
 #include "PlaybackController.h"
 #include "Preload.h"
@@ -28,7 +31,7 @@ class SettingsDialogTest : public QObject {
     Q_OBJECT
 
 private:
-    // The General page's track-change notifications checkbox: a plain
+    // The Interface page's track-change notifications checkbox: a plain
     // bool in Config::Settings, with no side effects beyond it.
     QCheckBox* notificationCheck() const
     {
@@ -43,10 +46,30 @@ private:
     void open(Ui::SettingsDialog::ApplyMode mode)
     {
         dialog_ = std::make_unique<Ui::SettingsDialog>(*settings_, *analytics_, *sourceManager_,
-            *downloads_, *preload_, *hotkeys_, nullptr, QString(), mode);
+            *downloads_, *preload_, *caching_, *hotkeys_, nullptr, QString(), mode);
         // The first page is built only once shown (Settings::PageStack).
         dialog_->show();
         QTRY_VERIFY(notificationCheck() != nullptr);
+    }
+
+    // The dialog opened at the page `id`, shown.
+    void openAt(const QString& id)
+    {
+        dialog_ = std::make_unique<Ui::SettingsDialog>(*settings_, *analytics_, *sourceManager_, *downloads_,
+            *preload_, *caching_, *hotkeys_, nullptr, id, Ui::SettingsDialog::ApplyMode::Instant);
+        dialog_->show();
+    }
+
+    QListView* sidebar() const { return dialog_->findChild<QListView*>(QStringLiteral("settingsSidebar")); }
+
+    // The sidebar row showing `title`; -1 if none does.
+    int sidebarRow(const QString& title) const
+    {
+        for (int row = 0; row < sidebar()->model()->rowCount(); ++row) {
+            if (sidebar()->model()->index(row, 0).data().toString() == title)
+                return row;
+        }
+        return -1;
     }
 
     QPushButton* button(QDialogButtonBox::StandardButton which) const
@@ -66,10 +89,14 @@ private:
     std::unique_ptr<App::SourceSession> session_;
     std::unique_ptr<ViewModel::Downloads> downloads_;
     std::unique_ptr<ViewModel::Preload> preload_;
+    std::unique_ptr<ViewModel::Caching> caching_;
     std::unique_ptr<Hotkeys::Registry> hotkeys_;
     std::unique_ptr<Ui::SettingsDialog> dialog_;
 
 private slots:
+    // A source to have a "Sources" section in the sidebar.
+    void initTestCase() { installFakeBackendManifest(); }
+
     void init()
     {
         settings_ = std::make_unique<Config::Settings>(dir_.filePath(QStringLiteral("config.ini")));
@@ -81,6 +108,7 @@ private slots:
         downloads_ = std::make_unique<ViewModel::Downloads>(
             *sourceManager_, *session_, trackStates_, coverArtCache_, *settings_, messages_);
         preload_ = std::make_unique<ViewModel::Preload>(*playback_, *settings_);
+        caching_ = std::make_unique<ViewModel::Caching>(*playback_, coverArtCache_, *settings_);
         hotkeys_ = std::make_unique<Hotkeys::Registry>(*settings_);
     }
 
@@ -88,6 +116,7 @@ private slots:
     {
         dialog_.reset();
         hotkeys_.reset();
+        caching_.reset();
         preload_.reset();
         downloads_.reset();
         session_.reset();
@@ -158,6 +187,30 @@ private slots:
         button(QDialogButtonBox::Cancel)->click();
         QVERIFY(!dialog_->isVisible());
         QCOMPARE(settings_->trackNotifications(), before);
+    }
+
+    void opensAtTheBatteryPage()
+    {
+        openAt(QStringLiteral("battery"));
+        QTRY_COMPARE(sidebar()->currentIndex().data().toString(), QStringLiteral("Battery saver"));
+    }
+
+    void opensAtThePrivacyPage()
+    {
+        openAt(QStringLiteral("privacy"));
+        QTRY_COMPARE(sidebar()->currentIndex().data().toString(), QStringLiteral("Privacy"));
+    }
+
+    // Its proxies are applied first, so a source that picks one finds it.
+    void theNetworkPageComesBeforeTheSources()
+    {
+        open(Ui::SettingsDialog::ApplyMode::Instant);
+        const int network = sidebarRow(QStringLiteral("Network"));
+        QVERIFY(network >= 0);
+        // A section heading is a row of its own, in capitals.
+        const int sources = sidebarRow(QStringLiteral("SOURCES"));
+        QVERIFY(sources >= 0);
+        QVERIFY(network < sources);
     }
 
 #ifdef Q_OS_LINUX

@@ -5,6 +5,7 @@
 #include <QString>
 
 #include "Models.h"
+#include "OpenArtist.h"
 #include "OpenPlaylist.h"
 #include "PlaylistContext.h"
 
@@ -31,24 +32,50 @@ class SourceManager;
 namespace ViewModel {
 
 class ActivePlaylist;
+class Browse;
 class Messages;
 class Sources;
 
-// What's open over the desktop's main area (the sheet): a playlist — one of a
-// source's, or History, see ViewModel::OpenPlaylist — a source's page, or
-// nothing. Opening and closing, its source going away, and the sidebar's
-// selection: remembered across restarts and brought back once its source has
-// listed its playlists.
+enum class BrowsePage { None, Playlist, Source, Artist };
+
+class BrowseEntry : public QObject {
+    Q_OBJECT
+
+public:
+    quint64 id() const { return id_; }
+    BrowsePage page() const { return page_; }
+    const QString& sourceId() const { return sourceId_; }
+    const PlaylistContext& context() const { return open_.context(); }
+    const QList<OpenPlaylist::Row>& rows() const { return open_.rows(); }
+    bool isLoading() const { return open_.isLoading(); }
+    OpenArtist& artist() { return artist_; }
+    const OpenArtist& artist() const { return artist_; }
+    void playRow(int row) { open_.playRow(row); }
+    void playAll() { open_.playAll(); }
+
+signals:
+    void rowsChanged();
+    void headerChanged();
+    void loadingChanged(bool loading);
+    void artistChanged();
+
+private:
+    friend class Browse;
+    BrowseEntry(Browse& browse, quint64 id, BrowsePage page, QString sourceId);
+
+    quint64 id_;
+    BrowsePage page_;
+    QString sourceId_;
+    OpenPlaylist open_;
+    OpenArtist artist_;
+};
+
 class Browse : public QObject {
     Q_OBJECT
 
 public:
-    enum class Page {
-        None,
-        Playlist, // context() — a source's playlist or History
-        Source, // sourceId()
-    };
-
+    using Page = BrowsePage;
+    using Entry = BrowseEntry;
     using Row = OpenPlaylist::Row;
 
     Browse(Rpc::SourceManager& sourceManager, Library::TrackStates& trackStates, Covers::CoverArtCache& coverArtCache,
@@ -56,19 +83,28 @@ public:
         App::PlaylistEditing& playlistEditing, Messages& messages, const App::PlaylistTrackCache& playlistTracks,
         QObject* parent = nullptr);
 
-    Page page() const { return page_; }
-    const PlaylistContext& context() const { return open_.context(); }
-    const QString& sourceId() const { return sourceId_; }
-    const QList<Row>& rows() const { return open_.rows(); }
-    // The playlist's tracks are being fetched.
-    bool isLoading() const { return open_.isLoading(); }
+    // Every page open, the one on top last.
+    const QList<Entry*>& entries() const { return stack_; }
+    Entry* current() const { return stack_.isEmpty() ? nullptr : stack_.last(); }
+    Page page() const { return top().page(); }
+    const PlaylistContext& context() const { return top().context(); }
+    const QString& sourceId() const { return top().sourceId(); }
+    const QList<Row>& rows() const { return top().rows(); }
+    bool isLoading() const { return top().isLoading(); }
 
     void openPlaylist(const QString& sourceId, const Playlist& playlist);
     void openHistory();
+    void openArtist(const QString& sourceId, const QString& artistId, const QString& name);
+    void openSavedArtist(const QString& sourceId, const QString& artistId, const QString& name);
+    void openSavedAlbum(const QString& sourceId, const Playlist& album);
+    void openAlbum(const QString& sourceId, const Playlist& album);
+    OpenArtist& artist() { return top().artist(); }
+    const OpenArtist& artist() const { return top().artist(); }
+    void back();
     void openSource(const QString& sourceId);
     void close();
     // The source deleted these tracks: they leave the open playlist.
-    void dropTracks(const QString& sourceId, const QStringList& trackIds) { open_.dropTracks(sourceId, trackIds); }
+    void dropTracks(const QString& sourceId, const QStringList& trackIds);
 
     // Plays the open playlist from `row` (making it the active one).
     void playRow(int row);
@@ -81,21 +117,40 @@ public:
     QString selectionKey() const;
 
 signals:
+    void pushed(Entry* entry);
+    void popped(Entry* entry);
+    void artistChanged();
     void pageChanged();
     void rowsChanged();
+    void headerChanged();
     void loadingChanged(bool loading);
 
 private:
-    void setPage(Page page, const QString& sourceId);
+    friend class BrowseEntry;
+    Entry& top() const { return current() ? *current() : *empty_; }
+    Entry* makeEntry(Page page, const QString& sourceId);
+    void push(Entry* entry);
+    void removeAt(qsizetype index);
+    void announceCurrent();
+    // As the sidebar opens one: the active playlist is on screen already.
+    void showPlaylist(const PlaylistContext& context);
+    void pushPlaylist(const PlaylistContext& context);
     void remember();
     void restoreFrom(const QString& sourceId, const QList<Playlist>& playlists);
 
+    Rpc::SourceManager& sourceManager_;
+    Library::TrackStates& trackStates_;
+    Covers::CoverArtCache& coverArtCache_;
+    History::PlaybackHistory& history_;
     Config::Settings& settings_;
     ActivePlaylist& activePlaylist_;
-
-    OpenPlaylist open_;
-    Page page_ = Page::None;
-    QString sourceId_;
+    Sources& sources_;
+    App::PlaylistEditing& playlistEditing_;
+    Messages& messages_;
+    const App::PlaylistTrackCache& playlistTracks_;
+    Entry* empty_;
+    QList<Entry*> stack_;
+    quint64 nextId_ = 1;
     // The last run's selection (a selectionKey()), until restored or
     // replaced by something the user opens.
     QString pending_;

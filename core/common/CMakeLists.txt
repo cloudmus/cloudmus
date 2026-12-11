@@ -12,12 +12,16 @@ add_library(cloudmus-common STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Power/PlaybackSampler.h
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Power/PlaybackSampler.cpp
 
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Loader/LoaderStyle.h
+
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/I18n/Languages.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/I18n/Languages.h
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/I18n/Translator.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/I18n/Translator.h
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Covers/CoverPicture.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Covers/CoverPicture.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Covers/ImageCaption.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Covers/ImageCaption.h
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Covers/MeshAura.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Covers/MeshAura.h
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/About/People.h
@@ -31,6 +35,7 @@ add_library(cloudmus-common STATIC
 )
 target_include_directories(cloudmus-common PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Power
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Loader
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/I18n
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Covers
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/About

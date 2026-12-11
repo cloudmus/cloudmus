@@ -15,6 +15,7 @@ class PlaybackController;
 namespace ViewModel {
 
 class ActivePlaylist;
+class Caching;
 class Preload;
 
 // The active playlist's tracks as rows, kept up to date, with the one that
@@ -24,7 +25,8 @@ class ActiveTracks : public TrackListModel {
 
 public:
     ActiveTracks(ActivePlaylist& activePlaylist, Playback::PlaybackController& playback,
-        Library::TrackStates& trackStates, Preload& preload, Covers::CoverArtCache& covers, QObject* parent = nullptr);
+        Library::TrackStates& trackStates, Preload& preload, Caching& caching,
+        Covers::CoverArtCache& covers, QObject* parent = nullptr);
 
     QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
 

@@ -624,6 +624,9 @@ private slots:
         QSignalSpy reset(&screen.folderRows(), &QAbstractItemModel::modelReset);
         QSignalSpy changed(&screen.folderRows(), &QAbstractItemModel::dataChanged);
         core.playlistScreens().openFolder(last, child.id);
+        QCOMPARE(screen.open().context().playlist.id, parent.id);
+        QCOMPARE(reset.count(), 0);
+        screen.openPlaylist(fake, child.id);
         QCOMPARE(screen.folderRows().rowCount(), 1);
         QCOMPARE(reset.count(), 1);
         QCOMPARE(changed.count(), 0);
@@ -754,13 +757,50 @@ private slots:
         QMetaObject::invokeMethod(screen, "setPlaylistTracks", Q_ARG(int, tracks));
         QTRY_COMPARE(core.core().settings().preloadPlaylistTracks(), tracks);
         QTRY_COMPARE(screen->property("playlistTracks").toInt(), tracks);
-        QMetaObject::invokeMethod(screen, "setCacheMaxMb", Q_ARG(int, 512));
-        QTRY_COMPARE(screen->property("cacheMaxMb").toInt(), 512);
+        QMetaObject::invokeMethod(screen, "setTracksMaxMb", Q_ARG(int, 512));
+        QTRY_COMPARE(screen->property("tracksMaxMb").toInt(), 512);
+        QMetaObject::invokeMethod(screen, "setCoversDiskMaxMb", Q_ARG(int, 300));
+        QTRY_COMPARE(screen->property("coversDiskMaxMb").toInt(), 300);
+        QTRY_COMPARE(core.core().settings().coversDiskMaxMb(), 300);
+        QMetaObject::invokeMethod(screen, "setCoversMemoryMb", Q_ARG(int, 128));
+        QTRY_COMPARE(screen->property("coversMemoryMb").toInt(), 128);
+        QTRY_COMPARE(core.core().coverArtCache().memoryLimit(), qint64(128) * 1024 * 1024);
+        // What the covers take: the number and its share of the limit, as a
+        // page has them — bound, so read when their signal comes. On a signal
+        // shared by two properties one of them is read before its value has
+        // arrived, and stays an update behind.
+        const QString coverFiles = QStandardPaths::writableLocation(QStandardPaths::CacheLocation)
+            + QStringLiteral("/cloudmus/cover-files");
+        core.core().caching().clearCovers(); // here and now: over the replica it could catch the file below
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData(R"(
+            import QtQml
+            QtObject {
+                required property QtObject screen
+                readonly property string used: screen.coversDiskUsedText
+                readonly property real share: screen.coversDiskUsedFraction
+            }
+        )", QUrl());
+        std::unique_ptr<QObject> view(component.createWithInitialProperties(
+            { { QStringLiteral("screen"), QVariant::fromValue(screen) } }));
+        QVERIFY2(view, qPrintable(component.errorString()));
+        QVERIFY(QDir().mkpath(coverFiles));
+        QFile cover(coverFiles + QStringLiteral("/a.jpg"));
+        QVERIFY(cover.open(QIODevice::WriteOnly));
+        QVERIFY(cover.resize(qint64(150) * 1024 * 1024));
+        cover.close();
+        QMetaObject::invokeMethod(screen, "refreshCachesUsage");
+        QTRY_COMPARE(view->property("share").toDouble(), 0.5);
+        QTRY_COMPARE(view->property("used").toString(), QLocale().formattedDataSize(qint64(150) * 1024 * 1024));
+        QMetaObject::invokeMethod(screen, "clearCovers");
+        QTRY_COMPARE(view->property("share").toDouble(), 0.0);
+        QTRY_COMPARE(view->property("used").toString(), QLocale().formattedDataSize(0));
         const bool analytics = core.core().settings().analyticsEnabled();
         QMetaObject::invokeMethod(screen, "setAnalytics", Q_ARG(bool, !analytics));
         QTRY_COMPARE(screen->property("analytics").toBool(), !analytics);
         QMetaObject::invokeMethod(screen, "setAnalytics", Q_ARG(bool, analytics));
-        QVERIFY(!screen->property("cacheUsedText").toString().isEmpty());
+        QVERIFY(!screen->property("tracksUsedText").toString().isEmpty());
 
         QAbstractItemModel* sources = backend.settingsSources();
         QTRY_COMPARE(sources->rowCount(), 1);
@@ -931,6 +971,21 @@ private slots:
             QVERIFY2(QMetaObject::invokeMethod(item, "clicked"), name);
         };
 
+        const auto stack = window->findChild<QObject*>("stack");
+        QVERIFY(stack);
+        // A page of the list: pressed as a tap does, and open once it's there.
+        QQuickItem* page = nullptr;
+        const auto openPage = [&](QQuickItem* from, const char* row, const char* name) {
+            press(from, row);
+            QTRY_VERIFY(window->findChild<QQuickItem*>(name) != nullptr);
+            page = window->findChild<QQuickItem*>(name);
+            QTest::qWait(400); // it slides in
+        };
+        const auto closePage = [&](const char* name) {
+            QVERIFY(QMetaObject::invokeMethod(stack, "close"));
+            QTRY_VERIFY(window->findChild<QQuickItem*>(name) == nullptr);
+        };
+
         QVERIFY(QMetaObject::invokeMethod(window->findChild<QQuickItem*>("playlist"), "settingsRequested"));
         QTRY_VERIFY(window->findChild<QQuickItem*>("settings") != nullptr);
         auto* settings = window->findChild<QQuickItem*>("settings");
@@ -940,28 +995,58 @@ private slots:
         shot("settings");
 
         // The theme: the user's, or the system's, at once.
+        openPage(settings, "interfaceSettingsRow", "interfaceSettings");
+        auto* interfacePage = page;
+        fits(interfacePage);
+        shot("settings-interface");
         const QColor pageColor = theme->property("surface0").value<QColor>();
-        press(settings, "scheme_light");
-        QTRY_VERIFY(findItem(settings, QStringLiteral("scheme_light"))->property("checked").toBool());
+        press(interfacePage, "scheme_light");
+        QTRY_VERIFY(findItem(interfacePage, QStringLiteral("scheme_light"))->property("checked").toBool());
         QCOMPARE(theme->property("dark").toBool(), false);
         // Black until it was renamed: QML takes "on..." for a signal handler.
         QCOMPARE(theme->property("inkOnAccent").value<QColor>(), QColor(Qt::white));
+        shot("settings-interface-light");
         const QColor lightPage = theme->property("surface0").value<QColor>();
-        press(settings, "scheme_dark");
+        press(interfacePage, "scheme_dark");
         QCOMPARE(theme->property("dark").toBool(), true);
         QVERIFY(theme->property("surface0").value<QColor>() != lightPage);
-        QVERIFY(!findItem(settings, QStringLiteral("scheme_light"))->property("checked").toBool());
-        press(settings, "scheme_auto");
+        QVERIFY(!findItem(interfacePage, QStringLiteral("scheme_light"))->property("checked").toBool());
+        press(interfacePage, "scheme_auto");
         QCOMPARE(theme->property("surface0").value<QColor>(), pageColor); // the config file outlives a test
         const auto systemDark = QGuiApplication::styleHints()->colorScheme() != Qt::ColorScheme::Light;
         QCOMPARE(theme->property("dark").toBool(), systemDark);
+        closePage("interfaceSettings");
+
+        openPage(settings, "playbackSettingsRow", "playbackSettings");
+        fits(page);
+        shot("settings-playback");
+        closePage("playbackSettings");
+
+        openPage(settings, "savingSettingsRow", "savingSettings");
+        fits(page);
+        shot("settings-saving");
+        closePage("savingSettings");
 
         // A step at a time, and no further than it goes.
-        auto* cache = findItem(settings, QStringLiteral("cacheSize"));
+        openPage(settings, "cachingSettingsRow", "cachingSettings");
+        fits(page);
+        shot("settings-caching");
+        auto* cache = findItem(page, QStringLiteral("cacheSize"));
         QVERIFY(cache);
-        const int megabytes = core.core().preload().cacheMaxMb();
+        const int megabytes = core.core().caching().tracksMaxMb();
         QVERIFY(QMetaObject::invokeMethod(findItem(cache, QStringLiteral("stepUp")), "clicked"));
-        QCOMPARE(core.core().preload().cacheMaxMb(), megabytes + 256);
+        QCOMPARE(core.core().caching().tracksMaxMb(), megabytes + 256);
+        closePage("cachingSettings");
+
+        openPage(settings, "batterySettingsRow", "batterySettings");
+        fits(page);
+        shot("settings-battery");
+        closePage("batterySettings");
+
+        openPage(settings, "privacySettingsRow", "privacySettings");
+        fits(page);
+        shot("settings-privacy");
+        closePage("privacySettings");
 
         // A source's page, with its own form.
         press(settings, "sourceRow_fake");
@@ -974,14 +1059,15 @@ private slots:
         press(source, "option_low");
         QTRY_VERIFY(findItem(source, QStringLiteral("option_low"))->property("checked").toBool());
         QTRY_VERIFY(!findItem(source, QStringLiteral("option_high"))->property("checked").toBool());
-        QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>("stack"), "close"));
-        QTRY_VERIFY(window->findChild<QQuickItem*>("sourceSettings") == nullptr);
+        closePage("sourceSettings");
 
         // A new proxy: not without a host; then listed, and open to edit.
-        press(settings, "addProxy");
-        QTRY_VERIFY(window->findChild<QQuickItem*>("proxy") != nullptr);
-        auto* proxy = window->findChild<QQuickItem*>("proxy");
-        QTest::qWait(400);
+        openPage(settings, "networkSettingsRow", "networkSettings");
+        auto* network = page;
+        fits(network);
+        shot("settings-network");
+        openPage(network, "addProxy", "proxy");
+        auto* proxy = page;
         fits(proxy);
         shot("proxy");
         auto* save = findItem(proxy, QStringLiteral("proxySave"));
@@ -994,10 +1080,9 @@ private slots:
         QTRY_VERIFY(window->findChild<QQuickItem*>("proxy") == nullptr);
         QCOMPARE(core.core().settings().proxies().first().host, QStringLiteral("10.0.0.1"));
         QCOMPARE(core.core().settings().proxies().first().port, 1080);
-        QTRY_VERIFY(findItem(settings, QStringLiteral("proxyRow_10.0.0.1")) != nullptr);
-        press(settings, "proxyRow_10.0.0.1");
-        QTRY_VERIFY(window->findChild<QQuickItem*>("proxy") != nullptr);
-        proxy = window->findChild<QQuickItem*>("proxy");
+        QTRY_VERIFY(findItem(network, QStringLiteral("proxyRow_10.0.0.1")) != nullptr);
+        openPage(network, "proxyRow_10.0.0.1", "proxy");
+        proxy = page;
         QTRY_COMPARE(findItem(proxy, QStringLiteral("proxyHost"))->property("text").toString(), QStringLiteral("10.0.0.1"));
         QVERIFY(findItem(proxy, QStringLiteral("proxyRemove"))->isVisible());
         press(proxy, "proxyRemove");
@@ -1978,19 +2063,77 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(sheet, "close"));
         QTRY_COMPARE(sheet->property("progress").toReal(), 0.0);
 
+        // The setting is a page further.
+        QVERIFY(QMetaObject::invokeMethod(findItem(settings, QStringLiteral("interfaceSettingsRow")), "clicked"));
+        QTRY_COMPARE(stack->property("depth").toInt(), 3);
+        QTRY_VERIFY(!stack->property("busy").toBool());
+        auto* interfacePage = window->findChild<QQuickItem*>("interfaceSettings");
+        QVERIFY(interfacePage);
+        QCOMPARE(interfacePage->property("bottomPadding").toReal(), theme->property("miniPlayerHeight").toReal());
+
         // Off: gone from this page, the room with it, and back on the main one.
         auto* everywhere = window->findChild<QQuickItem*>("miniPlayerEverywhere");
         QVERIFY(everywhere);
         QVERIFY(QMetaObject::invokeMethod(everywhere, "toggled", Q_ARG(bool, false)));
         QTRY_VERIFY(!mini->isVisible());
-        QCOMPARE(settings->property("bottomPadding").toReal(), theme->property("insetBottom").toReal());
+        QCOMPARE(interfacePage->property("bottomPadding").toReal(), theme->property("insetBottom").toReal());
+        QVERIFY(QMetaObject::invokeMethod(stack, "close"));
+        QTRY_COMPARE(stack->property("depth").toInt(), 2);
         QVERIFY(QMetaObject::invokeMethod(stack, "close"));
         QTRY_COMPARE(stack->property("depth").toInt(), 1);
         QTRY_VERIFY(mini->isVisible());
         // As it was, for the tests after.
         QVERIFY(QMetaObject::invokeMethod(window->findChild<QQuickItem*>("playlist"), "settingsRequested"));
+        QTRY_VERIFY(window->findChild<QQuickItem*>("settings") != nullptr);
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QQuickItem*>("settings")->findChild<QQuickItem*>("interfaceSettingsRow"), "clicked"));
         QTRY_VERIFY(window->findChild<QQuickItem*>("miniPlayerEverywhere") != nullptr);
         QVERIFY(QMetaObject::invokeMethod(window->findChild<QQuickItem*>("miniPlayerEverywhere"), "toggled", Q_ARG(bool, true)));
+    }
+
+    // Every row of the settings list opens its page, and back is the list.
+    void settingsRowsOpenTheirPages()
+    {
+        QTemporaryDir dir;
+        App::MobileCore core({ dir.filePath("core.ini") });
+        Ui::Backend backend(core);
+        Ui::Platform platform(dir.path());
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("aura"), new Ui::AuraImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new Ui::CoverImageProvider);
+        engine.setInitialProperties({
+            { "backend", QVariant::fromValue<QObject*>(&backend) },
+            { "platform", QVariant::fromValue<QObject*>(&platform) },
+        });
+        engine.loadFromModule("Cloudmus.Mobile", "Main");
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(360, 780);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(startScreenGone(window));
+        auto* stack = window->findChild<QQuickItem*>("stack");
+        QVERIFY(stack);
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QQuickItem*>("playlist"), "settingsRequested"));
+        QTRY_COMPARE(stack->property("depth").toInt(), 2);
+        auto* settings = window->findChild<QQuickItem*>("settings");
+        QVERIFY(settings);
+
+        const QStringList pages { "interface", "playback", "saving", "caching", "network", "battery", "privacy" };
+        for (const QString& name : pages) {
+            QTRY_VERIFY(!stack->property("busy").toBool());
+            auto* row = findItem(settings, name + QStringLiteral("SettingsRow"));
+            QVERIFY2(row != nullptr, qPrintable(name));
+            QVERIFY(QMetaObject::invokeMethod(row, "clicked"));
+            QTRY_COMPARE(stack->property("depth").toInt(), 3);
+            QTRY_VERIFY2(window->findChild<QQuickItem*>(name + QStringLiteral("Settings")) != nullptr, qPrintable(name));
+            // What a page is given: the groups read the backend and the platform.
+            auto* page = window->findChild<QQuickItem*>(name + QStringLiteral("Settings"));
+            QVERIFY2(page->property("backend").value<QObject*>() == &backend, qPrintable(name));
+            QVERIFY2(page->property("platform").value<QObject*>() == &platform, qPrintable(name));
+            QTRY_VERIFY(!stack->property("busy").toBool());
+            QVERIFY(QMetaObject::invokeMethod(stack, "close"));
+            QTRY_COMPARE(stack->property("depth").toInt(), 2);
+            QTRY_VERIFY(window->findChild<QQuickItem*>(name + QStringLiteral("Settings")) == nullptr);
+        }
     }
 
     // Scrolled down long content that then gets short (another source's
@@ -2520,6 +2663,79 @@ private slots:
             QStringLiteral("fake"), QStringLiteral("t2"), false, /*announce=*/false));
         Tests::await(core.nowPlaying().setTrackDisliked(
             QStringLiteral("fake"), QStringLiteral("t1"), false, /*announce=*/false));
+    }
+
+    void artistAndAlbumScreensOverRemoteObjects()
+    {
+        QTemporaryDir dir;
+        App::MobileCore core({ dir.filePath("core.ini") });
+        Remote::Host host(core, dir.filePath("core.sock"));
+        Ui::Backend backend(dir.filePath("core.sock"));
+        QTRY_VERIFY(backend.ready());
+        const QString fake = QStringLiteral("fake");
+        QTRY_COMPARE(core.core().sources().playlists(fake).size(), 2);
+
+        QSignalSpy levels(&backend, &Ui::Backend::levelsRevisionChanged);
+        QVERIFY(!backend.artistScreenAt(0));
+        QTRY_VERIFY(backend.artistScreenAt(0));
+        QVERIFY(levels.count() > 0);
+        auto* artist = backend.artistScreenAt(0);
+        // As the page has it, bound: read when its signal comes.
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData(R"(
+            import QtQml
+            QtObject {
+                required property QtObject artist
+                readonly property string caption: artist.captionLines.length > 0 ? artist.captionLines[0].text : ""
+            }
+        )", QUrl());
+        std::unique_ptr<QObject> view(component.createWithInitialProperties(
+            { { QStringLiteral("artist"), QVariant::fromValue(artist) } }));
+        QVERIFY2(view, qPrintable(component.errorString()));
+        QVERIFY(QMetaObject::invokeMethod(backend.playlistScreens(), "openArtist", Q_ARG(int, 0),
+            Q_ARG(QString, fake), Q_ARG(QString, QStringLiteral("artist-1")),
+            Q_ARG(QString, QStringLiteral("Track Artist"))));
+        QTRY_COMPARE(artist->property("name").toString(), QStringLiteral("The Artist"));
+        QTRY_COMPARE(view->property("caption").toString(), QStringLiteral("The Artist"));
+        QTRY_COMPARE(artist->property("facts").toString(), QStringLiteral("Electronic · Norway · 100 listeners"));
+        QTRY_COMPARE(artist->property("albumCount").toInt(), 1);
+        QTRY_COMPARE(backend.artistAlbumsAt(0)->rowCount(), 1);
+        QTRY_COMPARE(backend.artistSimilarAt(0)->rowCount(), 1);
+        QTRY_COMPARE(backend.artistLinksAt(0)->rowCount(), 1);
+        QTRY_COMPARE(backend.openTracksAt(0)->rowCount(), 2);
+
+        QVERIFY(QMetaObject::invokeMethod(backend.playlistScreens(), "openArtistAlbum", Q_ARG(int, 0),
+            Q_ARG(QString, QStringLiteral("album-1")), Q_ARG(int, 1)));
+        QTRY_VERIFY(backend.playlistScreenAt(1));
+        auto* album = backend.playlistScreenAt(1);
+        QTRY_COMPARE(album->property("subtitle").toString(), QStringLiteral("The Artist · 2024"));
+        QVERIFY(!album->property("isListed").toBool());
+        QTRY_COMPARE(backend.openTracksAt(1)->rowCount(), 2);
+        auto* track = backend.trackScreen();
+        QVERIFY(QMetaObject::invokeMethod(track, "showOpenRowAt", Q_ARG(int, 1), Q_ARG(int, 0)));
+        QTRY_COMPARE(track->property("artistChoices").toList().size(), 1);
+        QVERIFY(track->property("canOpenAlbum").toBool());
+        QVERIFY(QMetaObject::invokeMethod(track, "openArtist", Q_ARG(int, 2),
+            Q_ARG(QString, QStringLiteral("artist-1"))));
+        QTRY_VERIFY(backend.artistScreenAt(2));
+        QTRY_COMPARE(backend.artistScreenAt(2)->property("name").toString(), QStringLiteral("The Artist"));
+        QCOMPARE(artist->property("name").toString(), QStringLiteral("The Artist"));
+        QCOMPARE(album->property("title").toString(), QStringLiteral("The Album"));
+
+        const int maxDepth = ViewModel::PlaylistScreens::kLevels;
+        QVERIFY(backend.canOpen(maxDepth - 1));
+        QVERIFY(!backend.canOpen(maxDepth));
+        auto& screens = core.playlistScreens();
+        screens.openSimilar(0, QStringLiteral("artist-2"), maxDepth - 1);
+        QTRY_COMPARE(screens.artistAt(maxDepth - 1).name(), QStringLiteral("artist-2"));
+        screens.openArtist(maxDepth, fake, QStringLiteral("artist-1"), QStringLiteral("Replaced"));
+        screens.openArtistAlbum(0, QStringLiteral("album-1"), maxDepth);
+        screens.close(maxDepth);
+        QCOMPARE(screens.artistAt(maxDepth - 1).name(), QStringLiteral("artist-2"));
+        QVERIFY(!backend.artistScreenAt(maxDepth));
+        screens.close(maxDepth - 1);
+        QVERIFY(screens.artistAt(maxDepth - 1).name().isEmpty());
     }
 
     // A playlist opened to look at, through a replica: its rows, the filter,
@@ -3547,7 +3763,7 @@ private slots:
         const QPoint onQr = qr->mapToScene(QPointF(qr->width() / 2, qr->height() / 2)).toPoint();
         QTest::mouseClick(window, Qt::LeftButton, { }, onQr);
         QTRY_VERIFY(full->property("opened").toBool());
-        auto* large = full->findChild<QQuickItem*>("qrFullScreenImage");
+        auto* large = full->findChild<QQuickItem*>("fullScreenImage");
         QVERIFY(large);
         QTRY_COMPARE(large->width(), window->width() - 32.0);
         QVERIFY(large->width() > qr->width());
@@ -3724,6 +3940,296 @@ private slots:
         QTRY_COMPARE(stack->property("depth").toInt(), 3);
         QTRY_VERIFY(core.playlistScreens().at(1).title().isEmpty());
         QCOMPARE(core.playlistScreens().at(0).title(), QStringLiteral("First"));
+    }
+
+    // From a track to its artist, their album, and to the artist again: each a
+    // page over the last, and back through them.
+    void artistAndAlbumPages()
+    {
+        QTemporaryDir dir;
+        App::MobileCore core({ dir.filePath("core.ini") });
+        Remote::Host host(core, dir.filePath("core.sock"));
+        Ui::Backend backend(dir.filePath("core.sock"));
+        Ui::Platform platform(dir.path());
+        QTRY_VERIFY_WITH_TIMEOUT(backend.ready(), 5000);
+        QTRY_COMPARE(core.core().sources().playlists(QStringLiteral("fake")).size(), 2);
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("aura"), new Ui::AuraImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new Ui::CoverImageProvider);
+        engine.setInitialProperties({
+            { "backend", QVariant::fromValue<QObject*>(&backend) },
+            { "platform", QVariant::fromValue<QObject*>(&platform) },
+        });
+        engine.loadFromModule("Cloudmus.Mobile", "Main");
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(420, 860);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(startScreenGone(window));
+        auto* stack = window->findChild<QQuickItem*>("stack");
+        auto* sheet = window->findChild<QObject*>("trackSheet");
+        const auto depth = [stack] { return stack->property("depth").toInt(); };
+
+        // An album's track plays: its artist is a tap away.
+        Playlist album {};
+        album.id = QStringLiteral("album-1");
+        album.kind = QStringLiteral("album");
+        core.core().activePlaylist().activateAndPlay(QStringLiteral("fake"), album).detach();
+        QTRY_COMPARE(backend.mainScreen()->property("playingArtists").toList().size(), 1);
+        QMetaObject::invokeMethod(window, "openPlayingArtist");
+        QTRY_COMPARE(depth(), 2);
+        auto* page = window->findChild<QQuickItem*>("artistPage0");
+        QVERIFY(page);
+        QTRY_COMPARE(page->property("name").toString(), QStringLiteral("The Artist"));
+        auto* tracks = findItem(page, QStringLiteral("artistTracks"));
+        QVERIFY(tracks);
+        QTRY_COMPARE(tracks->property("count").toInt(), 2);
+        // What comes in above the tracks leaves the page at its top.
+        QTRY_VERIFY(tracks->property("headerItem").value<QQuickItem*>()->height() > 100);
+        QTest::qWait(600);
+        QVERIFY(tracks->property("atYBeginning").toBool());
+
+        // What's typed is for all of the page.
+        auto* filter = findItem(page, QStringLiteral("artistFilter"));
+        auto* artist0 = page->property("artist").value<QObject*>();
+        filter->setProperty("text", QStringLiteral("album"));
+        QTRY_COMPARE(artist0->property("similarCount").toInt(), 0);
+        QCOMPARE(artist0->property("albumCount").toInt(), 1);
+        filter->setProperty("text", QStringLiteral("nothing like it"));
+        auto* nothing = findItem(page, QStringLiteral("artistNothingFound"));
+        QTRY_VERIFY(nothing->isVisible());
+        // Emptied with its cross.
+        auto* clear = findItem(filter, QStringLiteral("clearFilter"));
+        QVERIFY(clear->isVisible());
+        QMetaObject::invokeMethod(clear, "clicked");
+        QCOMPARE(filter->property("text").toString(), QString());
+        QVERIFY(!clear->isVisible());
+        QTRY_COMPARE(artist0->property("similarCount").toInt(), 1);
+        // A text's selection goes with a press anywhere else.
+        filter->setProperty("text", QStringLiteral("selected"));
+        QMetaObject::invokeMethod(filter, "forceActiveFocus");
+        QMetaObject::invokeMethod(filter, "selectAll");
+        QCOMPARE(filter->property("selectedText").toString(), QStringLiteral("selected"));
+        QTest::mouseClick(window, Qt::LeftButton, { }, QPoint(5, window->height() / 2));
+        QTRY_COMPARE(filter->property("selectedText").toString(), QString());
+        // ...and with copying it.
+        QMetaObject::invokeMethod(filter, "forceActiveFocus");
+        QMetaObject::invokeMethod(filter, "selectAll");
+        QMetaObject::invokeMethod(filter, "copy");
+        QTRY_COMPARE(filter->property("selectedText").toString(), QString());
+        filter->setProperty("text", QString());
+        QTRY_COMPARE(artist0->property("similarCount").toInt(), 1);
+        // Its star saves it, for the Library to list.
+        auto* star = findItem(page, QStringLiteral("artistStar"));
+        QVERIFY(star->isVisible());
+        const bool saved = artist0->property("isSaved").toBool();
+        QMetaObject::invokeMethod(star, "clicked");
+        QTRY_COMPARE(artist0->property("isSaved").toBool(), !saved);
+        QMetaObject::invokeMethod(star, "clicked");
+        QTRY_COMPARE(artist0->property("isSaved").toBool(), saved);
+
+        // A photo over the screen: two taps go in and out, one goes back.
+        auto* picture = page->findChild<QObject*>("headerPicture");
+        QVERIFY(picture);
+        QMetaObject::invokeMethod(picture, "open");
+        QTRY_VERIFY(picture->property("opened").toBool());
+        const QPoint middle(window->width() / 2, window->height() / 2);
+        // Two taps of a finger, which lands a little off the second time.
+        static QPointingDevice* finger = QTest::createTouchDevice();
+        // What it is of, over it: a tap on a line says which, and goes back; a
+        // tap on the plate's edge is no tap beside the picture. (Then it opens again.)
+        {
+            auto* content = picture->property("contentItem").value<QQuickItem*>();
+            // The page's own: the artist's name, shown as it opens.
+            QVERIFY(findItem(content, QStringLiteral("pictureCaption"))->isVisible());
+            picture->setProperty("captionLines",
+                QVariantList { QVariantMap { { QStringLiteral("target"), QStringLiteral("artist") },
+                    { QStringLiteral("icon"), QStringLiteral("person") },
+                    { QStringLiteral("text"), QStringLiteral("Someone") } } });
+            QQuickItem* plate = findItem(content, QStringLiteral("pictureCaption"));
+            QTRY_VERIFY(plate->isVisible());
+            QSignalSpy asked(picture, SIGNAL(captionClicked(QString)));
+            QQuickItem* line = findItem(plate, QStringLiteral("pictureCaptionTap"));
+            QVERIFY(line);
+            const QPointF at = line->mapToScene(QPointF(line->width() / 2, line->height() / 2));
+            QTest::mouseClick(window, Qt::LeftButton, { }, at.toPoint());
+            QTRY_COMPARE(asked.size(), 1);
+            QCOMPARE(asked.first().first().toString(), QStringLiteral("artist"));
+            QTRY_VERIFY(!picture->property("visible").toBool());
+            picture->setProperty("captionLines", QVariantList());
+            QMetaObject::invokeMethod(picture, "open");
+            QTRY_VERIFY(picture->property("opened").toBool());
+        }
+        const auto tap = [window](const QPoint& at) {
+            QTest::touchEvent(window, finger).press(0, at);
+            QTest::qWait(40);
+            QTest::touchEvent(window, finger).release(0, at);
+        };
+        for (const qreal zoom : { 2.5, 1.0, 2.5, 1.0 }) {
+            tap(middle);
+            QTest::qWait(110);
+            tap(middle + QPoint(24, 18));
+            QTRY_COMPARE(picture->property("zoom").toReal(), zoom);
+            QTest::qWait(450);
+            QVERIFY(picture->property("opened").toBool());
+        }
+        // It goes in about the finger: what was under it stays under it.
+        {
+            auto* shown = findItem(picture->property("contentItem").value<QQuickItem*>(), QStringLiteral("fullScreenImage"));
+            const auto sceneRect = [shown] { return shown->mapRectToScene(shown->boundingRect()); };
+            const QRectF before = sceneRect();
+            const QPoint at(int(before.left() + before.width() * 0.25), int(before.top() + before.height() * 0.4));
+            tap(at);
+            QTest::qWait(110);
+            tap(at);
+            // On the way too, not only once it's there.
+            QTRY_VERIFY(picture->property("zoom").toReal() > 1.05);
+            const auto under = [&] {
+                const QRectF now = sceneRect();
+                return QPointF((at.x() - now.left()) / now.width(), (at.y() - now.top()) / now.height());
+            };
+            for (int i = 0; i < 6; ++i) {
+                QVERIFY2(std::abs(under().x() - 0.25) < 0.02, qPrintable(QString::number(under().x())));
+                QTest::qWait(40);
+            }
+            QTRY_COMPARE(picture->property("zoom").toReal(), 2.5);
+            QTest::qWait(450);
+            // Moved about and let go on the move, it goes on; a finger down stops
+            // it, and one that stopped first leaves it where it is.
+            const auto panX = [picture] { return picture->property("pan").toPointF().x(); };
+            const auto drag = [&](int step, int holdMs) {
+                QPoint spot = middle;
+                QTest::touchEvent(window, finger).press(0, spot);
+                for (int i = 0; i < 8; ++i) {
+                    QTest::qWait(10);
+                    spot += QPoint(step, 0);
+                    QTest::touchEvent(window, finger).move(0, spot);
+                }
+                QTest::qWait(holdMs);
+                const qreal left = panX();
+                QTest::touchEvent(window, finger).release(0, spot);
+                return left;
+            };
+            const qreal thrownLeftAt = drag(-8, 0);
+            QTRY_VERIFY(panX() < thrownLeftAt - 10);
+            QTest::touchEvent(window, finger).press(0, middle);
+            const qreal caughtAt = panX();
+            QTest::qWait(150);
+            QCOMPARE(panX(), caughtAt);
+            QTest::touchEvent(window, finger).release(0, middle);
+            QTest::qWait(450);
+            const qreal heldAt = drag(8, 200);
+            QTest::qWait(150);
+            QCOMPARE(panX(), heldAt);
+            QVERIFY(picture->property("opened").toBool());
+            QTest::qWait(450);
+            tap(at);
+            QTest::qWait(110);
+            tap(at);
+            QTRY_COMPARE(picture->property("zoom").toReal(), 1.0);
+            QTest::qWait(450);
+        }
+
+        // Nothing under it answers: a tap on it where the page has its albums and
+        // its buttons closes it, and goes no further.
+        const int pages = depth();
+        const auto onPage = [](QQuickItem* item) {
+            return item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint();
+        };
+        const bool wasSaved = artist0->property("isSaved").toBool();
+        // (Made anew by the filtering above: waited for.)
+        QQuickItem* underTile = nullptr;
+        QTRY_VERIFY((underTile = findItem(page, QStringLiteral("albumTile"))) != nullptr);
+        // Not at once: a second tap may follow.
+        tap(onPage(underTile));
+        QTest::qWait(100);
+        QVERIFY(picture->property("opened").toBool());
+        QTRY_VERIFY(!picture->property("visible").toBool());
+        QTest::qWait(300);
+        QCOMPARE(depth(), pages);
+        QCOMPARE(artist0->property("isSaved").toBool(), wasSaved);
+        QMetaObject::invokeMethod(picture, "open");
+        QTRY_VERIFY(picture->property("opened").toBool());
+        tap(onPage(findItem(page, QStringLiteral("artistBack"))));
+        QTRY_VERIFY(!picture->property("visible").toBool());
+        QTest::qWait(300);
+        QCOMPARE(depth(), pages);
+        QCOMPARE(artist0->property("isSaved").toBool(), wasSaved);
+        // Nor the mini player under it, tapped or swept, nor the page scrolled.
+        auto* sheetState = window->findChild<QObject*>("nowPlayingSheet");
+        auto* list = findItem(page, QStringLiteral("artistTracks"));
+        QMetaObject::invokeMethod(picture, "open");
+        QTRY_VERIFY(picture->property("opened").toBool());
+        const qreal scrolled = list->property("contentY").toReal();
+        QCOMPARE(sheetState->property("progress").toReal(), 0.0);
+        const auto sweep = [window](const QPoint& from, const QPoint& to) {
+            QTest::touchEvent(window, finger).press(0, from);
+            for (int i = 1; i <= 8; ++i) {
+                QTest::qWait(16);
+                QTest::touchEvent(window, finger).move(0, from + (to - from) * i / 8);
+            }
+            QTest::touchEvent(window, finger).release(0, to);
+            QTest::qWait(400);
+        };
+        sweep(QPoint(window->width() / 2, 500), QPoint(window->width() / 2, 200));
+        QCOMPARE(list->property("contentY").toReal(), scrolled);
+        sweep(QPoint(window->width() / 2, window->height() - 60), QPoint(window->width() / 2, 100));
+        QCOMPARE(sheetState->property("progress").toReal(), 0.0);
+        if (!picture->property("opened").toBool()) {
+            QMetaObject::invokeMethod(picture, "open");
+            QTRY_VERIFY(picture->property("opened").toBool());
+        }
+        tap(QPoint(window->width() / 2, window->height() - 100));
+        QTRY_VERIFY(!picture->property("visible").toBool());
+        QTest::qWait(600);
+        QCOMPARE(sheetState->property("progress").toReal(), 0.0);
+        QCOMPARE(depth(), pages);
+        QMetaObject::invokeMethod(picture, "open");
+        QTRY_VERIFY(picture->property("opened").toBool());
+
+        // There's no cross: a tap on the picture closes it.
+        QVERIFY(!findItem(picture->property("contentItem").value<QQuickItem*>(), QStringLiteral("closePicture")));
+        tap(middle);
+        QTRY_VERIFY(!picture->property("visible").toBool());
+
+        // To the album, its track's sheet, and from there the artist again.
+        // By its tile: a replica's row has only what the view has read of it.
+        QQuickItem* tile = nullptr;
+        QTRY_VERIFY((tile = findItem(page, QStringLiteral("albumTile"))) != nullptr);
+        QTRY_COMPARE(tile->property("text").toString(), QStringLiteral("The Album"));
+        QMetaObject::invokeMethod(tile, "clicked");
+        QTRY_COMPARE(depth(), 3);
+        QTRY_VERIFY(window->findChild<QQuickItem*>("playlistScreen1"));
+        QTRY_COMPARE(core.playlistScreens().at(1).title(), QStringLiteral("The Album"));
+        QTRY_COMPARE(core.playlistScreens().at(1).count(), 2);
+        // ...and on the page, not just in the core.
+        auto* albumPage = window->findChild<QQuickItem*>("playlistScreen1");
+        QTRY_VERIFY(albumPage->property("screen").value<QObject*>() != nullptr);
+        QTRY_COMPARE(albumPage->property("screen").value<QObject*>()->property("title").toString(),
+            QStringLiteral("The Album"));
+        auto* albumTracks = findItem(albumPage, QStringLiteral("playlistTracks"));
+        QTRY_COMPARE(albumTracks->property("count").toInt(), 2);
+        QMetaObject::invokeMethod(backend.trackScreen(), "showOpenRowAt", Q_ARG(int, 1), Q_ARG(int, 0));
+        QTRY_COMPARE(backend.trackScreen()->property("artistChoices").toList().size(), 1);
+        QMetaObject::invokeMethod(sheet, "open");
+        QTRY_VERIFY(sheet->property("opened").toBool());
+        QMetaObject::invokeMethod(sheet, "artistRequested", Q_ARG(QString, QStringLiteral("artist-1")));
+        QTRY_COMPARE(depth(), 4);
+        QTRY_VERIFY(!sheet->property("visible").toBool());
+        QTRY_VERIFY(window->findChild<QQuickItem*>("artistPage2"));
+        QTRY_COMPARE(core.playlistScreens().artistAt(2).name(), QStringLiteral("The Artist"));
+        auto* again = window->findChild<QQuickItem*>("artistPage2");
+        QTRY_COMPARE(again->property("name").toString(), QStringLiteral("The Artist"));
+        QTRY_COMPARE(findItem(again, QStringLiteral("artistTracks"))->property("count").toInt(), 2);
+
+        QMetaObject::invokeMethod(stack, "close");
+        QTRY_VERIFY(core.playlistScreens().artistAt(2).name().isEmpty());
+        QMetaObject::invokeMethod(stack, "close");
+        QTRY_VERIFY(core.playlistScreens().at(1).title().isEmpty());
+        QCOMPARE(depth(), 2);
+        QCOMPARE(page->property("name").toString(), QStringLiteral("The Artist"));
+        QCOMPARE(tracks->property("count").toInt(), 2);
     }
 
     // A folder with hundreds of subfolders: they and its tracks are one lazy
@@ -4909,22 +5415,19 @@ private slots:
         QCOMPARE(badge->property("iconOnly").toBool(), true);
         QCOMPARE(badge->property("text").toString(), QStringLiteral("Battery saver"));
 
+        // The badge leads to the battery saver's page itself, and back is
+        // where it was pressed.
         const auto openSettings = [&](QQuickItem* fromBadge) {
             QSignalSpy clicked(fromBadge, SIGNAL(clicked()));
             const QPoint at = fromBadge->mapToScene(QPointF(fromBadge->width() / 2, fromBadge->height() / 2)).toPoint();
             QTest::mouseClick(window, Qt::LeftButton, {}, at);
             QCOMPARE(clicked.count(), 1);
             QTRY_COMPARE(stack->property("depth").toInt(), fromBadge == badge ? 2 : 3);
-            auto* settings = window->findChild<QQuickItem*>("settings");
-            QVERIFY(settings);
-            auto* group = settings->findChild<QQuickItem*>("batterySaverGroup");
-            auto* scroll = settings->findChild<QQuickItem*>("settingsScroll");
-            QVERIFY(group && scroll);
-            QTRY_VERIFY(scroll->property("contentY").toReal() > 0);
-            QTRY_VERIFY(group->mapToItem(scroll, QPointF(0, 0)).y() >= -1
-                && group->mapToItem(scroll, QPointF(0, 0)).y() < scroll->height() / 2);
+            QTRY_VERIFY(window->findChild<QQuickItem*>("batterySettings") != nullptr);
+            QVERIFY(window->findChild<QQuickItem*>("settings") == nullptr);
+            auto* battery = window->findChild<QQuickItem*>("batterySettings");
             QTRY_VERIFY(!stack->property("busy").toBool());
-            QVERIFY(QMetaObject::invokeMethod(settings, "closeRequested"));
+            QVERIFY(QMetaObject::invokeMethod(battery, "closeRequested"));
             QTRY_VERIFY(!stack->property("busy").toBool());
         };
         openSettings(badge);
@@ -4942,6 +5445,8 @@ private slots:
         QTRY_COMPARE(libraryBadge->property("iconOnly").toBool(), false);
         QTRY_VERIFY(libraryBadge->width() > libraryBadge->height());
         openSettings(libraryBadge);
+        QTRY_COMPARE(stack->property("depth").toInt(), 2);
+        QTRY_VERIFY(window->findChild<QQuickItem*>("library") != nullptr);
         saver.setMode(Power::PowerSaver::Mode::Off);
         QTRY_VERIFY(!libraryBadge->isVisible());
     }
@@ -5015,7 +5520,7 @@ private slots:
                     bufferedMs: PlaybackPosition.bufferFor(now)
                     preloadFractions: []
                 }
-                ProgressRing { objectName: "sampledRing"; y: 150; progress: now.positionMs / now.durationMs }
+                CircularLoader { objectName: "sampledRing"; y: 150; progress: now.positionMs / now.durationMs }
                 function seekNow() { PlaybackPosition.seek(now, 60000) }
                 Component.onCompleted: {
                     PowerSaver.mode = PowerSaver.On

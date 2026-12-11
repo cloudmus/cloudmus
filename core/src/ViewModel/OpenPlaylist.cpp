@@ -1,8 +1,10 @@
 #include "OpenPlaylist.h"
 
 #include <QLoggingCategory>
+#include <QPointer>
 
 #include "ActivePlaylist.h"
+#include "CoverArtCache.h"
 #include "Messages.h"
 #include "PlaybackHistory.h"
 #include "PlaylistEditing.h"
@@ -39,24 +41,29 @@ OpenPlaylist::OpenPlaylist(Rpc::SourceManager& sourceManager, Library::TrackStat
 void OpenPlaylist::open(const QString& sourceId, const Playlist& playlist)
 {
     setContext(PlaylistContext { sourceId, playlist });
+    emit headerChanged();
     load();
 }
 
 void OpenPlaylist::openHistory()
 {
     setContext(activePlaylist_.historyContext());
+    emit headerChanged();
     fillHistory();
 }
 
 void OpenPlaylist::close()
 {
     setContext(PlaylistContext());
+    emit headerChanged();
     announceRows();
 }
 
 void OpenPlaylist::setContext(const PlaylistContext& context)
 {
+    ++revision_;
     context_ = context;
+    coverArtCache_.assignSource(context.sourceId, context.playlist.coverUrl.value_or(QString()));
     rows_.clear();
     if (loading_) {
         loading_ = false;
@@ -75,9 +82,10 @@ void OpenPlaylist::load()
                 rows_.append(Row { entry.sourceId, entry.track, QDateTime() });
         }
     }
+    const quint64 revision = revision_;
     emit rowsChanged();
-    if (!context_.isRadio())
-        fetch(context_).detach();
+    if (revision == revision_ && !context_.isRadio())
+        fetch(context_, revision).detach();
 }
 
 void OpenPlaylist::fillHistory()
@@ -109,32 +117,54 @@ void OpenPlaylist::playAll()
         playRow(0);
 }
 
-Rpc::Task<void> OpenPlaylist::fetch(PlaylistContext context)
+Rpc::Task<void> OpenPlaylist::fetch(PlaylistContext context, quint64 revision)
 {
+    const QPointer<OpenPlaylist> self(this);
     loading_ = true;
     emit loadingChanged(true);
+    if (!self || revision != revision_)
+        co_return;
     QList<Row> rows;
+    std::optional<Playlist> playlist;
     bool failed = false;
     try {
-        const QVector<Playback::QueueEntry> entries = co_await App::fetchTracks(
+        App::FetchedTracks fetched = co_await App::fetchTracks(
             sourceManager_, trackStates_, coverArtCache_, context.sourceId, context.playlist, &playlistTracks_);
+        playlist = std::move(fetched.playlist);
+        const auto& entries = fetched.entries;
         rows.reserve(entries.size());
         for (const Playback::QueueEntry& entry : entries)
             rows.append(Row { entry.sourceId, entry.track, QDateTime() });
     } catch (const std::exception& e) {
+        if (!self || revision != revision_)
+            co_return;
         qCWarning(lcOpenPlaylist) << "loading tracks failed for" << context.sourceId << ":" << e.what();
         messages_.failure(QString(), e, /*quietOffline=*/true);
         failed = true;
     }
+    if (!self)
+        co_return;
+    // The cached rows may already be playing, even if their page has closed.
+    if (playlist && (revision == revision_ || !context_.sameAs(context))) {
+        context.playlist = *playlist;
+        activePlaylist_.refreshHeader(context);
+    }
     // The user may have opened something else while this was loading.
-    if (!context_.sameAs(context))
+    if (!self || revision != revision_)
         co_return;
     // What's shown from the saved copy stays if the fresh list didn't come.
     if (!failed || rows_.isEmpty())
         rows_ = rows;
+    if (playlist)
+        context_.playlist = *playlist;
     loading_ = false;
     emit loadingChanged(false);
-    emit rowsChanged();
+    if (!self || revision != revision_)
+        co_return;
+    if (playlist)
+        emit headerChanged();
+    if (self && revision == revision_)
+        emit rowsChanged();
 }
 
 void OpenPlaylist::applyEdit(

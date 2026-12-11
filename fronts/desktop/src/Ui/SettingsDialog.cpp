@@ -20,13 +20,16 @@
 #include "ScrollEdgeFade.h"
 #include "Settings.h"
 #include "Settings/BatteryPage.h"
+#include "Settings/CachingPage.h"
 #include "Settings/DownloadsPage.h"
-#include "Settings/GeneralPage.h"
 #include "Settings/HotkeysPage.h"
+#include "Settings/InterfacePage.h"
 #include "Settings/NetworkPage.h"
 #include "Settings/PageStack.h"
-#include "Settings/PreloadPage.h"
+#include "Settings/PlaybackPage.h"
+#include "Settings/PrivacyPage.h"
 #include "Settings/SourcePage.h"
+#include "Settings/StartupPage.h"
 #include "SidebarModel.h"
 #include "SmoothScroller.h"
 #include "SourceManager.h"
@@ -63,7 +66,7 @@ SettingsDialog::ApplyMode SettingsDialog::platformApplyMode()
 }
 
 SettingsDialog::SettingsDialog(Config::Settings& settings, App::Analytics& analytics, Rpc::SourceManager& sourceManager,
-    ViewModel::Downloads& downloads, ViewModel::Preload& preload,
+    ViewModel::Downloads& downloads, ViewModel::Preload& preload, ViewModel::Caching& caching,
     Hotkeys::Registry& hotkeys, QWidget* parent, const QString& openAt, ApplyMode applyMode)
     : QDialog(parent)
     , settings_(settings)
@@ -122,15 +125,19 @@ SettingsDialog::SettingsDialog(Config::Settings& settings, App::Analytics& analy
             },
             this);
     }
-    addPage(new Settings::GeneralPage(settings_, analytics, this));
-    addPage(new Settings::BatteryPage(settings_, this));
-    addPage(new Settings::DownloadsPage(settings_, downloads, this));
-    addPage(new Settings::PreloadPage(preload, this));
+    // From the most to the least significant — the mobile front's order too.
+    addPage(new Settings::InterfacePage(settings_, this));
+    addPage(new Settings::PlaybackPage(settings_, preload, this));
+    addPage(new Settings::StartupPage(settings_, this));
     addPage(new Settings::HotkeysPage(hotkeys, this));
+    addPage(new Settings::DownloadsPage(settings_, downloads, this));
+    addPage(new Settings::CachingPage(caching, this));
     // Ahead of the sources: applied first, so a proxy added and picked by
     // a source in the same apply exists by the time the source saves it.
     auto* network = new Settings::NetworkPage(settings_, sourceSettings_, *toastNotifier_, restarts_, this);
     addPage(network);
+    addPage(new Settings::BatteryPage(settings_, this));
+    addPage(new Settings::PrivacyPage(settings_, analytics, this));
     for (const Rpc::BackendManifest& manifest : sourceManager.manifests()) {
         auto* page = new Settings::SourcePage(
             settings_, sourceManager, sourceSettings_, *toastNotifier_, restarts_, manifest, this);

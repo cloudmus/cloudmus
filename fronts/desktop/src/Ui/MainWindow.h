@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ImageCaption.h"
 #include <QHash>
 #include <QJsonObject>
 #include <QMainWindow>
@@ -19,6 +20,7 @@
 
 class QTreeView;
 class QLineEdit;
+class QAbstractItemView;
 class QListView;
 class QModelIndex;
 class QProgressBar;
@@ -149,6 +151,16 @@ private:
     // the track has a webUrl.
     void showTrackMenu(
         const QString& sourceId, const Track& track, const QPoint& globalPos, std::function<void()> play);
+    // What the hero shows of a track, the playing or the saved one; none for
+    // a playlist.
+    std::optional<Playback::QueueEntry> heroTrack() const;
+    // To the track's artist's page; with several, a menu to pick from at
+    // `globalPos`.
+    void openTrackArtist(const QString& sourceId, const Track& track, const QPoint& globalPos);
+    void openArtistOf(const QString& sourceId, const QList<Artist>& artists, const QPoint& globalPos);
+    void attachHoverCard(QAbstractItemView* view);
+    // A menu entry to each one's page.
+    void addArtistActions(QMenu* menu, const QString& sourceId, const QList<Artist>& artists);
     // --- deleting from the disk (docs/protocol.md §7.11), through
     // App::TrackDeletion; each asks first.
     void confirmDeleteTracks(const QString& sourceId, const QList<Track>& tracks);
@@ -188,6 +200,39 @@ private:
     // Sidebar selection follows what is on screen: the sheet's page while
     // it's open, the active playlist otherwise.
     void syncSidebarSelection();
+    // The sidebar's row of what's on screen; invalid if it has none.
+    QModelIndex sidebarTarget() const;
+    // An album's or an artist's menu: open, play, in or out of the favorites.
+    // `fromSidebar`: opening takes the place of what's open, not over it.
+    void showAlbumMenu(
+        const QString& sourceId, const Playlist& album, const QPoint& globalPos, bool fromSidebar = false);
+    void showArtistMenu(
+        const QString& sourceId, const SavedArtist& artist, const QPoint& globalPos, bool fromSidebar = false);
+    // A playlist of a source's page.
+    void showPlaylistMenu(const QString& sourceId, const Playlist& playlist, const QPoint& globalPos);
+    // `viewImage` (empty: no such item) looks at the item's picture.
+    void addItemMenu(const QPoint& globalPos, std::function<void()> open, std::function<void()> play, bool canSave,
+        bool saved, std::function<void(bool)> setSaved, std::function<void()> viewImage = { });
+    // The captions of what a picture shown large is of.
+    // And the album (a track's, or the album itself) a click on its line opens.
+    struct ImageSubject {
+        Covers::ImageCaption caption;
+        std::optional<Playlist> album;
+    };
+    ImageSubject trackSubject(const QString& sourceId, const Track& track) const;
+    ImageSubject albumSubject(const QString& sourceId, const Playlist& album) const;
+    ImageSubject artistSubject(const QString& sourceId, const SavedArtist& artist) const;
+    // What the hero shows; none if it's no picture.
+    std::optional<ImageSubject> heroSubject() const;
+    // The picture grown out of `from` (in the window) over the window, with its
+    // caption. A click on a line of that closes it and goes there.
+    void showImageViewer(const ImageSubject& subject, const QRect& from);
+    // `globalPos`: where a menu was asked; the picture grows from there.
+    QRect imageViewerOrigin(const QPoint& globalPos) const;
+    QRect heroCoverRect() const;
+    // A track the album page is to show once its rows are in, scrolled to and selected.
+    void applyReveal(ViewModel::BrowseEntry* entry, PlaylistSheet* sheet);
+    std::optional<std::pair<QString, QString>> pendingReveal_;
     // Expands the rows just inserted (and their children), except the ones
     // the user collapsed — see ViewModel::Sources::isCollapsed().
     void restoreExpansion(const QModelIndex& parent, int first, int last);
@@ -196,11 +241,27 @@ private:
     // ViewModel::SourcePage (signing in from a source's page)
     // Hooks the sheet up to them, and shows what's open right away.
     void bindBrowse();
-    // Shows browse_'s page in the sheet — or dismisses it.
-    void showBrowsePage();
+    // A sheet for a page just opened, over the one under it, and back off it:
+    // each page has its own, so the one under is as it was left.
+    using BrowseEntry = ViewModel::BrowseEntry;
+    void pushSheet(BrowseEntry* entry);
+    void popSheet(BrowseEntry* entry);
+    // Once browse_ has made up its mind: pages popped go back where they came
+    // from — or, if another has taken their place, just go once it's there.
+    void settleSheets();
+    PlaylistSheet* makeSheet(BrowseEntry* entry);
+    void showPage(BrowseEntry* entry, PlaylistSheet* sheet);
     // The open playlist's rows and their count.
-    void showBrowseRows();
-    QString playlistSubtitle(int count) const;
+    void showBrowseRows(BrowseEntry* entry, PlaylistSheet* sheet);
+    // Fills the open artist's page, and the header of it or of a playlist,
+    // as more of them becomes known.
+    void showArtist(BrowseEntry* entry, PlaylistSheet* sheet);
+    void showBrowseHeader(BrowseEntry* entry, PlaylistSheet* sheet);
+    // Whether the page's artist or album is saved: its sheet's star.
+    void showStar(BrowseEntry* entry, PlaylistSheet* sheet);
+    void toggleSaved(BrowseEntry* entry);
+    static void copyText(const QString& text);
+    static QString playlistSubtitle(const Playlist& playlist, int count);
 
     // Per-source sign-in state, shared with the Settings dialog's source
     // pages — see Rpc::AuthStates. Feeds both the sidebar's warning icon
@@ -215,7 +276,11 @@ private:
     void updateSourceAuthIndicator(const QString& sourceId);
     // The sheet's page for a source (every source gets one, not just ones
     // with an auth problem — see SourcePanel's class doc).
-    void showSourcePage(const QString& sourceId);
+    void showSourcePage(const QString& sourceId, PlaylistSheet* sheet);
+    // The source with a page open, on top or under others; empty if none.
+    QString shownSource() const;
+    // Its page's playlists, and the artists and albums saved there.
+    void showSourceLists();
     // Shared by showSourcePage() and updateSourceAuthIndicator()'s
     // live-refresh path: paints just sourcePanel_'s auth section (prompt /
     // error+Retry / hidden) from the given state — never touches the
@@ -246,6 +311,8 @@ private:
     // Saving tracks and playlists (the toolbar's button, its panel, menus).
     ViewModel::Downloads& downloads_;
     ViewModel::Preload& preload_;
+    // The caches' settings (the Settings dialog's Caching page).
+    ViewModel::Caching& caching_;
     // The keyboard shortcuts' settings (the Settings dialog's page).
     Hotkeys::Registry& hotkeys_;
     App::PlaylistEditing& playlistEditing_;
@@ -257,6 +324,7 @@ private:
     ViewModel::Browse& browse_;
     ViewModel::TrackActions& trackActions_;
     App::TrackDeletion& trackDeletion_;
+    Library::SavedItems& savedItems_;
     ViewModel::SourcePage& sourcePage_;
 
     void repositionTrackListBusyIndicator();
@@ -312,13 +380,18 @@ private:
     Covers::CoverArtCache* coverArtCache_ = nullptr;
     TrackRowDelegate* trackRowDelegate_ = nullptr;
     NowPlayingBar* nowPlayingBar_ = nullptr;
-    // Lives inside sheet_ (its source page).
-    SourcePanel* sourcePanel_ = nullptr;
+    // Of the sheet of a source's page; null while there's none.
+    QPointer<SourcePanel> sourcePanel_;
     // Shown instead of contentSplitter_ while there's no active playlist
     // at all (first run) — see refreshMainList().
     EmptyStatePlaceholder* emptyStatePlaceholder_ = nullptr;
     QWidget* trackListContainer_ = nullptr;
-    PlaylistSheet* sheet_ = nullptr;
+    // browse_'s pages', the one on top last.
+    QList<QPair<BrowseEntry*, PlaylistSheet*>> sheets_;
+    // Of pages gone from browse_, the topmost first, until settleSheets().
+    QList<PlaylistSheet*> leavingSheets_;
+    // A page was opened since the first of leavingSheets_ was left.
+    bool sheetsReplaced_ = false;
     ToastNotifier* toastNotifier_ = nullptr;
     // The introduction's slides, over the whole window.
     IntroductionOverlay* introductionOverlay_ = nullptr;

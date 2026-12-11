@@ -17,6 +17,8 @@ Page {
     signal powerSaverRequested()
     signal sourceSettingsRequested()
     signal playlistRequested()
+    signal savedArtistRequested(string artistId)
+    signal savedAlbumRequested(string playlistId)
     signal downloadsRequested()
     signal aboutRequested()
 
@@ -196,6 +198,8 @@ Page {
                             }
                             Rectangle {
                                 visible: sourceRow.shownCurrent
+                                // On the side of the page the source opens.
+                                anchors.right: parent.right
                                 width: Theme.dp(3)
                                 height: parent.height
                                 color: Theme.accent
@@ -322,12 +326,10 @@ Page {
                     implicitHeight: Theme.dp(36)
                     logo: page.library && page.library.currentSourceLogo ? page.library.currentSourceLogo : ""
                     icon: page.library && page.library.currentSourceIcon ? page.library.currentSourceIcon : ""
-                    // Loading its playlists: round the logo, as round Play.
-                    Spinner {
+                    // Loading its playlists: along the round logo's edge, as on a round button.
+                    CircularLoader {
                         objectName: "sourceSpinner"
                         anchors.fill: parent
-                        anchors.margins: -Theme.dp(4)
-                        lineWidth: Theme.dp(2.5)
                         running: page.library && page.library.loading === true
                     }
                 }
@@ -512,7 +514,7 @@ Page {
                                         radius: parent.radius
                                         color: "#FFFFFF"
                                     }
-                                    Spinner {
+                                    CircularLoader {
                                         anchors.centerIn: parent
                                         running: tile.isStarting === true
                                     }
@@ -543,6 +545,55 @@ Page {
                                 }
                                 Item { Layout.fillHeight: true }
                             }
+                        }
+                    }
+
+                    SectionHeading {
+                        visible: savedArtists.visible
+                        text: qsTr("Artists")
+                    }
+                    PictureShelf {
+                        id: savedArtists
+                        objectName: "savedArtists"
+                        visible: !!page.library && page.library.savedArtistCount > 0
+                        inset: Theme.dp(8)
+                        captions: false
+                        model: page.backend.savedArtists
+                        delegate: PictureTile {
+                            required property var artistId
+                            required property var name
+                            required property var coverUrl
+                            // Read ahead of the tap: a replica's row has nothing
+                            // of a role till it has been asked for.
+                            readonly property string target: artistId || ""
+                            round: true
+                            text: name || ""
+                            cover: coverUrl || ""
+                            coverIcon: "person"
+                            onClicked: if (target !== "") page.savedArtistRequested(target)
+                        }
+                    }
+                    SectionHeading {
+                        visible: savedAlbums.visible
+                        text: qsTr("Albums")
+                    }
+                    PictureShelf {
+                        id: savedAlbums
+                        objectName: "savedAlbums"
+                        visible: !!page.library && page.library.savedAlbumCount > 0
+                        inset: Theme.dp(8)
+                        model: page.backend.savedAlbums
+                        delegate: PictureTile {
+                            required property var playlistId
+                            required property var title
+                            required property var subtitle
+                            required property var coverUrl
+                            readonly property string target: playlistId || ""
+                            text: title || ""
+                            caption: subtitle || ""
+                            cover: coverUrl || ""
+                            coverIcon: "album"
+                            onClicked: if (target !== "") page.savedAlbumRequested(target)
                         }
                     }
 
@@ -620,7 +671,7 @@ Page {
                                         elide: Text.ElideRight
                                     }
                                 }
-                                Spinner {
+                                CircularLoader {
                                     running: other.isStarting === true
                                 }
                                 IconButton {
@@ -640,7 +691,7 @@ Page {
                         animated: page._pendingSourceId === ""
                         color: "transparent"
                         spacing: Theme.padding
-                        Spinner {
+                        CircularLoader {
                             Layout.alignment: Qt.AlignHCenter
                             Layout.topMargin: Theme.dp(48)
                             implicitWidth: Theme.dp(48)

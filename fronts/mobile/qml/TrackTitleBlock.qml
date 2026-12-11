@@ -24,6 +24,12 @@ Item {
     property int artistSize: Theme.fontBody
     property int titleWeight: Font.Bold
     property int duration: 600
+    // The artist can be tapped.
+    property bool artistLink: false
+    signal artistTapped()
+    // Held: the track is to be copied.
+    property bool copyable: false
+    signal held()
 
     readonly property bool wiping: wipe.running
     readonly property string currentTitle: incomingTitle.text
@@ -174,6 +180,35 @@ Item {
                 GradientStop { position: 0; color: root._direction > 0 ? "#FFFFFFFF" : "#00FFFFFF" }
                 GradientStop { position: 1; color: root._direction > 0 ? "#00FFFFFF" : "#FFFFFFFF" }
             }
+        }
+    }
+
+    Item {
+        objectName: "trackTitleHold"
+        anchors.fill: parent
+        visible: root.copyable
+        TapHandler { onLongPressed: root.held() }
+    }
+    // Over the artist's line, a little taller than it for a finger.
+    Item {
+        objectName: "artistLink"
+        z: 1
+        x: -Theme.dp(8)
+        y: incomingArtist.y - Theme.dp(6)
+        width: Math.min(root.width, incomingArtist.contentWidth) + Theme.dp(16)
+        height: incomingArtist.height + Theme.dp(12)
+        visible: root.artistLink && incomingArtist.text !== ""
+        TapHandler {
+            id: artistTap
+            onTapped: root.artistTapped()
+            onLongPressed: root.held()
+        }
+        Ripple {
+            pressed: artistTap.pressed
+            pressX: artistTap.point.pressPosition.x
+            pressY: artistTap.point.pressPosition.y
+            radius: Theme.radius
+            color: root.titleColor
         }
     }
 

@@ -1,23 +1,22 @@
+#include <QCheckBox>
 #include <QMouseEvent>
-#include <QProgressBar>
 #include <QSpinBox>
 #include <QTemporaryDir>
 #include <QTest>
 
-#include "DiskSpace.h"
 #include "PlaybackController.h"
 #include "Preload.h"
 #include "PreloadCells.h"
 #include "Preloader.h"
 #include "Settings.h"
-#include "Settings/PreloadPage.h"
+#include "Settings/PlaybackPage.h"
 #include "SourceManager.h"
 #include "TestSupport.h"
 
 namespace Tests {
 
 // The views of ViewModel::Preload: the cells after the seek bar and the
-// Preloading settings page.
+// Playback settings page.
 class PreloadUiTest : public QObject {
     Q_OBJECT
 
@@ -50,8 +49,6 @@ private slots:
 
     void cleanup()
     {
-        // Global, and the page sets it.
-        Playback::DiskSpace::setReserveBytes(qint64(Playback::DiskSpace::kDefaultReserveMb) * 1024 * 1024);
         host_.reset();
         preload_.reset();
         playback_.reset();
@@ -116,37 +113,38 @@ private slots:
 
     void theSettingsPageShowsAndSavesWhatTheViewModelHas()
     {
-        Ui::Settings::PreloadPage page(*preload_);
+        Ui::Settings::PlaybackPage page(*settings_, *preload_);
         QVERIFY(!page.isDirty()); // not built yet: nothing to be dirty about
         page.createWidget(host_.get());
         const QList<QSpinBox*> spins = host_->findChildren<QSpinBox*>();
-        QCOMPARE(spins.size(), 4);
+        QCOMPARE(spins.size(), 2);
         QCOMPARE(spins.at(0)->value(), 3);
         QCOMPARE(spins.at(1)->value(), 2);
-        QCOMPARE(spins.at(2)->value(), 1024);
-        QCOMPARE(spins.at(3)->value(), preload_->reserveMb());
         QCOMPARE(spins.at(0)->maximum(), ViewModel::Preload::kMaxTracks);
+        QVERIFY(!page.isDirty());
+
+        // The start-up checkbox is the page's too.
+        const QList<QCheckBox*> checks = host_->findChildren<QCheckBox*>();
+        QCOMPARE(checks.size(), 1);
+        QCOMPARE(checks.at(0)->isChecked(), settings_->resumePlaybackAtStartup());
+        const bool resume = !settings_->resumePlaybackAtStartup();
+        checks.at(0)->setChecked(resume);
+        QVERIFY(page.isDirty());
+        checks.at(0)->setChecked(!resume);
         QVERIFY(!page.isDirty());
 
         spins.at(0)->setValue(8);
         spins.at(1)->setValue(0);
-        spins.at(2)->setValue(256);
-        spins.at(3)->setValue(512);
         QVERIFY(page.isDirty());
         QCOMPARE(preload_->playlistTracks(), 3); // not before Apply
         QVERIFY(await(page.apply()));
         QVERIFY(!page.isDirty());
         QCOMPARE(preload_->playlistTracks(), 8);
         QCOMPARE(preload_->radioTracks(), 0);
-        QCOMPARE(preload_->cacheMaxMb(), 256);
         QCOMPARE(settings_->preloadPlaylistTracks(), 8);
-        QCOMPARE(preload_->reserveMb(), 512);
-        QCOMPARE(settings_->diskReserveMb(), 512);
-        // The bar follows the applied limit: nothing cached, nothing filled.
-        const QList<QProgressBar*> bars = host_->findChildren<QProgressBar*>();
-        QCOMPARE(bars.size(), 1);
-        QCOMPARE(bars.at(0)->value(), 0);
-        QVERIFY(!bars.at(0)->property("nearlyFull").toBool());
+        checks.at(0)->setChecked(resume);
+        QVERIFY(await(page.apply()));
+        QCOMPARE(settings_->resumePlaybackAtStartup(), resume);
     }
 
 private:

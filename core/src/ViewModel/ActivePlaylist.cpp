@@ -255,6 +255,7 @@ void ActivePlaylist::loadCachedTracks()
         if (cachedPlaylist.id != saved.playlistId)
             return;
         context_ = { saved.sourceId, cachedPlaylist, saved.kind == QStringLiteral("history") };
+        coverArtCache_.assignSource(saved.sourceId, cachedPlaylist.coverUrl.value_or(QString()));
         for (const QJsonValue& row : rows.toArray()) {
             if (!row.isObject())
                 continue;
@@ -393,6 +394,7 @@ void ActivePlaylist::setContext(const PlaylistContext& context)
 {
     const bool changed = !context_.sameAs(context);
     context_ = context;
+    coverArtCache_.assignSource(context_.sourceId, context_.playlist.coverUrl.value_or(QString()));
     if (changed) {
         tracks_.clear();
         restoredInputs_.clear();
@@ -408,6 +410,15 @@ void ActivePlaylist::setContext(const PlaylistContext& context)
         resumePending_ = false;
     emit contextChanged();
     emit entriesChanged();
+}
+
+void ActivePlaylist::refreshHeader(const PlaylistContext& context)
+{
+    if (!context_.sameAs(context) || context_.playlist.kind != context.playlist.kind)
+        return;
+    context_.playlist = context.playlist;
+    saveCachedTracks();
+    emit contextChanged();
 }
 
 void ActivePlaylist::activate(
@@ -434,7 +445,7 @@ void ActivePlaylist::activate(
 
 Rpc::Task<void> ActivePlaylist::activateAndPlay(QString sourceId, Playlist playlist)
 {
-    const PlaylistContext context { sourceId, playlist };
+    PlaylistContext context { sourceId, playlist };
     if (context.isRadio()) {
         activate(context, { }, 0);
         co_return;
@@ -448,9 +459,11 @@ Rpc::Task<void> ActivePlaylist::activateAndPlay(QString sourceId, Playlist playl
             co_return;
     }
     try {
-        const QVector<Playback::QueueEntry> entries = co_await App::fetchTracks(
+        App::FetchedTracks fetched = co_await App::fetchTracks(
             sourceManager_, trackStates_, coverArtCache_, sourceId, playlist, &playlistTracks_);
-        activate(context, entries, 0);
+        if (fetched.playlist)
+            context.playlist = *fetched.playlist;
+        activate(context, fetched.entries, 0);
     } catch (const std::exception& e) {
         qCWarning(lcActivePlaylist) << "loading tracks failed for" << sourceId << ":" << e.what();
         if (activateFromCache(context))
@@ -665,6 +678,7 @@ Rpc::Task<void> ActivePlaylist::loadTracks(PlaylistContext context)
         co_return;
     QVector<Playback::QueueEntry> entries;
     bool loaded = true;
+    std::optional<Playlist> playlist;
     if (context.isHistory) {
         for (const History::HistoryEntry& e : history_.entries())
             entries.append(Playback::QueueEntry { e.sourceId, e.track });
@@ -672,8 +686,10 @@ Rpc::Task<void> ActivePlaylist::loadTracks(PlaylistContext context)
         loading_ = true;
         emit loadingChanged(true);
         try {
-            entries = co_await App::fetchTracks(
+            App::FetchedTracks fetched = co_await App::fetchTracks(
                 sourceManager_, trackStates_, coverArtCache_, context.sourceId, context.playlist, &playlistTracks_);
+            entries = std::move(fetched.entries);
+            playlist = std::move(fetched.playlist);
         } catch (const std::exception& e) {
             qCWarning(lcActivePlaylist) << "loading tracks failed for" << context.sourceId << ":" << e.what();
             loaded = false;
@@ -687,7 +703,11 @@ Rpc::Task<void> ActivePlaylist::loadTracks(PlaylistContext context)
     tracksStale_ = !loaded;
     if (loaded) {
         tracks_ = entries;
+        if (playlist)
+            context_.playlist = *playlist;
         saveCachedTracks();
+        if (playlist)
+            emit contextChanged();
         emit entriesChanged();
     }
     // History resumes once its song's source is up (see the constructor).
@@ -752,36 +772,29 @@ void ActivePlaylist::restoreFrom(const QString& sourceId, const QList<Playlist>&
     if (context_.isValid() && (context_.sourceId != sourceId || context_.playlist.id != playlistId))
         return;
     const bool resume = resumePending_;
-    for (const Playlist& playlist : playlists) {
-        if (playlist.id != playlistId)
-            continue;
-        setContext(PlaylistContext { sourceId, playlist });
-        // The restore itself isn't something else made active.
-        resumePending_ = resume;
-        if (context_.isRadio()) {
-            resumePlayback();
-        } else if (refreshDelayMs_ > 0 && !tracks_.isEmpty()) {
-            // What's saved will do for now, and plays right away if it has to.
-            resumePlayback();
-            const PlaylistContext restored = context_;
-            QTimer::singleShot(refreshDelayMs_, this, [this, restored]() {
-                if (context_.sameAs(restored))
-                    loadTracks(context_).detach();
-            });
-        } else {
-            loadTracks(context_).detach();
-        }
+    const auto found = std::find_if(playlists.cbegin(), playlists.cend(),
+        [&](const Playlist& playlist) { return playlist.id == playlistId; });
+    if (found != playlists.cend()) {
+        setContext(PlaylistContext { sourceId, *found });
+    } else if (!context_.isValid() || (playlistIsListed(context_.playlist) && !context_.isRadio())) {
+        resumePending_ = false; // the playlist is gone
         return;
     }
-    // A radio started from a track isn't among the source's playlists:
-    // what loadCachedTracks() brought back is all there is of it.
-    if (context_.isValid() && context_.isRadio() && context_.sourceId == sourceId
-        && context_.playlist.id == playlistId) {
-        resumePending_ = resume;
+    // The restore itself isn't something else made active.
+    resumePending_ = resume;
+    if (context_.isRadio()) {
         resumePlayback();
-        return;
+    } else if (refreshDelayMs_ > 0 && !tracks_.isEmpty()) {
+        // What's saved will do for now, and plays right away if it has to.
+        resumePlayback();
+        const PlaylistContext restored = context_;
+        QTimer::singleShot(refreshDelayMs_, this, [this, restored]() {
+            if (context_.sameAs(restored))
+                loadTracks(context_).detach();
+        });
+    } else {
+        loadTracks(context_).detach();
     }
-    resumePending_ = false; // the playlist is gone
 }
 
 void ActivePlaylist::savePosition()
@@ -887,6 +900,24 @@ bool ActivePlaylist::playOfflineRadio(const PlaylistContext& context)
     playback_.startRadio(context.sourceId, QString(), tracks, 0);
     messages_.offline(tr("No network connection: playing downloaded tracks"));
     return true;
+}
+
+Rpc::Task<void> ActivePlaylist::playArtist(QString sourceId, QString artistId)
+{
+    Rpc::RpcClient* client = sourceManager_.client(sourceId);
+    if (client == nullptr)
+        co_return;
+    const QString sourceName = client->sourceName();
+    ArtistDetails artist;
+    try {
+        artist = co_await Rpc::catalogGetArtist(*client, GetArtistParams { artistId });
+    } catch (const std::exception& e) {
+        qCWarning(lcActivePlaylist) << "loading the artist failed for" << sourceId << ":" << e.what();
+        messages_.failure(sourceName, e);
+        co_return;
+    }
+    if (artist.popular)
+        co_await activateAndPlay(sourceId, *artist.popular);
 }
 
 QList<Track> ActivePlaylist::cachedRadioTracks(const QString& sourceId, int count) const

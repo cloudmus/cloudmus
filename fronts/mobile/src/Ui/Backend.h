@@ -41,6 +41,9 @@ class Backend : public QObject {
     Q_PROPERTY(QAbstractItemModel* sources READ sources NOTIFY readyChanged)
     Q_PROPERTY(QAbstractItemModel* favorites READ favorites NOTIFY readyChanged)
     Q_PROPERTY(QAbstractItemModel* otherPlaylists READ otherPlaylists NOTIFY readyChanged)
+    // The current source's saved artists and albums.
+    Q_PROPERTY(QAbstractItemModel* savedArtists READ savedArtists NOTIFY readyChanged)
+    Q_PROPERTY(QAbstractItemModel* savedAlbums READ savedAlbums NOTIFY readyChanged)
     Q_PROPERTY(QObject* mainScreen READ mainScreen NOTIFY readyChanged)
     Q_PROPERTY(QObject* downloadsScreen READ downloadsScreen NOTIFY readyChanged)
     Q_PROPERTY(QAbstractItemModel* downloads READ downloads NOTIFY readyChanged)
@@ -103,6 +106,8 @@ public:
     QAbstractItemModel* sources() const { return ready_ ? sources_.data() : nullptr; }
     QAbstractItemModel* favorites() const { return ready_ ? favorites_.data() : nullptr; }
     QAbstractItemModel* otherPlaylists() const { return ready_ ? otherPlaylists_.data() : nullptr; }
+    QAbstractItemModel* savedArtists() const { return ready_ ? savedArtists_.data() : nullptr; }
+    QAbstractItemModel* savedAlbums() const { return ready_ ? savedAlbums_.data() : nullptr; }
     QObject* downloadsScreen() const { return ready_ ? downloadsScreen_.data() : nullptr; }
     QAbstractItemModel* downloads() const { return ready_ ? downloads_.data() : nullptr; }
     QObject* mainScreen() const { return ready_ ? mainScreen_.data() : nullptr; }
@@ -113,6 +118,11 @@ public:
     // opens), and its rows and subfolders; null until they're to hand
     // (levelsRevision). prepareLevel() asks for them ahead.
     Q_INVOKABLE QObject* playlistScreenAt(int depth);
+    Q_INVOKABLE bool canOpen(int depth) const;
+    Q_INVOKABLE QObject* artistScreenAt(int depth);
+    Q_INVOKABLE QAbstractItemModel* artistAlbumsAt(int depth);
+    Q_INVOKABLE QAbstractItemModel* artistSimilarAt(int depth);
+    Q_INVOKABLE QAbstractItemModel* artistLinksAt(int depth);
     Q_INVOKABLE QAbstractItemModel* openTracksAt(int depth);
     Q_INVOKABLE QAbstractItemModel* openFoldersAt(int depth);
     Q_INVOKABLE QAbstractItemModel* openEntriesAt(int depth);
@@ -159,6 +169,16 @@ private:
         int modelsInitialized = 0;
         bool ready() const { return screenValid && modelsInitialized >= 3; }
     };
+    struct ArtistLevel {
+        QPointer<QObject> screen;
+        QPointer<QAbstractItemModel> albums;
+        QPointer<QAbstractItemModel> similar;
+        QPointer<QAbstractItemModel> links;
+        bool screenValid = false;
+        int modelsInitialized = 0;
+        bool ready() const { return screenValid && modelsInitialized >= 3; }
+    };
+    ArtistLevel* artistLevel(int depth);
     // Acquired (remote) on first use; null depth 0 or past the levels.
     Level* level(int depth);
     void acquire(QPointer<QObject>& slot, const QString& name);
@@ -181,6 +201,7 @@ private:
     QPointer<QObject> playlistScreen_;
     QPointer<QObject> playlistScreens_;
     QHash<int, Level> levels_;
+    QHash<int, ArtistLevel> artistLevels_;
     int levelsRevision_ = 0;
 #ifndef Q_OS_ANDROID
     App::MobileCore* core_ = nullptr;
@@ -201,6 +222,8 @@ private:
     QPointer<QAbstractItemModel> sources_;
     QPointer<QAbstractItemModel> favorites_;
     QPointer<QAbstractItemModel> otherPlaylists_;
+    QPointer<QAbstractItemModel> savedArtists_;
+    QPointer<QAbstractItemModel> savedAlbums_;
     QPointer<QAbstractItemModel> downloads_;
     QPointer<QAbstractItemModel> openTracks_;
     QPointer<QAbstractItemModel> openFolders_;

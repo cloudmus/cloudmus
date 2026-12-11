@@ -104,6 +104,9 @@ target_sources(cloudmus-mobile-core PRIVATE
     src/ViewModel/PlaylistScreens.h
     src/ViewModel/PulseScreen.cpp
     src/ViewModel/PulseScreen.h
+    src/ViewModel/ArtistRows.h
+    src/ViewModel/ArtistScreen.cpp
+    src/ViewModel/ArtistScreen.h
     src/ViewModel/TrackScreen.cpp
     src/ViewModel/TrackScreen.h
     src/ViewModel/ViewSession.cpp
@@ -147,6 +150,7 @@ message(STATUS "Version ${CLOUDMUS_APK_VERSION}, APK code ${CLOUDMUS_APK_VERSION
 # --- The views: QML and what it binds to. A library of their own so the
 # tests drive the same pages the app shows.
 qt_add_library(cloudmus-mobile-ui STATIC
+    src/Ui/LoaderTypes.h
     src/Ui/PowerTypes.h
     src/Ui/AuraImageProvider.cpp
     src/Ui/AuraImageProvider.h
@@ -203,6 +207,7 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/DropMenu.qml
         qml/DropMenuItem.qml
         qml/CheckMark.qml
+        qml/CircularLoader.qml
         qml/Chip.qml
         qml/CopyButton.qml
         qml/Cover.qml
@@ -219,10 +224,14 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/MarqueeText.qml
         qml/OfflineBadge.qml
         qml/PowerSaverBadge.qml
+        qml/ArtistPage.qml
+        qml/FilterField.qml
+        qml/FullScreenPicture.qml
+        qml/PictureShelf.qml
+        qml/PictureTile.qml
         qml/PlaylistPage.qml
         qml/PreloadCells.qml
         qml/PulsingLogo.qml
-        qml/ProgressRing.qml
         qml/Ripple.qml
         qml/ProxyPage.qml
         qml/SettingField.qml
@@ -234,7 +243,6 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/SettingsRow.qml
         qml/SourceSettingsPage.qml
         qml/Stepper.qml
-        qml/Spinner.qml
         qml/StartSplash.qml
         qml/TrackSheet.qml
         qml/AxisSwipe.qml
@@ -254,6 +262,15 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/SourceBar.qml
         qml/SourceLogo.qml
         qml/SettingsPage.qml
+        qml/SettingsSubpage.qml
+        qml/BatterySettingsPage.qml
+        qml/CacheUsageCell.qml
+        qml/CachingSettingsPage.qml
+        qml/InterfaceSettingsPage.qml
+        qml/NetworkSettingsPage.qml
+        qml/PlaybackSettingsPage.qml
+        qml/PrivacySettingsPage.qml
+        qml/SavingSettingsPage.qml
         qml/ShadowText.qml
         qml/TextButton.qml
         qml/TextCursor.qml
@@ -270,15 +287,16 @@ qt_add_qml_module(cloudmus-mobile-ui
 
 # Shaders of the views' own, built to .qsb for every graphics API, at
 # :/shaders/<name>.frag.qsb: ripple.frag is the touch feedback (Ripple.qml),
-# rounded.frag a picture's rounded corners (CrossfadeImage.qml).
+# rounded.frag a picture's rounded corners (CrossfadeImage.qml), picture.frag one
+# growing out of them (FullScreenPicture.qml).
 qt_add_shaders(cloudmus-mobile-ui "shaders"
     PREFIX "/"
-    FILES shaders/ripple.frag shaders/rounded.frag)
+    FILES shaders/ripple.frag shaders/rounded.frag shaders/picture.frag)
 
 set(_icons battery_saver smartphone folder album arrow_back check chevron_right close cloud_off content_copy delete expand_less expand_more favorite favorite_border file_download heart_off
     heart_off_outline history more_horiz more_vert music_note open_in_new pause play_arrow playlist_add playlist_play
     cloudmus person radio refresh repeat repeat_one search shuffle skip_next skip_previous star star_border tune
-    visibility visibility_off warning logout volume_down volume_up upgrade info fullscreen)
+    visibility visibility_off public warning logout volume_down volume_up upgrade info fullscreen)
 set(_icon_files)
 foreach(_icon IN LISTS _icons)
     set(_file ${CORE_RES}/icons/symbols/${_icon}.svg)

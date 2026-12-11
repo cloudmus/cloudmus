@@ -51,7 +51,8 @@ private slots:
         QCOMPARE(cache.pixmap(url, QSize(120, 120)).size(), QSize(120, 120));
     }
 
-    // One from the internet is kept: another size of it needs no fetch.
+    // One from the internet is kept, as its bytes: another size of it is
+    // decoded from them, with no second fetch.
     void aFetchedCoverIsThereAtOnceInAnotherSize()
     {
         const QString url = fetchedCover();
@@ -60,8 +61,12 @@ private slots:
         cache.pixmap(url, QSize(40, 40));
         QVERIFY(ready.wait(5000));
 
+        // Decoded from the kept bytes, not fetched again — off the UI
+        // thread, so null until pixmapReady() names it.
+        QVERIFY(cache.pixmap(url, QSize(160, 160)).isNull());
+        QVERIFY(ready.wait(5000));
         QCOMPARE(cache.pixmap(url, QSize(160, 160)).size(), QSize(160, 160));
-        QCOMPARE(ready.count(), 1);
+        QCOMPARE(cache.fetches_, 1);
     }
 
     // A large local one comes, read from its file, at the size asked.

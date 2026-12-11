@@ -84,6 +84,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>%1 kbps</translation>
     </message>
     <message>
+        <source>%1 listeners</source>
+        <translation>%1 oyentes</translation>
+    </message>
+    <message>
         <source>%1 of %2</source>
         <translation>%1 de %2</translation>
     </message>
@@ -275,6 +279,14 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Álbum</translation>
     </message>
     <message>
+        <source>Albums</source>
+        <translation>Álbumes</translation>
+    </message>
+    <message>
+        <source>Albums and singles</source>
+        <translation>Álbumes y sencillos</translation>
+    </message>
+    <message>
         <source>All</source>
         <translation>Todas</translation>
     </message>
@@ -331,6 +343,14 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Se aplica al reiniciar la aplicación.</translation>
     </message>
     <message>
+        <source>Artist page</source>
+        <translation>Página del artista</translation>
+    </message>
+    <message>
+        <source>Artists</source>
+        <translation>Artistas</translation>
+    </message>
+    <message>
         <source>Authors</source>
         <translation>Autores</translation>
     </message>
@@ -365,6 +385,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
     <message>
         <source>By source</source>
         <translation>Por fuente</translation>
+    </message>
+    <message>
+        <source>Caching</source>
+        <translation>Caché</translation>
     </message>
     <message>
         <source>Can&apos;t create the folder %1</source>
@@ -511,6 +535,14 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Colaboradores</translation>
     </message>
     <message>
+        <source>Copied: %1</source>
+        <translation>Copiado: %1</translation>
+    </message>
+    <message>
+        <source>Copy artist</source>
+        <translation>Copiar artista</translation>
+    </message>
+    <message>
         <source>Copy code</source>
         <translation>Copiar el código</translation>
     </message>
@@ -521,6 +553,14 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
     <message>
         <source>Copy message</source>
         <translation>Copiar mensaje</translation>
+    </message>
+    <message>
+        <source>Copy title</source>
+        <translation>Copiar título</translation>
+    </message>
+    <message>
+        <source>Copy track title</source>
+        <translation>Copiar título de la pista</translation>
     </message>
     <message>
         <source>Copy version</source>
@@ -569,6 +609,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
     <message>
         <source>Couldn&apos;t write the file to %1</source>
         <translation>No se pudo escribir el archivo en %1</translation>
+    </message>
+    <message>
+        <source>Covers</source>
+        <translation>Carátulas</translation>
     </message>
     <message>
         <source>Dark</source>
@@ -634,6 +678,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
     <message>
         <source>Direct</source>
         <translation>Directa</translation>
+    </message>
+    <message>
+        <source>Disk space for covers</source>
+        <translation>Espacio en disco para carátulas</translation>
     </message>
     <message>
         <source>Disk space for tracks</source>
@@ -788,10 +836,6 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Solo para tu uso personal.</translation>
     </message>
     <message>
-        <source>General</source>
-        <translation>General</translation>
-    </message>
-    <message>
         <source>Get started</source>
         <translation>Empezar</translation>
     </message>
@@ -834,6 +878,18 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
     <message>
         <source>Global shortcuts work in any window.</source>
         <translation>Los atajos globales funcionan en cualquier ventana.</translation>
+    </message>
+    <message>
+        <source>Go to album</source>
+        <translation>Ir al álbum</translation>
+    </message>
+    <message>
+        <source>Go to artist</source>
+        <translation>Ir al artista</translation>
+    </message>
+    <message>
+        <source>Go to artist: %1</source>
+        <translation>Ir al artista: %1</translation>
     </message>
     <message>
         <source>Hide</source>
@@ -981,6 +1037,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>MB</translation>
     </message>
     <message>
+        <source>Memory for covers</source>
+        <translation>Memoria para carátulas</translation>
+    </message>
+    <message>
         <source>Mini player on every screen</source>
         <translation>Minirreproductor en todas las pantallas</translation>
     </message>
@@ -1003,10 +1063,6 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
     <message>
         <source>Music services and the files on your phone</source>
         <translation>Servicios de música y los archivos de tu teléfono</translation>
-    </message>
-    <message>
-        <source>Music storage</source>
-        <translation>Almacenamiento de música</translation>
     </message>
     <message>
         <source>Name</source>
@@ -1162,6 +1218,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Desactivado ahora: el dispositivo no ahorra energía.</translation>
     </message>
     <message>
+        <source>Official site</source>
+        <translation>Sitio oficial</translation>
+    </message>
+    <message>
         <source>Offline too</source>
         <translation>También sin conexión</translation>
     </message>
@@ -1192,6 +1252,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
     <message>
         <source>Only favorites are shown in the sidebar, apart from a source&apos;s regular playlists. Everything else — stations, mixes, liked tracks — is listed on the source&apos;s page: click “%1” in the sidebar, and use the star next to an entry to bring it back.</source>
         <translation>La barra lateral solo muestra los favoritos, además de las listas de reproducción normales de una fuente. Todo lo demás —emisoras, mixes, pistas que te gustan— aparece en la página de la fuente: haz clic en «%1» en la barra lateral y usa la estrella junto a un elemento para recuperarlo.</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Abrir</translation>
     </message>
     <message>
         <source>Open %1</source>
@@ -1310,12 +1374,12 @@ Do you agree to use downloads only this way?</source>
         <translation>Reproduce la música</translation>
     </message>
     <message>
-        <source>Port</source>
-        <translation>Puerto</translation>
+        <source>Popular tracks</source>
+        <translation>Canciones populares</translation>
     </message>
     <message>
-        <source>Preloading</source>
-        <translation>Precarga</translation>
+        <source>Port</source>
+        <translation>Puerto</translation>
     </message>
     <message>
         <source>Press play to start the station</source>
@@ -1575,6 +1639,14 @@ Do you agree to use downloads only this way?</source>
         <translation>Mostrar una notificación al cambiar de pista</translation>
     </message>
     <message>
+        <source>Show less</source>
+        <translation>Mostrar menos</translation>
+    </message>
+    <message>
+        <source>Show more</source>
+        <translation>Mostrar más</translation>
+    </message>
+    <message>
         <source>Show or hide the player</source>
         <translation>Mostrar u ocultar el reproductor</translation>
     </message>
@@ -1639,6 +1711,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Inicia sesión en este dispositivo, en el navegador de CloudMus Sign-in.</translation>
     </message>
     <message>
+        <source>Similar artists</source>
+        <translation>Artistas similares</translation>
+    </message>
+    <message>
         <source>Skip</source>
         <translation>Omitir</translation>
     </message>
@@ -1657,6 +1733,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Source</source>
         <translation>Fuente</translation>
+    </message>
+    <message>
+        <source>Source unavailable</source>
+        <translation>Fuente no disponible</translation>
     </message>
     <message>
         <source>Sources</source>
@@ -1681,6 +1761,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Starting…</source>
         <translation>Iniciando…</translation>
+    </message>
+    <message>
+        <source>Startup and tray</source>
+        <translation>Inicio y bandeja del sistema</translation>
     </message>
     <message>
         <source>Stop</source>
@@ -1899,6 +1983,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Hoy</translation>
     </message>
     <message>
+        <source>Tracks</source>
+        <translation>Pistas</translation>
+    </message>
+    <message>
         <source>Tracks ahead in a playlist</source>
         <translation>Pistas por adelantado en una lista</translation>
     </message>
@@ -1987,6 +2075,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Ha salido la versión &lt;b&gt;%1&lt;/b&gt;; tienes la &lt;b&gt;%2&lt;/b&gt;.</translation>
     </message>
     <message>
+        <source>View image</source>
+        <translation>Ver imagen</translation>
+    </message>
+    <message>
         <source>Volume</source>
         <translation>Volumen</translation>
     </message>
@@ -2009,10 +2101,6 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Welcome to CloudMus</source>
         <translation>Te damos la bienvenida a CloudMus</translation>
-    </message>
-    <message>
-        <source>When space runs low, old tracks and covers are removed.</source>
-        <translation>Si falta espacio, se eliminan pistas y carátulas antiguas.</translation>
     </message>
     <message>
         <source>With a code</source>

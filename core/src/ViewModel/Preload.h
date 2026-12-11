@@ -19,18 +19,13 @@ class PlaybackController;
 namespace ViewModel {
 
 // Preloading as a view shows it: the tracks being downloaded ahead of the
-// playing one and how far each has got, the cache they go to, and the
-// settings for both. Everything a view needs is here ready-made — the
-// counts, the summary text, how often progress is worth repainting — so a
-// view only decides how it looks.
+// playing one and how far each has got. Everything a view needs is here
+// ready-made — the counts, the summary text, how often progress is worth
+// repainting — so a view only decides how it looks.
 class Preload : public QObject {
     Q_OBJECT
     Q_PROPERTY(int playlistTracks READ playlistTracks WRITE setPlaylistTracks NOTIFY settingsChanged)
     Q_PROPERTY(int radioTracks READ radioTracks WRITE setRadioTracks NOTIFY settingsChanged)
-    Q_PROPERTY(int cacheMaxMb READ cacheMaxMb WRITE setCacheMaxMb NOTIFY settingsChanged)
-    Q_PROPERTY(int reserveMb READ reserveMb WRITE setReserveMb NOTIFY settingsChanged)
-    Q_PROPERTY(qint64 diskFreeBytes READ diskFreeBytes NOTIFY diskFreeChanged)
-    Q_PROPERTY(qint64 cacheUsedBytes READ cacheUsedBytes NOTIFY cacheUsedChanged)
     Q_PROPERTY(QAbstractItemModel* upcoming READ upcoming CONSTANT)
     Q_PROPERTY(int total READ total NOTIFY progressChanged)
     Q_PROPERTY(int readyCount READ readyCount NOTIFY progressChanged)
@@ -83,25 +78,6 @@ public:
     void setPlaylistTracks(int tracks);
     int radioTracks() const;
     void setRadioTracks(int tracks);
-    int cacheMaxMb() const;
-    void setCacheMaxMb(int megabytes);
-    // The disk space kept free (Playback::DiskSpace), for everything that
-    // writes: the caches shrink before it, downloads stop at it.
-    static constexpr int kMaxReserveMb = 64 * 1024;
-    int reserveMb() const;
-    void setReserveMb(int megabytes);
-    // Free on the disk the tracks go to, as last looked at; -1 if unknown.
-    qint64 diskFreeBytes() const;
-
-    qint64 cacheUsedBytes() const;
-    // Of the disk space set aside for tracks, 0..1; 0 with none set aside.
-    // Changes on cacheUsedChanged and settingsChanged.
-    double cacheUsedFraction() const;
-    // Everything but the playing track and the ones about to play.
-    Q_INVOKABLE void clearCache();
-    // What's held back for lack of room on the disk, and why, for the user;
-    // empty while there's room. See Playback::TrackCache::Space.
-    QString spaceWarning() const;
 
     // The tracks after the playing one that are downloaded ahead, in play
     // order: one row each, with the roles above.
@@ -125,9 +101,6 @@ public:
 
 signals:
     void settingsChanged();
-    void cacheUsedChanged();
-    void spaceWarningChanged();
-    void diskFreeChanged();
     // upcoming() or the totals changed.
     void progressChanged();
     // stateFor()/fractionFor() changed for this track.

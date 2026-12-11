@@ -54,6 +54,9 @@ methods:
       properties:
         tracks: {type: array, items: {$ref: "schema/track.yaml"}}
         nextCursor: {type: string}
+        # optional (2.3+): the playlist itself, for a front that knows little
+        # more than its id, as of an album (docs/protocol.md §7.1)
+        playlist: {$ref: "schema/playlist.yaml"}
     # 5000 was the shared default until cold scans surfaced as spurious
     # "request timed out": local-folder reads tags for every file in a
     # playlist on first request (a several-second job on a big folder,
@@ -80,6 +83,55 @@ methods:
     # disk can take several seconds to assemble, and the front only
     # surfaces the error when it truly hangs.
     timeoutMs: 60000
+
+  catalog.getArtist:
+    # optional (2.3+): an artist's page (docs/protocol.md §7.1).
+    requiresCapability: browse.artists
+    params:
+      type: object
+      required: [artistId]
+      properties: {artistId: {type: string}}
+    result: {$ref: "schema/artist_details.yaml"}
+    # Several requests to the service, like listPlaylists.
+    timeoutMs: 20000
+
+  catalog.listSaved:
+    # optional (2.4+): the artists and albums the user saved at the service
+    # (docs/protocol.md §7.1), the latest saved first. What the source has no
+    # capability for is empty.
+    requiresCapability: browse.savedArtists || browse.savedAlbums
+    params: {type: object, properties: {}, required: []}
+    result:
+      type: object
+      required: [artists, albums]
+      properties:
+        artists:
+          type: array
+          items:
+            type: object
+            x-name: SavedArtist
+            required: [id, name]
+            properties:
+              id: {type: string}
+              name: {type: string}
+              coverUrl: {type: string}
+            additionalProperties: false
+        albums: {type: array, items: {$ref: "schema/playlist.yaml"}}   # kind: album
+    timeoutMs: 20000
+
+  catalog.setSaved:
+    # optional (2.4+): saves an artist or an album at the service, or takes
+    # it back. What already is as asked is no error.
+    requiresCapability: browse.savedArtists || browse.savedAlbums
+    params:
+      type: object
+      required: [kind, id, saved]
+      properties:
+        kind: {type: string, enum: [artist, album]}
+        id: {type: string}
+        saved: {type: boolean}
+    result: {type: object, properties: {}, required: []}
+    timeoutMs: 20000
 
   catalog.startRadio:
     requiresCapability: browse.radio

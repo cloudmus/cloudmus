@@ -20,6 +20,9 @@ class Settings;
 namespace Covers {
 class CoverArtCache;
 }
+namespace Library {
+class SavedItems;
+}
 namespace Rpc {
 class AuthStates;
 class RpcClient;
@@ -44,11 +47,17 @@ public:
         Messages& messages, QObject* parent = nullptr);
 
     // The sidebar's rows — the view shows this model as is.
+    void setSavedItems(Library::SavedItems& items);
+    const Library::SavedItems* savedItems() const { return savedItems_; }
     SidebarModel& model() { return model_; }
 
     // A source's playlists (all of them, the ones the sidebar leaves out
     // included), and whether they're being (re)loaded.
     QList<Playlist> playlists(const QString& sourceId) const { return model_.playlistsFor(sourceId); }
+    // The two lists a source's page has of them: the favorites, in the user's
+    // order, and the rest — not the ones inside another, which are with it.
+    QList<Playlist> favoritePlaylists(const QString& sourceId) const;
+    QList<Playlist> otherPlaylists(const QString& sourceId) const;
     bool isLoading(const QString& sourceId) const { return model_.isSourceLoading(sourceId); }
     // The last listing of its playlists failed: playlists() are the last known.
     bool listingFailed(const QString& sourceId) const { return failing_.contains(sourceId); }
@@ -104,6 +113,7 @@ private:
     Covers::CoverArtCache& coverArtCache_;
     Config::Settings& settings_;
     Messages& messages_;
+    Library::SavedItems* savedItems_ = nullptr;
     SidebarModel model_;
     QHash<QString, QString> logoPaths_;
     QSet<QString> collapsed_;
