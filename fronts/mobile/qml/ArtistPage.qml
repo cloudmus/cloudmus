@@ -84,6 +84,10 @@ Page {
             loading: page.loading
             canPlay: page.canPlay
             filterObjectName: "artistFilter"
+            starObjectName: "artistStar"
+            canStar: page.artist !== null && page.artist.canSave === true
+            starred: page.artist !== null && page.artist.isSaved === true
+            onStarClicked: page.artist.toggleSaved()
             onBackRequested: {
                 if (!page.backInside())
                     page.closeRequested()
@@ -98,15 +102,6 @@ Page {
                     return
                 list.fromTop = 0
                 page.artist.setFilter(text)
-            }
-
-            IconButton {
-                objectName: "artistStar"
-                visible: page.artist !== null && page.artist.canSave === true
-                size: header.actionSize
-                iconName: page.artist !== null && page.artist.isSaved === true ? "star" : "star_border"
-                color: "#FFFFFF"
-                onClicked: page.artist.toggleSaved()
             }
         }
 

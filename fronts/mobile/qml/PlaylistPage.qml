@@ -162,6 +162,9 @@ Page {
             canPlay: page.screen !== null && (page.screen.isRadio || page.screen.count > 0)
             canFilter: page.screen !== null && !page.screen.isRadio
             filterObjectName: "filter"
+            canStar: page.canStar
+            starred: page.screen !== null && page.screen.isFavorite === true
+            onStarClicked: page.screen.toggleFavorite()
             onBackRequested: {
                 if (!page.backInside())
                     page.closeRequested()
@@ -178,13 +181,6 @@ Page {
             onSearchEverywhereRequested: (query) => page.searchEverywhereRequested(query)
             onFilterEdited: (text) => page.screen.setFilter(text)
 
-            IconButton {
-                visible: page.canStar
-                size: header.actionSize
-                iconName: page.screen && page.screen.isFavorite ? "star" : "star_border"
-                color: "#FFFFFF"
-                onClicked: page.screen.toggleFavorite()
-            }
             // A tap saves it; while it's being saved the button rings with its
             // progress, and a tap goes to the Downloads page, where it can be
             // stopped.
