@@ -218,6 +218,7 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/DeveloperPage.qml
         qml/DownloadButton.qml
         qml/DownloadsPage.qml
+        qml/SearchPage.qml
         qml/FpsOverlay.qml
         qml/EqualizerBars.qml
         qml/IconButton.qml

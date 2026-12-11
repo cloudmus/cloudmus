@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Controls.impl
 
 // A cover or a photo, filled to its edges, with what it's called under it: one
 // of a row that goes sideways (PictureShelf).
@@ -10,6 +11,9 @@ AbstractButton {
     property string coverIcon
     property string caption
     property bool round: false
+    // Where it comes from, as a small icon on the picture's corner: a URL, or
+    // empty for none.
+    property url sourceIcon
 
     width: Theme.dp(128)
     height: ListView.view ? ListView.view.height : implicitHeight
@@ -36,6 +40,24 @@ AbstractButton {
             source: tile.cover
             seed: tile.text
             icon: tile.coverIcon
+        }
+        Rectangle {
+            objectName: "tileSourceIcon"
+            visible: tile.sourceIcon != ""
+            anchors.right: picture.right
+            anchors.bottom: picture.bottom
+            anchors.margins: tile.round ? Theme.dp(8) : Theme.dp(4)
+            width: Theme.dp(22)
+            height: width
+            radius: width / 2
+            color: Qt.alpha(Theme.surface100, 0.85)
+            IconImage {
+                anchors.centerIn: parent
+                source: tile.sourceIcon
+                sourceSize.width: Theme.dp(14)
+                sourceSize.height: Theme.dp(14)
+                color: Theme.ink
+            }
         }
         Text {
             id: title

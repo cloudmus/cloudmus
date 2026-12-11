@@ -25,6 +25,8 @@ ItemDelegate {
     // History's rows: when it played.
     required property var playedAt
     property bool showMenu: false
+    // Where it comes from, a small icon by its marks: a URL, or empty for none.
+    property url sourceIcon
     // A long press picks it out (selectRequested), for something done to
     // several at once; `selected` shows it picked.
     property bool selectable: false
@@ -164,6 +166,14 @@ ItemDelegate {
                     implicitHeight: Theme.dp(6)
                     radius: width / 2
                     color: row.faintAccent
+                }
+                IconImage {
+                    objectName: "rowSourceIcon"
+                    visible: row.sourceIcon != ""
+                    source: row.sourceIcon
+                    sourceSize.width: Theme.dp(16)
+                    sourceSize.height: Theme.dp(16)
+                    color: Theme.inkTertiary
                 }
                 IconImage {
                     visible: row.liked === true || row.disliked === true

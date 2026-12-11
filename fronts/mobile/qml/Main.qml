@@ -345,6 +345,7 @@ ApplicationWindow {
                 stack.open(playlistPage, { depth: 0 })
             }
             onDownloadsRequested: window.openDownloads()
+            onSearchRequested: window.openSearch()
             onAboutRequested: stack.open(aboutPage)
         }
     }
@@ -365,6 +366,34 @@ ApplicationWindow {
             onTrackMenuRequested: trackSheet.open()
             onDownloadsRequested: window.openDownloads()
         }
+    }
+    Component {
+        id: searchPage
+        SearchPage {
+            objectName: "searchPage"
+            onCloseRequested: stack.close()
+            onTrackMenuRequested: trackSheet.open()
+            onArtistRequested: (row) => {
+                const at = window.catalogDepth()
+                if (!window.backend.canOpen(at))
+                    return
+                window.backend.searchScreen.openArtist(row, at)
+                stack.open(artistPage, { depth: at })
+            }
+            onAlbumRequested: (row) => {
+                const at = window.catalogDepth()
+                if (!window.backend.canOpen(at))
+                    return
+                window.backend.searchScreen.openAlbum(row, at)
+                stack.open(playlistPage, { depth: at })
+            }
+        }
+    }
+    // Once: from the Library, on top of where the user is.
+    function openSearch() {
+        if (stack.currentItem && stack.currentItem.objectName === "searchPage")
+            return
+        stack.open(searchPage)
     }
     Component {
         id: artistPage

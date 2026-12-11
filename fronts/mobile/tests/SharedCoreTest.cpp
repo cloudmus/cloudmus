@@ -2821,6 +2821,141 @@ private slots:
         QTRY_COMPARE(screen->property("state").toString(), QStringLiteral("noQuery"));
     }
 
+    // The Search page: typing finds, a chip narrows (never to none), an artist
+    // opens and comes back to the same page, a track plays.
+    void searchPage()
+    {
+        const QString fast = QStringLiteral("search-fast");
+        const QString slow = QStringLiteral("search-slow");
+        Tests::installFakeBackendManifests({ { fast, QStringLiteral("Fast Search") },
+            { slow, QStringLiteral("Slow Search"), 300 } });
+        Config::Settings settings;
+        const QStringList disabled = settings.disabledSearchSources();
+        settings.setDisabledSearchSources({});
+        const auto restore = qScopeGuard([&] {
+            settings.setDisabledSearchSources(disabled);
+            Tests::installFakeBackendManifest();
+        });
+        QTemporaryDir dir;
+        App::MobileCore core({ dir.filePath("core.ini") });
+        Remote::Host host(core, dir.filePath("core.sock"));
+        Ui::Backend backend(dir.filePath("core.sock"));
+        Ui::Platform platform(dir.path());
+        QTRY_VERIFY_WITH_TIMEOUT(backend.ready(), 5000);
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("aura"), new Ui::AuraImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new Ui::CoverImageProvider);
+        engine.setInitialProperties({
+            { "backend", QVariant::fromValue<QObject*>(&backend) },
+            { "platform", QVariant::fromValue<QObject*>(&platform) },
+        });
+        engine.loadFromModule("Cloudmus.Mobile", "Main");
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(420, 860);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(startScreenGone(window));
+        auto* stack = window->findChild<QQuickItem*>("stack");
+        const auto current = [stack] {
+            return stack->property("currentItem").value<QQuickItem*>();
+        };
+        const auto currentName = [&] { return current() ? current()->objectName() : QString(); };
+
+        QMetaObject::invokeMethod(window, "openLibrary");
+        QTRY_VERIFY(window->findChild<QQuickItem*>("library"));
+        auto* library = window->findChild<QQuickItem*>("library");
+        auto* button = findItem(library, QStringLiteral("searchButton"));
+        QVERIFY(button && button->isVisible());
+        QMetaObject::invokeMethod(button, "clicked");
+        QTRY_COMPARE(currentName(), QStringLiteral("searchPage"));
+        // Once: asked again, it stays the one.
+        const int depth = stack->property("depth").toInt();
+        QMetaObject::invokeMethod(window, "openSearch");
+        QCOMPARE(stack->property("depth").toInt(), depth);
+
+        auto* page = current();
+        auto* field = findItem(page, QStringLiteral("searchField"));
+        auto* results = findItem(page, QStringLiteral("searchResults"));
+        auto* sources = findItem(page, QStringLiteral("searchSources"));
+        QVERIFY(field && results && sources);
+        QTRY_VERIFY(field->property("activeFocus").toBool());
+        QTRY_COMPARE(sources->property("count").toInt(), 2);
+        const auto chip = [&](int i) {
+            QQuickItem* item = nullptr;
+            QMetaObject::invokeMethod(sources, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, item), Q_ARG(int, i));
+            return item;
+        };
+        QTRY_VERIFY(chip(0) && chip(1));
+        QTRY_VERIFY(chip(0)->property("checked").toBool());
+        QTRY_VERIFY(chip(1)->property("checked").toBool());
+
+        field->setProperty("text", QStringLiteral("sea"));
+        QTRY_COMPARE(results->property("count").toInt(), 6);
+        QTRY_COMPARE(page->property("searchState").toString(), QStringLiteral("results"));
+        QTRY_VERIFY(!findItem(page, QStringLiteral("searchBusy"))->isVisible()
+            || findItem(page, QStringLiteral("searchBusy"))->width() < 1);
+
+        // A chip off narrows the results; the last one can't be switched off,
+        // and shows it.
+        QMetaObject::invokeMethod(chip(0), "clicked");
+        QTRY_COMPARE(results->property("count").toInt(), 3);
+        QTRY_VERIFY(!chip(0)->property("checked").toBool());
+        QVERIFY(chip(1)->property("checked").toBool());
+        // With one on, the chips stay: it is how the other comes back.
+        QCOMPARE(backend.searchScreen()->property("showSources").toBool(), false);
+        QTest::qWait(500);
+        QVERIFY(findItem(page, QStringLiteral("searchChips"))->isVisible());
+        QMetaObject::invokeMethod(chip(1), "clicked");
+        QTest::qWait(300);
+        QVERIFY(chip(1)->property("checked").toBool());
+        QCOMPARE(results->property("count").toInt(), 3);
+        QMetaObject::invokeMethod(chip(0), "clicked");
+        QTRY_COMPARE(results->property("count").toInt(), 6);
+
+        // An artist opens on top, and back comes to the same page and query.
+        auto* tile = findItem(page, QStringLiteral("artistTile"));
+        QVERIFY(tile);
+        QMetaObject::invokeMethod(tile, "clicked");
+        QTRY_VERIFY(currentName().startsWith(QStringLiteral("artistPage")));
+        QMetaObject::invokeMethod(stack, "close");
+        QTRY_COMPARE(currentName(), QStringLiteral("searchPage"));
+        QCOMPARE(current(), page);
+        QCOMPARE(field->property("text").toString(), QStringLiteral("sea"));
+        QVERIFY(!field->property("activeFocus").toBool());
+        // An album too.
+        auto* album = findItem(page, QStringLiteral("albumTile"));
+        QVERIFY(album);
+        QMetaObject::invokeMethod(album, "clicked");
+        QTRY_VERIFY(currentName().startsWith(QStringLiteral("playlistScreen")));
+        QMetaObject::invokeMethod(stack, "close");
+        QTRY_COMPARE(currentName(), QStringLiteral("searchPage"));
+
+        // Each state that has no results has its own place.
+        field->setProperty("text", QStringLiteral("fail"));
+        QTRY_COMPARE(backend.searchScreen()->property("state").toString(), QStringLiteral("failed"));
+        QTRY_VERIFY(findItem(page, QStringLiteral("searchFailed"))->isVisible());
+        QMetaObject::invokeMethod(findItem(page, QStringLiteral("searchFailed")), "retryRequested");
+        QTRY_COMPARE(backend.searchScreen()->property("state").toString(), QStringLiteral("failed"));
+        field->setProperty("text", QStringLiteral("nothing"));
+        QTRY_COMPARE(backend.searchScreen()->property("state").toString(), QStringLiteral("empty"));
+        QTRY_VERIFY(findItem(page, QStringLiteral("searchNothingFound"))->isVisible());
+        field->setProperty("text", QString());
+        QTRY_COMPARE(backend.searchScreen()->property("state").toString(), QStringLiteral("noQuery"));
+        QTRY_VERIFY(findItem(page, QStringLiteral("searchNoQuery"))->isVisible());
+
+        // A track's menu is that row's, and it plays from the results.
+        field->setProperty("text", QStringLiteral("sea"));
+        QTRY_COMPARE(results->property("count").toInt(), 6);
+        QQuickItem* row = nullptr;
+        QMetaObject::invokeMethod(results, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0));
+        QVERIFY(row);
+        QMetaObject::invokeMethod(row, "menuRequested");
+        QTRY_VERIFY(!backend.trackScreen()->property("title").toString().isEmpty());
+        QMetaObject::invokeMethod(row, "clicked");
+        QTRY_COMPARE(core.activePlaylist().context().playlist.id, QStringLiteral("search:sea"));
+    }
+
     void artistAndAlbumScreensOverRemoteObjects()
     {
         QTemporaryDir dir;
