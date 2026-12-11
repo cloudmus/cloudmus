@@ -18,7 +18,7 @@ class ArtistScreen : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString name READ name NOTIFY nameChanged)
     // What a picture shown large says of it (Covers::ImageCaption::linesVariant()).
-    Q_PROPERTY(QVariantList captionLines READ captionLines NOTIFY nameChanged)
+    Q_PROPERTY(QVariantList captionLines READ captionLines NOTIFY captionLinesChanged)
     Q_PROPERTY(QString coverUrl READ coverUrl NOTIFY coverUrlChanged)
     Q_PROPERTY(QString largeCoverUrl READ largeCoverUrl NOTIFY largeCoverUrlChanged)
     Q_PROPERTY(bool canSave READ canSave NOTIFY canSaveChanged)
@@ -71,6 +71,7 @@ signals:
     void canSaveChanged();
     void isSavedChanged();
     void nameChanged();
+    void captionLinesChanged();
     void descriptionChanged();
     void factsChanged();
     void webUrlChanged();

@@ -2680,10 +2680,24 @@ private slots:
         QTRY_VERIFY(backend.artistScreenAt(0));
         QVERIFY(levels.count() > 0);
         auto* artist = backend.artistScreenAt(0);
+        // As the page has it, bound: read when its signal comes.
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData(R"(
+            import QtQml
+            QtObject {
+                required property QtObject artist
+                readonly property string caption: artist.captionLines.length > 0 ? artist.captionLines[0].text : ""
+            }
+        )", QUrl());
+        std::unique_ptr<QObject> view(component.createWithInitialProperties(
+            { { QStringLiteral("artist"), QVariant::fromValue(artist) } }));
+        QVERIFY2(view, qPrintable(component.errorString()));
         QVERIFY(QMetaObject::invokeMethod(backend.playlistScreens(), "openArtist", Q_ARG(int, 0),
             Q_ARG(QString, fake), Q_ARG(QString, QStringLiteral("artist-1")),
             Q_ARG(QString, QStringLiteral("Track Artist"))));
         QTRY_COMPARE(artist->property("name").toString(), QStringLiteral("The Artist"));
+        QTRY_COMPARE(view->property("caption").toString(), QStringLiteral("The Artist"));
         QTRY_COMPARE(artist->property("facts").toString(), QStringLiteral("Electronic · Norway · 100 listeners"));
         QTRY_COMPARE(artist->property("albumCount").toInt(), 1);
         QTRY_COMPARE(backend.artistAlbumsAt(0)->rowCount(), 1);

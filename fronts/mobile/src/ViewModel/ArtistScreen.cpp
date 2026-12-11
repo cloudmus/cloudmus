@@ -38,6 +38,7 @@ ArtistScreen::ArtistScreen(App::Core& core, PlaylistScreen& playlist, QObject* p
                 { QStringLiteral("kind"), link.kind } });
         links_.setRows(rows);
         emit nameChanged();
+        emit captionLinesChanged();
         emit descriptionChanged();
         emit factsChanged();
         emit webUrlChanged();
