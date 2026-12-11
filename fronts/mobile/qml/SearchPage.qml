@@ -103,7 +103,7 @@ Page {
                 id: retryButton
                 visible: false
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: qsTr("Retry")
+                text: qsTr("Try again")
                 onClicked: hint.retryRequested()
             }
         }

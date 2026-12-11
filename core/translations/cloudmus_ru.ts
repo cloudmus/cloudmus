@@ -792,6 +792,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Нравится CloudMus?</translation>
     </message>
     <message>
+        <source>Enter a search term</source>
+        <translation>Введите запрос</translation>
+    </message>
+    <message>
         <source>Every proxy needs a host</source>
         <translation>У каждого прокси должен быть хост</translation>
     </message>
@@ -1106,6 +1110,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Следующий трек</translation>
     </message>
     <message>
+        <source>No answer from %1</source>
+        <translation>Нет ответа: %1</translation>
+    </message>
+    <message>
         <source>No connection</source>
         <translation>Нет сети</translation>
     </message>
@@ -1176,6 +1184,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Not now</source>
         <translation>Не сейчас</translation>
+    </message>
+    <message>
+        <source>Not searching in %1</source>
+        <translation>Поиск в %1 выключен</translation>
     </message>
     <message>
         <source>Not signed in</source>
@@ -1607,6 +1619,22 @@ Do you agree to use downloads only this way?</source>
         <translation>Поиск</translation>
     </message>
     <message>
+        <source>Search artists, albums and tracks</source>
+        <translation>Поиск исполнителей, альбомов и треков</translation>
+    </message>
+    <message>
+        <source>Search failed in all selected sources.</source>
+        <translation>Поиск не удался ни в одном из выбранных сервисов.</translation>
+    </message>
+    <message>
+        <source>Search: %1</source>
+        <translation>Поиск: %1</translation>
+    </message>
+    <message>
+        <source>Searching in %1</source>
+        <translation>Поиск в %1 включён</translation>
+    </message>
+    <message>
         <source>Seeking</source>
         <translation>Перемотка</translation>
     </message>
@@ -1645,6 +1673,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Show a notification when the track changes</source>
         <translation>Показывать уведомление при смене трека</translation>
+    </message>
+    <message>
+        <source>Show all</source>
+        <translation>Показать все</translation>
     </message>
     <message>
         <source>Show less</source>
@@ -1697,6 +1729,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Sign in to %1</source>
         <translation>Вход в %1</translation>
+    </message>
+    <message>
+        <source>Sign in to a service to search</source>
+        <translation>Чтобы искать, войдите в сервис</translation>
     </message>
     <message>
         <source>Sign in to see the playlists</source>

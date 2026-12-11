@@ -80,7 +80,7 @@ void EmptyStatePlaceholder::addHint(const QString& hint, bool branded)
     column->addWidget(hint_);
 
     if (!branded) {
-        retry_ = new QPushButton(tr("Retry"), this);
+        retry_ = new QPushButton(tr("Try again"), this);
         retry_->setObjectName(QStringLiteral("searchRetry"));
         retry_->setProperty("variant", "secondary");
         retry_->hide();
