@@ -79,12 +79,22 @@ public:
     static constexpr qint64 kDefaultMemoryBytes = qint64(64) * 1024 * 1024;
     void setMemoryLimit(qint64 bytes);
     qint64 memoryLimit() const;
-    // The disk the covers' caches may take: the QNetworkDiskCache's limit
-    // (Qt's 50 MiB is thin — art thrown away is art re-fetched) plus the
-    // files localFile() writes. This is its default — and the settings'
-    // (ViewModel::Caching), so the two can't drift apart.
+    // The disk the covers' caches may take, the QNetworkDiskCache's and
+    // the files localFile() writes alike: the one limit holds for both
+    // together (the network cache alone at Qt's 50 MiB is thin — art
+    // thrown away is art re-fetched). This is its default — and the
+    // settings' (ViewModel::Caching), so the two can't drift apart.
     static constexpr qint64 kDefaultDiskBytes = qint64(200) * 1024 * 1024;
+    // Sets the limit, the whole of it to the network cache at once; the
+    // files' share is carved out by trimDisk(), not here — this is
+    // called in ViewModel::Caching's constructor, at a start where a
+    // walk of the files directory would be too slow.
     void setDiskLimit(qint64 bytes);
+    // Cuts the files down to half the limit, never below the floor
+    // without which the mobile front has no covers at all, and gives
+    // what's left of it to the network cache: with no files (the
+    // desktop), all of it.
+    void trimDisk();
     qint64 diskUsedBytes() const;
     void clearDisk();
 
@@ -107,6 +117,9 @@ signals:
 private:
     // Down to `maxBytes`, the newest kept.
     static void trimFiles(const QString& filesDir, qint64 maxBytes);
+    // What the files localFile() wrote take: the one sum, told to
+    // diskUsedBytes() and trimDisk() alike.
+    qint64 filesBytes() const;
     // The file a file:// URL names, if it's there; else empty.
     static QString localPath(const QString& url);
     // Decodes a cover on the thread pool — its fetched bytes, or a local
@@ -164,6 +177,7 @@ private:
     // Network loads started, for the tests' sake.
     int fetches_ = 0;
     qint64 memoryLimit_ = 0;
+    qint64 diskLimit_ = kDefaultDiskBytes;
 };
 
 } // namespace Covers

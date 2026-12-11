@@ -1,3 +1,4 @@
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QScopeGuard>
@@ -229,6 +230,56 @@ private slots:
         caching_->clearCovers();
         QCOMPARE(caching_->coversDiskUsedBytes(), 0);
         QCOMPARE(used.size(), 2);
+    }
+
+    // The covers' share of the disk set aside for them — 0 with none set
+    // aside — and a limit changed by the user cuts the files to it and
+    // looks at what's left again by itself.
+    void coversShareFollowsTheLimit()
+    {
+        caching_->clearCovers(); // whatever another test or run left on the disk
+        caching_->refreshUsage();
+        QCOMPARE(caching_->coversDiskUsedBytes(), 0);
+
+        QDir().mkpath(coversFilesDir());
+        // a.jpg, and after it 24 sparse 1 MB files over the floor (16 MB),
+        // so a smaller limit is seen to cut them. Times set by hand, a.jpg
+        // the oldest, so which are the newest to keep is fixed.
+        const QDateTime time(QDate(2026, 1, 1), QTime(0, 0));
+        QFile file(coversFilesDir() + QStringLiteral("/a.jpg"));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(QByteArray(64 * 1024, 'x'));
+        file.flush(); // written out now, or the close would move the time set below
+        QVERIFY(file.setFileTime(time, QFileDevice::FileModificationTime));
+        file.close();
+        caching_->refreshUsage();
+        QCOMPARE(caching_->coversDiskUsedBytes(), 64 * 1024);
+        QCOMPARE(caching_->coversDiskUsedFraction(),
+            double(64 * 1024) / double(Covers::CoverArtCache::kDefaultDiskBytes));
+
+        for (int i = 0; i < 24; ++i) {
+            QFile more(coversFilesDir() + QStringLiteral("/f%1.jpg").arg(i));
+            QVERIFY(more.open(QIODevice::WriteOnly));
+            QVERIFY(more.resize(1024 * 1024));
+            QVERIFY(more.setFileTime(time.addSecs(i + 1), QFileDevice::FileModificationTime));
+            more.close();
+        }
+        caching_->refreshUsage();
+        QCOMPARE(caching_->coversDiskUsedBytes(), qint64(24) * 1024 * 1024 + 64 * 1024);
+
+        // The user's own change: the files are cut down to half of the new
+        // limit, and the usage is looked at again by itself.
+        QSignalSpy used(caching_.get(), &Caching::coversDiskUsedChanged);
+        caching_->setCoversDiskMaxMb(36);
+        QCOMPARE(used.size(), 1);
+        QCOMPARE(caching_->coversDiskUsedBytes(), qint64(18) * 1024 * 1024);
+        QCOMPARE(caching_->coversDiskUsedFraction(), 0.5);
+
+        // Nothing set aside: nothing to fill.
+        caching_->setCoversDiskMaxMb(0);
+        QCOMPARE(caching_->coversDiskUsedFraction(), 0.0);
+
+        QDir(coversFilesDir()).removeRecursively();
     }
 
 private:

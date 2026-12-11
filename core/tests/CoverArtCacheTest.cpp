@@ -1,7 +1,9 @@
 #include <QBuffer>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QImage>
+#include <QNetworkDiskCache>
 #include <QRandomGenerator>
 #include <QScopeGuard>
 #include <QSignalSpy>
@@ -333,6 +335,51 @@ private slots:
         QVERIFY(QFile::exists(file));
         QVERIFY(QDir(filesDir()).entryList(QDir::Files).size() < 20);
         QDir(filesDir()).removeRecursively();
+    }
+
+    // The one disk limit holds for the network cache's store and the
+    // files' together: setDiskLimit() alone deletes nothing (it must not
+    // walk the directory — it runs at a start), trimDisk() cuts the files
+    // down to half of it, the newest kept, and leaves the rest of it to
+    // the network cache.
+    void theDiskLimitHoldsForBothStores()
+    {
+        QDir(filesDir()).removeRecursively(); // whatever another test or run left
+        QVERIFY(QDir().mkpath(filesDir()));
+        const qint64 limit = qint64(64) * 1024 * 1024;
+
+        // Six sparse 16 MB files, one and a half of the limit together,
+        // times set by hand — f0 the oldest, f5 the newest — so which are
+        // kept isn't up to the clock.
+        const QDateTime time(QDate(2026, 1, 1), QTime(0, 0));
+        for (int i = 0; i < 6; ++i) {
+            QFile file(filesDir() + QStringLiteral("/f%1.jpg").arg(i));
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            QVERIFY(file.resize(qint64(16) * 1024 * 1024));
+            QVERIFY(file.setFileTime(time.addDays(i), QFileDevice::FileModificationTime));
+            file.close();
+        }
+
+        Covers::CoverArtCache covers;
+        covers.setDiskLimit(limit);
+        // Set alone deletes nothing.
+        QCOMPARE(covers.filesBytes(), qint64(96) * 1024 * 1024);
+
+        covers.trimDisk();
+        // The files are cut down to half the limit, the newest kept.
+        QCOMPARE(covers.filesBytes(), qint64(32) * 1024 * 1024);
+        QVERIFY(QFile::exists(filesDir() + QStringLiteral("/f5.jpg")));
+        QVERIFY(QFile::exists(filesDir() + QStringLiteral("/f4.jpg")));
+        QVERIFY(!QFile::exists(filesDir() + QStringLiteral("/f3.jpg")));
+        QVERIFY(!QFile::exists(filesDir() + QStringLiteral("/f0.jpg")));
+        // The network cache's maximum and the files fit in the limit.
+        QCOMPARE(covers.diskCache_->maximumCacheSize(), qint64(32) * 1024 * 1024);
+        QVERIFY(covers.diskCache_->maximumCacheSize() + covers.filesBytes() <= limit);
+
+        // No files (the desktop): the network cache has the whole limit.
+        QDir(filesDir()).removeRecursively();
+        covers.trimDisk();
+        QCOMPARE(covers.diskCache_->maximumCacheSize(), limit);
     }
 };
 

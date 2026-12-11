@@ -28,12 +28,12 @@ namespace {
 
 Q_LOGGING_CATEGORY(lcCovers, "cloudmus.covers")
 constexpr int kMaxRedirects = 5;
-// Each is a picture of a track or playlist, kept for the other process and for
-// browsers to read; only the mobile front asks for any.
-constexpr qint64 kFilesMaxBytes = qint64(200) * 1024 * 1024;
-// What they're cut down to with the disk under its reserve: still a screenful
-// and then some, for they're a cache like any other — they give way, they
-// don't stop (without them the mobile front shows no covers at all).
+// The files localFile() writes: each is a picture of a track or playlist,
+// kept for the other process and for browsers to read; only the mobile
+// front asks for any. What they're cut down to with the disk under its
+// reserve, and never below in trimDisk(): still a screenful and then
+// some, for they're a cache like any other — they give way, they don't
+// stop (without them the mobile front shows no covers at all).
 constexpr qint64 kFilesLowBytes = qint64(16) * 1024 * 1024;
 constexpr int kFilesTrimDelayMs = 30000;
 // The largest side of a cover's file.
@@ -104,7 +104,7 @@ CoverArtCache::CoverArtCache(QObject* parent)
         = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/cloudmus/cover-files");
     setMemoryLimit(kDefaultMemoryBytes);
     // Later: a long listing, at a start that has more pressing things to do.
-    QTimer::singleShot(kFilesTrimDelayMs, this, [this]() { trimFiles(filesDir_, kFilesMaxBytes); });
+    QTimer::singleShot(kFilesTrimDelayMs, this, [this]() { trimDisk(); });
 }
 
 void CoverArtCache::setMemoryLimit(qint64 bytes)
@@ -124,16 +124,24 @@ qint64 CoverArtCache::memoryLimit() const
 
 void CoverArtCache::setDiskLimit(qint64 bytes)
 {
+    // The files' share of the limit is trimDisk()'s to carve out, not this
+    // one's: this runs in ViewModel::Caching's constructor, at a start —
+    // the wrong moment for a walk of the files directory.
+    diskLimit_ = bytes;
     diskCache_->setMaximumCacheSize(bytes);
 }
 
-qint64 CoverArtCache::diskUsedBytes() const
+void CoverArtCache::trimDisk()
 {
-    qint64 total = diskCache_->cacheSize();
-    for (const QFileInfo& file : QDir(filesDir_).entryInfoList(QDir::Files))
-        total += file.size();
-    return total;
+    // The files give way to half the limit, never below their floor:
+    // without them the mobile front shows no covers at all.
+    trimFiles(filesDir_, qMax(kFilesLowBytes, diskLimit_ / 2));
+    // What's left of the limit is the network cache's: with no files
+    // (the desktop), all of it.
+    diskCache_->setMaximumCacheSize(qMax<qint64>(0, diskLimit_ - filesBytes()));
 }
+
+qint64 CoverArtCache::diskUsedBytes() const { return diskCache_->cacheSize() + filesBytes(); }
 
 void CoverArtCache::clearDisk()
 {
@@ -151,6 +159,14 @@ void CoverArtCache::trimFiles(const QString& filesDir, qint64 maxBytes)
         if (total > maxBytes)
             QFile::remove(file.filePath());
     }
+}
+
+qint64 CoverArtCache::filesBytes() const
+{
+    qint64 total = 0;
+    for (const QFileInfo& file : QDir(filesDir_).entryInfoList(QDir::Files))
+        total += file.size();
+    return total;
 }
 
 QString CoverArtCache::filePath(const QString& filesDir, const QString& url, FileSize size)

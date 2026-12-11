@@ -70,8 +70,15 @@ public:
     Q_INVOKABLE void clearTracks();
     // What the covers take on the disk, as last looked at: their
     // directories are walked to tell, so it is refreshed by
-    // refreshUsage() and clearCovers() rather than on every change.
+    // refreshUsage(), setCoversDiskMaxMb() and clearCovers() rather than
+    // on every change.
     qint64 coversDiskUsedBytes() const;
+    // Of the disk space set aside for covers, 0..1; 0 with none set aside.
+    // Changes on coversDiskUsedChanged and settingsChanged.
+    double coversDiskUsedFraction() const;
+    // The share of what's set aside past which a view shows a usage bar
+    // as nearly full.
+    static constexpr double kNearlyFull = 0.9;
     // The covers' caches on the disk, fetched and written files alike.
     Q_INVOKABLE void clearCovers();
     // Looks at what the covers take on the disk now — a view shows the

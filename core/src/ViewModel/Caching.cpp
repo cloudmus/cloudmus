@@ -12,6 +12,14 @@ namespace {
 
 constexpr qint64 kMegabyte = 1024 * 1024;
 
+// Of the space set aside for a cache, the share taken, 0..1; 0 with none
+// set aside. The cache can run over its limit for a moment, until it's
+// trimmed.
+double usedFraction(qint64 used, qint64 limit)
+{
+    return limit > 0 ? qBound(0.0, double(used) / double(limit), 1.0) : 0.0;
+}
+
 } // namespace
 
 Caching::Caching(Playback::PlaybackController& playback, Covers::CoverArtCache& covers, Config::Settings& settings,
@@ -70,9 +78,7 @@ qint64 Caching::tracksUsedBytes() const { return playback_.trackCache().totalByt
 
 double Caching::tracksUsedFraction() const
 {
-    const qint64 limit = playback_.trackCache().maxBytes();
-    // The cache can run over its limit for a moment, until it's trimmed.
-    return limit > 0 ? qBound(0.0, double(tracksUsedBytes()) / double(limit), 1.0) : 0.0;
+    return usedFraction(tracksUsedBytes(), playback_.trackCache().maxBytes());
 }
 
 void Caching::clearTracks() { playback_.trackCache().clear(); }
@@ -86,7 +92,11 @@ void Caching::setCoversDiskMaxMb(int megabytes)
         return;
     settings_.setCoversDiskMaxMb(megabytes);
     covers_.setDiskLimit(qint64(megabytes) * kMegabyte);
+    // The user's own change, so the walk is fine here: the files are cut
+    // down to the new limit, and what they take now is told again.
+    covers_.trimDisk();
     emit settingsChanged();
+    refreshUsage();
 }
 
 int Caching::coversMemoryMb() const { return int(covers_.memoryLimit() / kMegabyte); }
@@ -102,6 +112,11 @@ void Caching::setCoversMemoryMb(int megabytes)
 }
 
 qint64 Caching::coversDiskUsedBytes() const { return coversDiskUsedBytes_; }
+
+double Caching::coversDiskUsedFraction() const
+{
+    return usedFraction(coversDiskUsedBytes_, qint64(coversDiskMaxMb()) * kMegabyte);
+}
 
 void Caching::clearCovers()
 {
