@@ -152,12 +152,13 @@ Page {
                         id: description
                         objectName: "artistDescription"
                         property bool expanded: false
-                        // Four lines of it.
-                        readonly property real folded: descriptionMetrics.lineSpacing * 4
-                        FontMetrics {
-                            id: descriptionMetrics
-                            font: descriptionText.font
-                        }
+                        // Four lines of it, by the lines it's laid out in: the font's
+                        // own line spacing is a little short of them, and a text of
+                        // four lines that fits would offer to show more.
+                        readonly property int foldedLines: 4
+                        readonly property bool folds: descriptionText.lineCount > foldedLines
+                        readonly property real folded: descriptionText.lineCount > 0
+                            ? descriptionText.implicitHeight * foldedLines / descriptionText.lineCount : 0
                         shown: page.artist !== null && page.artist.description !== undefined
                                && page.artist.description !== ""
                         // Held, it can be selected and copied.
@@ -166,8 +167,8 @@ Page {
                             Layout.leftMargin: Theme.padding
                             Layout.rightMargin: Theme.padding
                             Layout.topMargin: Theme.dp(12)
-                            implicitHeight: description.expanded ? descriptionText.implicitHeight
-                                                                 : Math.min(descriptionText.implicitHeight, description.folded)
+                            implicitHeight: description.expanded || !description.folds ? descriptionText.implicitHeight
+                                                                                       : description.folded
                             clip: true
                             TextEdit {
                                 id: descriptionText
@@ -202,8 +203,12 @@ Page {
                             objectName: "artistMore"
                             Layout.leftMargin: Theme.padding
                             Layout.topMargin: Theme.dp(8)
-                            visible: descriptionText.implicitHeight > description.folded + 1
+                            visible: description.folds
                             checkable: false
+                            // An outline: it's about the text above, not a link like
+                            // the chips under it.
+                            calm: true
+                            checked: false
                             text: description.expanded ? qsTr("Show less") : qsTr("Show more")
                             onClicked: description.expanded = !description.expanded
                         }
