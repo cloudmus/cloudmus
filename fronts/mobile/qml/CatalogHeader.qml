@@ -182,6 +182,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     title: header.title
                     artist: header.subtitle
+                    instant: header.loading
                     titleColor: "#FFFFFF"
                     artistColor: "#D9FFFFFF"
                     artistSize: Theme.fontSmall

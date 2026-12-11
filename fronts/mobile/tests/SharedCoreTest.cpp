@@ -2620,6 +2620,12 @@ private slots:
         QTRY_VERIFY(!block->property("wiping").toBool());
         QCOMPARE(wipingChanged.count(), 2); // on and off: one wipe
 
+        // The line under the same title changes at once: nothing crosses the title.
+        block->setProperty("artist", QStringLiteral("Second artist, more of it"));
+        QTRY_COMPARE(block->property("currentArtist").toString(), QStringLiteral("Second artist, more of it"));
+        QTest::qWait(100);
+        QCOMPARE(wipingChanged.count(), 2);
+
         // A frame halfway, each way, to look at: the mask needs a GPU to show.
         const QString shots = qEnvironmentVariable("CLOUDMUS_MOBILE_SHOTS");
         if (!shots.isEmpty()) {
