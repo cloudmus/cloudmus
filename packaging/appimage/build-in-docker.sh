@@ -168,11 +168,13 @@ cp packaging/appimage/cloudmus-qt.desktop "${APPDIR}/usr/share/applications/clou
 cp art/logo.png "${APPDIR}/usr/share/icons/hicolor/512x512/apps/cloudmus-qt.png"
 
 # Each backend's sidebar icon and its logo, if it has one (manifest.json's
-# "icon" and "logo") — AppRun writes an absolute path to these into the
+# "icon" and "logo"), and the manifest itself — AppRun writes an absolute path to these into the
 # manifests it seeds every launch.
 mkdir -p "${APPDIR}/usr/share/cloudmus/backend-icons"
 for id in local-folder yandex-music youtube-music; do
     cp "backends/${id}/icon.svg" "${APPDIR}/usr/share/cloudmus/backend-icons/${id}.svg"
+    # Its names in other languages ("name[ru]"), which AppRun carries over.
+    cp "backends/${id}/manifest.json" "${APPDIR}/usr/share/cloudmus/backend-icons/${id}.json"
     if [ -f "backends/${id}/logo.svg" ]; then
         cp "backends/${id}/logo.svg" "${APPDIR}/usr/share/cloudmus/backend-icons/${id}-logo.svg"
     fi

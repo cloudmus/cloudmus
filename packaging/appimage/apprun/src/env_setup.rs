@@ -223,7 +223,7 @@ fn write_manifests(appdir: &Path, dir: &Path) -> Vec<PathBuf> {
         } else {
             json!([python, "-m", module])
         };
-        let manifest = json!({
+        let mut manifest = json!({
             "id": id,
             "name": name,
             "argv": argv,
@@ -232,6 +232,19 @@ fn write_manifests(appdir: &Path, dir: &Path) -> Vec<PathBuf> {
             // Not every backend has one; the front skips a missing file.
             "logo": appdir.join(format!("usr/share/cloudmus/backend-icons/{id}-logo.svg")).to_string_lossy(),
         });
+        // The names in other languages come from the backend's own manifest,
+        // copied in at build time: written here they'd be a second list.
+        let shipped = appdir.join(format!("usr/share/cloudmus/backend-icons/{id}.json"));
+        if let Some(source) = fs::read_to_string(shipped)
+            .ok()
+            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+        {
+            for (key, value) in source.as_object().into_iter().flatten() {
+                if key.starts_with("name[") {
+                    manifest[key] = value.clone();
+                }
+            }
+        }
         let path = dir.join(format!("{id}.json"));
         match fs::write(&path, format!("{manifest}\n")) {
             Ok(()) => written.push(path),
@@ -364,5 +377,19 @@ mod tests {
         assert_eq!(manifest["argv"][0], "/tmp/.mount_x\"y/AppDir/usr/bin/python3");
         assert_eq!(manifest["argv"][2], "cloudmus_backend_yandex");
         assert_eq!(manifest["protocolVersion"], "1.2");
+    }
+
+    #[test]
+    fn manifests_carry_the_shipped_names_in_other_languages() {
+        let appdir = temp("names-appdir");
+        let icons = appdir.join("usr/share/cloudmus/backend-icons");
+        fs::create_dir_all(&icons).unwrap();
+        fs::write(icons.join("local-folder.json"), r#"{"name":"Local Folder","name[ru]":"Файлы"}"#).unwrap();
+        let dir = temp("names");
+        write_manifests(&appdir, &dir);
+        let manifest: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(dir.join("local-folder.json")).unwrap()).unwrap();
+        assert_eq!(manifest["name[ru]"], "Файлы");
+        assert_eq!(manifest["name"], "Local Folder");
     }
 }
