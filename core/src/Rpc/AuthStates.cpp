@@ -50,11 +50,21 @@ void AuthStates::setPrompt(const QString& sourceId, const QList<AuthMethod>& met
 
 void AuthStates::setAuthenticated(const QString& sourceId)
 {
-    states_[sourceId] = State { };
+    State state;
+    state.authenticated = true;
+    states_[sourceId] = state;
     emit changed(sourceId);
     // Already signed in at startup isn't a sign-in.
     if (prompted_.remove(sourceId))
         emit signInCompleted(sourceId);
+}
+
+void AuthStates::setAuthenticationConfirmed(const QString& sourceId, bool confirmed)
+{
+    if (state(sourceId).authenticated == confirmed)
+        return;
+    states_[sourceId].authenticated = confirmed;
+    emit authenticationConfirmedChanged(sourceId);
 }
 
 void AuthStates::setError(const QString& sourceId, const QString& message)

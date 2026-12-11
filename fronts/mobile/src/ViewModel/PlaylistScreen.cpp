@@ -246,7 +246,8 @@ void PlaylistScreen::readDownload()
 {
     const PlaylistContext& context = open_.context();
     const Downloads::Job* job
-        = context.isHistory ? nullptr : core_.downloads().playlistJob(context.sourceId, context.playlist.id);
+        = (context.isHistory || !playlistHasSource(context.playlist))
+        ? nullptr : core_.downloads().playlistJob(context.sourceId, context.playlist.id);
     // Saving turned on or off in Settings.
     if (const bool can = canDownload(); can != canDownload_) {
         canDownload_ = can;
@@ -318,7 +319,7 @@ void PlaylistScreen::rebuildFolders()
 {
     QList<QVariantHash> rows;
     const PlaylistContext& context = open_.context();
-    if (!context.isHistory && !context.sourceId.isEmpty()) {
+    if (!context.isHistory && playlistHasSource(context.playlist) && !context.sourceId.isEmpty()) {
         for (const Playlist& playlist : core_.sources().playlists(context.sourceId)) {
             if (playlist.parentId != context.playlist.id)
                 continue;

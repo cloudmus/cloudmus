@@ -140,6 +140,7 @@ add_library(cloudmus-core STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/ActivePlaylist.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/ActiveTracks.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/OpenArtist.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/Search.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/OpenPlaylist.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/TrackActions.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/TrackFilterModel.cpp
@@ -299,6 +300,7 @@ if(BUILD_TESTING AND NOT ANDROID)
             tests/RemotingTest.cpp
             tests/RpcClientTest.cpp
             tests/SavedItemsTest.cpp
+            tests/SearchTest.cpp
             tests/SequenceTest.cpp
             tests/SourceSessionTest.cpp
             tests/SourceSettingsTest.cpp

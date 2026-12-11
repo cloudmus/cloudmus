@@ -158,6 +158,11 @@ void replySearch(const FakeBackendSource& source, const QJsonValue& id, const QS
                 { QStringLiteral("durationMs"), 180000 } });
         }
     }
+    if (!tracks.isEmpty() && query == QStringLiteral("duplicates")) {
+        artists.append(artists.first());
+        albums.append(albums.first());
+        tracks.append(tracks.first());
+    }
     reply(id, { { QStringLiteral("artists"), artists }, { QStringLiteral("albums"), albums },
         { QStringLiteral("tracks"), tracks } });
 }
@@ -300,6 +305,7 @@ int runFakeBackend(int argc, char** argv)
     // The feedback and playlist edits that reached it, in order — what a
     // test asks with fake.received.
     QJsonArray received;
+    QJsonArray catalogRequests;
     std::string line;
     while (std::getline(std::cin, line)) {
         const QJsonObject request = QJsonDocument::fromJson(QByteArray::fromStdString(line)).object();
@@ -341,6 +347,19 @@ int runFakeBackend(int argc, char** argv)
         if (method == QStringLiteral("fake.received")) {
             reply(id, { { QStringLiteral("calls"), received } });
             continue;
+        }
+        if (method == QStringLiteral("fake.catalogRequests")) {
+            reply(id, { { QStringLiteral("calls"), catalogRequests } });
+            continue;
+        }
+        if (method == QStringLiteral("fake.authenticate")) {
+            notify(QStringLiteral("auth/statusChanged"), { { QStringLiteral("status"), QStringLiteral("authenticated") } });
+            reply(id, {});
+            continue;
+        }
+        if (method == QStringLiteral("catalog.search") || method == QStringLiteral("catalog.listTracks")) {
+            catalogRequests.append(QJsonObject { { QStringLiteral("method"), method },
+                { QStringLiteral("params"), request.value(QStringLiteral("params")) } });
         }
         if (networkIsDown()
             && (method.startsWith(QStringLiteral("catalog.")) || method.startsWith(QStringLiteral("playback."))

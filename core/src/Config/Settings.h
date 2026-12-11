@@ -241,6 +241,8 @@ public:
     // Backend manifest ids the user switched off (Rpc::SourceManager).
     QStringList disabledSources() const;
     void setDisabledSources(const QStringList& ids);
+    QStringList disabledSearchSources() const;
+    void setDisabledSearchSources(const QStringList& ids);
 
     // The playlist ids the user put at a source's top level in the sidebar,
     // in order — nullopt until they first change it, when the source's own

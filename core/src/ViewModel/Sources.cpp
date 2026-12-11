@@ -43,6 +43,7 @@ Sources::Sources(Rpc::SourceManager& sourceManager, App::SourceSession& sourceSe
     , settings_(settings)
     , messages_(messages)
 {
+    model_.ensureSearchItem();
     model_.ensureHistoryItem();
     const QStringList collapsed = settings_.sidebarCollapsed();
     collapsed_ = QSet<QString>(collapsed.cbegin(), collapsed.cend());

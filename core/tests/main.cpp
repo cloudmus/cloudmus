@@ -36,6 +36,7 @@ QObject* makeQrPictureTest();
 QObject* makeRemotingTest();
 QObject* makeRpcClientTest();
 QObject* makeSavedItemsTest();
+QObject* makeSearchTest();
 QObject* makeSequenceTest();
 QObject* makeSourceSessionTest();
 QObject* makeSourceSettingsTest();
@@ -90,6 +91,7 @@ int main(int argc, char** argv)
              Tests::makeRemotingTest,
              Tests::makeRpcClientTest,
              Tests::makeSavedItemsTest,
+             Tests::makeSearchTest,
              Tests::makeSequenceTest,
              Tests::makeSourceSessionTest,
              Tests::makeSourceSettingsTest,

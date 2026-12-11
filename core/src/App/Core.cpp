@@ -38,6 +38,7 @@ Core::Core(QObject* parent)
     , activePlaylist_(playback_, sourceManager_, trackStates_, coverArtCache_, playbackHistory_, settings_, sources_,
           playlistEditing_, messages_, playlistTracks_)
     , activeTracks_(activePlaylist_, playback_, trackStates_, preload_, caching_, coverArtCache_)
+    , search_(sourceManager_, sources_, authStates_, settings_, trackStates_, coverArtCache_, activePlaylist_)
     , trackActions_(sourceManager_, playback_, activePlaylist_, downloads_, playlistEditing_)
     , trackDeletion_(sourceManager_, sources_, messages_)
     , sourcePage_(sourceSession_)
@@ -45,6 +46,7 @@ Core::Core(QObject* parent)
     , connectionStatus_(connectivity_, sourceManager_, playback_)
 {
     connect(&trackDeletion_, &TrackDeletion::deleted, &activePlaylist_, &ViewModel::ActivePlaylist::dropTracks);
+    connect(&trackDeletion_, &TrackDeletion::deleted, &search_, &ViewModel::Search::dropTracks);
     // The language first: whatever is created or spawned below already
     // speaks it.
     translator_.setLanguage(settings_.language());

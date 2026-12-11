@@ -42,6 +42,7 @@ public:
         AlbumsHeader,
         SavedArtist,
         SavedAlbum,
+        Search,
     };
     // A group's heading under a source, not a row to open.
     static bool isGroupHeader(Kind kind)
@@ -176,6 +177,7 @@ public:
     // Inserts the top-level "History" row once, ahead of every source root
     // (idempotent — a no-op if already present).
     void ensureHistoryItem();
+    void ensureSearchItem();
 
 private:
     QStandardItem* findOrCreateSourceRoot(const QString& sourceId, const QString& sourceName);

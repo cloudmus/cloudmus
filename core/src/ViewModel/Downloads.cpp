@@ -20,6 +20,7 @@
 #include "DiskSpace.h"
 #include "DownloadPaths.h"
 #include "Messages.h"
+#include "PlaylistContext.h"
 #include "Preloader.h"
 #include "RpcClient.h"
 #include "RpcMethods.h"
@@ -155,7 +156,7 @@ void Downloads::downloadTrack(const QString& sourceId, const Track& track)
 
 void Downloads::downloadPlaylist(const QString& sourceId, const Playlist& playlist)
 {
-    if (!isEnabled() || playlist.kind == QStringLiteral("radioStation")
+    if (!isEnabled() || !playlistHasSource(playlist) || playlist.kind == QStringLiteral("radioStation")
         || playlistJob(sourceId, playlist.id) != nullptr)
         return;
     if (!isActive())

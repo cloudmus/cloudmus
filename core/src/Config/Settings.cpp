@@ -573,6 +573,19 @@ void Settings::setDisabledSources(const QStringList& ids)
         settings_.setValue(QStringLiteral("sources/disabled"), ids);
 }
 
+QStringList Settings::disabledSearchSources() const
+{
+    return settings_.value(QStringLiteral("search/disabledSources")).toStringList();
+}
+
+void Settings::setDisabledSearchSources(const QStringList& ids)
+{
+    if (ids.isEmpty())
+        settings_.remove(QStringLiteral("search/disabledSources"));
+    else
+        settings_.setValue(QStringLiteral("search/disabledSources"), ids);
+}
+
 std::optional<QStringList> Settings::favorites(const QString& sourceId) const
 {
     const QString key = QStringLiteral("favorites/") + sourceId;

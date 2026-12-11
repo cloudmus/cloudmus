@@ -269,6 +269,17 @@ void SidebarModel::ensureHistoryItem()
     auto* item = new QStandardItem(tr("History"));
     item->setData(static_cast<int>(Kind::History), KindRole);
     item->setData(isActive(item), IsActiveRole);
+    const bool hasSearch = rowCount() > 0 && index(0, 0).data(KindRole).toInt() == int(Kind::Search);
+    invisibleRootItem()->insertRow(hasSearch ? 1 : 0, item);
+}
+
+void SidebarModel::ensureSearchItem()
+{
+    if (rowCount() > 0 && index(0, 0).data(KindRole).toInt() == int(Kind::Search))
+        return;
+    auto* item = new QStandardItem(tr("Search"));
+    item->setData(static_cast<int>(Kind::Search), KindRole);
+    item->setData(QStringLiteral("search"), ThemeIconRole);
     invisibleRootItem()->insertRow(0, item);
 }
 

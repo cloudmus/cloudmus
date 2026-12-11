@@ -73,8 +73,10 @@ void SourceSession::wire(Rpc::RpcClient* client)
     };
 
     const QJsonObject auth = client->capabilities().value(QStringLiteral("auth")).toObject();
-    if (auth.value(QStringLiteral("required")).toBool())
+    if (auth.value(QStringLiteral("required")).toBool()) {
+        authStates_.setAuthenticationConfirmed(client->sourceId(), false);
         signIn(client, signInAtStart_).detach();
+    }
     emit sourceReady(client);
 }
 
@@ -88,7 +90,11 @@ Rpc::Task<void> SourceSession::signIn(Rpc::RpcClient* client, bool start)
 {
     try {
         GetStatusResult status = co_await Rpc::authGetStatus(*client);
-        if (status.status != QStringLiteral("authenticated")) {
+        if (sourceManager_.client(client->sourceId()) != client)
+            co_return;
+        const bool authenticated = status.status == QStringLiteral("authenticated");
+        authStates_.setAuthenticationConfirmed(client->sourceId(), authenticated);
+        if (!authenticated) {
             // auth.start is idempotent on the backend side (a session
             // already in flight just no-ops) — safe to call unconditionally
             // for unauthenticated/pending/error status alike, same as the

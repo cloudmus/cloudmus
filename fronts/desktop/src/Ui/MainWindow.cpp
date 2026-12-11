@@ -1386,6 +1386,8 @@ void MainWindow::onSidebarContextMenuRequested(const QPoint& pos)
     if (!index.isValid())
         return;
     const auto kind = static_cast<ViewModel::SidebarModel::Kind>(index.data(ViewModel::SidebarModel::KindRole).toInt());
+    if (kind == ViewModel::SidebarModel::Kind::Search)
+        return;
     const QString sourceId = index.data(ViewModel::SidebarModel::SourceIdRole).toString();
 
     // Not signed in, a source has nothing to refresh — all its menu has.
@@ -1730,6 +1732,8 @@ QModelIndex MainWindow::sidebarTarget() const
     // open, the active playlist otherwise.
     using Kind = ViewModel::SidebarModel::Kind;
     const auto playlistIndex = [this](const ActiveContext& context) {
+        if (!ViewModel::playlistHasSource(context.playlist))
+            return QModelIndex();
         if (context.playlist.kind == QStringLiteral("album"))
             return sidebarModel_->indexForSaved(Kind::SavedAlbum, context.sourceId, context.playlist.id);
         return sidebarModel_->indexForPlaylist(context.isHistory ? QString() : context.sourceId,
