@@ -21,6 +21,7 @@ MobileCore::MobileCore(const Paths& paths, QObject* parent)
     , mainScreen_(core_)
     , downloadsScreen_(core_)
     , playlistScreens_(core_)
+    , searchScreen_(core_)
     , trackScreen_(core_, mainScreen_, playlistScreens_)
     , mediaTree_(core_.sources(), core_.sourceManager(), library_, core_.coverArtCache(), core_.playback())
     , sourceSettings_(core_.sourceManager(), core_.settings())
@@ -39,6 +40,7 @@ MobileCore::MobileCore(const Paths& paths, QObject* parent)
     , viewSession_(core_)
 {
     library_.setPlaylistScreens(playlistScreens_);
+    searchScreen_.setPlaylistScreens(playlistScreens_);
     core_.messages().setOfflineShownElsewhere(true); // mainScreen_.offline()
     core_.activePlaylist().setRefreshDelay(paths.refreshDelayMs);
     core_.sourceManager().setSpawnDelay(paths.spawnDelayMs);

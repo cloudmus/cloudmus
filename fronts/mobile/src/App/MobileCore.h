@@ -14,6 +14,7 @@
 #include "SignInHelperDownload.h"
 #include "PlaylistScreens.h"
 #include "PulseScreen.h"
+#include "SearchScreen.h"
 #include "SettingsScreen.h"
 #include "SourceSettings.h"
 #include "SourceSettingsScreen.h"
@@ -59,6 +60,7 @@ public:
     // The first level's, the one the Library opens.
     ViewModel::PlaylistScreen& playlistScreen() { return playlistScreens_.at(0); }
     ViewModel::PlaylistScreens& playlistScreens() { return playlistScreens_; }
+    ViewModel::SearchScreen& searchScreen() { return searchScreen_; }
     ViewModel::TrackScreen& trackScreen() { return trackScreen_; }
     ViewModel::MediaTree& mediaTree() { return mediaTree_; }
     ViewModel::SettingsScreen& settingsScreen() { return settingsScreen_; }
@@ -102,6 +104,7 @@ private:
     ViewModel::MainScreen mainScreen_;
     ViewModel::DownloadsScreen downloadsScreen_;
     ViewModel::PlaylistScreens playlistScreens_;
+    ViewModel::SearchScreen searchScreen_;
     ViewModel::TrackScreen trackScreen_;
     ViewModel::MediaTree mediaTree_;
     ViewModel::SourceSettings sourceSettings_;

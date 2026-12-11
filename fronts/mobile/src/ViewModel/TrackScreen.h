@@ -100,6 +100,8 @@ public slots:
     void showOpenRow(int filteredRow);
     // ...of the playlist page at `depth` of the stack.
     void showOpenRowAt(int depth, int filteredRow);
+    // A row of the search results.
+    void showSearchRow(int row);
     void showPlaying();
     void openArtist(int depth, const QString& artistId);
     void openAlbum(int depth);

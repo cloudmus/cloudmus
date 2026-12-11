@@ -3,11 +3,11 @@
 #include <QLocale>
 #include <QLoggingCategory>
 #include <QPointer>
-#include <QUrl>
 #include <QUuid>
 
 #include <algorithm>
 
+#include "FileUrl.h"
 #include "Analytics.h"
 #include "AuthStates.h"
 #include "Caching.h"
@@ -270,7 +270,7 @@ void SettingsScreen::rebuildSources()
             { QStringLiteral("sourceId"), manifest.id },
             { QStringLiteral("name"), manager.displayName(manifest) },
             { QStringLiteral("iconUrl"),
-                manifest.iconPath.isEmpty() ? QString() : QUrl::fromLocalFile(manifest.iconPath).toString() },
+                fileUrl(manifest.iconPath) },
             { QStringLiteral("status"), status },
         });
     }

@@ -104,6 +104,9 @@ target_sources(cloudmus-mobile-core PRIVATE
     src/ViewModel/PlaylistScreens.h
     src/ViewModel/PulseScreen.cpp
     src/ViewModel/PulseScreen.h
+    src/ViewModel/SearchScreen.cpp
+    src/ViewModel/SearchScreen.h
+    src/ViewModel/FileUrl.h
     src/ViewModel/ArtistRows.h
     src/ViewModel/ArtistScreen.cpp
     src/ViewModel/ArtistScreen.h
