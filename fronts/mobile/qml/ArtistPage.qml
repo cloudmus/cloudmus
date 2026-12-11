@@ -76,7 +76,8 @@ Page {
             round: true
             seed: page.name
             title: page.name
-            subtitle: page.artist !== null ? page.artist.facts : ""
+            // Nothing while it loads.
+            subtitle: page.artist !== null && !page.loading ? page.artist.facts : ""
             coverSource: page.artist !== null ? page.artist.coverUrl : ""
             coverIcon: "person"
             largeCoverSource: page.artist !== null && page.artist.largeCoverUrl ? page.artist.largeCoverUrl : ""

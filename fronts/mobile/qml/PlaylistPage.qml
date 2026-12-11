@@ -147,9 +147,9 @@ Page {
             seed: page.screen ? page.screen.title : ""
             title: page.screen ? page.screen.title : ""
             // An album's artist and year; there's no room for both.
-            // No "0 tracks" before the count is known: an empty playlist says so
-            // in its list.
-            subtitle: page.screen && !page.screen.isRadio
+            // Nothing while it loads, and no "0 tracks" before the count is
+            // known: an empty playlist says so in its list.
+            subtitle: page.screen && !page.screen.isRadio && !page.loading
                 ? (page.screen.subtitle ? page.screen.subtitle
                    : page.screen.count > 0
                      ? qsTr("%1 tracks").arg(page.screen.count)
