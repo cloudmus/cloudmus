@@ -38,7 +38,7 @@ Spotify, Apple Music, SoundCloud, TuneIn, VK Music, Zvuk (Sber) and others.
 ## Why CloudMus
 
 - **Every service in one place** — switch between Yandex Music, YouTube
-  Music and your own files in the same sidebar, with one queue, one
+  Music and your own files in the same sidebar, with one search, one queue, one
   history and one set of controls. More services can be added as plug-ins.
 - **Looks great** — a frosted-glass background (acrylic on Windows 11,
   blur on Windows 10, vibrancy on macOS, real blur on KDE Plasma and Wayland compositors,
@@ -302,7 +302,8 @@ Sources are switched on and off, signed in and configured in
 | [YouTube Music](https://music.youtube.com) | browser headers | yes, editable | personal mixes, from a track | yes |
 | Local folder | — | subfolders as playlists | Wave | — |
 
-Search isn't available yet. More services are planned — see above.
+Search looks for artists, albums and tracks in all of them at once; a chip
+per service leaves it out. More services are planned — see above.
 
 ## Settings and troubleshooting
 
