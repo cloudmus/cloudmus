@@ -440,7 +440,7 @@ Page {
                         onSignInRequested: page.library.signIn()
                         onPrepareRequested: page.library.prepareSignIn()
                         onHelperRequested: page.platform.signInWithHelper(
-                            page.library.currentSourceId, browser, page.library.currentSourceName, Theme.scale)
+                            page.library.currentSourceId, browser, page.library.currentSourceName, Theme.scale, Links.theme)
                         onBrowserRequested: page.platform.signInWithBrowser(
                             page.library.currentSourceId, browser, page.library.currentSourceName, Theme.scale)
                         sourceName: page.library && page.library.currentSourceName ? page.library.currentSourceName : ""

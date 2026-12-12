@@ -2,6 +2,7 @@
 
 #include <QAccessible>
 #include <QClipboard>
+#include <QDesktopServices>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFutureWatcher>
@@ -12,6 +13,7 @@
 #include <QQuickWindow>
 #include <QScreen>
 #include <QStringList>
+#include <QUrl>
 
 #include <QSysInfo>
 #include <QThread>
@@ -220,20 +222,40 @@ void Platform::uninstallSignInHelper() const
 #endif
 }
 
+void Platform::openUrl(const QString& url, double scale, const QString& theme)
+{
+#ifdef Q_OS_ANDROID
+    const QString reason = QJniObject::callStaticMethod<jstring>("app/cloudmus/mobile/UiBridge", "openUrl",
+        "(Landroid/content/Context;Ljava/lang/String;FLjava/lang/String;)Ljava/lang/String;",
+        QNativeInterface::QAndroidApplication::context().object(), QJniObject::fromString(url).object<jstring>(),
+        jfloat(scale), QJniObject::fromString(theme).object<jstring>())
+                                     .toString();
+    if (!reason.isEmpty()) {
+        qCInfo(lcPlatform).noquote() << "no browser for a link:" << reason;
+        emit browserNeeded(url, reason);
+    }
+#else
+    Q_UNUSED(scale)
+    Q_UNUSED(theme)
+    QDesktopServices::openUrl(QUrl(url));
+#endif
+}
+
 void Platform::signInWithHelper(const QString& request, const QString& method, const QString& title,
-    double scale) const
+    double scale, const QString& theme) const
 {
 #ifdef Q_OS_ANDROID
     QJniObject::callStaticMethod<void>("app/cloudmus/mobile/UiBridge", "signInWithHelper",
-        "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;F)V",
+        "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;FLjava/lang/String;)V",
         QNativeInterface::QAndroidApplication::context().object(), QJniObject::fromString(request).object<jstring>(),
         QJniObject::fromString(method).object<jstring>(), QJniObject::fromString(title).object<jstring>(),
-        jfloat(scale));
+        jfloat(scale), QJniObject::fromString(theme).object<jstring>());
 #else
     Q_UNUSED(request)
     Q_UNUSED(method)
     Q_UNUSED(title)
     Q_UNUSED(scale)
+    Q_UNUSED(theme)
 #endif
 }
 

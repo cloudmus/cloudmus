@@ -214,7 +214,7 @@ Page {
                     page._link("https://github.com/cloudmus/cloudmus", "GitHub"),
                     page._link("https://t.me/cloudmus_app", qsTr("Telegram chat")),
                 ].join(" · ")
-                onLinkActivated: (link) => Qt.openUrlExternally(link)
+                onLinkActivated: (link) => Links.open(link)
             }
 
             // On one line, scrolled sideways where the screen is too narrow for
@@ -391,7 +391,7 @@ Page {
                             BodyText {
                                 textFormat: Text.RichText
                                 text: page._link(modelData.url, modelData.name) + " · " + modelData.what
-                                onLinkActivated: (link) => Qt.openUrlExternally(link)
+                                onLinkActivated: (link) => Links.open(link)
                             }
                         }
                     }

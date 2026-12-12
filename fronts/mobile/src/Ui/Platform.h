@@ -125,9 +125,15 @@ public:
     // Android asks the user, then removes it; signInHelper changes once the
     // app is back in front.
     Q_INVOKABLE void uninstallSignInHelper() const;
+    // A link, wherever the device can show it: its own browser, else CloudMus
+    // Sign-in's (a head unit has none). With neither, browserNeeded() says
+    // why, for the views to offer the download. `theme` is the app's colors as
+    // JSON (Links.theme): CloudMus Sign-in's browser wears them.
+    Q_INVOKABLE void openUrl(const QString& url, double scale, const QString& theme);
     // As signInWithBrowser(), in the helper.
+    // `theme` as for openUrl().
     Q_INVOKABLE void signInWithHelper(const QString& request, const QString& method, const QString& title,
-        double scale) const;
+        double scale, const QString& theme) const;
     QString version() const;
     QString licenseText() const;
     QVariantList authors() const;
@@ -275,6 +281,10 @@ signals:
     // empty if the user left.
     void signedInWithBrowser(const QString& request, const QString& result);
     void signInHelperChanged();
+    // openUrl() found nothing to open `url` in: `reason` is "absent" (no
+    // browser at all), "foreign" (CloudMus Sign-in signed with another key)
+    // or "outdated" (one with no browser in it).
+    void browserNeeded(const QString& url, const QString& reason);
     // installSignInHelper() is over: `error` empty if installed, or turned
     // down by the user.
     void signInHelperInstallFinished(const QString& error);

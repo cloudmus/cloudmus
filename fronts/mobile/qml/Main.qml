@@ -86,6 +86,22 @@ ApplicationWindow {
                 window.backend.library.submitBrowserSignIn(request, result)
         }
     }
+    // A link anywhere in the pages: in a browser, or the offer of one.
+    Connections {
+        target: Links
+        function onRequested(url) { window.platform.openUrl(url, Theme.scale, Links.theme) }
+    }
+    Connections {
+        target: window.platform
+        ignoreUnknownSignals: true
+        function onBrowserNeeded(url, reason) { browserOffer.show(url, reason) }
+    }
+    BrowserOffer {
+        id: browserOffer
+        objectName: "browserOffer"
+        platform: window.platform
+        helper: window.backend.signInHelper
+    }
     // A source's Device music was switched on: the system asks once, right
     // then. Settings keeps a row for asking again.
     Connections {

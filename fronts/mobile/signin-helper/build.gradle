@@ -29,6 +29,29 @@ copy {
     into icons
 }
 
+// The browser's icons, from the app's own set (core/resources/icons/symbols),
+// as vector drawables: the path is the same, only what wraps it differs. And
+// its font, Manrope: what's written in the app is written in the browser too.
+def symbols = file("../../../core/resources/icons/symbols")
+["arrow_back", "arrow_forward", "refresh", "close", "more_vert", "add", "remove"].each { name ->
+    def path = (new File(symbols, "${name}.svg").text =~ /<path d="([^"]+)"/)[0][1]
+    new File(icons, "drawable/ic_${name}.xml").text = """<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="${path}" />
+</vector>
+"""
+}
+def fonts = layout.buildDirectory.dir("cloudmus-fonts").get().asFile
+delete fonts
+copy {
+    from "../../../core/resources/fonts"
+    include "Manrope-Regular.ttf"
+    into new File(fonts, "fonts")
+}
+
 android {
     namespace "app.cloudmus.signin"
     compileSdk 37
@@ -46,6 +69,7 @@ android {
     sourceSets {
         main {
             res.directories.add(icons.absolutePath)
+            assets.directories.add(fonts.absolutePath)
         }
     }
 
@@ -84,4 +108,6 @@ android {
 
 dependencies {
     implementation "org.mozilla.geckoview:geckoview-${abi}:${geckoviewVersion}"
+    // Pull down to reload (BrowserChrome).
+    implementation "androidx.swiperefreshlayout:swiperefreshlayout:1.1.0"
 }

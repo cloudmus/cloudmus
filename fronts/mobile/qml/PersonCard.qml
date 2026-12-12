@@ -55,7 +55,7 @@ Rectangle {
                 font.pixelSize: Theme.fontSmall
                 color: Theme.inkSecondary
                 elide: Text.ElideRight
-                onLinkActivated: (link) => Qt.openUrlExternally(link)
+                onLinkActivated: (link) => Links.open(link)
             }
             LinkLine {
                 objectName: "personEmail"

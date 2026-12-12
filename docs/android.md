@@ -274,9 +274,9 @@ Both browsers show the page as large as the player's own screens: it gets
 the views' scale (`Theme.scale`, 2.0 on a Full HD head unit) as its 100 %.
 CloudMus Sign-in sets it as GeckoView's density, so the page lays itself out
 for the narrower width; a WebView's density can't be set, so there it's CSS
-`zoom` on the page's root. The bar's − / % / + buttons (`PageZoom.java`, one
-in each app) zoom the page further with CSS `zoom` (50–300 %, the percentage
-back to 100 %), kept for the next sign-in. Both resize for the keyboard
+`zoom` on the page's root. The − / % / + buttons (`PageZoom.java`, one
+in each app; in CloudMus Sign-in in its menu) zoom the page further with CSS `zoom` (50–300 %, the percentage
+back to 100 %), kept for the next page (the helper's browser and sign-in share it). Both resize for the keyboard
 (`adjustResize`); for a keyboard that doesn't resize the window, the part of
 the page it covers goes under it as padding.
 
@@ -322,6 +322,30 @@ it's installed. It gets onto a device in one of two ways:
 
 To try the card on a device with a new WebView, make an empty file
 `Android/data/app.cloudmus.mobile/files/old-webview`.
+
+### CloudMus Sign-in as a browser
+
+The same app is a browser for links, since a head unit has none: every link
+the pages open goes through `Links.open()` (never `Qt.openUrlExternally`, which
+does nothing there) to `Platform::openUrl()` and `UiBridge.openUrl()`:
+
+1. the device's own browser, if it has one (`ACTION_VIEW` starts, or throws
+   `ActivityNotFoundException`: not asked of the package manager, whose
+   answer package visibility cuts down);
+2. else CloudMus Sign-in's `BrowserActivity` (`SignInHelper.browse()`), if
+   it's installed and signed with this build's key;
+3. else `Platform::browserNeeded()`, and `BrowserOffer.qml` offers to download
+   and install it (`HelperInstaller.qml`, the same steps as the sign-in
+   card's), then opens the link in it. A helper signed with another key, or an
+   older one with no browser in it, gets a text of what to do instead.
+
+CloudMus Sign-in's two modes, the browser (`BrowserActivity`) and the sign-in (`SignInActivity`), share one screen, `BrowserChrome`, and one link to the engine's extension, `Extension`. `BrowserActivity` wears the app's look: its colors, corners, Manrope and icons, in the light or dark theme the app has (`Links.theme`, as JSON in an extra). It has a bar with close, an address
+that can be typed (a bare host gets https, other text goes to DuckDuckGo) and
+a menu (back, forward, reload, the zoom); a pull down reloads the page. The sign-in has the same bar, theme and menu, with the address only shown (the user is about to type a password: where?). Both are given the theme as an extra (`Links.theme`).
+It keeps cookies, in a GeckoView context of its own (`browser`); the sign-in
+runs in the default one. Not checked: whether the sign-in's
+`clearData(ALL)` (a `freshSession` method) also clears the browser's context. Anyone may start it, as
+any browser may be; the sign-in activity stays closed to all but CloudMus.
 
 ## System equalizers
 

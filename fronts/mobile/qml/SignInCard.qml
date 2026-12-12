@@ -53,12 +53,10 @@ Panel {
     readonly property bool _canBrowse: _hasBrowser && !_proxyInTheWay
     readonly property bool _browserOutdated: !!platform && platform.signInBrowserOutdated === true
     readonly property bool _canUsePhone: browser !== "" && !!platform && platform.canSignInByPhone === true
-    // "installed", "foreign" or "" (Platform::signInHelper).
-    readonly property string _helperState: platform && platform.signInHelper ? platform.signInHelper : ""
     // Offered where the built-in browser won't do, and wherever it's there:
     // a phone has no use for fetching 100 MB.
     readonly property bool _canUseHelper: browser !== "" && !!platform && platform.canSignInByPhone === true
-                                          && (_helperState !== "" || !_canBrowse || _browserOutdated)
+                                          && (installer.state !== "" || !_canBrowse || _browserOutdated)
     // What can be chosen, the best for this device first: the source's order,
     // but where the built-in browser is missing, too old or can't go through
     // the source's proxy, ahead of it the helper, then a phone.
@@ -75,7 +73,7 @@ Panel {
                     ways.splice(poor ? 0 : ways.length, 0, "phone")
                 // Where the built-in browser won't do, the helper comes first
                 // — unless it can't be put here but by hand.
-                const helperFirst = _helperState === "installed"
+                const helperFirst = installer.state === "installed"
                                     || (!!platform && platform.canInstallSignInHelper === true)
                 if (_canUseHelper)
                     ways.splice(!poor ? ways.length : helperFirst || !_canUsePhone ? 0 : 1, 0, "device")
@@ -125,31 +123,11 @@ Panel {
     onStartingChanged: Qt.callLater(_prepare)
     onVisibleChanged: Qt.callLater(_prepare)
 
-    // The helper's download, step by step (SignInHelperDownload::Step).
-    readonly property int _helperStep: helper && helper.step ? helper.step : 0
-    readonly property string _helperFile: helper && helper.file ? helper.file : ""
-    // Android lets CloudMus install apps: asked again whenever the app comes
-    // to the front (from Android's settings).
-    property bool _mayInstall: false
-    // The file is with Android's installer.
-    property bool _installing: false
-    property string _installError
-    readonly property bool _active: Qt.application.state === Qt.ApplicationActive
-    on_ActiveChanged: if (_active) _installIfReady(false)
-    on_HelperStepChanged: _installIfReady(false)
-    on_HelperFileChanged: _installIfReady(false)
-    // The file handed over by itself once; again only when asked.
-    property string _handedOver: ""
-    function _installIfReady(asked) {
-        if (!platform || _helperStep !== 2 || _helperFile === "" || _helperState !== "")
-            return
-        _mayInstall = platform.canInstallPackages()
-        if (!_mayInstall || (!asked && _helperFile === _handedOver))
-            return
-        _handedOver = _helperFile
-        _installError = ""
-        _installing = true
-        platform.installSignInHelper(_helperFile)
+    // CloudMus Sign-in's download and installation.
+    HelperInstaller {
+        id: installer
+        platform: card.platform
+        helper: card.helper
     }
 
     function _takeFields() {
@@ -182,7 +160,6 @@ Panel {
     Component.onCompleted: {
         _takeFields()
         _startPhone()
-        _installIfReady(false)
         Qt.callLater(_prepare)
     }
     Component.onDestruction: _stopPhone()
@@ -200,10 +177,6 @@ Panel {
     Connections {
         target: card.platform
         ignoreUnknownSignals: true
-        function onSignInHelperInstallFinished(error) {
-            card._installing = false
-            card._installError = error
-        }
         function onPhoneSignInEnded() {
             card._phoneOffered = false
             card._phoneLinks = []
@@ -311,28 +284,28 @@ Panel {
             BodyText {
                 objectName: "authDeviceHint"
                 visible: card._selected === "device"
-                text: card._helperState === "installed"
+                text: installer.state === "installed"
                       ? qsTr("Signs in on this device, in CloudMus Sign-in's browser.")
-                      : card._helperState === "foreign"
+                      : installer.state === "foreign"
                         ? qsTr("The CloudMus Sign-in installed here is signed with another key than this CloudMus. Remove it, then install the one from the same release.")
                         : qsTr("This takes CloudMus Sign-in, a separate app with a modern browser (about 100 MB).")
             }
             // Before it's put there: what that brings, and how to be rid of it.
             BodyText {
                 objectName: "authDeviceWarning"
-                visible: card._selected === "device" && card._helperState !== "installed"
+                visible: card._selected === "device" && installer.state !== "installed"
                 color: Theme.inkSecondary
                 text: qsTr("Installing it adds a second app to this device, taking about 200 MB. Once signed in, you can remove it: CloudMus Settings → CloudMus Sign-in, or Android's settings → Apps. Signing in again later needs it again.")
             }
             BodyText {
                 objectName: "authDeviceError"
-                visible: card._selected === "device" && card._helperState === "" && text !== ""
-                text: card._helperStep === 3 && card.helper.error ? card.helper.error : card._installError
+                visible: card._selected === "device" && installer.state === "" && text !== ""
+                text: installer.error
                 color: Theme.danger
             }
             TextButton {
                 objectName: "authDeviceSignIn"
-                visible: card._selected === "device" && card._helperState === "installed"
+                visible: card._selected === "device" && installer.state === "installed"
                 Layout.fillWidth: true
                 text: qsTr("Sign in")
                 tint: Theme.accent
@@ -342,28 +315,24 @@ Panel {
             }
             TextButton {
                 objectName: "authDeviceDownload"
-                visible: card._selected === "device" && card._helperState === "" && !!card.helper
+                visible: card._selected === "device" && installer.state === "" && !!card.helper
                          && card.platform.canInstallSignInHelper === true
-                         && (card._helperStep === 0 || card._helperStep === 3)
+                         && (installer.step === 0 || installer.step === 3)
                 Layout.fillWidth: true
                 text: qsTr("Download and install")
                 tint: Theme.accent
-                onClicked: {
-                    card._installError = ""
-                    card._handedOver = ""
-                    card.helper.download()
-                }
+                onClicked: installer.download()
             }
             BodyText {
                 objectName: "authDeviceProgress"
-                visible: card._selected === "device" && card._helperState === "" && card._helperStep === 1
+                visible: card._selected === "device" && installer.state === "" && installer.step === 1
                 text: card.helper && card.helper.progress >= 0
                       ? qsTr("Downloading… %1%").arg(Math.round(card.helper.progress * 100))
                       : qsTr("Downloading…")
             }
             TextButton {
                 objectName: "authDeviceCancel"
-                visible: card._selected === "device" && card._helperState === "" && card._helperStep === 1
+                visible: card._selected === "device" && installer.state === "" && installer.step === 1
                 Layout.fillWidth: true
                 text: qsTr("Cancel")
                 onClicked: card.helper.cancel()
@@ -371,8 +340,8 @@ Panel {
             // Downloaded: Android's permission, then its installer.
             TextButton {
                 objectName: "authDeviceAllow"
-                visible: card._selected === "device" && card._helperState === "" && card._helperStep === 2
-                         && !card._mayInstall
+                visible: card._selected === "device" && installer.state === "" && installer.step === 2
+                         && !installer.mayInstall
                 Layout.fillWidth: true
                 text: qsTr("Allow CloudMus to install apps")
                 tint: Theme.accent
@@ -380,18 +349,18 @@ Panel {
             }
             TextButton {
                 objectName: "authDeviceInstall"
-                visible: card._selected === "device" && card._helperState === "" && card._helperStep === 2
-                         && card._mayInstall
+                visible: card._selected === "device" && installer.state === "" && installer.step === 2
+                         && installer.mayInstall
                 Layout.fillWidth: true
                 text: qsTr("Install")
                 tint: Theme.accent
-                busy: card._installing
-                enabled: !card._installing
-                onClicked: card._installIfReady(true)
+                busy: installer.installing
+                enabled: !installer.installing
+                onClicked: installer.install()
             }
             BodyText {
                 objectName: "authDeviceByHand"
-                visible: card._selected === "device" && card._helperState !== "installed"
+                visible: card._selected === "device" && installer.state !== "installed"
                 // The release's file, for a device with no internet or whose
                 // installer CloudMus can't use.
                 text: qsTr("You can also install it yourself: the file %1 from the same release as this CloudMus, at %2.")
@@ -410,7 +379,7 @@ Panel {
                       ? qsTr("Open %1 on any device and enter this code:")
                             .arg("<a href=\"" + card.url + "\">" + card.url + "</a>")
                       : ""
-                onLinkActivated: (link) => Qt.openUrlExternally(link)
+                onLinkActivated: (link) => Links.open(link)
             }
             RowLayout {
                 visible: card._selected === "code" && card.code !== ""
@@ -473,7 +442,7 @@ Panel {
                 textFormat: Text.StyledText
                 linkColor: Theme.accent
                 text: card.formMessage
-                onLinkActivated: (link) => Qt.openUrlExternally(link)
+                onLinkActivated: (link) => Links.open(link)
             }
             Repeater {
                 id: inputs

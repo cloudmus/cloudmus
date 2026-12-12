@@ -20,5 +20,19 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <!-- CloudMus's links on a device with no browser of its own. Anyone
+             may start it: it only shows a page, and keeps nothing of the
+             sign-in's. -->
+        <activity
+            android:name=".BrowserActivity"
+            android:label="CloudMus Browser"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="app.cloudmus.signin.BROWSE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

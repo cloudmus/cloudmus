@@ -732,6 +732,14 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Descargadas por adelantado: %1 de %2</translation>
     </message>
     <message>
+        <source>Downloaded. Android has to allow CloudMus to install apps first.</source>
+        <translation>Descargado. Android tiene que permitir antes que CloudMus instale aplicaciones.</translation>
+    </message>
+    <message>
+        <source>Downloaded. Install it to open the link.</source>
+        <translation>Descargado. Instálalo para abrir el enlace.</translation>
+    </message>
+    <message>
         <source>Downloading</source>
         <translation>Descargando</translation>
     </message>
@@ -1008,6 +1016,14 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Me gusta</translation>
     </message>
     <message>
+        <source>Links open in CloudMus Sign-in&apos;s browser, a separate app (about 100 MB). Install the file %1 from the same release as this CloudMus, at %2.</source>
+        <translation>Los enlaces se abren en el navegador de CloudMus Sign-in, una aplicación aparte (unos 100 MB). Instala el archivo %1 de la misma versión que este CloudMus, desde %2.</translation>
+    </message>
+    <message>
+        <source>Links open in the browser of CloudMus Sign-in, a separate app (about 100 MB, 200 MB installed). Download it? The same app signs in to YouTube. You can remove it in CloudMus Settings.</source>
+        <translation>Los enlaces se abren en el navegador de CloudMus Sign-in, una aplicación aparte (unos 100 MB, 200 MB instalada). ¿Descargarla? La misma aplicación sirve para iniciar sesión en YouTube. Puedes quitarla en los ajustes de CloudMus.</translation>
+    </message>
+    <message>
         <source>Listing tracks…</source>
         <translation>Obteniendo la lista de pistas…</translation>
     </message>
@@ -1104,6 +1120,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
     <message>
         <source>No answer from %1</source>
         <translation>Sin respuesta de %1</translation>
+    </message>
+    <message>
+        <source>No browser on this device</source>
+        <translation>No hay navegador en este dispositivo</translation>
     </message>
     <message>
         <source>No connection</source>
@@ -1857,6 +1877,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>The app itself</source>
         <translation>La propia aplicación</translation>
+    </message>
+    <message>
+        <source>The CloudMus Sign-in installed here has no browser. Install the one from the same release as this CloudMus.</source>
+        <translation>El CloudMus Sign-in instalado aquí no tiene navegador. Instala el de la misma versión que este CloudMus.</translation>
     </message>
     <message>
         <source>The CloudMus Sign-in installed here is signed with another key than this CloudMus. Remove it, then install the one from the same release.</source>

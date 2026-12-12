@@ -1,24 +1,13 @@
 package app.cloudmus.signin;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.content.res.ColorStateList;
-import android.content.res.TypedArray;
-import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
-import android.view.Gravity;
-import android.view.View;
-import android.view.ViewGroup;
-import android.widget.ImageButton;
-import android.widget.LinearLayout;
-import android.widget.ProgressBar;
-import android.widget.TextView;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -30,9 +19,7 @@ import org.mozilla.geckoview.GeckoRuntimeSettings;
 import org.mozilla.geckoview.GeckoSession;
 import org.mozilla.geckoview.GeckoView;
 import org.mozilla.geckoview.StorageController;
-import org.mozilla.geckoview.WebExtension;
 
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -47,37 +34,32 @@ import java.util.Set;
 // Only CloudMus, signed with this app's own key, may ask: the answer is a
 // signed-in session.
 //
-// The cookies come from a built-in WebExtension (assets/extension): GeckoView
-// has no cookie API of its own, and a session's are httpOnly.
-public final class SignInActivity extends Activity {
+// The cookies come from a built-in WebExtension (assets/extension, Extension):
+// GeckoView has no cookie API of its own, and a session's are httpOnly. The
+// screen is the browser's (BrowserChrome), the address only shown.
+public final class SignInActivity extends Activity implements Extension.Listener {
     private static final String TAG = "CloudMusSignIn";
     private static final String CALLER = "app.cloudmus.mobile";
     // The main app's SignInHelperActivity names these.
     static final String EXTRA_METHOD = "method";
     static final String EXTRA_TITLE = "title";
+    // The app's colors (Links.theme), as JSON: this looks as the browser does.
+    static final String EXTRA_THEME = "theme";
     // The player's scale (its Theme.scale): the page's 100 %.
     static final String EXTRA_SCALE = "scale";
     static final String EXTRA_RESULT = "result";
 
-    private static final long RESEND_MS = 300;
     private static final long EXTENSION_MS = 30 * 1000;
 
-    // One per process, as GeckoView allows; so is the extension, and its
-    // port: the process outlives a sign-in, and the next one's screen takes
-    // them over (current).
+    // One per process, as GeckoView allows (Engine).
     private static GeckoRuntime runtime;
-    // The scale the runtime was made with: its density is fixed from then on.
-    private static float runtimeScale = 1;
-    private static WebExtension.Port port;
-    private static boolean listening;
-    private static SignInActivity current;
 
     private JSONObject method;
     private GeckoSession session;
-    private ProgressBar progress;
-    private TextView address;
+    private BrowserChrome chrome;
     private PageZoom zoom;
     private boolean canGoBack;
+    private boolean canGoForward;
     private boolean answered;
     private String lastUrl = "";
     private String signInUrl;
@@ -87,7 +69,6 @@ public final class SignInActivity extends Activity {
     private boolean connected;
     private boolean loaded;
     private final Handler timer = new Handler(Looper.getMainLooper());
-    private final Runnable again = this::sendConnection;
     private final Runnable giveUp = () -> {
         Log.e(TAG, "no answer from the extension");
         answer(null);
@@ -115,29 +96,55 @@ public final class SignInActivity extends Activity {
             answer(null);
             return;
         }
-        float scale = Math.max(1, getIntent().getFloatExtra(EXTRA_SCALE, 1));
-        if (runtime == null) {
-            // The page as large as the player's own screens: at its density,
-            // where it lays itself out for that width (a 1920 px head unit at
-            // 2.0 gets a 960 px page).
-            runtimeScale = scale;
-            runtime = GeckoRuntime.create(getApplicationContext(), new GeckoRuntimeSettings.Builder()
-                    .displayDensityOverride(getResources().getDisplayMetrics().density * scale)
-                    .build());
-        }
+        float scale = Math.max(0.5f, getIntent().getFloatExtra(EXTRA_SCALE, 1));
+        runtime = Engine.runtime(this, scale);
+        BrowserTheme theme = new BrowserTheme(this, getIntent().getStringExtra(EXTRA_THEME), scale);
+        // The page in the app's theme, where it has one of its own.
+        runtime.getSettings().setPreferredColorScheme(theme.dark
+                ? GeckoRuntimeSettings.COLOR_SCHEME_DARK : GeckoRuntimeSettings.COLOR_SCHEME_LIGHT);
         // A scale changed since the runtime was made: the rest goes in its zoom.
-        zoom = new PageZoom(this, scale / runtimeScale, factor -> postZoom());
+        zoom = new PageZoom(this, scale / Engine.scale(), Extension::zoom);
+        // The address is only shown: where the user is about to type a password.
+        chrome = new BrowserChrome(this, theme, zoom, new BrowserChrome.Actions() {
+            @Override
+            public void close() {
+                answer(null);
+            }
 
+            @Override
+            public void back() {
+                if (session != null)
+                    session.goBack();
+            }
+
+            @Override
+            public void forward() {
+                if (session != null)
+                    session.goForward();
+            }
+
+            @Override
+            public void reload() {
+                if (session != null)
+                    session.reload();
+            }
+
+            @Override
+            public void go(String typed) {
+            }
+        }, false, getIntent().getStringExtra(EXTRA_TITLE));
         GeckoView view = new GeckoView(this);
-        setContentView(layout(view));
+        view.coverUntilFirstPaint(theme.window);
+        setContentView(chrome.build(view));
         session = new GeckoSession();
         session.setProgressDelegate(new Progress());
         session.setNavigationDelegate(new Navigation());
-        session.setPromptDelegate(new Prompts());
+        session.setPromptDelegate(new PagePrompts(this));
+        session.setScrollDelegate(chrome.scrollDelegate());
         session.open(runtime);
         view.setSession(session);
-        current = this;
-        listen();
+        Extension.attach(runtime, this);
+        Extension.connect(method.optJSONObject("connection"), zoom.factor());
 
         Log.i(TAG, "sign-in at " + Uri.parse(url).getHost());
         // Nothing loads before the extension is ready: not forever.
@@ -183,119 +190,38 @@ public final class SignInActivity extends Activity {
         return trusted;
     }
 
-    // The extension's end, once per process: it takes the source's
-    // connection first, then answers what's asked; to whichever screen is the
-    // current sign-in's.
-    private void listen() {
-        if (listening) {
-            sendConnection();
-            return;
-        }
-        listening = true;
-        runtime.getWebExtensionController()
-                .ensureBuiltIn("resource://android/assets/extension/", "signin@cloudmus.app")
-                .accept(extension -> extension.setMessageDelegate(new WebExtension.MessageDelegate() {
-                    @Override
-                    public void onConnect(WebExtension.Port opened) {
-                        port = opened;
-                        port.setDelegate(new WebExtension.PortDelegate() {
-                            @Override
-                            public void onPortMessage(Object message, WebExtension.Port from) {
-                                SignInActivity to = current;
-                                if (to != null)
-                                    to.runOnUiThread(() -> to.received((JSONObject) message));
-                            }
-
-                            @Override
-                            public void onDisconnect(WebExtension.Port from) {
-                                if (port == from)
-                                    port = null;
-                            }
-                        });
-                        Log.i(TAG, "the extension is there");
-                        SignInActivity to = current;
-                        if (to != null)
-                            to.runOnUiThread(to::sendConnection);
-                    }
-                }, "cloudmus"), error -> {
-                    Log.e(TAG, "the extension", error);
-                    listening = false;
-                    SignInActivity to = current;
-                    if (to != null)
-                        to.answer(null);
-                });
+    @Override
+    public void connected() {
+        Log.i(TAG, "connected");
+        connected = true;
+        timer.removeCallbacks(giveUp);
+        loadWhenReady();
+        // A page may have finished while it was away.
+        if (loaded)
+            askForCookies();
     }
 
-    // Tells the extension how to go out, and again until it answers: what's
-    // sent as a port opens may never arrive.
-    private void sendConnection() {
-        if (answered || connected || isFinishing())
-            return;
-        // Again in a moment, until the extension is there.
-        timer.removeCallbacks(again);
-        timer.postDelayed(again, RESEND_MS);
-        if (port == null)
-            return;
-        try {
-            JSONObject connection = method.optJSONObject("connection");
-            port.postMessage(new JSONObject()
-                    .put("type", "connection")
-                    .put("connection", connection != null ? connection : JSONObject.NULL)
-                    .put("zoom", zoom.factor()));
-        } catch (JSONException error) {
-            Log.e(TAG, "the connection", error);
-            answer(null);
-        }
+    @Override
+    public void refused(String error) {
+        Log.e(TAG, "the source's connection: " + error);
+        answer(null);
     }
 
-    private void received(JSONObject message) {
-        switch (message.optString("type")) {
-        case "connected":
-            if (connected)
-                break;
-            Log.i(TAG, "connected");
-            connected = true;
-            timer.removeCallbacks(again);
-            timer.removeCallbacks(giveUp);
-            loadWhenReady();
-            // A page may have finished while it was away.
-            if (loaded)
-                askForCookies();
-            break;
-        case "refused":
-            Log.e(TAG, "the source's connection: " + message.optString("error"));
-            answer(null);
-            break;
-        case "cookies":
-            JSONObject cookies = message.optJSONObject("cookies");
-            if (cookies != null)
-                cookiesCame(cookies);
-            break;
-        default:
-        }
+    @Override
+    public void failed() {
+        answer(null);
     }
 
-    // A zoom button: to the pages, which follow it at once (zoom.js). Before
-    // the extension is there it goes with the connection.
-    private void postZoom() {
-        if (port == null || !connected)
-            return;
-        try {
-            port.postMessage(new JSONObject().put("type", "zoom").put("zoom", zoom.factor()));
-        } catch (JSONException error) {
-            Log.e(TAG, "the zoom", error);
-        }
+    @Override
+    public void cookies(JSONObject cookies) {
+        cookiesCame(cookies);
     }
 
     private void askForCookies() {
         JSONArray wanted = method.optJSONArray("doneCookies");
-        if (answered || port == null || (doneUrl == null && (wanted == null || wanted.length() == 0)))
+        if (answered || (doneUrl == null && (wanted == null || wanted.length() == 0)))
             return;
-        try {
-            port.postMessage(new JSONObject().put("type", "cookies").put("urls", method.getJSONArray("cookieUrls")));
-        } catch (JSONException error) {
-            Log.e(TAG, "ask for the cookies", error);
-        }
+        Extension.cookies(method.optJSONArray("cookieUrls"));
     }
 
     // Signed in once cookieUrls[0] has every one of doneCookies, or the
@@ -369,19 +295,18 @@ public final class SignInActivity extends Activity {
         @Override
         public void onPageStart(GeckoSession from, String url) {
             lastUrl = url;
-            address.setText(Uri.parse(url).getHost());
-            progress.setVisibility(View.VISIBLE);
+            chrome.setAddress(url);
+            chrome.loading();
         }
 
         @Override
         public void onProgressChange(GeckoSession from, int percent) {
-            progress.setProgress(percent);
-            progress.setVisibility(percent < 100 ? View.VISIBLE : View.INVISIBLE);
+            chrome.setProgress(percent);
         }
 
         @Override
         public void onPageStop(GeckoSession from, boolean success) {
-            progress.setVisibility(View.INVISIBLE);
+            chrome.loaded();
             askForCookies();
         }
     }
@@ -390,6 +315,19 @@ public final class SignInActivity extends Activity {
         @Override
         public void onCanGoBack(GeckoSession from, boolean can) {
             canGoBack = can;
+            chrome.setCanGo(can, canGoForward);
+        }
+
+        @Override
+        public void onCanGoForward(GeckoSession from, boolean can) {
+            canGoForward = can;
+            chrome.setCanGo(canGoBack, can);
+        }
+
+        @Override
+        public void onLocationChange(GeckoSession from, String url,
+                List<GeckoSession.PermissionDelegate.ContentPermission> permissions, Boolean hasUserGesture) {
+            chrome.setAddress(url);
         }
 
         @Override
@@ -411,146 +349,6 @@ public final class SignInActivity extends Activity {
         }
     }
 
-    // What a page asks of the browser itself: a <select>'s list, alert() and
-    // confirm(). GeckoView shows none of them on its own.
-    private final class Prompts implements GeckoSession.PromptDelegate {
-        @Override
-        public GeckoResult<PromptResponse> onChoicePrompt(GeckoSession from, ChoicePrompt prompt) {
-            if (prompt.type == ChoicePrompt.Type.MULTIPLE)
-                return null;
-            List<ChoicePrompt.Choice> choices = new ArrayList<>();
-            flatten(prompt.choices, choices);
-            String[] labels = new String[choices.size()];
-            int checked = -1;
-            for (int i = 0; i < labels.length; ++i) {
-                labels[i] = choices.get(i).label;
-                if (choices.get(i).selected)
-                    checked = i;
-            }
-            GeckoResult<PromptResponse> result = new GeckoResult<>();
-            new AlertDialog.Builder(SignInActivity.this)
-                    .setTitle(prompt.title)
-                    .setSingleChoiceItems(labels, checked, (dialog, which) -> {
-                        result.complete(prompt.confirm(choices.get(which)));
-                        dialog.dismiss();
-                    })
-                    .setOnCancelListener(dialog -> result.complete(prompt.dismiss()))
-                    .show();
-            return result;
-        }
-
-        @Override
-        public GeckoResult<PromptResponse> onAlertPrompt(GeckoSession from, AlertPrompt prompt) {
-            GeckoResult<PromptResponse> result = new GeckoResult<>();
-            new AlertDialog.Builder(SignInActivity.this)
-                    .setTitle(prompt.title)
-                    .setMessage(prompt.message)
-                    .setPositiveButton(android.R.string.ok, (dialog, which) -> result.complete(prompt.dismiss()))
-                    .setOnCancelListener(dialog -> result.complete(prompt.dismiss()))
-                    .show();
-            return result;
-        }
-
-        @Override
-        public GeckoResult<PromptResponse> onButtonPrompt(GeckoSession from, ButtonPrompt prompt) {
-            GeckoResult<PromptResponse> result = new GeckoResult<>();
-            new AlertDialog.Builder(SignInActivity.this)
-                    .setTitle(prompt.title)
-                    .setMessage(prompt.message)
-                    .setPositiveButton(android.R.string.ok,
-                            (dialog, which) -> result.complete(prompt.confirm(ButtonPrompt.Type.POSITIVE)))
-                    .setNegativeButton(android.R.string.cancel,
-                            (dialog, which) -> result.complete(prompt.confirm(ButtonPrompt.Type.NEGATIVE)))
-                    .setOnCancelListener(dialog -> result.complete(prompt.dismiss()))
-                    .show();
-            return result;
-        }
-
-        // A list's groups, opened up: their items, the selectable ones.
-        private void flatten(ChoicePrompt.Choice[] from, List<ChoicePrompt.Choice> into) {
-            for (ChoicePrompt.Choice choice : from) {
-                if (choice.items != null)
-                    flatten(choice.items, into);
-                else if (!choice.disabled && !choice.separator)
-                    into.add(choice);
-            }
-        }
-    }
-
-    // A bar with a close button, what it's for and where it is — the user is
-    // about to type a password — and the page's zoom, then the page. As
-    // CloudMus's own.
-    private View layout(GeckoView view) {
-        float dp = getResources().getDisplayMetrics().density;
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setFitsSystemWindows(true);
-
-        LinearLayout bar = new LinearLayout(this);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        ImageButton close = new ImageButton(this);
-        close.setImageResource(android.R.drawable.ic_menu_close_clear_cancel);
-        close.setBackground(null);
-        close.setContentDescription(getString(android.R.string.cancel));
-        close.setOnClickListener(v -> answer(null));
-        bar.addView(close, new LinearLayout.LayoutParams((int) (56 * dp), (int) (56 * dp)));
-        LinearLayout texts = new LinearLayout(this);
-        texts.setOrientation(LinearLayout.VERTICAL);
-        TextView title = new TextView(this);
-        title.setText(getIntent().getStringExtra(EXTRA_TITLE));
-        title.setTextSize(17);
-        title.setTextColor(primaryText());
-        title.setSingleLine(true);
-        texts.addView(title);
-        address = new TextView(this);
-        address.setTextSize(13);
-        address.setTextColor(primaryText());
-        address.setSingleLine(true);
-        address.setAlpha(0.7f);
-        texts.addView(address);
-        bar.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        zoom.addButtons(bar, primaryText());
-        root.addView(bar);
-
-        LinearLayout page = new LinearLayout(this);
-        page.setOrientation(LinearLayout.VERTICAL);
-        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        page.addView(progress, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (4 * dp)));
-        page.addView(view, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
-        root.addView(page, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
-        keepAboveKeyboard(root, page);
-        return root;
-    }
-
-    // adjustResize makes room for the keyboard by shrinking the window, and
-    // Gecko then scrolls the field into view. A keyboard that doesn't resize
-    // it (some head unit's own) would still cover the page: what of the
-    // window it hides goes under the page as padding. Nothing on a device
-    // that resizes.
-    private static void keepAboveKeyboard(View root, View page) {
-        Rect visible = new Rect();
-        int[] at = new int[2];
-        root.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
-            root.getWindowVisibleDisplayFrame(visible);
-            root.getLocationOnScreen(at);
-            int bottom = at[1] + root.getHeight() - root.getPaddingBottom();
-            int covered = Math.max(0, bottom - visible.bottom);
-            if (page.getPaddingBottom() != covered)
-                page.setPadding(0, 0, 0, covered);
-        });
-    }
-
-    // The theme's own color for text: a TextView made in code gets a fainter
-    // one.
-    private ColorStateList primaryText() {
-        TypedArray values = obtainStyledAttributes(new int[] {android.R.attr.textColorPrimary});
-        try {
-            return values.getColorStateList(0);
-        } finally {
-            values.recycle();
-        }
-    }
-
     @Override
     public void onBackPressed() {
         if (session != null && canGoBack)
@@ -562,8 +360,7 @@ public final class SignInActivity extends Activity {
     @Override
     protected void onDestroy() {
         timer.removeCallbacksAndMessages(null);
-        if (current == this)
-            current = null;
+        Extension.detach(this);
         if (session != null) {
             session.close();
             session = null;

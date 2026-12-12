@@ -732,6 +732,14 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Transferidas com antecedência: %1 de %2</translation>
     </message>
     <message>
+        <source>Downloaded. Android has to allow CloudMus to install apps first.</source>
+        <translation>Baixado. Primeiro o Android tem de permitir que o CloudMus instale aplicações.</translation>
+    </message>
+    <message>
+        <source>Downloaded. Install it to open the link.</source>
+        <translation>Baixado. Instale para abrir o link.</translation>
+    </message>
+    <message>
         <source>Downloading</source>
         <translation>A transferir</translation>
     </message>
@@ -1008,6 +1016,14 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Gosto</translation>
     </message>
     <message>
+        <source>Links open in CloudMus Sign-in&apos;s browser, a separate app (about 100 MB). Install the file %1 from the same release as this CloudMus, at %2.</source>
+        <translation>Os links abrem no navegador do CloudMus Sign-in, uma aplicação à parte (cerca de 100 MB). Instale o ficheiro %1 da mesma versão deste CloudMus, em %2.</translation>
+    </message>
+    <message>
+        <source>Links open in the browser of CloudMus Sign-in, a separate app (about 100 MB, 200 MB installed). Download it? The same app signs in to YouTube. You can remove it in CloudMus Settings.</source>
+        <translation>Os links abrem no navegador do CloudMus Sign-in, uma aplicação à parte (cerca de 100 MB, 200 MB instalada). Baixá-la? A mesma aplicação serve para entrar no YouTube. Pode removê-la nas definições do CloudMus.</translation>
+    </message>
+    <message>
         <source>Listing tracks…</source>
         <translation>A listar faixas…</translation>
     </message>
@@ -1104,6 +1120,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
     <message>
         <source>No answer from %1</source>
         <translation>Sem resposta de %1</translation>
+    </message>
+    <message>
+        <source>No browser on this device</source>
+        <translation>Nenhum navegador neste dispositivo</translation>
     </message>
     <message>
         <source>No connection</source>
@@ -1857,6 +1877,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>The app itself</source>
         <translation>A própria aplicação</translation>
+    </message>
+    <message>
+        <source>The CloudMus Sign-in installed here has no browser. Install the one from the same release as this CloudMus.</source>
+        <translation>O CloudMus Sign-in instalado aqui não tem navegador. Instale o da mesma versão deste CloudMus.</translation>
     </message>
     <message>
         <source>The CloudMus Sign-in installed here is signed with another key than this CloudMus. Remove it, then install the one from the same release.</source>

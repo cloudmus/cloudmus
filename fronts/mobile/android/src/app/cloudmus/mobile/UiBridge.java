@@ -1,7 +1,9 @@
 package app.cloudmus.mobile;
 
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 
 import java.io.File;
 
@@ -77,15 +79,39 @@ public final class UiBridge {
     }
 
     // The same method in CloudMus Sign-in (SignInHelperActivity).
-    public static void signInWithHelper(Context context, String request, String method, String title, float scale) {
+    public static void signInWithHelper(Context context, String request, String method, String title, float scale,
+            String theme) {
         Intent intent = new Intent(context, SignInHelperActivity.class)
                 .putExtra(SignInHelperActivity.EXTRA_REQUEST, request)
                 .putExtra(SignInHelperActivity.EXTRA_METHOD, method)
                 .putExtra(SignInHelperActivity.EXTRA_TITLE, title)
-                .putExtra(SignInHelperActivity.EXTRA_SCALE, scale);
+                .putExtra(SignInHelperActivity.EXTRA_SCALE, scale)
+                .putExtra(SignInHelperActivity.EXTRA_THEME, theme);
         if (!(context instanceof android.app.Activity))
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         context.startActivity(intent);
+    }
+
+    // A link: in the device's browser if it has one, else in CloudMus Sign-in's
+    // (SignInHelper.browse). "" if opened; otherwise why not: "absent" (no
+    // browser at all), "foreign" (a helper signed with another key) or
+    // "outdated" (a helper with no browser in it).
+    public static String openUrl(Context context, String url, float scale, String theme) {
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE);
+        if (!(context instanceof android.app.Activity))
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            context.startActivity(intent);
+            return "";
+        } catch (ActivityNotFoundException noBrowser) {
+            // Not asked of the package manager: what it shows an app of
+            // other packages is cut down (package visibility).
+            CmLog.i("UiBridge", "no browser for " + intent.getData().getScheme() + " links");
+        }
+        String state = SignInHelper.state(context);
+        if (state.equals("installed"))
+            return SignInHelper.browse(context, url, scale, theme) ? "" : "outdated";
+        return state.isEmpty() ? "absent" : state;
     }
 
     // A source's `browser` sign-in method (SignInWebActivity).

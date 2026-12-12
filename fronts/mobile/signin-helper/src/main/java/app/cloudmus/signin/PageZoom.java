@@ -2,40 +2,29 @@ package app.cloudmus.signin;
 
 import android.app.Activity;
 import android.content.SharedPreferences;
-import android.content.res.ColorStateList;
-import android.content.res.TypedArray;
-import android.view.Gravity;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 
-import java.text.NumberFormat;
-
-// The sign-in page's zoom buttons on the bar: −, the zoom (tapped: back to
-// 100 %), +. 100 % is `base`, what the page's own scale doesn't already make
-// up of the player's; the user's choice on top of it is kept for the next
-// sign-in. The same as CloudMus's own (app.cloudmus.mobile.PageZoom).
+// The pages' zoom: 100 % is `base`, what the page's own scale doesn't
+// already make up of the player's; the user's choice on top of it is kept for
+// the next page, the browser's and the sign-in's alike. Its buttons are in
+// the menu (BrowserChrome). The same as CloudMus's own
+// (app.cloudmus.mobile.PageZoom).
 final class PageZoom {
     interface Listener {
         void changed(float factor);
     }
 
-    private static final int MIN = 50;
-    private static final int MAX = 300;
+    static final int MIN = 50;
+    static final int MAX = 300;
     private static final int STEP = 10;
     private static final String PREFERENCES = "page";
     private static final String KEY = "zoom";
 
-    private final Activity activity;
     private final float base;
     private final Listener listener;
     private final SharedPreferences preferences;
     private int percent;
-    private TextView minus;
-    private TextView label;
-    private TextView plus;
 
     PageZoom(Activity activity, float base, Listener listener) {
-        this.activity = activity;
         this.base = base;
         this.listener = listener;
         preferences = activity.getSharedPreferences(PREFERENCES, Activity.MODE_PRIVATE);
@@ -47,35 +36,20 @@ final class PageZoom {
         return base * percent / 100f;
     }
 
-    void addButtons(LinearLayout bar, ColorStateList color) {
-        float dp = activity.getResources().getDisplayMetrics().density;
-        minus = button("−", 24, color, () -> set(percent - STEP));
-        label = button("", 15, color, () -> set(100));
-        plus = button("+", 24, color, () -> set(percent + STEP));
-        bar.addView(minus, new LinearLayout.LayoutParams((int) (56 * dp), (int) (56 * dp)));
-        bar.addView(label, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, (int) (56 * dp)));
-        bar.addView(plus, new LinearLayout.LayoutParams((int) (56 * dp), (int) (56 * dp)));
-        show();
+    int percent() {
+        return percent;
     }
 
-    private TextView button(String text, int size, ColorStateList color, Runnable action) {
-        TextView button = new TextView(activity);
-        button.setText(text);
-        button.setTextSize(size);
-        button.setTextColor(color);
-        button.setGravity(Gravity.CENTER);
-        int padding = (int) (8 * activity.getResources().getDisplayMetrics().density);
-        button.setPadding(padding, 0, padding, 0);
-        TypedArray values = activity.obtainStyledAttributes(
-                new int[] {android.R.attr.selectableItemBackgroundBorderless});
-        try {
-            button.setBackground(values.getDrawable(0));
-        } finally {
-            values.recycle();
-        }
-        button.setClickable(true);
-        button.setOnClickListener(view -> action.run());
-        return button;
+    void bigger() {
+        set(percent + STEP);
+    }
+
+    void smaller() {
+        set(percent - STEP);
+    }
+
+    void reset() {
+        set(100);
     }
 
     private void set(int value) {
@@ -84,15 +58,6 @@ final class PageZoom {
             return;
         percent = value;
         preferences.edit().putInt(KEY, percent).apply();
-        show();
         listener.changed(factor());
-    }
-
-    private void show() {
-        label.setText(NumberFormat.getPercentInstance().format(percent / 100.0));
-        minus.setEnabled(percent > MIN);
-        minus.setAlpha(percent > MIN ? 1f : 0.4f);
-        plus.setEnabled(percent < MAX);
-        plus.setAlpha(percent < MAX ? 1f : 0.4f);
     }
 }

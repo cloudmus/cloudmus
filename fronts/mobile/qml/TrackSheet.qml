@@ -660,7 +660,7 @@ Popup {
                         visible: sheet.track && sheet.track.webUrl !== ""
                         iconName: "open_in_new"
                         text: qsTr("Open track page")
-                        onClicked: Qt.openUrlExternally(sheet.track.webUrl)
+                        onClicked: Links.open(sheet.track.webUrl)
                     }
                     Action {
                         visible: sheet.track && sheet.track.canDownload === true

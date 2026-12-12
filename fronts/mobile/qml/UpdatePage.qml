@@ -61,7 +61,7 @@ Page {
     function install() {
         if (viaPage) {
             screen.releasePageOpened()
-            Qt.openUrlExternally(screen.releasePage)
+            Links.open(screen.releasePage)
             return
         }
         screen.install()
@@ -161,7 +161,7 @@ Page {
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontBody
                 text: page.screen ? page.screen.notes : ""
-                onLinkActivated: (link) => Qt.openUrlExternally(link)
+                onLinkActivated: (link) => Links.open(link)
             }
         }
 
@@ -237,7 +237,7 @@ Page {
                 text: qsTr("Open Release Page")
                 onClicked: {
                     page.screen.releasePageOpened()
-                    Qt.openUrlExternally(page.screen.releasePage)
+                    Links.open(page.screen.releasePage)
                 }
             }
             TextButton {

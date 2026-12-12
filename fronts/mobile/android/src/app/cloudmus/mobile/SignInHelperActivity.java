@@ -23,6 +23,8 @@ public final class SignInHelperActivity extends Activity {
     static final String EXTRA_TITLE = "title";
     // The player's scale, for the page's.
     static final String EXTRA_SCALE = "scale";
+    // The app's colors (Links.theme), for the helper to wear.
+    static final String EXTRA_THEME = "theme";
     private static final int SIGN_IN = 1;
 
     @Override
@@ -42,7 +44,8 @@ public final class SignInHelperActivity extends Activity {
                 .setComponent(new ComponentName(SignInHelper.PACKAGE, SignInHelper.PACKAGE + ".SignInActivity"))
                 .putExtra("method", getIntent().getStringExtra(EXTRA_METHOD))
                 .putExtra("title", getIntent().getStringExtra(EXTRA_TITLE))
-                .putExtra("scale", getIntent().getFloatExtra(EXTRA_SCALE, 1));
+                .putExtra("scale", getIntent().getFloatExtra(EXTRA_SCALE, 1))
+                .putExtra("theme", getIntent().getStringExtra(EXTRA_THEME));
         SignInService.update(this, getString(R.string.sign_in_waiting, getIntent().getStringExtra(EXTRA_TITLE)),
                 getString(R.string.sign_in_waiting_text), getString(R.string.sign_in_channel));
         try {

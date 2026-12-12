@@ -15,6 +15,10 @@ Popup {
     property string actionText
     property bool danger: true
     property string cancelText: ""
+    // The action doesn't close it: what it starts goes on in the dialog,
+    // which changes its own text. Without an `actionText` there's no action.
+    property bool keepOpen: false
+    property bool actionBusy: false
     signal accepted()
     signal declined()
 
@@ -94,10 +98,14 @@ Popup {
             }
             TextButton {
                 objectName: "confirmAction"
+                visible: dialog.actionText !== ""
                 text: dialog.actionText
                 tint: dialog.danger ? Theme.danger : Theme.accent
+                busy: dialog.actionBusy
+                enabled: !dialog.actionBusy
                 onClicked: {
-                    dialog.close()
+                    if (!dialog.keepOpen)
+                        dialog.close()
                     dialog.accepted()
                 }
             }

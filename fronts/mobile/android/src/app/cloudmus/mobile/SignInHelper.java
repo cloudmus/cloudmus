@@ -1,7 +1,9 @@
 package app.cloudmus.mobile;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.app.PendingIntent;
@@ -57,6 +59,26 @@ public final class SignInHelper {
             CmLog.e(TAG, "this app", impossible);
         }
         return "";
+    }
+
+    // `url` in its browser (BrowserActivity); the page, then back to CloudMus.
+    // Whether it could be started.
+    public static boolean browse(Context context, String url, float scale, String theme) {
+        Intent intent = new Intent("app.cloudmus.signin.BROWSE")
+                .setComponent(new ComponentName(PACKAGE, PACKAGE + ".BrowserActivity"))
+                .putExtra("url", url)
+                .putExtra("scale", scale)
+                .putExtra("theme", theme);
+        if (!(context instanceof Activity))
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            context.startActivity(intent);
+            return true;
+        } catch (ActivityNotFoundException | SecurityException error) {
+            // An older helper, with no browser in it.
+            CmLog.e(TAG, "open the helper's browser", error);
+            return false;
+        }
     }
 
     // Android's own question about removing it.

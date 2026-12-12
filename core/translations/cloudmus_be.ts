@@ -740,6 +740,14 @@ You can try again later or download the new version yourself.</source>
         <translation>Спампавана наперад: %1 з %2</translation>
     </message>
     <message>
+        <source>Downloaded. Android has to allow CloudMus to install apps first.</source>
+        <translation>Спампавана. Спачатку Android павінен дазволіць CloudMus ўсталёўваць праграмы.</translation>
+    </message>
+    <message>
+        <source>Downloaded. Install it to open the link.</source>
+        <translation>Спампавана. Усталюйце, каб адкрыць спасылку.</translation>
+    </message>
+    <message>
         <source>Downloading</source>
         <translation>Спампоўваецца</translation>
     </message>
@@ -1016,6 +1024,14 @@ You can try again later or download the new version yourself.</source>
         <translation>Лайкі</translation>
     </message>
     <message>
+        <source>Links open in CloudMus Sign-in&apos;s browser, a separate app (about 100 MB). Install the file %1 from the same release as this CloudMus, at %2.</source>
+        <translation>Спасылкі адкрываюцца ў браўзеры CloudMus Sign-in, асобнай праграмы (каля 100 МБ). Усталюйце файл %1 з таго ж рэлізу, што і гэты CloudMus, з %2.</translation>
+    </message>
+    <message>
+        <source>Links open in the browser of CloudMus Sign-in, a separate app (about 100 MB, 200 MB installed). Download it? The same app signs in to YouTube. You can remove it in CloudMus Settings.</source>
+        <translation>Спасылкі адкрываюцца ў браўзеры CloudMus Sign-in — асобнай праграмы (каля 100 МБ, пасля ўсталёўкі 200 МБ). Спампаваць яе? Гэтая ж праграма патрэбна для ўваходу ў YouTube. Выдаліць яе можна ў наладах CloudMus.</translation>
+    </message>
+    <message>
         <source>Listing tracks…</source>
         <translation>Атрыманне спіса трэкаў…</translation>
     </message>
@@ -1112,6 +1128,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>No answer from %1</source>
         <translation>Няма адказу: %1</translation>
+    </message>
+    <message>
+        <source>No browser on this device</source>
+        <translation>На гэтай прыладзе няма браўзера</translation>
     </message>
     <message>
         <source>No connection</source>
@@ -1865,6 +1885,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>The app itself</source>
         <translation>Сама праграма</translation>
+    </message>
+    <message>
+        <source>The CloudMus Sign-in installed here has no browser. Install the one from the same release as this CloudMus.</source>
+        <translation>Усталяваны тут CloudMus Sign-in без браўзера. Усталюйце той, што з таго ж рэлізу, што і гэты CloudMus.</translation>
     </message>
     <message>
         <source>The CloudMus Sign-in installed here is signed with another key than this CloudMus. Remove it, then install the one from the same release.</source>
