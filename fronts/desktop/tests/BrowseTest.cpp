@@ -99,6 +99,24 @@ private slots:
         QCOMPARE(browse_->context().playlist.id, QStringLiteral("p2"));
     }
 
+    // An album opened from the search results isn't remembered, and neither
+    // is the search page under it: the next run opens on the main area.
+    void searchIsNotRememberedWhileAnAlbumIsOnTopOfIt()
+    {
+        start();
+        browse_->openSearch();
+        QCOMPARE(settings_->sidebarSelection(), QStringLiteral("search"));
+        Playlist album {};
+        album.id = QStringLiteral("album-1");
+        album.kind = QStringLiteral("album");
+        browse_->openAlbum(QStringLiteral("fake"), album);
+        QVERIFY(browse_->hasSearchPage());
+        QCOMPARE(browse_->page(), ViewModel::Browse::Page::Playlist);
+        QVERIFY(settings_->sidebarSelection() != QStringLiteral("search"));
+        browse_->back();
+        QCOMPARE(settings_->sidebarSelection(), QStringLiteral("search"));
+    }
+
     // "Go to album" of the album that plays, which the main area doesn't show.
     void thePlayingAlbumStillOpens()
     {

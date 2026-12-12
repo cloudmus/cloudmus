@@ -251,7 +251,9 @@ void Browse::playAll()
 
 QString Browse::selectionKey() const
 {
-    if (hasSearchPage())
+    // Only while it's what's on screen: a playlist or album opened from the
+    // search results is what the next run should come back to, not search.
+    if (page() == Page::Search)
         return QStringLiteral("search");
     const auto* saved = sources_.savedItems();
     if (page() == Page::Artist) {
@@ -282,9 +284,11 @@ void Browse::remember()
     const auto& context = page() == Page::Playlist ? this->context() : activePlaylist_.context();
     if (!pending_.isEmpty())
         return;
-    if (hasSearchPage() || (page() != Page::Artist && (page() == Page::Source
+    if (page() == Page::Search || (page() != Page::Artist && (page() == Page::Source
         || playlistIsListed(context.playlist) || !playlistHasSource(context.playlist))))
         settings_.setSidebarSelection(selectionKey());
+    else if (settings_.sidebarSelection() == QStringLiteral("search"))
+        settings_.setSidebarSelection(QString()); // left the search page for one that isn't remembered
 }
 
 void Browse::restoreFrom(const QString& sourceId, const QList<Playlist>& playlists)
