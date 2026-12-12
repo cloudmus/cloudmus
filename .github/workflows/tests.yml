@@ -151,6 +151,12 @@ jobs:
           cmake --build build
           ccache --show-stats
 
+      # The playback tests play for real through libmpv, and the runner has no
+      # sound card: ALSA, the last of the player's outputs, gets a null one.
+      - name: Give ALSA a null sound card
+        run: |
+          printf 'pcm.!default { type null }\nctl.!default { type null }\n' > ~/.asoundrc
+
       # Offscreen: no display on the runner. The tests of mobile that need a
       # real GPU draw in software there (docs/android.md).
       - name: Test
