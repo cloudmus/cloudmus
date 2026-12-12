@@ -1,5 +1,6 @@
 #include "PictureTile.h"
 
+#include <QKeyEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QVariantAnimation>
@@ -70,6 +71,23 @@ PictureTile::PictureTile(Covers::CoverArtCache* coverCache, const QString& title
     });
 }
 
+void PictureTile::setBadgeIconPath(const QString& path)
+{
+    if (badgeIconPath_ == path)
+        return;
+    badgeIconPath_ = path;
+    update();
+}
+
+void PictureTile::keyPressEvent(QKeyEvent* event)
+{
+    if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) {
+        click();
+        return;
+    }
+    QAbstractButton::keyPressEvent(event);
+}
+
 QSize PictureTile::sizeHint() const
 {
     return { kSide + 2 * padding,
@@ -122,6 +140,16 @@ void PictureTile::paintEvent(QPaintEvent*)
         glyph.moveCenter(picture.center());
         Theme::iconFromFile(QStringLiteral(":/icons/symbols/%1.svg").arg(symbol_), QColor(255, 255, 255, 235), kGlyph)
             .paint(&painter, glyph);
+    }
+
+    if (!badgeIconPath_.isEmpty()) {
+        constexpr int side = 24;
+        const QRect badge(picture.right() - side, picture.bottom() - side, side, side);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(pal.surface0);
+        painter.drawEllipse(badge);
+        Theme::iconFromFile(badgeIconPath_, Theme::IconColor::Ink, 16)
+            .paint(&painter, badge.adjusted(4, 4, -4, -4));
     }
 
     const Qt::Alignment align = round_ ? Qt::AlignHCenter : Qt::AlignLeft;

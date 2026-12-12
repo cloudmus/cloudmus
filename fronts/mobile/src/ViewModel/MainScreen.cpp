@@ -1,9 +1,8 @@
 #include "MainScreen.h"
 
-#include <QUrl>
-
 #include <utility>
 
+#include "FileUrl.h"
 #include "Caching.h"
 #include "PlaybackController.h"
 #include "Preload.h"
@@ -60,7 +59,8 @@ void MainScreen::readDownload()
     const bool can = !context.isHistory && !context.isRadio()
         && core_.trackActions().canDownloadPlaylist(context.sourceId, context.playlist);
     const Downloads::Job* job
-        = context.isHistory ? nullptr : core_.downloads().playlistJob(context.sourceId, context.playlist.id);
+        = (context.isHistory || !playlistHasSource(context.playlist))
+        ? nullptr : core_.downloads().playlistJob(context.sourceId, context.playlist.id);
     const bool downloading = job != nullptr;
     const double progress = job != nullptr ? job->progress() : -1;
     if (can != canDownload_) {
@@ -120,9 +120,9 @@ MainScreen::Neighbor MainScreen::neighbor(int delta) const
     if (index < 0 || index >= playback.queue().size())
         return { };
     const Track& track = playback.queue().at(index).track;
-    const QString cover = core_.coverArtCache().localFile(
+    const QString cover = coverFileUrl(core_.coverArtCache(),
         track.coverUrl.value_or(track.album ? track.album->coverUrl.value_or(QString()) : QString()));
-    return { true, cover.isEmpty() ? QString() : QUrl::fromLocalFile(cover).toString(), NowPlaying::backgroundSeed(track) };
+    return { true, cover, NowPlaying::backgroundSeed(track) };
 }
 
 bool MainScreen::radioGoesOn() const { return core_.playback().isRadio() && core_.playback().hasCurrentTrack(); }

@@ -26,6 +26,9 @@ public:
     PictureTile(Covers::CoverArtCache* coverCache, const QString& title, const QString& caption, const QString& url,
         const QString& symbol, bool round, QWidget* parent);
 
+    const QString& badgeIconPath() const { return badgeIconPath_; }
+    void setBadgeIconPath(const QString& path);
+
     QSize sizeHint() const override;
 
 signals:
@@ -33,12 +36,14 @@ signals:
 
 protected:
     void paintEvent(QPaintEvent* event) override;
+    void keyPressEvent(QKeyEvent* event) override;
 
 private:
     Covers::CoverArtCache* coverCache_;
     QString caption_;
     QString url_;
     QString symbol_;
+    QString badgeIconPath_;
     bool round_;
     QPixmap generated_;
     // The cover as last shown: the cache can drop the pixmap it handed out

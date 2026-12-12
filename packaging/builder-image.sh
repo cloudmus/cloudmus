@@ -29,3 +29,18 @@ builder_image() {
             echo "::warning::Could not save the builder image as $remote: the next run builds it again"
     fi
 }
+
+# A worktree's .git file points outside the workspace mount, at the main
+# checkout's .git, so git fails in the container (even before it can read the
+# version) without that mounted at the same path. Fills `git_mounts` for the
+# `docker run`: empty in a plain checkout. Read-only, so that nothing root
+# writes there is left behind in the repository.
+worktree_git_mounts() {
+    git_mounts=()
+    [ -f .git ] || return 0
+    local git_dir common_dir
+    read -r _ git_dir < .git
+    git_dir="$(realpath "${git_dir}")"
+    common_dir="$(realpath "${git_dir}/$(cat "${git_dir}/commondir")")"
+    git_mounts=(-v "${common_dir}:${common_dir}:ro,z")
+}

@@ -17,7 +17,7 @@ resolve stream URLs.
   kbps to save traffic); Opus is preferred to AAC at the same tier.
   Saving a track is the front's job (`downloadFromStream`): it downloads
   the stream and writes the tags and cover itself.
-- No search yet.
+- Catalog search (tracks, albums, artists).
 
 ## When YouTube asks "are you human"
 

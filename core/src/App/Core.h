@@ -32,6 +32,7 @@
 #include "TrackDeletion.h"
 #include "SourceSession.h"
 #include "Sources.h"
+#include "Search.h"
 #include "SavedItems.h"
 #include "TrackStates.h"
 #include "Translator.h"
@@ -69,6 +70,7 @@ public:
     PlaylistEditing& playlistEditing() { return playlistEditing_; }
     const PlaylistTrackCache& playlistTracks() const { return playlistTracks_; }
     ViewModel::Sources& sources() { return sources_; }
+    ViewModel::Search& search() { return search_; }
     ViewModel::ActivePlaylist& activePlaylist() { return activePlaylist_; }
     ViewModel::ActiveTracks& activeTracks() { return activeTracks_; }
     ViewModel::TrackActions& trackActions() { return trackActions_; }
@@ -125,6 +127,7 @@ private:
     Library::SavedItems savedItems_;
     ViewModel::ActivePlaylist activePlaylist_;
     ViewModel::ActiveTracks activeTracks_;
+    ViewModel::Search search_;
     ViewModel::TrackActions trackActions_;
     TrackDeletion trackDeletion_;
     ViewModel::SourcePage sourcePage_;

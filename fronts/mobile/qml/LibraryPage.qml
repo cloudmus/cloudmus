@@ -20,6 +20,7 @@ Page {
     signal savedArtistRequested(string artistId)
     signal savedAlbumRequested(string playlistId)
     signal downloadsRequested()
+    signal searchRequested()
     signal aboutRequested()
 
     readonly property QtObject library: backend.library
@@ -278,6 +279,11 @@ Page {
                         downloading: saving !== null && saving.active === true
                         progress: saving !== null ? saving.progress : -1
                         onClicked: page.downloadsRequested()
+                    }
+                    IconButton {
+                        objectName: "searchButton"
+                        iconName: "search"
+                        onClicked: page.searchRequested()
                     }
                     IconButton {
                         objectName: "history"

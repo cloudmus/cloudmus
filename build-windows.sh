@@ -27,15 +27,7 @@ fi
 # A separate tag lets worktrees with different Dockerfiles build independently.
 image="${CLOUDMUS_WINDOWS_IMAGE:-cloudmus-windows-builder}"
 builder_image "${image}" windows "${proxy_build_args[@]}"
-# Only worktrees need this: their .git file points outside the workspace
-# mount, and even git config fails before version detection without it.
-git_mounts=()
-if [ -f .git ]; then
-    read -r _ git_dir < .git
-    git_dir="$(realpath "${git_dir}")"
-    common_dir="$(realpath "${git_dir}/$(cat "${git_dir}/commondir")")"
-    git_mounts=(-v "${common_dir}:${common_dir}:ro")
-fi
+worktree_git_mounts
 
 mkdir -p dist
 docker run --rm "${git_mounts[@]}" "${proxy_run_envs[@]}" "${ga4_run_envs[@]}" "${sentry_run_envs[@]}" \

@@ -5,6 +5,9 @@ import QtQuick.Controls.Basic
 TextField {
     id: field
 
+    property bool searchEverywhereEnabled: false
+    signal searchEverywhereRequested(string query)
+
     selectionColor: Theme.accent
     selectedTextColor: Theme.inkOnAccent
     cursorDelegate: TextCursor { }
@@ -15,7 +18,29 @@ TextField {
     font.pixelSize: Theme.fontBody
     inputMethodHints: Qt.ImhNoPredictiveText
     rightPadding: leftPadding + (clear.visible ? clear.width - Theme.dp(4) : 0)
+                  + (everywhere.visible ? everywhere.width : 0)
     background: Rectangle { radius: Theme.radius; color: Theme.surface200 }
+
+    IconButton {
+        id: everywhere
+        objectName: "searchEverywhere"
+        visible: field.searchEverywhereEnabled && field.text !== ""
+        anchors.right: clear.left
+        anchors.verticalCenter: parent.verticalCenter
+        size: clear.size
+        iconSize: clear.iconSize
+        iconName: "public"
+        color: Theme.inkSecondary
+        Accessible.name: qsTr("Search everywhere")
+        ToolTip.text: Accessible.name
+        ToolTip.visible: hovered
+        ToolTip.delay: 700
+        onClicked: {
+            Qt.inputMethod.hide()
+            field.focus = false
+            field.searchEverywhereRequested(field.text)
+        }
+    }
 
     IconButton {
         id: clear

@@ -80,7 +80,8 @@ std::optional<Playlist> TrackActions::album(const QString& sourceId, const Track
 
 bool TrackActions::canDownloadPlaylist(const QString& sourceId, const Playlist& playlist) const
 {
-    if (!downloads_.isEnabled() || sourceId.isEmpty() || playlist.kind == QStringLiteral("radioStation"))
+    if (!downloads_.isEnabled() || sourceId.isEmpty() || !playlistHasSource(playlist)
+        || playlist.kind == QStringLiteral("radioStation"))
         return false;
     const Rpc::RpcClient* client = sourceManager_.client(sourceId);
     return client != nullptr && Downloads::canSave(client->capabilities());

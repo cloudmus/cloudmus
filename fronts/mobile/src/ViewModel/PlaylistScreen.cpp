@@ -1,9 +1,8 @@
 #include "PlaylistScreen.h"
 
-#include <QUrl>
-
 #include <algorithm>
 
+#include "FileUrl.h"
 #include "ArtistRows.h"
 #include "Core.h"
 #include "ImageCaption.h"
@@ -66,8 +65,7 @@ QString PlaylistScreen::sizeText() const
 
 QString PlaylistScreen::coverUrl() const
 {
-    const QString file = core_.coverArtCache().localFile(open_.context().playlist.coverUrl.value_or(QString()));
-    return file.isEmpty() ? QString() : QUrl::fromLocalFile(file).toString();
+    return coverFileUrl(core_.coverArtCache(), open_.context().playlist.coverUrl.value_or(QString()));
 }
 
 QString PlaylistScreen::coverIcon() const
@@ -246,7 +244,8 @@ void PlaylistScreen::readDownload()
 {
     const PlaylistContext& context = open_.context();
     const Downloads::Job* job
-        = context.isHistory ? nullptr : core_.downloads().playlistJob(context.sourceId, context.playlist.id);
+        = (context.isHistory || !playlistHasSource(context.playlist))
+        ? nullptr : core_.downloads().playlistJob(context.sourceId, context.playlist.id);
     // Saving turned on or off in Settings.
     if (const bool can = canDownload(); can != canDownload_) {
         canDownload_ = can;
@@ -318,20 +317,20 @@ void PlaylistScreen::rebuildFolders()
 {
     QList<QVariantHash> rows;
     const PlaylistContext& context = open_.context();
-    if (!context.isHistory && !context.sourceId.isEmpty()) {
+    if (!context.isHistory && playlistHasSource(context.playlist) && !context.sourceId.isEmpty()) {
         for (const Playlist& playlist : core_.sources().playlists(context.sourceId)) {
             if (playlist.parentId != context.playlist.id)
                 continue;
             if (!matchesFilter(playlist.title, folderNeedle_))
                 continue;
-            const QString cover = core_.coverArtCache().localFile(playlist.coverUrl.value_or(QString()));
+            const QString cover = coverFileUrl(core_.coverArtCache(), playlist.coverUrl.value_or(QString()));
             rows.append({
                 { QStringLiteral("playlistId"), playlist.id },
                 { QStringLiteral("title"), playlist.title },
                 { QStringLiteral("trackCount"), playlist.trackCount },
                 { QStringLiteral("sizeText"), ViewModel::playlistSizeText(playlist) },
                 { QStringLiteral("coverIcon"), ViewModel::playlistCoverIcon(playlist) },
-                { QStringLiteral("coverUrl"), cover.isEmpty() ? QString() : QUrl::fromLocalFile(cover).toString() },
+                { QStringLiteral("coverUrl"), cover },
             });
         }
     }

@@ -4,6 +4,7 @@
 
 #include "HostMedia.h"
 #include "Messages.h"
+#include "PlaylistContext.h"
 #include "RpcMethods.h"
 #include "SourceManager.h"
 #include "Sources.h"
@@ -37,7 +38,7 @@ bool TrackDeletion::canDelete(const QString& sourceId, const Track& track) const
 
 bool TrackDeletion::canDelete(const QString& sourceId, const Playlist& playlist) const
 {
-    return playlist.deletable.value_or(false) && supports(sourceId);
+    return ViewModel::playlistHasSource(playlist) && playlist.deletable.value_or(false) && supports(sourceId);
 }
 
 void TrackDeletion::deleteTracks(const QString& sourceId, const QStringList& trackIds)

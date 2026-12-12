@@ -1,9 +1,8 @@
 #pragma once
 
-#include <QUrl>
-
 #include <utility>
 
+#include "FileUrl.h"
 #include "CoverArtCache.h"
 
 namespace ViewModel {
@@ -43,8 +42,7 @@ public:
         if (!requested_ || cover.isEmpty() || cover != cover_)
             return false;
         covers_.assignSource(source_, cover_);
-        const QString file = covers_.localFile(cover_, Covers::CoverArtCache::FileSize::Large);
-        const QString url = file.isEmpty() ? QString() : QUrl::fromLocalFile(file).toString();
+        const QString url = coverFileUrl(covers_, cover_, Covers::CoverArtCache::FileSize::Large);
         if (fileUrl_ == url)
             return false;
         fileUrl_ = url;

@@ -74,7 +74,12 @@ void OpenPlaylist::setContext(const PlaylistContext& context)
 void OpenPlaylist::load()
 {
     // What it listed last is there at once, with the fresh list to follow.
-    if (!context_.isRadio()) {
+    if (!playlistHasSource(context_.playlist)) {
+        if (activePlaylist_.context().sameAs(context_)) {
+            for (const Playback::QueueEntry& entry : activePlaylist_.entries())
+                rows_.append(Row { entry.sourceId, entry.track, QDateTime() });
+        }
+    } else if (!context_.isRadio()) {
         const auto cached = App::cachedTracks(
             playlistTracks_, trackStates_, coverArtCache_, context_.sourceId, context_.playlist);
         if (cached) {
@@ -84,7 +89,7 @@ void OpenPlaylist::load()
     }
     const quint64 revision = revision_;
     emit rowsChanged();
-    if (revision == revision_ && !context_.isRadio())
+    if (revision == revision_ && !context_.isRadio() && playlistHasSource(context_.playlist))
         fetch(context_, revision).detach();
 }
 
@@ -170,7 +175,8 @@ Rpc::Task<void> OpenPlaylist::fetch(PlaylistContext context, quint64 revision)
 void OpenPlaylist::applyEdit(
     const QString& sourceId, const Track& track, const QString& playlistId, bool added, int trackCount)
 {
-    if (context_.isHistory || context_.sourceId != sourceId || context_.playlist.id != playlistId)
+    if (context_.isHistory || !playlistHasSource(context_.playlist) || context_.sourceId != sourceId
+        || context_.playlist.id != playlistId)
         return;
     context_.playlist.trackCount = trackCount;
     if (added) {

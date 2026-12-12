@@ -42,6 +42,13 @@ Host::Host(App::MobileCore& core, const QString& socketPath, QObject* parent)
     host_.enableRemoting(&core.mainScreen(), Names::mainScreen);
     host_.enableRemoting(&core.downloadsScreen(), Names::downloadsScreen);
     offerRows(core.downloadsScreen().jobRows(), Names::downloads);
+    ViewModel::SearchScreen& searchScreen = core.searchScreen();
+    host_.enableRemoting(&searchScreen, Names::searchScreen);
+    offerRows(searchScreen.sourceRows(), Names::searchSources);
+    offerRows(searchScreen.artistRows(), Names::searchArtists);
+    offerRows(searchScreen.albumRows(), Names::searchAlbums);
+    host_.enableRemoting(&searchScreen.trackRows(), Names::searchTracks,
+        searchScreen.trackRows().roleNames().keys().toVector());
     static_assert(Names::playlistLevels == ViewModel::PlaylistScreens::kLevels);
     host_.enableRemoting(&core.playlistScreens(), Names::playlistScreens);
     for (int depth = 0; depth < ViewModel::PlaylistScreens::kLevels; ++depth) {

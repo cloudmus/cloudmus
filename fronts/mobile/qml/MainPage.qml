@@ -45,6 +45,7 @@ Page {
     signal artistRequested()
     signal albumRequested()
     signal copyRequested(string text)
+    signal searchEverywhereRequested(string query)
 
     readonly property QtObject nowPlaying: backend.nowPlaying
     readonly property QtObject playlist: backend.playlist
@@ -578,6 +579,8 @@ Page {
             FilterField {
                 id: filterField
                 objectName: "mainFilter"
+                searchEverywhereEnabled: true
+                onSearchEverywhereRequested: (query) => page.searchEverywhereRequested(query)
                 parent: page.wide ? filterInBar : filterUnderBar
                 visible: page.filterOpen
                 anchors.left: parent.left

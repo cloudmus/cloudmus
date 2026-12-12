@@ -15,6 +15,7 @@ Page {
     signal albumRequested(string albumId)
     signal similarRequested(string artistId)
     signal copyRequested(string text)
+    signal searchEverywhereRequested(string query)
 
     // See PlaylistPage: one stack of depths for both.
     property int depth: 0
@@ -35,6 +36,9 @@ Page {
     // The next depth's, asked for ahead, so an album's page has it at once.
     Component.onCompleted: backend.prepareLevel(page.depth + 1)
     StackView.onRemoved: if (backend.playlistScreens) backend.playlistScreens.close(page.depth)
+
+    // Back shuts the filter first; true if it did (the page stays).
+    function backInside() { return header.backInside() }
 
     // The source went away.
     Connections {
@@ -65,137 +69,40 @@ Page {
         spacing: 0
 
         // The header, over art from the name.
-        Item {
+        CatalogHeader {
+            id: header
             Layout.fillWidth: true
-            implicitHeight: Theme.dp(page.wide ? 128 : 144)
-            AuraBackground {
-                anchors.fill: parent
-                anchors.topMargin: -Theme.insetTop
-                seed: page.name
-                edgeFade: Theme.dp(16)
+            wide: page.wide
+            round: true
+            seed: page.name
+            title: page.name
+            // Nothing while it loads.
+            subtitle: page.artist !== null && !page.loading ? page.artist.facts : ""
+            coverSource: page.artist !== null ? page.artist.coverUrl : ""
+            coverIcon: "person"
+            largeCoverSource: page.artist !== null && page.artist.largeCoverUrl ? page.artist.largeCoverUrl : ""
+            captionLines: page.artist !== null ? page.artist.captionLines : []
+            loading: page.loading
+            canPlay: page.canPlay
+            filterObjectName: "artistFilter"
+            starObjectName: "artistStar"
+            canStar: page.artist !== null && page.artist.canSave === true
+            starred: page.artist !== null && page.artist.isSaved === true
+            onStarClicked: page.artist.toggleSaved()
+            onBackRequested: {
+                if (!page.backInside())
+                    page.closeRequested()
             }
-            RowLayout {
-                anchors.fill: parent
-                anchors.margins: Theme.dp(8)
-                spacing: Theme.dp(10)
-                ColumnLayout {
-                    Layout.fillHeight: true
-                    spacing: 0
-                    IconButton {
-                        objectName: "artistBack"
-                        iconName: "arrow_back"
-                        color: "#FFFFFF"
-                        onClicked: page.closeRequested()
-                    }
-                    Item { Layout.fillHeight: true }
-                    // Here the name and what's under it have the width.
-                    IconButton {
-                        objectName: "artistStar"
-                        visible: page.artist !== null && page.artist.canSave === true
-                        iconName: page.artist !== null && page.artist.isSaved === true ? "star" : "star_border"
-                        color: "#FFFFFF"
-                        onClicked: page.artist.toggleSaved()
-                    }
-                }
-                Cover {
-                    id: headerCover
-                    objectName: "headerCover"
-                    Layout.preferredWidth: Theme.dp(104)
-                    Layout.preferredHeight: Theme.dp(104)
-                    crop: true
-                    // The one over the screen is this one, moved.
-                    opacity: headerPicture.away ? 0 : 1
-                    TapHandler {
-                        enabled: headerCover.source !== ""
-                        onTapped: {
-                            page.artist.requestLargeCover()
-                            headerPicture.open()
-                        }
-                    }
-                    FullScreenPicture {
-                        id: headerPicture
-                        objectName: "headerPicture"
-                        origin: headerCover
-                        originRadius: headerCover.radius
-                        zoomable: true
-                        picture: headerCover.source
-                        largePicture: page.artist !== null && page.artist.largeCoverUrl ? page.artist.largeCoverUrl : ""
-                        captionLines: page.artist !== null ? page.artist.captionLines : []
-                    }
-                    radius: width / 2
-                    source: page.artist !== null ? page.artist.coverUrl : ""
-                    icon: "person"
-                    seed: page.name
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: parent.radius
-                        z: 3
-                        visible: page.loading
-                        color: "#33000000"
-                        // The cover is round: along its edge.
-                        CircularLoader {
-                            anchors.fill: parent
-                            running: page.loading
-                            color: "#FFFFFF"
-                        }
-                    }
-                }
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.dp(2)
-                    ShadowText {
-                        Layout.fillWidth: true
-                        text: page.name
-                        textFormat: Text.PlainText
-                        color: "#FFFFFF"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontTitle + Theme.dp(3)
-                        font.weight: Font.Bold
-                        elide: Text.ElideRight
-                        maximumLineCount: 2
-                        wrapMode: Text.Wrap
-                        TapHandler { onLongPressed: page.copyRequested(page.name) }
-                    }
-                    ShadowText {
-                        Layout.fillWidth: true
-                        visible: text !== ""
-                        text: page.artist !== null ? page.artist.facts : ""
-                        textFormat: Text.PlainText
-                        color: "#D9FFFFFF"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSmall
-                        elide: Text.ElideRight
-                        maximumLineCount: 3
-                        wrapMode: Text.Wrap
-                    }
-                }
-                IconButton {
-                    objectName: "artistPlay"
-                    iconName: "play_arrow"
-                    filled: true
-                    size: Theme.touchLarge
-                    enabled: page.canPlay
-                    onClicked: page.screen.playAll()
-                }
-            }
-        }
-
-        // The filter, of all that's on the page.
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: Theme.barHeight
-            color: Theme.surface100
-            FilterField {
-                id: filter
-                objectName: "artistFilter"
-                anchors.fill: parent
-                anchors.margins: Theme.dp(8)
-                onTextChanged: {
-                    if (page.artist === null)
-                        return
-                    list.fromTop = 0
-                    page.artist.setFilter(text)
-                }
+            onPlayRequested: page.screen.playAll()
+            onTitleHeld: page.copyRequested(page.name)
+            onLargeCoverRequested: page.artist.requestLargeCover()
+            onSearchEverywhereRequested: (query) => page.searchEverywhereRequested(query)
+            // The filter is of all that's on the page.
+            onFilterEdited: (text) => {
+                if (page.artist === null)
+                    return
+                list.fromTop = 0
+                page.artist.setFilter(text)
             }
         }
 
@@ -246,12 +153,13 @@ Page {
                         id: description
                         objectName: "artistDescription"
                         property bool expanded: false
-                        // Four lines of it.
-                        readonly property real folded: descriptionMetrics.lineSpacing * 4
-                        FontMetrics {
-                            id: descriptionMetrics
-                            font: descriptionText.font
-                        }
+                        // Four lines of it, by the lines it's laid out in: the font's
+                        // own line spacing is a little short of them, and a text of
+                        // four lines that fits would offer to show more.
+                        readonly property int foldedLines: 4
+                        readonly property bool folds: descriptionText.lineCount > foldedLines
+                        readonly property real folded: descriptionText.lineCount > 0
+                            ? descriptionText.implicitHeight * foldedLines / descriptionText.lineCount : 0
                         shown: page.artist !== null && page.artist.description !== undefined
                                && page.artist.description !== ""
                         // Held, it can be selected and copied.
@@ -260,8 +168,8 @@ Page {
                             Layout.leftMargin: Theme.padding
                             Layout.rightMargin: Theme.padding
                             Layout.topMargin: Theme.dp(12)
-                            implicitHeight: description.expanded ? descriptionText.implicitHeight
-                                                                 : Math.min(descriptionText.implicitHeight, description.folded)
+                            implicitHeight: description.expanded || !description.folds ? descriptionText.implicitHeight
+                                                                                       : description.folded
                             clip: true
                             TextEdit {
                                 id: descriptionText
@@ -296,8 +204,12 @@ Page {
                             objectName: "artistMore"
                             Layout.leftMargin: Theme.padding
                             Layout.topMargin: Theme.dp(8)
-                            visible: descriptionText.implicitHeight > description.folded + 1
+                            visible: description.folds
                             checkable: false
+                            // An outline: it's about the text above, not a link like
+                            // the chips under it.
+                            calm: true
+                            checked: false
                             text: description.expanded ? qsTr("Show less") : qsTr("Show more")
                             onClicked: description.expanded = !description.expanded
                         }
@@ -321,6 +233,7 @@ Page {
                                 Chip {
                                     required property var model
                                     checkable: false
+                                    iconSource: "qrc:/icons/public.svg"
                                     text: model.kind === "official" ? qsTr("Official site") : model.title || ""
                                     readonly property string url: model.url || ""
                                     onClicked: if (url !== "") Qt.openUrlExternally(url)
@@ -329,6 +242,7 @@ Page {
                             Chip {
                                 visible: links.webUrl !== ""
                                 checkable: false
+                                iconSource: "qrc:/icons/open_in_new.svg"
                                 text: qsTr("Artist page")
                                 onClicked: Qt.openUrlExternally(links.webUrl)
                             }
@@ -392,7 +306,7 @@ Page {
                 objectName: "artistNothingFound"
                 parent: list
                 anchors.fill: parent
-                shown: filter.text.trim() !== "" && list.count === 0 && page.artist !== null
+                shown: header.filterField.text.trim() !== "" && list.count === 0 && page.artist !== null
                        && page.artist.albumCount === 0 && page.artist.similarCount === 0
             }
             delegate: TrackRow {

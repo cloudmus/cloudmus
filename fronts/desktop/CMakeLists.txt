@@ -283,6 +283,9 @@ add_library(cloudmus-ui STATIC
     src/Ui/EmptyStatePlaceholder.cpp
     src/Ui/GeneratedCoverArt.cpp
     src/Ui/ArtistPanel.cpp
+    src/Ui/SearchPanel.cpp
+    src/Ui/TrackFilterField.cpp
+    src/Ui/TileSection.cpp
     src/Ui/SourcePanel.cpp
     src/Ui/AuthCard.cpp
     src/Ui/CapabilityTags.cpp
@@ -615,6 +618,7 @@ add_executable(cloudmus-qt-ui-tests
     tests/ui/main.cpp
     tests/ui/AuthCardTest.cpp
     tests/ui/WindowHostTest.cpp
+    tests/ui/SearchPageTest.cpp
     tests/ui/FocusTest.cpp
     tests/ui/HotkeysPageTest.cpp
     tests/ui/BatteryPageTest.cpp

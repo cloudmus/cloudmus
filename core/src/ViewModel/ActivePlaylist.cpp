@@ -135,7 +135,8 @@ ActivePlaylist::ActivePlaylist(Playback::PlaybackController& playback, Rpc::Sour
         // behind it, and a radio's station.
         playback_.sourceCameUp(sourceId);
         // What failed to load for lack of a network, now that there is one.
-        if (tracksStale_ && !context_.isHistory && context_.sourceId == sourceId && pendingRestore_.playlistId.isEmpty()
+        if (tracksStale_ && !context_.isHistory && playlistHasSource(context_.playlist)
+            && context_.sourceId == sourceId && pendingRestore_.playlistId.isEmpty()
             && !sources_.listingFailed(sourceId))
             loadTracks(context_).detach();
         if (context_.isRadio() && context_.sourceId == sourceId && playback_.awaitsStation())
@@ -149,11 +150,13 @@ ActivePlaylist::ActivePlaylist(Playback::PlaybackController& playback, Rpc::Sour
                 [this, sourceId, playlistId]() { refreshRadioLikes(sourceId, playlistId).detach(); });
         }
     });
+    Playlist savedPlaylist {};
+    savedPlaylist.kind = saved.kind;
     if (saved.kind == QStringLiteral("history")) {
         if (!context_.isValid())
             setContext(historyContext());
         loadTracks(context_).detach();
-    } else if (!saved.sourceId.isEmpty() && !saved.playlistId.isEmpty()) {
+    } else if (playlistHasSource(savedPlaylist) && !saved.sourceId.isEmpty() && !saved.playlistId.isEmpty()) {
         pendingRestore_ = saved;
         connect(&sources_, &Sources::playlistsLoaded, this, &ActivePlaylist::restoreFrom);
     }
@@ -168,7 +171,8 @@ ActivePlaylist::ActivePlaylist(Playback::PlaybackController& playback, Rpc::Sour
     // History is back already, but a saved song that is not on disk can only
     // play once the source it came from is up.
     connect(&sources_, &Sources::playlistsLoaded, this, [this](const QString& sourceId, const QList<Playlist>&) {
-        if (resumePending_ && context_.isHistory && !tracks_.isEmpty() && tracks_[resumeIndex()].sourceId == sourceId)
+        if (resumePending_ && (context_.isHistory || !playlistHasSource(context_.playlist))
+            && !tracks_.isEmpty() && tracks_[resumeIndex()].sourceId == sourceId)
             resumePlayback();
     });
 }
@@ -210,7 +214,7 @@ void ActivePlaylist::resume()
         }
         return;
     }
-    if (!pendingRestore_.playlistId.isEmpty() || context_.isHistory)
+    if (!pendingRestore_.playlistId.isEmpty() || context_.isHistory || !playlistHasSource(context_.playlist))
         return;
     if (context_.isRadio()) {
         if (sourceAnswers(context_.sourceId) || !sourceManager_.isStarting(context_.sourceId))
@@ -251,7 +255,17 @@ void ActivePlaylist::loadCachedTracks()
         const QJsonValue rows = data.value(QStringLiteral("tracks"));
         if (!playlist.isObject() || !rows.isArray())
             return;
-        const Playlist cachedPlaylist = Playlist::fromJson(playlist.toObject());
+        QJsonObject header = playlist.toObject();
+        Playlist localKind {};
+        localKind.kind = saved.kind;
+        const bool local = !playlistHasSource(localKind);
+        // The saved context carries the front-only kind. Validate the rest
+        // of the header with the same parser used for source playlists.
+        if (local && header.value(QStringLiteral("kind")).toString() == saved.kind)
+            header.insert(QStringLiteral("kind"), QStringLiteral("playlist"));
+        Playlist cachedPlaylist = Playlist::fromJson(header);
+        if (local)
+            cachedPlaylist.kind = saved.kind;
         if (cachedPlaylist.id != saved.playlistId)
             return;
         context_ = { saved.sourceId, cachedPlaylist, saved.kind == QStringLiteral("history") };
@@ -396,12 +410,16 @@ void ActivePlaylist::setContext(const PlaylistContext& context)
     context_ = context;
     coverArtCache_.assignSource(context_.sourceId, context_.playlist.coverUrl.value_or(QString()));
     if (changed) {
+        tracksStale_ = false;
         tracks_.clear();
         restoredInputs_.clear();
         lastLocalInputId_.clear();
     }
-    sources_.model().setActivePlaylist(context.isHistory ? QString() : context.sourceId,
-        context.isHistory ? QStringLiteral("history") : context.playlist.id);
+    if (playlistHasSource(context.playlist))
+        sources_.model().setActivePlaylist(context.isHistory ? QString() : context.sourceId,
+            context.isHistory ? QStringLiteral("history") : context.playlist.id);
+    else
+        sources_.model().setActivePlaylist({}, {});
     settings_.setLastActivePlaylist({ context.isHistory ? QString() : context.sourceId, context.playlist.id,
         context.isHistory ? QStringLiteral("history") : context.playlist.kind });
     // Something the user made active wins over what's still to restore.
@@ -446,6 +464,11 @@ void ActivePlaylist::activate(
 Rpc::Task<void> ActivePlaylist::activateAndPlay(QString sourceId, Playlist playlist)
 {
     PlaylistContext context { sourceId, playlist };
+    if (!playlistHasSource(playlist)) {
+        if (context_.sameAs(context))
+            play();
+        co_return;
+    }
     if (context.isRadio()) {
         activate(context, { }, 0);
         co_return;
@@ -674,7 +697,7 @@ void ActivePlaylist::playRow(int row)
 
 Rpc::Task<void> ActivePlaylist::loadTracks(PlaylistContext context)
 {
-    if (context.isRadio())
+    if (context.isRadio() || (!context.isHistory && !playlistHasSource(context.playlist)))
         co_return;
     QVector<Playback::QueueEntry> entries;
     bool loaded = true;
@@ -821,7 +844,8 @@ void ActivePlaylist::resumePlayback()
     if (!context_.isRadio() && tracks_.isEmpty())
         return;
     resumePosition();
-    qCInfo(lcActivePlaylist) << "resuming playback of" << context_.playlist.id;
+    if (playlistHasSource(context_.playlist))
+        qCInfo(lcActivePlaylist) << "resuming playback of" << context_.playlist.id;
     play();
 }
 
@@ -852,7 +876,8 @@ void ActivePlaylist::resumeFromCache()
     if (!playback_.preloader().isCached(entry.sourceId, entry.track.id))
         return;
     resumePending_ = false;
-    qCInfo(lcActivePlaylist) << "resuming playback of" << context_.playlist.id << "from the cache";
+    if (playlistHasSource(context_.playlist))
+        qCInfo(lcActivePlaylist) << "resuming playback of" << context_.playlist.id << "from the cache";
     resumePosition();
     // Not play()/activate(): the restore of the playlist (pendingRestore_)
     // is still to come, and freshens its tracks behind the playing queue.
@@ -1013,7 +1038,8 @@ void ActivePlaylist::dropTracks(const QString& sourceId, const QStringList& trac
 void ActivePlaylist::applyPlaylistEdit(
     const QString& sourceId, const Track& track, const QString& playlistId, bool added, int trackCount)
 {
-    if (context_.isHistory || context_.sourceId != sourceId || context_.playlist.id != playlistId)
+    if (context_.isHistory || !playlistHasSource(context_.playlist) || context_.sourceId != sourceId
+        || context_.playlist.id != playlistId)
         return;
     context_.playlist.trackCount = trackCount;
     // Only the not-yet-queued tracks — a running queue stays as it is.

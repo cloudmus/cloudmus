@@ -22,6 +22,7 @@ namespace ViewModel {
 
 class Caching;
 class Preload;
+class Sources;
 
 // "1 track" / "12 tracks". Not "%n track(s)": English, which has no catalog,
 // would show it raw.
@@ -84,6 +85,8 @@ inline QString playlistCoverIcon(const Playlist& playlist)
         return QStringLiteral("wave");
     if (playlist.kind == QLatin1String("album"))
         return QStringLiteral("album");
+    if (playlist.kind == QLatin1String("search"))
+        return QStringLiteral("search");
     if (playlist.kind == QLatin1String("artistTracks"))
         return QStringLiteral("person");
     return QStringLiteral("playlist");
@@ -104,6 +107,7 @@ inline QString coverIconSymbol(const QString& coverIcon)
         { QStringLiteral("playlist"), QStringLiteral("playlist_play") },
         { QStringLiteral("liked"), QStringLiteral("favorite") },
         { QStringLiteral("history"), QStringLiteral("history") },
+        { QStringLiteral("search"), QStringLiteral("search") },
     };
     return symbols.value(coverIcon);
 }
@@ -155,6 +159,9 @@ public:
         CoverFileRole,
         // The row of the track that plays (see setCurrentTrack()).
         IsCurrentRole,
+        SourceIconPathRole,
+        // A video, not a release of the service (Track::video).
+        IsVideoRole,
     };
 
     // One row for setMixedSourceTracks() — see that method's doc comment
@@ -203,6 +210,8 @@ public:
     void setCaching(Caching* caching);
     // Where CoverFileRole comes from; without one it's empty.
     void setCovers(Covers::CoverArtCache* covers);
+    // Opt in to source icons for the rows of this list.
+    void setShowSources(const Sources* sources);
     // Which track IsCurrentRole marks: none if empty.
     void setCurrentTrack(const QString& sourceId, const QString& trackId);
 
@@ -225,6 +234,7 @@ private:
     Preload* preload_ = nullptr;
     Caching* caching_ = nullptr;
     Covers::CoverArtCache* covers_ = nullptr;
+    const Sources* sources_ = nullptr;
     QString currentSourceId_;
     QString currentTrackId_;
     // CachedRole as a view last read it, by "<source>\n<track>": a cache

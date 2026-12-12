@@ -8,9 +8,11 @@
 #include <QJsonObject>
 #include <QStandardPaths>
 #include <QThread>
+#include <QThreadPool>
 
 #include <cstdio>
 #include <iostream>
+#include <mutex>
 #include <string>
 
 namespace Tests {
@@ -23,6 +25,8 @@ constexpr unsigned long kPlayTimeoutMs = 5000;
 void send(const QJsonObject& message)
 {
     const QByteArray line = QJsonDocument(message).toJson(QJsonDocument::Compact);
+    static std::mutex outputMutex;
+    const std::lock_guard lock(outputMutex);
     std::fwrite(line.constData(), 1, size_t(line.size()), stdout);
     std::fputc('\n', stdout);
     std::fflush(stdout);
@@ -130,6 +134,39 @@ QJsonObject album()
             { QStringLiteral("name"), QStringLiteral("The Artist") } } } } };
 }
 
+void replySearch(const FakeBackendSource& source, const QJsonValue& id, const QString& query)
+{
+    QJsonArray artists;
+    QJsonArray albums;
+    QJsonArray tracks;
+    if (!query.trimmed().isEmpty() && query != QStringLiteral("nothing")) {
+        if (source.searchFails || query == QStringLiteral("fail")) {
+            replyError(id, 1300, QStringLiteral("search failed"));
+            return;
+        }
+        artists = QJsonArray {
+            QJsonObject { { QStringLiteral("id"), QStringLiteral("artist-1") },
+                { QStringLiteral("name"), QStringLiteral("The Artist") } },
+            QJsonObject { { QStringLiteral("id"), QStringLiteral("artist-2") },
+                { QStringLiteral("name"), QStringLiteral("Another Artist") } },
+        };
+        albums.append(album());
+        for (int i = 1; i <= 3; ++i) {
+            const QString trackId = QStringLiteral("%1-%2-%3").arg(source.id, query).arg(i);
+            tracks.append(QJsonObject { { QStringLiteral("id"), trackId },
+                { QStringLiteral("title"), trackId }, { QStringLiteral("artists"), QJsonArray {} },
+                { QStringLiteral("durationMs"), 180000 } });
+        }
+    }
+    if (!tracks.isEmpty() && query == QStringLiteral("duplicates")) {
+        artists.append(artists.first());
+        albums.append(albums.first());
+        tracks.append(tracks.first());
+    }
+    reply(id, { { QStringLiteral("artists"), artists }, { QStringLiteral("albums"), albums },
+        { QStringLiteral("tracks"), tracks } });
+}
+
 QJsonObject artistDetails(const QString& artistId)
 {
     const auto link = [](const QString& url) {
@@ -165,7 +202,8 @@ QJsonObject capabilities()
                         { QStringLiteral("volume"), false } } } } },
         { QStringLiteral("browse"),
             QJsonObject { { QStringLiteral("playlists"), true }, { QStringLiteral("likedTracks"), true },
-                { QStringLiteral("radio"), false }, { QStringLiteral("search"), false },
+                { QStringLiteral("radio"), false },
+                { QStringLiteral("search"), !qEnvironmentVariableIsSet("CLOUDMUS_FAKE_NO_SEARCH") },
                 { QStringLiteral("editPlaylists"), true },
                 { QStringLiteral("artists"), !qEnvironmentVariableIsSet("CLOUDMUS_FAKE_NO_CATALOG_PAGES") },
                 { QStringLiteral("albums"), !qEnvironmentVariableIsSet("CLOUDMUS_FAKE_NO_CATALOG_PAGES") } } },
@@ -211,24 +249,40 @@ QStringList fakeBackendArgv()
 
 void installFakeBackendManifest()
 {
+    installFakeBackendManifests({ { QStringLiteral("fake"), QStringLiteral("Fake Source") } });
+}
+
+void installFakeBackendManifests(const QList<FakeBackendSource>& sources)
+{
     qunsetenv("CLOUDMUS_DEV_BACKENDS");
     QDir dir(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
         + QStringLiteral("/cloudmus/backends.d"));
     dir.removeRecursively();
     dir.mkpath(QStringLiteral("."));
-    const QJsonObject manifest {
-        { QStringLiteral("id"), QStringLiteral("fake") },
-        { QStringLiteral("name"), QStringLiteral("Fake Source") },
-        { QStringLiteral("argv"), QJsonArray::fromStringList(fakeBackendArgv()) },
-        { QStringLiteral("protocolVersion"), QStringLiteral("2.0") },
-    };
-    QFile file(dir.filePath(QStringLiteral("fake.json")));
-    file.open(QIODevice::WriteOnly);
-    file.write(QJsonDocument(manifest).toJson());
+    for (const auto& source : sources) {
+        const QStringList argv = fakeBackendArgv()
+            + QStringList { source.id, source.name, QString::number(source.searchDelayMs),
+                QString::number(source.searchFails) };
+        const QJsonObject manifest {
+            { QStringLiteral("id"), source.id },
+            { QStringLiteral("name"), source.name },
+            { QStringLiteral("argv"), QJsonArray::fromStringList(argv) },
+            { QStringLiteral("protocolVersion"), QStringLiteral("2.5") },
+        };
+        QFile file(dir.filePath(source.id + QStringLiteral(".json")));
+        file.open(QIODevice::WriteOnly);
+        file.write(QJsonDocument(manifest).toJson());
+    }
 }
 
-int runFakeBackend()
+int runFakeBackend(int argc, char** argv)
 {
+    const FakeBackendSource source = argc == 4
+        ? FakeBackendSource { QString::fromUtf8(argv[0]), QString::fromUtf8(argv[1]),
+            QByteArray(argv[2]).toInt(), QByteArray(argv[3]) == "1" }
+        : FakeBackendSource { QStringLiteral("fake"), QStringLiteral("Fake Source") };
+    QThreadPool searchReplies;
+    QJsonValue heldSearchRequest;
     // A catalog.downloadTrack of the track "slow" waits here, unanswered,
     // until a catalog.cancelDownload for it.
     // The language the front asked for, in initialize or after.
@@ -251,6 +305,7 @@ int runFakeBackend()
     // The feedback and playlist edits that reached it, in order — what a
     // test asks with fake.received.
     QJsonArray received;
+    QJsonArray catalogRequests;
     std::string line;
     while (std::getline(std::cin, line)) {
         const QJsonObject request = QJsonDocument::fromJson(QByteArray::fromStdString(line)).object();
@@ -293,6 +348,19 @@ int runFakeBackend()
             reply(id, { { QStringLiteral("calls"), received } });
             continue;
         }
+        if (method == QStringLiteral("fake.catalogRequests")) {
+            reply(id, { { QStringLiteral("calls"), catalogRequests } });
+            continue;
+        }
+        if (method == QStringLiteral("fake.authenticate")) {
+            notify(QStringLiteral("auth/statusChanged"), { { QStringLiteral("status"), QStringLiteral("authenticated") } });
+            reply(id, {});
+            continue;
+        }
+        if (method == QStringLiteral("catalog.search") || method == QStringLiteral("catalog.listTracks")) {
+            catalogRequests.append(QJsonObject { { QStringLiteral("method"), method },
+                { QStringLiteral("params"), request.value(QStringLiteral("params")) } });
+        }
         if (networkIsDown()
             && (method.startsWith(QStringLiteral("catalog.")) || method.startsWith(QStringLiteral("playback."))
                 || method.startsWith(QStringLiteral("feedback.")))) {
@@ -333,10 +401,10 @@ int runFakeBackend()
                          .value(QStringLiteral("locale"))
                          .toString(QStringLiteral("en"));
             reply(id,
-                { { QStringLiteral("protocolVersion"), QStringLiteral("2.0") },
+                { { QStringLiteral("protocolVersion"), QStringLiteral("2.5") },
                     { QStringLiteral("source"),
-                        QJsonObject { { QStringLiteral("id"), QStringLiteral("fake") },
-                            { QStringLiteral("name"), QStringLiteral("Fake Source") },
+                        QJsonObject { { QStringLiteral("id"), source.id },
+                            { QStringLiteral("name"), source.name },
                             { QStringLiteral("description"), QStringLiteral("locale=%1").arg(locale) } } },
                     { QStringLiteral("capabilities"), capabilities() } });
         } else if (method == QStringLiteral("localization.setLanguage")) {
@@ -373,6 +441,30 @@ int runFakeBackend()
                         { QStringLiteral("parentId"), QStringLiteral("p1") } });
             }
             reply(id, { { QStringLiteral("playlists"), playlists } });
+        } else if (method == QStringLiteral("catalog.search")) {
+            const QString query
+                = request.value(QStringLiteral("params")).toObject().value(QStringLiteral("query")).toString();
+            const QJsonValue previous = heldSearchRequest;
+            const bool hold = query == QStringLiteral("held");
+            heldSearchRequest = hold ? id : QJsonValue();
+            if (hold && previous.isNull())
+                continue;
+
+            const auto respond = [source, id, query, previous, hold] {
+                if (!hold)
+                    replySearch(source, id, query);
+                // Deliver the old result after the new one to exercise stale replies.
+                if (!previous.isNull())
+                    replySearch(source, previous, QStringLiteral("held"));
+            };
+            if (source.searchDelayMs > 0) {
+                searchReplies.start([delay = source.searchDelayMs, respond] {
+                    QThread::msleep(delay);
+                    respond();
+                });
+            } else {
+                respond();
+            }
         } else if (method == QStringLiteral("catalog.listSaved")) {
             const auto browse = capabilities().value(QStringLiteral("browse")).toObject();
             const QJsonObject listed {

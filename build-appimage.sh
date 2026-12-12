@@ -77,12 +77,14 @@ image="${CLOUDMUS_APPIMAGE_IMAGE:-cloudmus-appimage-builder}"
 builder_image "${image}" appimage "${proxy_build_args[@]}"
 
 mkdir -p dist
+worktree_git_mounts
 
 docker run --rm \
     "${proxy_run_envs[@]}" \
     "${ga4_run_envs[@]}" \
     "${sentry_run_envs[@]}" \
     "${asan_run_envs[@]}" \
+    "${git_mounts[@]}" \
     -v "$PWD":/workspace:z \
     -w /workspace \
     "${image}" \

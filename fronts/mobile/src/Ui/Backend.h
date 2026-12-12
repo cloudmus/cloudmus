@@ -47,6 +47,11 @@ class Backend : public QObject {
     Q_PROPERTY(QObject* mainScreen READ mainScreen NOTIFY readyChanged)
     Q_PROPERTY(QObject* downloadsScreen READ downloadsScreen NOTIFY readyChanged)
     Q_PROPERTY(QAbstractItemModel* downloads READ downloads NOTIFY readyChanged)
+    Q_PROPERTY(QObject* searchScreen READ searchScreen NOTIFY readyChanged)
+    Q_PROPERTY(QAbstractItemModel* searchSources READ searchSources NOTIFY readyChanged)
+    Q_PROPERTY(QAbstractItemModel* searchArtists READ searchArtists NOTIFY readyChanged)
+    Q_PROPERTY(QAbstractItemModel* searchAlbums READ searchAlbums NOTIFY readyChanged)
+    Q_PROPERTY(QAbstractItemModel* searchTracks READ searchTracks NOTIFY readyChanged)
     Q_PROPERTY(QObject* playlistScreen READ playlistScreen NOTIFY readyChanged)
     // Opens a folder's subfolder at the next level, closes a level's page
     // (ViewModel::PlaylistScreens).
@@ -110,6 +115,11 @@ public:
     QAbstractItemModel* savedAlbums() const { return ready_ ? savedAlbums_.data() : nullptr; }
     QObject* downloadsScreen() const { return ready_ ? downloadsScreen_.data() : nullptr; }
     QAbstractItemModel* downloads() const { return ready_ ? downloads_.data() : nullptr; }
+    QObject* searchScreen() const { return ready_ ? searchScreen_.data() : nullptr; }
+    QAbstractItemModel* searchSources() const { return ready_ ? searchSources_.data() : nullptr; }
+    QAbstractItemModel* searchArtists() const { return ready_ ? searchArtists_.data() : nullptr; }
+    QAbstractItemModel* searchAlbums() const { return ready_ ? searchAlbums_.data() : nullptr; }
+    QAbstractItemModel* searchTracks() const { return ready_ ? searchTracks_.data() : nullptr; }
     QObject* mainScreen() const { return ready_ ? mainScreen_.data() : nullptr; }
     QObject* playlistScreen() const { return ready_ ? playlistScreen_.data() : nullptr; }
     QObject* playlistScreens() const { return ready_ ? playlistScreens_.data() : nullptr; }
@@ -225,6 +235,11 @@ private:
     QPointer<QAbstractItemModel> savedArtists_;
     QPointer<QAbstractItemModel> savedAlbums_;
     QPointer<QAbstractItemModel> downloads_;
+    QPointer<QObject> searchScreen_;
+    QPointer<QAbstractItemModel> searchSources_;
+    QPointer<QAbstractItemModel> searchArtists_;
+    QPointer<QAbstractItemModel> searchAlbums_;
+    QPointer<QAbstractItemModel> searchTracks_;
     QPointer<QAbstractItemModel> openTracks_;
     QPointer<QAbstractItemModel> openFolders_;
     QPointer<QAbstractItemModel> openEntries_;

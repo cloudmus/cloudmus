@@ -784,6 +784,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Está a gostar do CloudMus?</translation>
     </message>
     <message>
+        <source>Enter a search term</source>
+        <translation>Digite o que procurar</translation>
+    </message>
+    <message>
         <source>Every proxy needs a host</source>
         <translation>Cada proxy precisa de um servidor</translation>
     </message>
@@ -1098,6 +1102,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Faixa seguinte</translation>
     </message>
     <message>
+        <source>No answer from %1</source>
+        <translation>Sem resposta de %1</translation>
+    </message>
+    <message>
         <source>No connection</source>
         <translation>Sem ligação</translation>
     </message>
@@ -1168,6 +1176,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
     <message>
         <source>Not now</source>
         <translation>Agora não</translation>
+    </message>
+    <message>
+        <source>Not searching in %1</source>
+        <translation>Sem pesquisar em %1</translation>
     </message>
     <message>
         <source>Not signed in</source>
@@ -1599,6 +1611,26 @@ Concorda em usar as transferências apenas desta forma?</translation>
         <translation>Pesquisa</translation>
     </message>
     <message>
+        <source>Search artists, albums and tracks</source>
+        <translation>Pesquisar artistas, álbuns e faixas</translation>
+    </message>
+    <message>
+        <source>Search everywhere</source>
+        <translation>Pesquisar em todo o lado</translation>
+    </message>
+    <message>
+        <source>Search failed in all selected sources.</source>
+        <translation>A pesquisa falhou em todos os serviços escolhidos.</translation>
+    </message>
+    <message>
+        <source>Search: %1</source>
+        <translation>Pesquisa: %1</translation>
+    </message>
+    <message>
+        <source>Searching in %1</source>
+        <translation>A pesquisar em %1</translation>
+    </message>
+    <message>
         <source>Seeking</source>
         <translation>Avanço e recuo</translation>
     </message>
@@ -1637,6 +1669,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>Show a notification when the track changes</source>
         <translation>Mostrar uma notificação quando a faixa muda</translation>
+    </message>
+    <message>
+        <source>Show all</source>
+        <translation>Mostrar tudo</translation>
     </message>
     <message>
         <source>Show less</source>
@@ -1689,6 +1725,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>Sign in to %1</source>
         <translation>Iniciar sessão em %1</translation>
+    </message>
+    <message>
+        <source>Sign in to a service to search</source>
+        <translation>Entre num serviço para pesquisar</translation>
     </message>
     <message>
         <source>Sign in to see the playlists</source>

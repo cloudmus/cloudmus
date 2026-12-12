@@ -237,7 +237,7 @@ defaults, since the front does not assume any implicit capability.
 | `browse.artists` | bool | Optional (2.3+). `catalog.getArtist` (§7.1) takes an artist's non-empty `id`. |
 | `browse.albums` | bool | Optional (2.3+). `catalog.listTracks` (§7.1) takes a track's non-empty `album.id`. |
 | `browse.savedArtists`, `browse.savedAlbums` | bool | Optional (2.4+). The service keeps the artists / the albums the user saved: `catalog.listSaved`, `catalog.setSaved` (§7.1). |
-| `browse.search` | bool | `catalog.search` supported (reserved for future use; no method defined yet in v1 — see §13). |
+| `browse.search` | bool | The source supports `catalog.search` (2.5+, §7.1). |
 | `feedback.like` / `.dislike` / `.skip` | bool | Corresponding `feedback.*` methods (§7.4) are accepted. |
 | `feedback.played` | bool | Optional (1.19+). `feedback.played` (§7.4) is accepted: the source passes plays outside a radio on to the service's listening history. |
 | `download` | bool | `catalog.downloadTrack` (§7.5) is supported. |
@@ -280,7 +280,9 @@ expected to always emit the full shape above.
   "codec": "flac",                 // optional (1.15+), lowercase short codec name, as in StreamDescriptor (§6)
   "bitrateKbps": 905,              // optional (1.15+), the audio's bitrate in kbit/s
   "deletable": true,               // optional (1.22+): catalog.deleteTracks can delete it (§7.11)
-  "location": "/home/me/Music/Aurolab/Victory.flac"   // optional (1.23+): where it's kept
+  "location": "/home/me/Music/Aurolab/Victory.flac",  // optional (1.23+): where it's kept
+  "video": true                    // optional (2.5+): a video, not a recording the service releases
+                                    // (a YouTube upload); a front marks it and lists it after the songs
 }
 ```
 
@@ -457,6 +459,7 @@ front never goes above what it caps itself.
 | `catalog.listTracks` | `{"playlistId": string, "cursor"?: string}` | `{"tracks": [Track, ...], "nextCursor"?: string, "playlist"?: Playlist}` | `browse.playlists` (`browse.albums` for an album) |
 | `catalog.getArtist` | `{"artistId": string}` | `ArtistDetails` | `browse.artists` |
 | `catalog.listSaved` | `{}` | `{"artists": [{"id", "name", "coverUrl"?}, ...], "albums": [Playlist, ...]}` | `browse.savedArtists \|\| browse.savedAlbums` |
+| `catalog.search` | `{"query": string}` | `{"artists": [SavedArtist, ...], "albums": [Playlist, ...], "tracks": [Track, ...]}` | `browse.search` |
 | `catalog.setSaved` | `{"kind": "artist" \| "album", "id": string, "saved": bool}` | `{}` | `browse.savedArtists` for an artist, `browse.savedAlbums` for an album |
 | `catalog.listLiked` | `{"cursor"?: string}` | `{"tracks": [Track, ...], "nextCursor"?: string}` | `browse.likedTracks` |
 | `catalog.startRadio` | `{"seed"?: string, "recentTrackIds"?: [string], "recentTracks"?: [RecentTrack]}` | `{"stationId": string, "initialTracks": [Track, ...]}` | `browse.radio` |
@@ -496,6 +499,16 @@ first, and `catalog.setSaved` saves an artist or an album there or takes it back
 asking for what already is so is no error, so a front may send it late (§7.4,
 "Sent late"). For a kind the source has no capability for, a front keeps the
 user's own list.
+
+`catalog.search` (2.5+) returns the service's first page for each of artists,
+albums, and tracks, best match first. A `SavedArtist` has the same fields as
+an artist in `catalog.listSaved`. Use result IDs as regular track, artist,
+and album IDs, including in `catalog.getArtist` for an artist and
+`catalog.listTracks` for an album (whose `kind` is `"album"`). A result with
+no matches has three empty lists. A source that finds videos next to songs
+returns them in `tracks` after the songs, each marked `video`. A front never sends a blank query, and a
+source returns three empty lists if it receives one. There is no paging in
+2.5. The recommended client-side timeout is **20 seconds**.
 
 `cursor` is an **opaque string** — the front only ever passes back exactly
 what it last received in `nextCursor`; it has no structure a front is
@@ -1162,8 +1175,6 @@ something bumps MAJOR. Changes are tracked in `docs/protocol-changelog.md`.
 
 ## 13. Known gaps / reserved-but-unspecified (not implemented in v1)
 
-- `catalog.search` — capability flag exists (`browse.search`) but no method
-  is defined yet; reserved for a future minor version.
 - `catalog.resolveUrl` (resolving a pasted service URL/ID directly) is not
   part of the protocol; if a source wants this, it's exposed only through
   that source's own standalone debug CLI, outside RPC.

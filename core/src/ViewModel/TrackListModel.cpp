@@ -1,5 +1,7 @@
 #include "TrackListModel.h"
 
+#include "Sources.h"
+
 #include <QUrl>
 
 #include <utility>
@@ -226,6 +228,15 @@ void TrackListModel::setCovers(Covers::CoverArtCache* covers)
     });
 }
 
+void TrackListModel::setShowSources(const Sources* sources)
+{
+    if (sources_ == sources)
+        return;
+    sources_ = sources;
+    if (rowCount() > 0)
+        emit dataChanged(index(0, 0), index(rowCount() - 1, 0), { SourceIconPathRole });
+}
+
 void TrackListModel::setCurrentTrack(const QString& sourceId, const QString& trackId)
 {
     if (sourceId == currentSourceId_ && trackId == currentTrackId_)
@@ -270,6 +281,8 @@ QHash<int, QByteArray> TrackListModel::roleNames() const
 {
     return {
         { SourceIdRole, "sourceId" },
+        { SourceIconPathRole, "sourceIconPath" },
+        { IsVideoRole, "isVideo" },
         { TrackIdRole, "trackId" },
         { TitleRole, "title" },
         { ArtistRole, "artist" },
@@ -336,6 +349,8 @@ QVariant TrackListModel::data(const QModelIndex& index, int role) const
         case Qt::DisplayRole:
         case TitleRole:
             return t.title;
+        case SourceIconPathRole:
+            return sources_ ? sources_->iconPath(sourceIdAt(index.row())) : QString();
         case TrackIdRole:
             return t.id;
         case IsCurrentRole:
@@ -351,6 +366,8 @@ QVariant TrackListModel::data(const QModelIndex& index, int role) const
             return t.album ? t.album->title : QString();
         case DurationMsRole:
             return t.durationMs;
+        case IsVideoRole:
+            return t.video.value_or(false);
         case ExplicitRole:
             return t.explicit_.value_or(false);
         case WebUrlRole:

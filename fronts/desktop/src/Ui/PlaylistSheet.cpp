@@ -6,6 +6,7 @@
 #include <QEvent>
 #include <QHBoxLayout>
 #include <QLineEdit>
+#include <QLabel>
 #include <QClipboard>
 #include <QGuiApplication>
 #include <QMenu>
@@ -16,6 +17,7 @@
 #include <QPointer>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QScrollBar>
 #include <QShortcut>
 #include <QStackedWidget>
 #include <QToolButton>
@@ -26,6 +28,8 @@
 #include "AnimatedPresenter.h"
 #include "ArtistPanel.h"
 #include "CoverArtCache.h"
+#include "EmptyStatePlaceholder.h"
+#include "FlowLayout.h"
 #include "GeneratedCoverArt.h"
 #include "HeroPanel.h"
 #include "Icons.h"
@@ -35,12 +39,14 @@
 #include "Style.h"
 #include "Radius.h"
 #include "ScrollEdgeFade.h"
+#include "SearchPanel.h"
 #include "SectionTitle.h"
 #include "SmoothScroller.h"
 #include "SourcePanel.h"
 #include "Spacing.h"
 #include "TabOrder.h"
 #include "Tokens.h"
+#include "TrackFilterField.h"
 #include "TrackListModel.h"
 #include "TrackRowDelegate.h"
 #include "Typography.h"
@@ -53,6 +59,33 @@ using ViewModel::TrackListModel;
 namespace {
 
 constexpr int kCoverSide = 56;
+
+// A source's chip: its icon and a tooltip, both saying whether it is searched.
+void updateChip(QPushButton* chip)
+{
+    const bool on = chip->isChecked();
+    const QString name = chip->text();
+    chip->setToolTip(on ? PlaylistSheet::tr("Searching in %1").arg(name) : PlaylistSheet::tr("Not searching in %1").arg(name));
+    const QString path = chip->property("sourceIconPath").toString();
+    if (path.isEmpty()) {
+        chip->setIcon(QIcon());
+        return;
+    }
+    // A button leaves a fixed few pixels between its icon and text, too tight
+    // for a logo: the icon is drawn on a wider canvas, its right side empty.
+    const qreal ratio = chip->devicePixelRatioF();
+    const QSize glyph(16, 16);
+    const QSize canvas(glyph.width() + Theme::Spacing::space2, glyph.height());
+    QPixmap pixmap(canvas * ratio);
+    pixmap.setDevicePixelRatio(ratio);
+    pixmap.fill(Qt::transparent);
+    QPainter painter(&pixmap);
+    Theme::iconFromFile(path, on ? Theme::IconColor::Ink : Theme::IconColor::InkTertiary, glyph.width())
+        .paint(&painter, QRect(QPoint(0, 0), glyph));
+    painter.end();
+    chip->setIconSize(canvas);
+    chip->setIcon(QIcon(pixmap));
+}
 
 // Slides in from the left while fading in; leaves the same way back.
 // A short slide, not the full width: a full-width slide combined with a
@@ -368,6 +401,7 @@ PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
     connect(starButton_, &QToolButton::clicked, this, &PlaylistSheet::starClicked);
 
     auto* headerRow = new QHBoxLayout;
+    headerRow_ = headerRow;
     headerRow->setSpacing(Theme::Spacing::space3);
     headerRow->addWidget(backButton_);
     headerRow->addWidget(headerInfo_, 1);
@@ -379,11 +413,11 @@ PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
     filterEdit_ = new QLineEdit(this);
     filterEdit_->setProperty("variant", "filter"); // see StyleSheet.cpp's inputsBlock()
     filterEdit_->setPlaceholderText(tr("Filter by title, artist or album"));
-    filterEdit_->setClearButtonEnabled(true);
-    auto* searchAction = filterEdit_->addAction(QIcon(), QLineEdit::LeadingPosition);
+    filterEdit_->setObjectName(QStringLiteral("sheetFilter"));
     filterEdit_->setFont(Theme::font(Theme::TextStyle::Body));
+    configureTrackFilterField(filterEdit_, [this](const QString& text) { emit searchEverywhereRequested(text); });
 
-    Theme::followTheme(this, [this, searchAction]() {
+    Theme::followTheme(this, [this]() {
         setStar(!starButton_->isHidden(), starred_);
         playAllButton_->setIcon(
             Theme::icon(QStringLiteral("play_arrow"), Theme::IconColor::OnAccent, Theme::Metrics::iconGlyphSize));
@@ -393,7 +427,6 @@ PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
             Theme::icon(QStringLiteral("arrow_back"), Theme::IconColor::Ink, Theme::Metrics::iconGlyphSize));
         sourceMenuButton_->setIcon(
             Theme::icon(QStringLiteral("more_vert"), Theme::IconColor::Ink, Theme::Metrics::iconGlyphSize));
-        searchAction->setIcon(Theme::icon(QStringLiteral("search"), Theme::IconColor::InkTertiary, 16));
     });
 
     trackModel_ = new TrackListModel(this);
@@ -445,12 +478,15 @@ PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
 
     pages_ = new QStackedWidget(this);
     artistPanel_ = new ArtistPanel(coverCache, this);
+    searchPanel_ = new SearchPanel(coverCache, this);
+    searchPanel_->hide();
     artistPanel_->hide();
     trackPage_ = new QWidget(this);
     auto* trackPageLayout = new QHBoxLayout(trackPage_);
     trackPageLayout->setContentsMargins(0, 0, 0, 0);
     trackPageLayout->setSpacing(0);
     trackPageLayout->addWidget(artistPanel_, 1);
+    trackPageLayout->addWidget(searchPanel_, 1);
     tracksBox_ = new QWidget(trackPage_);
     auto* tracksLayout = new QVBoxLayout(tracksBox_);
     tracksLayout->setContentsMargins(0, 0, 0, 0);
@@ -458,7 +494,9 @@ PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
     popularTitle_ = new QWidget(tracksBox_);
     auto* popularLayout = new QVBoxLayout(popularTitle_);
     popularLayout->setContentsMargins(Theme::Spacing::space4, 0, Theme::Spacing::space4, Theme::Spacing::space1);
-    popularLayout->addWidget(new SectionTitle(tr("Popular tracks"), popularTitle_));
+    auto* popularText = new SectionTitle(tr("Popular tracks"), popularTitle_);
+    popularText->setObjectName(QStringLiteral("tracksTitleText"));
+    popularLayout->addWidget(popularText);
     popularTitle_->hide();
     tracksLayout->addWidget(popularTitle_);
     tracksLayout->addWidget(trackView_, 1);
@@ -478,6 +516,7 @@ PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
     auto* headerBlock = new QVBoxLayout;
+    headerBlock_ = headerBlock;
     headerBlock->setContentsMargins(
         Theme::Spacing::space4, Theme::Spacing::space3, Theme::Spacing::space3, Theme::Spacing::space3);
     headerBlock->setSpacing(Theme::Spacing::space3);
@@ -510,12 +549,22 @@ PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
     connect(this, &QObject::destroyed, escapeShortcut_, &QObject::deleteLater);
     escapeShortcut_->setContext(Qt::WindowShortcut);
     escapeShortcut_->setEnabled(false);
-    connect(escapeShortcut_, &QShortcut::activated, this, &PlaylistSheet::closeRequested);
+    connect(escapeShortcut_, &QShortcut::activated, this, [this] {
+        if (searchEdit_ && !searchEdit_->text().isEmpty()) {
+            searchEdit_->clear();
+            emit searchEdited(QString());
+            focusSearch();
+        } else {
+            emit closeRequested();
+        }
+    });
 
     presenter_ = new AnimatedPresenter(this, kSheetEnter, kSheetExit);
     connect(presenter_, &AnimatedPresenter::presented, this, &PlaylistSheet::presentFinished);
     connect(presenter_, &AnimatedPresenter::presented, this, [this]() {
-        if (filterEdit_->isVisible())
+        if (searchEdit_)
+            focusSearch();
+        else if (filterEdit_->isVisible())
             filterEdit_->setFocus();
         else
             setFocus();
@@ -577,6 +626,8 @@ void PlaylistSheet::setArtistHeader(
 
 void PlaylistSheet::showPopular()
 {
+    if (searchEdit_)
+        return;
     const bool artist = !artistPanel_->isHidden();
     tracksBox_->setVisible(hasTracks_);
     popularTitle_->setVisible(artist && filterProxy_->rowCount() > 0);
@@ -619,6 +670,170 @@ void PlaylistSheet::showRadio(const Playlist& station)
     filterEdit_->hide();
     pages_->hide(); // covered anyway; hidden so Tab doesn't wander into it
     setBusy(false);
+}
+
+void PlaylistSheet::showSearch(const QString& query)
+{
+    setObjectName(QStringLiteral("searchSheet"));
+    searchEdit_ = new QLineEdit(query, this);
+    searchEdit_->setObjectName(QStringLiteral("searchEdit"));
+    searchEdit_->setProperty("variant", "filter");
+    searchEdit_->setPlaceholderText(tr("Search artists, albums and tracks"));
+    searchEdit_->setAccessibleName(tr("Search"));
+    searchEdit_->setClearButtonEnabled(true);
+    searchEdit_->setFont(Theme::font(Theme::TextStyle::Body));
+    auto* icon = searchEdit_->addAction(QIcon(), QLineEdit::LeadingPosition);
+    Theme::followTheme(searchEdit_, [icon] {
+        icon->setIcon(Theme::icon(QStringLiteral("search"), Theme::IconColor::InkTertiary, 16));
+    });
+    connect(searchEdit_, &QLineEdit::textEdited, this, &PlaylistSheet::searchEdited);
+    connect(searchEdit_, &QLineEdit::returnPressed, this, &PlaylistSheet::searchSubmitted);
+    auto* down = new QShortcut(QKeySequence(Qt::Key_Down), searchEdit_);
+    down->setContext(Qt::WidgetShortcut);
+    connect(down, &QShortcut::activated, this, &PlaylistSheet::focusSearchResults);
+    headerRow_->insertWidget(1, searchEdit_, 1);
+
+    QSizePolicy headerPolicy = headerInfo_->sizePolicy();
+    headerPolicy.setRetainSizeWhenHidden(false);
+    headerInfo_->setSizePolicy(headerPolicy);
+    headerInfo_->hide();
+    playAllButton_->hide();
+    filterEdit_->hide();
+
+    // The artist page's heading over its list, here "Tracks", level with the
+    // panel's first heading (the panel's top margin is the same space1).
+    delete popularTitle_->findChild<QWidget*>(QStringLiteral("tracksTitleText"));
+    auto* tracksTitle = static_cast<QVBoxLayout*>(popularTitle_->layout());
+    tracksTitle->setContentsMargins(Theme::Spacing::space4, Theme::Spacing::space1, Theme::Spacing::space4,
+        Theme::Spacing::space1);
+    tracksTitle->addWidget(new SectionTitle(tr("Tracks"), popularTitle_));
+
+    searchChips_ = new QWidget(this);
+    searchChips_->setObjectName(QStringLiteral("searchSources"));
+    searchChipLayout_ = new FlowLayout(searchChips_);
+    searchChipLayout_->setSpacing(Theme::Spacing::space2);
+    headerBlock_->addWidget(searchChips_);
+
+    searchFailures_ = new QLabel(this);
+    searchFailures_->setObjectName(QStringLiteral("searchFailures"));
+    searchFailures_->setProperty("secondary", true);
+    searchFailures_->setTextFormat(Qt::PlainText);
+    searchFailures_->setWordWrap(true);
+    headerBlock_->addWidget(searchFailures_);
+
+    searchPlaceholder_ = new EmptyStatePlaceholder(QString(), pages_);
+    searchPlaceholder_->setObjectName(QStringLiteral("searchPlaceholder"));
+    connect(searchPlaceholder_, &EmptyStatePlaceholder::retryRequested, this, &PlaylistSheet::searchRetryRequested);
+    pages_->addWidget(searchPlaceholder_);
+    busyIndicator_->setParent(pages_);
+    pages_->installEventFilter(this);
+    busyIndicator_->setGeometry(0, 0, pages_->width(), 4);
+}
+
+void PlaylistSheet::setSearchText(const QString& text)
+{
+    searchEdit_->setText(text);
+    searchEdit_->setCursorPosition(text.size());
+}
+
+void PlaylistSheet::focusSearch(bool selectAll)
+{
+    if (searchEdit_) {
+        searchEdit_->setFocus(Qt::ShortcutFocusReason);
+        if (selectAll)
+            searchEdit_->selectAll();
+    }
+}
+
+void PlaylistSheet::focusSearchResults()
+{
+    if (trackView_->isVisible() && filterProxy_->rowCount() > 0) {
+        trackView_->setFocus();
+        if (!trackView_->currentIndex().isValid())
+            trackView_->setCurrentIndex(filterProxy_->index(0, 0));
+    } else if (searchPanel_->isVisible()) {
+        searchPanel_->focusFirstResult();
+    } else if (auto* retry = searchPlaceholder_->findChild<QPushButton*>(QStringLiteral("searchRetry"));
+        retry && retry->isVisible()) {
+        retry->setFocus();
+    }
+}
+
+void PlaylistSheet::showSearchFromTop()
+{
+    searchPanel_->showFromTop();
+    trackView_->verticalScrollBar()->setValue(0);
+}
+
+void PlaylistSheet::setSearchSources(const QList<ViewModel::Search::Source>& sources, bool showSources)
+{
+    bool same = searchChipLayout_->count() == sources.size();
+    for (int i = 0; same && i < sources.size(); ++i)
+        same = searchChipLayout_->itemAt(i)->widget()->property("sourceId").toString() == sources[i].id;
+
+    if (!same) {
+        while (auto* item = searchChipLayout_->takeAt(0)) {
+            item->widget()->hide();
+            item->widget()->deleteLater();
+            delete item;
+        }
+        for (const auto& source : sources) {
+            auto* chip = new QPushButton(searchChips_);
+            chip->setObjectName(QStringLiteral("searchSourceChip"));
+            chip->setProperty("variant", "filterChip");
+            chip->setProperty("sourceId", source.id);
+            chip->setCheckable(true);
+            chip->setFocusPolicy(Qt::StrongFocus);
+            connect(chip, &QPushButton::clicked, this,
+                [this, chip, id = source.id](bool enabled) {
+                    chip->setChecked(!enabled);
+                    emit searchSourceToggled(id, enabled);
+                });
+            auto* enter = new QShortcut(chip);
+            enter->setKeys({ QKeySequence(Qt::Key_Return), QKeySequence(Qt::Key_Enter) });
+            enter->setContext(Qt::WidgetShortcut);
+            connect(enter, &QShortcut::activated, chip, &QPushButton::click);
+            Theme::followTheme(chip, [chip] { updateChip(chip); });
+            searchChipLayout_->addWidget(chip);
+        }
+    }
+    for (int i = 0; i < sources.size(); ++i) {
+        auto* chip = static_cast<QPushButton*>(searchChipLayout_->itemAt(i)->widget());
+        const auto& source = sources[i];
+        chip->setText(source.name);
+        chip->setProperty("sourceIconPath", source.iconPath);
+        chip->setChecked(source.enabled);
+        updateChip(chip);
+    }
+    searchChips_->setVisible(sources.size() >= 2);
+    searchPanel_->setSources(sources, showSources);
+}
+
+void PlaylistSheet::setSearchState(ViewModel::Search::State state, bool searching, const QStringList& failures,
+    const QString& error)
+{
+    using State = ViewModel::Search::State;
+    searchFailures_->setText(tr("No answer from %1").arg(failures.join(QStringLiteral(", "))));
+    searchFailures_->setVisible(!failures.isEmpty() && state != State::Failed);
+    searchPanel_->setVisible(searchPanel_->hasResults());
+    tracksBox_->setVisible(trackModel_->rowCount() > 0);
+    popularTitle_->setVisible(trackModel_->rowCount() > 0);
+    QString hint;
+    QString glyph;
+    switch (state) {
+        case State::NoQuery: hint = tr("Enter a search term"); glyph = QStringLiteral("search"); break;
+        case State::NoSources: hint = tr("Sign in to a service to search"); glyph = QStringLiteral("cloud_off"); break;
+        case State::Empty: hint = tr("Nothing found"); glyph = QStringLiteral("search"); break;
+        case State::Failed: hint = error; glyph = QStringLiteral("warning"); break;
+        case State::Searching:
+        case State::Results: break;
+    }
+    searchPlaceholder_->setHint(hint);
+    searchPlaceholder_->setIcon(glyph);
+    searchPlaceholder_->setRetryAvailable(state == State::Failed);
+    pages_->setCurrentWidget(state == State::Results ? trackPage_ : searchPlaceholder_);
+    setBusy(searching);
+    busyIndicator_->raise();
 }
 
 void PlaylistSheet::showSource(
@@ -682,8 +897,8 @@ void PlaylistSheet::resizeEvent(QResizeEvent* event)
 
 bool PlaylistSheet::eventFilter(QObject* watched, QEvent* event)
 {
-    if (watched == trackView_ && event->type() == QEvent::Resize)
-        busyIndicator_->setGeometry(0, 0, trackView_->width(), 4);
+    if (watched == busyIndicator_->parentWidget() && event->type() == QEvent::Resize)
+        busyIndicator_->setGeometry(0, 0, busyIndicator_->parentWidget()->width(), 4);
     return QWidget::eventFilter(watched, event);
 }
 

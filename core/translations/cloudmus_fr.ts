@@ -784,6 +784,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>CloudMus vous plaît ?</translation>
     </message>
     <message>
+        <source>Enter a search term</source>
+        <translation>Saisissez une recherche</translation>
+    </message>
+    <message>
         <source>Every proxy needs a host</source>
         <translation>Chaque proxy a besoin d’un hôte</translation>
     </message>
@@ -1098,6 +1102,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Piste suivante</translation>
     </message>
     <message>
+        <source>No answer from %1</source>
+        <translation>Pas de réponse de %1</translation>
+    </message>
+    <message>
         <source>No connection</source>
         <translation>Pas de réseau</translation>
     </message>
@@ -1168,6 +1176,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
     <message>
         <source>Not now</source>
         <translation>Pas maintenant</translation>
+    </message>
+    <message>
+        <source>Not searching in %1</source>
+        <translation>Pas de recherche dans %1</translation>
     </message>
     <message>
         <source>Not signed in</source>
@@ -1599,6 +1611,26 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
         <translation>Recherche</translation>
     </message>
     <message>
+        <source>Search artists, albums and tracks</source>
+        <translation>Rechercher artistes, albums et titres</translation>
+    </message>
+    <message>
+        <source>Search everywhere</source>
+        <translation>Chercher partout</translation>
+    </message>
+    <message>
+        <source>Search failed in all selected sources.</source>
+        <translation>La recherche a échoué dans tous les services choisis.</translation>
+    </message>
+    <message>
+        <source>Search: %1</source>
+        <translation>Recherche : %1</translation>
+    </message>
+    <message>
+        <source>Searching in %1</source>
+        <translation>Recherche dans %1</translation>
+    </message>
+    <message>
         <source>Seeking</source>
         <translation>Avance et retour</translation>
     </message>
@@ -1637,6 +1669,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
     <message>
         <source>Show a notification when the track changes</source>
         <translation>Afficher une notification quand la piste change</translation>
+    </message>
+    <message>
+        <source>Show all</source>
+        <translation>Tout afficher</translation>
     </message>
     <message>
         <source>Show less</source>
@@ -1689,6 +1725,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
     <message>
         <source>Sign in to %1</source>
         <translation>Connexion à %1</translation>
+    </message>
+    <message>
+        <source>Sign in to a service to search</source>
+        <translation>Connectez-vous à un service pour chercher</translation>
     </message>
     <message>
         <source>Sign in to see the playlists</source>

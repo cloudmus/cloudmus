@@ -1,5 +1,7 @@
 #include "Browse.h"
 
+#include <algorithm>
+
 #include "ActivePlaylist.h"
 #include "Settings.h"
 #include "SavedItems.h"
@@ -60,6 +62,8 @@ Browse::Browse(Rpc::SourceManager& sourceManager, Library::TrackStates& trackSta
         pending_.clear();
         if (!activePlaylist_.context().isHistory)
             openHistory();
+    } else if (pending_ == QStringLiteral("search")) {
+        openSearch();
     }
 }
 
@@ -149,6 +153,28 @@ void Browse::openSource(const QString& sourceId)
     push(makeEntry(Page::Source, id));
 }
 
+bool Browse::hasSearchPage() const
+{
+    return std::any_of(stack_.cbegin(), stack_.cend(), [](const Entry* entry) {
+        return entry->page() == Page::Search;
+    });
+}
+
+void Browse::openSearch(bool keepCurrent)
+{
+    if (page() == Page::Search)
+        return;
+    if (hasSearchPage()) {
+        while (page() != Page::Search)
+            removeAt(stack_.size() - 1);
+        announceCurrent();
+    } else {
+        if (!keepCurrent)
+            close();
+        push(makeEntry(Page::Search, {}));
+    }
+}
+
 void Browse::openArtist(const QString& sourceId, const QString& artistId, const QString& name)
 {
     if (sourceId.isEmpty() || artistId.isEmpty())
@@ -225,6 +251,8 @@ void Browse::playAll()
 
 QString Browse::selectionKey() const
 {
+    if (hasSearchPage())
+        return QStringLiteral("search");
     const auto* saved = sources_.savedItems();
     if (page() == Page::Artist) {
         const auto& id = artist().artistId();
@@ -252,8 +280,10 @@ void Browse::remember()
     // what's selected until then (nothing, or the restored active
     // playlist) isn't the user's choice.
     const auto& context = page() == Page::Playlist ? this->context() : activePlaylist_.context();
-    if (pending_.isEmpty() && page() != Page::Artist
-        && (page() == Page::Source || playlistIsListed(context.playlist)))
+    if (!pending_.isEmpty())
+        return;
+    if (hasSearchPage() || (page() != Page::Artist && (page() == Page::Source
+        || playlistIsListed(context.playlist) || !playlistHasSource(context.playlist))))
         settings_.setSidebarSelection(selectionKey());
 }
 

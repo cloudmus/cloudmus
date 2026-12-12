@@ -296,6 +296,7 @@ ApplicationWindow {
         id: mainPage
         MainPage {
             objectName: "playlist"
+            onSearchEverywhereRequested: (query) => window.openSearch(query)
             backend: window.backend
             gesturesEnabled: !trackSheet.visible && !window.onboardingOpen
             platform: window.platform
@@ -345,6 +346,7 @@ ApplicationWindow {
                 stack.open(playlistPage, { depth: 0 })
             }
             onDownloadsRequested: window.openDownloads()
+            onSearchRequested: window.openSearch()
             onAboutRequested: stack.open(aboutPage)
         }
     }
@@ -352,6 +354,7 @@ ApplicationWindow {
         id: playlistPage
         PlaylistPage {
             objectName: depth === 0 ? "playlistScreen" : "playlistScreen" + depth
+            onSearchEverywhereRequested: (query) => window.openSearch(query)
             onCloseRequested: stack.close()
             onFolderRequested: (depth) => stack.open(playlistPage, { depth: depth })
             onCopyRequested: (text) => window.copy(text)
@@ -367,9 +370,47 @@ ApplicationWindow {
         }
     }
     Component {
+        id: searchPage
+        SearchPage {
+            objectName: "searchPage"
+            onCloseRequested: stack.close()
+            onTrackMenuRequested: trackSheet.open()
+            onArtistRequested: (row) => {
+                const at = window.catalogDepth()
+                if (!window.backend.canOpen(at))
+                    return
+                window.backend.searchScreen.openArtist(row, at)
+                stack.open(artistPage, { depth: at })
+            }
+            onAlbumRequested: (row) => {
+                const at = window.catalogDepth()
+                if (!window.backend.canOpen(at))
+                    return
+                window.backend.searchScreen.openAlbum(row, at)
+                stack.open(playlistPage, { depth: at })
+            }
+        }
+    }
+    // Once: from the Library, on top of where the user is; from a list's
+    // filter with its text. A search page already in the stack is gone back
+    // to, so that no page below shows a query that's no longer the core's.
+    function openSearch(query) {
+        const fromFilter = query !== undefined && query !== ""
+        const open = stack.find((item) => item.objectName === "searchPage")
+        if (open) {
+            if (open !== stack.currentItem)
+                stack.pop(open)
+            if (fromFilter)
+                open.searchFor(query)
+            return
+        }
+        stack.open(searchPage, fromFilter ? { initialQuery: query } : {})
+    }
+    Component {
         id: artistPage
         ArtistPage {
             objectName: "artistPage" + depth
+            onSearchEverywhereRequested: (query) => window.openSearch(query)
             onCloseRequested: stack.close()
             onTrackMenuRequested: trackSheet.open()
             onAlbumRequested: (albumId) => {

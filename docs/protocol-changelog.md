@@ -5,6 +5,12 @@ Tracks changes to the CloudMus front/backend JSON-RPC protocol
 are additive/backward-compatible, MAJOR bumps change or remove existing
 meaning.
 
+## 2.5 — catalog search
+
+- New `catalog.search` (§7.1, capability `browse.search`): the first page of
+  matching artists, albums, and tracks, best match first.
+- New optional `video` of `Track` (§6): a video, not a release of the service.
+
 ## 2.4 — saved artists and albums
 
 - New `catalog.listSaved` and `catalog.setSaved` (§7.1, capabilities

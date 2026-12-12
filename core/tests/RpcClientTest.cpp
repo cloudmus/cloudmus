@@ -1,5 +1,6 @@
 #include <QFile>
 #include <QProcessEnvironment>
+#include <QScopeGuard>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -86,6 +87,60 @@ private slots:
         // 1 ms: far less than any start takes.
         const QJsonObject result = await(client.callRaw(QStringLiteral("catalog.listPlaylists"), { }, 1));
         QVERIFY(result.contains(QStringLiteral("playlists")));
+        await(client.shutdown());
+    }
+
+    void searchReturnsMatchesFromTwoInstalledSources()
+    {
+        installFakeBackendManifests({
+            { QStringLiteral("search-first"), QStringLiteral("First Search") },
+            { QStringLiteral("search-second"), QStringLiteral("Second Search"), 50 },
+        });
+        const auto restore = qScopeGuard([] { installFakeBackendManifest(); });
+        const auto manifests = Rpc::discoverManifests();
+        const QStringList ids { QStringLiteral("search-first"), QStringLiteral("search-second") };
+        for (const auto& sourceId : ids) {
+            const auto found = std::find_if(manifests.begin(), manifests.end(),
+                [&sourceId](const Rpc::BackendManifest& manifest) { return manifest.id == sourceId; });
+            QVERIFY(found != manifests.end());
+            Rpc::RpcClient client(*found);
+            await(client.start(QProcessEnvironment::systemEnvironment()));
+            QCOMPARE(client.sourceId(), sourceId);
+            QCOMPARE(client.sourceName(), found->name);
+            QVERIFY(client.capabilities().value(QStringLiteral("browse")).toObject()
+                .value(QStringLiteral("search")).toBool());
+
+            const auto result = await(Rpc::catalogSearch(client, { QStringLiteral("ocean") }));
+            QCOMPARE(result.artists.size(), 2);
+            QCOMPARE(result.albums.size(), 1);
+            QCOMPARE(result.tracks.size(), 3);
+            QCOMPARE(result.tracks.first().id, sourceId + QStringLiteral("-ocean-1"));
+
+            const auto empty = await(Rpc::catalogSearch(client, { QStringLiteral("nothing") }));
+            QVERIFY(empty.artists.isEmpty());
+            QVERIFY(empty.albums.isEmpty());
+            QVERIFY(empty.tracks.isEmpty());
+            await(client.shutdown());
+        }
+    }
+
+    void searchCanFailForAnInstalledSource()
+    {
+        const QString sourceId = QStringLiteral("search-broken");
+        installFakeBackendManifests({ { sourceId, QStringLiteral("Broken Search"), 0, true } });
+        const auto restore = qScopeGuard([] { installFakeBackendManifest(); });
+        const auto manifests = Rpc::discoverManifests();
+        const auto found = std::find_if(manifests.begin(), manifests.end(),
+            [&sourceId](const Rpc::BackendManifest& manifest) { return manifest.id == sourceId; });
+        QVERIFY(found != manifests.end());
+        Rpc::RpcClient client(*found);
+        await(client.start(QProcessEnvironment::systemEnvironment()));
+        try {
+            await(Rpc::catalogSearch(client, { QStringLiteral("ocean") }));
+            QFAIL("expected an RpcCallException");
+        } catch (const Rpc::RpcCallException& e) {
+            QCOMPARE(e.error().code, 1300);
+        }
         await(client.shutdown());
     }
 

@@ -508,8 +508,26 @@ void TrackRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
             rect.center().y() + 0.5 - kCachedDotSize / 2.0, kCachedDotSize, kCachedDotSize));
     }
 
+    const QString sourceIconPath = index.data(TrackListModel::SourceIconPathRole).toString();
+    const int sourceReserve = sourceIconPath.isEmpty() ? 0 : kBadgeSize + kColumnGap;
+    if (sourceReserve > 0) {
+        const QRect iconRect(rect.right() - margin - rightColumnWidth - badgeReserve - cachedReserve - sourceReserve + 1,
+            rect.center().y() - kBadgeSize / 2, kBadgeSize, kBadgeSize);
+        Theme::iconFromFile(sourceIconPath, Theme::IconColor::InkSecondary, kBadgeSize).paint(painter, iconRect);
+    }
+
+    // A video, not a release of the service: left of the source's icon.
+    const int videoReserve = index.data(TrackListModel::IsVideoRole).toBool() ? kBadgeSize + kColumnGap : 0;
+    if (videoReserve > 0) {
+        const QRect iconRect(
+            rect.right() - margin - rightColumnWidth - badgeReserve - cachedReserve - sourceReserve - videoReserve + 1,
+            rect.center().y() - kBadgeSize / 2, kBadgeSize, kBadgeSize);
+        Theme::icon(QStringLiteral("videocam"), Theme::IconColor::InkSecondary, kBadgeSize).paint(painter, iconRect);
+    }
+
     const int textLeft = thumb.right() + margin;
-    const int textRight = rect.right() - margin - rightColumnWidth - badgeReserve - cachedReserve - margin;
+    const int textRight
+        = rect.right() - margin - rightColumnWidth - badgeReserve - cachedReserve - sourceReserve - videoReserve - margin;
 
     // ...and while it downloads, a thin line along the bottom of the row,
     // as far as it has got.

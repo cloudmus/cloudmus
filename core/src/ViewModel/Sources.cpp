@@ -43,6 +43,7 @@ Sources::Sources(Rpc::SourceManager& sourceManager, App::SourceSession& sourceSe
     , settings_(settings)
     , messages_(messages)
 {
+    model_.ensureSearchItem();
     model_.ensureHistoryItem();
     const QStringList collapsed = settings_.sidebarCollapsed();
     collapsed_ = QSet<QString>(collapsed.cbegin(), collapsed.cend());
@@ -322,6 +323,13 @@ void Sources::saveList(const QString& sourceId, const QList<Playlist>& playlists
         file.write(QJsonDocument(rows).toJson(QJsonDocument::Compact));
         file.commit();
     }
+}
+
+void Sources::retranslate()
+{
+    model_.retranslate();
+    for (const Rpc::BackendManifest& manifest : sourceManager_.manifests())
+        model_.renameSource(manifest.id, sourceManager_.displayName(manifest));
 }
 
 void Sources::showAuthState(const QString& sourceId)

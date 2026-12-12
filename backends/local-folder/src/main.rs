@@ -64,6 +64,7 @@ fn dispatch(method: &str, params: &Value, tr: impl Fn(&str) -> String) -> RpcRes
             let id = required("playlistId")?;
             catalog::tracks(id, &tr).ok_or_else(|| missing("Playlist not found", "playlistId", id))
         }
+        "catalog.search" => Ok(catalog::search(required("query")?, &tr)),
         "playback.play" | "playback.resolveStream" => {
             let id = required("trackId")?;
             let stream =
@@ -189,13 +190,13 @@ fn main() -> io::Result<()> {
             "initialize" => {
                 locale = select_locale(params["locale"].as_str());
                 Ok(json!({
-                    "protocolVersion": "2.3",
+                    "protocolVersion": "2.5",
                     "source": {"id": "local-folder", "name": "Local Folder", "version": "0.1.0",
                         "description": translations[locale][DESCRIPTION].as_str().unwrap_or(DESCRIPTION)},
                     "capabilities": {
                         "playback": {"providesStream": true, "resolveStream": true, "selfPlayback": false,
                             "controls": {"pause": false, "seek": false, "volume": false}},
-                        "browse": {"playlists": true, "likedTracks": false, "radio": true, "search": false,
+                        "browse": {"playlists": true, "likedTracks": false, "radio": true, "search": true,
                             "delete": true, "artists": true, "albums": true},
                         "feedback": {"like": false, "dislike": false, "skip": false},
                         "download": false, "auth": {"required": false},

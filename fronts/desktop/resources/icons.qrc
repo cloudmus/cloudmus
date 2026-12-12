@@ -56,6 +56,7 @@
         <file alias="history.svg">../../../core/resources/icons/symbols/history.svg</file>
         <file alias="tune.svg">../../../core/resources/icons/symbols/tune.svg</file>
         <file alias="keyboard.svg">../../../core/resources/icons/symbols/keyboard.svg</file>
+        <file alias="videocam.svg">../../../core/resources/icons/symbols/videocam.svg</file>
         <file alias="public.svg">../../../core/resources/icons/symbols/public.svg</file>
         <file alias="arrow_back.svg">../../../core/resources/icons/symbols/arrow_back.svg</file>
         <file alias="close.svg">../../../core/resources/icons/symbols/close.svg</file>

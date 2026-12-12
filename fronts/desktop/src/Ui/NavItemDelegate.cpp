@@ -63,21 +63,27 @@ void NavItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& optio
     // Resolved here, at paint time, rather than stored as a QIcon in the
     // model: a tinted icon depends on the current theme and on this row's
     // selection state, neither of which the model knows about.
+    // Search, History and the sources are the tree's top level, not list rows: a bigger
+    // icon and Title type.
+    const bool isEntrance
+        = kind == ViewModel::SidebarModel::Kind::Search || kind == ViewModel::SidebarModel::Kind::History
+        || kind == ViewModel::SidebarModel::Kind::SourceHeader;
     constexpr int kIconSide = 16;
+    const int iconSide = isEntrance ? 20 : kIconSide;
     const Theme::IconColor iconColor = selected ? Theme::IconColor::Accent : Theme::IconColor::InkSecondary;
     QIcon rowIcon;
     if (kind == ViewModel::SidebarModel::Kind::History)
-        rowIcon = Theme::icon(QStringLiteral("history"), iconColor, kIconSide);
+        rowIcon = Theme::icon(QStringLiteral("history"), iconColor, iconSide);
     else if (const QString path = index.data(ViewModel::SidebarModel::SourceIconPathRole).toString(); !path.isEmpty())
-        rowIcon = Theme::iconFromFile(path, iconColor, kIconSide);
+        rowIcon = Theme::iconFromFile(path, iconColor, iconSide);
     else if (const QString name = index.data(ViewModel::SidebarModel::ThemeIconRole).toString(); !name.isEmpty())
-        rowIcon = Theme::icon(name, iconColor, kIconSide);
+        rowIcon = Theme::icon(name, iconColor, iconSide);
     else
         rowIcon = index.data(Qt::DecorationRole).value<QIcon>();
 
     int textLeft = rect.left() + Theme::Spacing::space2;
     if (!rowIcon.isNull()) {
-        const QRect iconRect(textLeft, rect.center().y() - kIconSide / 2, kIconSide, kIconSide);
+        const QRect iconRect(textLeft, rect.center().y() - iconSide / 2, iconSide, iconSide);
         rowIcon.paint(painter, iconRect);
         textLeft = iconRect.right() + Theme::Spacing::space2;
     }
@@ -110,7 +116,7 @@ void NavItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& optio
         }
     }
 
-    QFont textFont = Theme::font(Theme::TextStyle::Body);
+    QFont textFont = Theme::font(isEntrance ? Theme::TextStyle::Title : Theme::TextStyle::Body);
     if (selected)
         textFont.setWeight(QFont::DemiBold);
     painter->setFont(textFont);
@@ -127,7 +133,10 @@ void NavItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& optio
 QSize NavItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const
 {
     const auto kind = static_cast<ViewModel::SidebarModel::Kind>(index.data(ViewModel::SidebarModel::KindRole).toInt());
-    const int height = ViewModel::SidebarModel::isGroupHeader(kind) ? 24 : 32;
+    const bool isEntrance
+        = kind == ViewModel::SidebarModel::Kind::Search || kind == ViewModel::SidebarModel::Kind::History
+        || kind == ViewModel::SidebarModel::Kind::SourceHeader;
+    const int height = ViewModel::SidebarModel::isGroupHeader(kind) ? 24 : isEntrance ? 38 : 32;
     return QSize(option.rect.width(), height);
 }
 

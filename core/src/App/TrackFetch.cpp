@@ -12,6 +12,7 @@
 #include <algorithm>
 
 #include "ProtocolParseError.h"
+#include "PlaylistContext.h"
 #include "CoverArtCache.h"
 #include "RpcClient.h"
 #include "RpcMethods.h"
@@ -103,6 +104,8 @@ std::optional<QVector<Playback::QueueEntry>> cachedTracks(const PlaylistTrackCac
     Library::TrackStates& trackStates, Covers::CoverArtCache& coverArtCache, const QString& sourceId,
     const Playlist& playlist)
 {
+    if (!ViewModel::playlistHasSource(playlist))
+        return std::nullopt;
     std::optional<QVector<Playback::QueueEntry>> entries = cache.load(sourceId, playlist.id);
     if (!entries)
         return std::nullopt;
@@ -121,6 +124,8 @@ Rpc::Task<FetchedTracks> fetchTracks(Rpc::SourceManager& sourceManager,
     const PlaylistTrackCache* cache)
 {
     FetchedTracks fetched;
+    if (!ViewModel::playlistHasSource(playlist))
+        co_return fetched;
     QVector<Playback::QueueEntry>& entries = fetched.entries;
     coverArtCache.assignSource(sourceId, playlist.coverUrl.value_or(QString()));
     Rpc::RpcClient* client = sourceManager.client(sourceId);

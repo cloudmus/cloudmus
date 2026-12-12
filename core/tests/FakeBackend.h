@@ -19,8 +19,19 @@ QStringList fakeBackendArgv();
 // on for the whole run, see main.cpp), with dev-mode discovery off.
 void installFakeBackendManifest();
 
+struct FakeBackendSource {
+    QString id;
+    QString name;
+    int searchDelayMs = 0;
+    bool searchFails = false;
+};
+
+// Replaces the test-mode manifests with one process per source.
+void installFakeBackendManifests(const QList<FakeBackendSource>& sources);
+
 // The fake backend's main loop: reads requests until stdin closes or a
-// `shutdown` request, and returns the process's exit code.
-int runFakeBackend();
+// `shutdown` request, and returns the process's exit code. argv starts
+// after kFakeBackendArgument.
+int runFakeBackend(int argc, char** argv);
 
 } // namespace Tests

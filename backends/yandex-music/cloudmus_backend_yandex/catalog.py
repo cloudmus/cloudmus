@@ -451,15 +451,20 @@ def _latest_first(likes: list[Like]) -> list[Like]:
     return sorted(likes, key=lambda like: _like_time(like) or _NO_TIMESTAMP, reverse=True)
 
 
+def to_saved_artist(artist: YArtist | None) -> SavedArtist | None:
+    # An empty one (a like whose payload didn't come) or an error one (the
+    # artist is gone) is nothing to show or open.
+    if artist is None or artist.error or artist.id is None:
+        return None
+    return SavedArtist(id=str(artist.id), name=artist.name or "", coverUrl=_photo(artist))
+
+
 def _saved_artists(likes: list[Like]) -> list[SavedArtist]:
     saved = []
     for like in likes:
-        artist = like.artist
-        # An empty like (its payload didn't come) or an error one (the
-        # artist is gone) is nothing to show or open.
-        if artist is None or artist.error or artist.id is None:
-            continue
-        saved.append(SavedArtist(id=str(artist.id), name=artist.name or "", coverUrl=_photo(artist)))
+        artist = to_saved_artist(like.artist)
+        if artist is not None:
+            saved.append(artist)
     return saved
 
 

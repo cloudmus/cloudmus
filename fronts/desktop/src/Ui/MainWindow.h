@@ -250,6 +250,8 @@ private:
     // from — or, if another has taken their place, just go once it's there.
     void settleSheets();
     PlaylistSheet* makeSheet(BrowseEntry* entry);
+    void openSearch(QString query = {});
+    void bindSearch(PlaylistSheet* sheet);
     void showPage(BrowseEntry* entry, PlaylistSheet* sheet);
     // The open playlist's rows and their count.
     void showBrowseRows(BrowseEntry* entry, PlaylistSheet* sheet);
@@ -322,6 +324,7 @@ private:
     ViewModel::ActivePlaylist& activePlaylist_;
     // What's open in the sheet, and signing in from a source's page.
     ViewModel::Browse& browse_;
+    ViewModel::Search& search_;
     ViewModel::TrackActions& trackActions_;
     App::TrackDeletion& trackDeletion_;
     Library::SavedItems& savedItems_;

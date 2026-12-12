@@ -30,6 +30,7 @@ public:
         // The methods ran out unused: new ones are to be asked for, but only
         // once the user comes to sign in.
         bool expired = false;
+        bool authenticated = false; // confirmed by auth.getStatus or auth/statusChanged
 
         // The first of `methods` (the source's preferred one first) that is
         // of one of `kinds` — what the front can carry out — and says all
@@ -45,6 +46,8 @@ public:
 
     void setPrompt(const QString& sourceId, const QList<AuthMethod>& methods);
     void setAuthenticated(const QString& sourceId);
+    // Report a status check without dismissing a prompt or explicit sign-out.
+    void setAuthenticationConfirmed(const QString& sourceId, bool confirmed);
     void setError(const QString& sourceId, const QString& message);
     // Not signed in, and not asked to yet.
     void setSignInNeeded(const QString& sourceId);
@@ -57,6 +60,7 @@ public:
 
 signals:
     void changed(const QString& sourceId);
+    void authenticationConfirmedChanged(const QString& sourceId);
     void signedOut(const QString& sourceId);
     // For statistics, the steps of a sign-in: asked to sign in (once until
     // it ends), then signed in after being asked, or an error.
