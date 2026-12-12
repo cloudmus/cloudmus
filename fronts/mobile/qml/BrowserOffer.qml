@@ -15,6 +15,9 @@ ConfirmDialog {
     property string url: ""
     property string reason: "absent"
 
+    // The link was to open in it whatever the device has (Developer tools).
+    property bool ownOnly: false
+
     function show(url, reason) {
         offer.url = url
         offer.reason = reason
@@ -72,7 +75,7 @@ ConfirmDialog {
         helper: offer.helper
         onInstalled: {
             offer.close()
-            offer.platform.openUrl(offer.url, Theme.scale, Links.theme)
+            offer.platform.openUrl(offer.url, Theme.scale, Links.theme, offer.ownOnly)
         }
     }
 }

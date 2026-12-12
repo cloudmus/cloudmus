@@ -96,13 +96,16 @@ public final class UiBridge {
     // (SignInHelper.browse). "" if opened; otherwise why not: "absent" (no
     // browser at all), "foreign" (a helper signed with another key) or
     // "outdated" (a helper with no browser in it).
-    public static String openUrl(Context context, String url, float scale, String theme) {
+    public static String openUrl(Context context, String url, float scale, String theme,
+            boolean ownBrowserOnly) {
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE);
         if (!(context instanceof android.app.Activity))
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
-            context.startActivity(intent);
-            return "";
+            if (!ownBrowserOnly) {
+                context.startActivity(intent);
+                return "";
+            }
         } catch (ActivityNotFoundException noBrowser) {
             // Not asked of the package manager: what it shows an app of
             // other packages is cut down (package visibility).

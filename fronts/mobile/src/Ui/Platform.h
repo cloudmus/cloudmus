@@ -128,8 +128,9 @@ public:
     // A link, wherever the device can show it: its own browser, else CloudMus
     // Sign-in's (a head unit has none). With neither, browserNeeded() says
     // why, for the views to offer the download. `theme` is the app's colors as
-    // JSON (Links.theme): CloudMus Sign-in's browser wears them.
-    Q_INVOKABLE void openUrl(const QString& url, double scale, const QString& theme);
+    // JSON (Links.theme): CloudMus Sign-in's browser wears them. With
+    // `ownBrowserOnly` the device's own browser isn't tried (Developer tools).
+    Q_INVOKABLE void openUrl(const QString& url, double scale, const QString& theme, bool ownBrowserOnly);
     // As signInWithBrowser(), in the helper.
     // `theme` as for openUrl().
     Q_INVOKABLE void signInWithHelper(const QString& request, const QString& method, const QString& title,

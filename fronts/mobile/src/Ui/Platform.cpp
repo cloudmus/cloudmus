@@ -222,13 +222,13 @@ void Platform::uninstallSignInHelper() const
 #endif
 }
 
-void Platform::openUrl(const QString& url, double scale, const QString& theme)
+void Platform::openUrl(const QString& url, double scale, const QString& theme, bool ownBrowserOnly)
 {
 #ifdef Q_OS_ANDROID
     const QString reason = QJniObject::callStaticMethod<jstring>("app/cloudmus/mobile/UiBridge", "openUrl",
-        "(Landroid/content/Context;Ljava/lang/String;FLjava/lang/String;)Ljava/lang/String;",
+        "(Landroid/content/Context;Ljava/lang/String;FLjava/lang/String;Z)Ljava/lang/String;",
         QNativeInterface::QAndroidApplication::context().object(), QJniObject::fromString(url).object<jstring>(),
-        jfloat(scale), QJniObject::fromString(theme).object<jstring>())
+        jfloat(scale), QJniObject::fromString(theme).object<jstring>(), jboolean(ownBrowserOnly))
                                      .toString();
     if (!reason.isEmpty()) {
         qCInfo(lcPlatform).noquote() << "no browser for a link:" << reason;
@@ -237,6 +237,7 @@ void Platform::openUrl(const QString& url, double scale, const QString& theme)
 #else
     Q_UNUSED(scale)
     Q_UNUSED(theme)
+    Q_UNUSED(ownBrowserOnly)
     QDesktopServices::openUrl(QUrl(url));
 #endif
 }

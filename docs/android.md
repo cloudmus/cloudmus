@@ -329,7 +329,7 @@ The same app is a browser for links, since a head unit has none: every link
 the pages open goes through `Links.open()` (never `Qt.openUrlExternally`, which
 does nothing there) to `Platform::openUrl()` and `UiBridge.openUrl()`:
 
-1. the device's own browser, if it has one (`ACTION_VIEW` starts, or throws
+1. the device's own browser, if it has one (not with Developer tools' **Always use the CloudMus browser**, which skips this step to see how the helper's looks) (`ACTION_VIEW` starts, or throws
    `ActivityNotFoundException`: not asked of the package manager, whose
    answer package visibility cuts down);
 2. else CloudMus Sign-in's `BrowserActivity` (`SignInHelper.browse()`), if

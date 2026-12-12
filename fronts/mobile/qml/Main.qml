@@ -36,6 +36,9 @@ ApplicationWindow {
         property bool touchCompression: false
         property bool showFps: false
         property bool dynamicBlur: true
+        // Links open in CloudMus Sign-in's browser even where the device has
+        // one: the Developer page's way to see it.
+        property bool ownBrowserOnly: false
         // A phone's mini player over every page, not just the main one.
         property bool miniPlayerEverywhere: true
         // Developer tools in Settings: off until the version on the About
@@ -89,12 +92,17 @@ ApplicationWindow {
     // A link anywhere in the pages: in a browser, or the offer of one.
     Connections {
         target: Links
-        function onRequested(url) { window.platform.openUrl(url, Theme.scale, Links.theme) }
+        function onRequested(url) {
+            window.platform.openUrl(url, Theme.scale, Links.theme, uiSettings.ownBrowserOnly)
+        }
     }
     Connections {
         target: window.platform
         ignoreUnknownSignals: true
-        function onBrowserNeeded(url, reason) { browserOffer.show(url, reason) }
+        function onBrowserNeeded(url, reason) {
+            browserOffer.ownOnly = uiSettings.ownBrowserOnly
+            browserOffer.show(url, reason)
+        }
     }
     BrowserOffer {
         id: browserOffer

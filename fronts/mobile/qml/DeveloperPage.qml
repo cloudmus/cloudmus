@@ -484,6 +484,18 @@ Page {
             }
 
             SettingsGroup {
+                shown: page.platform.android
+                title: qsTr("Links")
+                SettingSwitch {
+                    objectName: "ownBrowserOnly"
+                    title: qsTr("Always use the CloudMus browser")
+                    description: qsTr("Links open in CloudMus Sign-in's browser even where the device has one of its own, to see how it looks. Without CloudMus Sign-in it's offered for download.")
+                    checked: page.ui.ownBrowserOnly
+                    onToggled: (checked) => page.ui.ownBrowserOnly = checked
+                }
+            }
+
+            SettingsGroup {
                 title: qsTr("Blur")
                 SettingSwitch {
                     objectName: "dynamicBlur"
