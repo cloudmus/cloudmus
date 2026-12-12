@@ -14,6 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/cloudmus/cloudmus/actions/workflows/develop.yml"><img src="https://github.com/cloudmus/cloudmus/actions/workflows/develop.yml/badge.svg?branch=develop" alt="Build status"></a>
+  <a href="https://github.com/cloudmus/cloudmus/actions/workflows/tests.yml"><img src="https://github.com/cloudmus/cloudmus/actions/workflows/tests.yml/badge.svg?branch=develop" alt="Tests status"></a>
   <a href="https://github.com/cloudmus/cloudmus/releases/latest"><img src="https://img.shields.io/github/v/release/cloudmus/cloudmus" alt="Latest release"></a>
   <a href="https://github.com/cloudmus/cloudmus/releases"><img src="https://img.shields.io/github/downloads/cloudmus/cloudmus/total" alt="Downloads"></a>
   <a href="#download-and-install"><img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-blue" alt="Platforms: Windows, macOS, Linux"></a>

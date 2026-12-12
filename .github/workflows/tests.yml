@@ -1,0 +1,149 @@
+# The tests, on every push to develop and master and on every pull request:
+# the Python backends and the TUI, the Rust backend (with the conformance
+# suite), and the Qt tests of the core and of both fronts (desktop and the
+# Linux build of mobile, offscreen). The badge in README.md is this workflow's.
+#
+# Apart from the build workflows (build.yml), which only package, so a
+# broken test would otherwise be found by hand.
+name: Tests
+
+on:
+  push:
+    branches:
+      - develop
+      - master
+  pull_request:
+
+# A newer push to the same branch or pull request makes the run of the one
+# before it pointless.
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # The Qt the fronts are built with (as in build.yml, and docs/android.md).
+  QT_VERSION: 6.7.3
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: |
+          python -m pip install jinja2 pyyaml pytest pytest-asyncio
+          # The protocol stubs are gitignored: made here, not checked out.
+          python protocol/codegen/generate.py --lang python
+          pip install -e backends/py-rpc-common -e backends/yandex-music \
+              -e backends/youtube-music -e fronts/tui
+
+      - name: Backends
+        run: pytest backends/
+
+      - name: TUI
+        working-directory: fronts/tui
+        run: python -m pytest tests/ -q
+
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            backends/local-folder/target
+          key: rust-tests-${{ hashFiles('backends/local-folder/Cargo.lock') }}
+          restore-keys: rust-tests-
+
+      - name: Install the conformance suite
+        run: |
+          python -m pip install jinja2 pyyaml
+          python protocol/codegen/generate.py --lang python
+          pip install -e backends/py-rpc-common
+
+      - name: Unit tests
+        run: cargo test --locked --manifest-path backends/local-folder/Cargo.toml
+
+      - name: Conformance suite
+        run: |
+          cargo build --locked --manifest-path backends/local-folder/Cargo.toml
+          python -m rpc_common.testing.conformance backends/local-folder/target/debug/cloudmus-backend-local-folder
+
+  # The core's tests are built and run with the desktop front's.
+  # Mobile is its Linux build: what runs on Android, minus the device.
+  qt:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        front: [desktop, mobile]
+    steps:
+      - uses: actions/checkout@v7
+
+      # The compiler cache of the previous runs: only what the commits
+      # changed is recompiled. The key is new every run so the cache is
+      # saved again; the newest older one is restored.
+      - name: Restore the compiler cache
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-tests-${{ matrix.front }}-${{ github.run_id }}
+          restore-keys: ccache-tests-${{ matrix.front }}-
+
+      - name: Restore Qt
+        id: qt
+        uses: actions/cache@v6
+        with:
+          path: ~/Qt
+          key: qt-${{ env.QT_VERSION }}-linux-tests
+
+      - name: Install the build tools
+        run: |
+          sudo apt-get update -qq
+          # libmpv-dev: the player. The rest is what Qt's own tools and its
+          # offscreen platform run on.
+          sudo apt-get install -y -qq ninja-build ccache pkg-config libmpv-dev \
+              libglib2.0-0t64 libgl1 libegl1 libdbus-1-3 libxkbcommon0 libfontconfig1 \
+              libgl1-mesa-dev libxkbcommon-dev
+          python -m venv .venv
+          .venv/bin/pip install --quiet aqtinstall jinja2 pyyaml
+          if [ ! -d "$HOME/Qt/$QT_VERSION/gcc_64" ]; then
+              .venv/bin/aqt install-qt linux desktop "$QT_VERSION" linux_gcc_64 -O "$HOME/Qt" -m qtremoteobjects qtshadertools
+          fi
+          ccache --zero-stats
+
+      # CMake runs the protocol's code generation itself, with the venv's Python.
+      - name: Build
+        run: |
+          source .venv/bin/activate
+          export CCACHE_DIR="$PWD/.ccache"
+          cmake -S fronts/${{ matrix.front }} -B build -G Ninja \
+              -DCMAKE_BUILD_TYPE=Debug -DCMAKE_PREFIX_PATH="$HOME/Qt/$QT_VERSION/gcc_64"
+          cmake --build build
+          ccache --show-stats
+
+      # Offscreen: no display on the runner. The tests of mobile that need a
+      # real GPU draw in software there (docs/android.md).
+      - name: Test
+        env:
+          QT_QPA_PLATFORM: offscreen
+          CLOUDMUS_DEV_BACKENDS: "1"
+        run: |
+          source .venv/bin/activate
+          ctest --test-dir build --output-on-failure --timeout 600
