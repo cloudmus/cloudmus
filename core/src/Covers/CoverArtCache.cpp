@@ -28,6 +28,8 @@ namespace {
 
 Q_LOGGING_CATEGORY(lcCovers, "cloudmus.covers")
 constexpr int kMaxRedirects = 5;
+// Tries after the first, for a cover nothing answered for.
+constexpr int kMaxRetries = 2;
 // The files localFile() writes: each is a picture of a track or playlist,
 // kept for the other process and for browsers to read; only the mobile
 // front asks for any. What they're cut down to with the disk under its
@@ -260,7 +262,7 @@ QPixmap CoverArtCache::pixmap(const QString& url, QSize targetSize, Fit fit)
         return { };
     }
     inFlight_.insert(url, { render });
-    fetch(url, QUrl(url), kMaxRedirects);
+    fetch(url, QUrl(url), kMaxRedirects, kMaxRetries);
     return { };
 }
 
@@ -366,7 +368,7 @@ void CoverArtCache::decoded(const QString& url, const QList<Render>& renders, co
         startDecode(url, leftover, QByteArray(), path);
     else {
         inFlight_.insert(url, leftover);
-        fetch(url, QUrl(url), kMaxRedirects);
+        fetch(url, QUrl(url), kMaxRedirects, kMaxRetries);
     }
     // Last, so what's connected to it (the repaints) finds the pixmaps
     // there and the next round already on its way.
@@ -387,7 +389,7 @@ void CoverArtCache::request(const QString& url)
         return;
     // No size asked for yet: only the fetched bytes are wanted.
     inFlight_.insert(url, { });
-    fetch(url, QUrl(url), kMaxRedirects);
+    fetch(url, QUrl(url), kMaxRedirects, kMaxRetries);
 }
 
 void CoverArtCache::store(const QString& url, const Render& render, const QImage& image)
@@ -421,14 +423,17 @@ QNetworkProxy CoverArtCache::proxyFor(const QUrl& url) const
     return Net::systemProxy(url);
 }
 
-void CoverArtCache::fetch(const QString& url, const QUrl& requestUrl, int redirectsLeft)
+void CoverArtCache::fetch(const QString& url, const QUrl& requestUrl, int redirectsLeft, int retriesLeft)
 {
     ++fetches_;
     QNetworkRequest request { requestUrl };
     request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::PreferCache);
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+    // A connection can hang with no error (a network that drops the packets):
+    // the cover would be in flight, and not asked for again, until a restart.
+    request.setTransferTimeout(timeoutMs_);
     QNetworkReply* reply = network_.get(request);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, url, redirectsLeft]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, url, redirectsLeft, retriesLeft]() {
         reply->deleteLater();
         const QUrl redirect = reply->attribute(QNetworkRequest::RedirectionTargetAttribute).toUrl();
         if (redirect.isValid() && redirectsLeft > 0) {
@@ -437,11 +442,21 @@ void CoverArtCache::fetch(const QString& url, const QUrl& requestUrl, int redire
             const QString sourceId = sourceForUrl_.value(reply->url().toString());
             if (!sourceId.isEmpty())
                 assignSource(sourceId, next.toString());
-            fetch(url, next, redirectsLeft - 1);
+            fetch(url, next, redirectsLeft - 1, retriesLeft);
+            return;
+        }
+        const bool failed = reply->error() != QNetworkReply::NoError;
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        // No answer, or the server's own trouble; a 404 would stay one.
+        if (failed && retriesLeft > 0 && (status == 0 || status >= 500)) {
+            // Still in flight: the sizes wait on. From the start, as its
+            // source, and so its proxy, may have become known meanwhile.
+            QTimer::singleShot(retryDelayMs_, this,
+                [this, url, retriesLeft]() { fetch(url, QUrl(url), kMaxRedirects, retriesLeft - 1); });
             return;
         }
         const QList<Render> sizes = inFlight_.take(url);
-        if (reply->error() != QNetworkReply::NoError) {
+        if (failed) {
             filesWanted_.remove(url);
             largeFilesWanted_.remove(url);
             qCWarning(lcCovers) << "fetching" << url << "failed:" << reply->errorString();

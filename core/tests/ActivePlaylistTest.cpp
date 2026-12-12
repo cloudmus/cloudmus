@@ -3,6 +3,8 @@
 #include <QDir>
 #include <QFile>
 #include <QJsonDocument>
+#include <QNetworkProxy>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -267,6 +269,33 @@ private slots:
         QVERIFY(playback_->isRadio());
         QCOMPARE(active_->entries().size(), 2); // resumed track, then the new station's first track
         QCOMPARE(active_->entries()[1].track.id, QStringLiteral("fresh"));
+    }
+
+    // Restored tracks' covers go the way their source connects, as listed
+    // ones' do: straight, with the source behind a proxy, they may not come.
+    void restoredTracksCoversTakeTheirSourcesProxy()
+    {
+        FakeUpstream covers;
+        start();
+        Track track;
+        track.id = QStringLiteral("old-1");
+        track.coverUrl = covers.url(QStringLiteral("/cover"));
+        active_->activate({ QStringLiteral("fake"), playlist(QStringLiteral("p1")) },
+            { Playback::QueueEntry { QStringLiteral("fake"), track } }, 0);
+
+        resetApp();
+        settings_ = std::make_unique<Config::Settings>(temp_->filePath(QStringLiteral("config.ini")));
+        QStringList askedFor;
+        coverArtCache_.setProxyProvider([&askedFor](const QString& sourceId, const QUrl&) {
+            askedFor.append(sourceId);
+            return QNetworkProxy(QNetworkProxy::NoProxy);
+        });
+        const auto reset = qScopeGuard([this] { coverArtCache_.setProxyProvider({ }); });
+        start(false);
+        QCOMPARE(active_->entries().size(), 1);
+        coverArtCache_.request(*track.coverUrl);
+        QTRY_VERIFY(!covers.requests.isEmpty());
+        QCOMPARE(askedFor, QStringList { QStringLiteral("fake") });
     }
 
     // A radio started from a track is no playlist of its source, yet it is

@@ -17,6 +17,7 @@
 #include "CoverArtCache.h"
 #include "CoverPicture.h"
 #include "DiskSpace.h"
+#include "FakeUpstream.h"
 
 namespace Tests {
 
@@ -335,6 +336,60 @@ private slots:
         QVERIFY(QFile::exists(file));
         QVERIFY(QDir(filesDir()).entryList(QDir::Files).size() < 20);
         QDir(filesDir()).removeRecursively();
+    }
+
+    // A connection that hangs is given up and the cover asked for again, by
+    // its source's proxy if that has become known meanwhile.
+    void aHungCoverIsFetchedAgain()
+    {
+        FakeUpstream upstream;
+        const QString path = QStringLiteral("/%1.png").arg(QRandomGenerator::global()->generate());
+        QBuffer png(&upstream.bodies[path]);
+        QVERIFY(plain(64, 64).save(&png, "PNG"));
+        upstream.wholeOnly.insert(path);
+        upstream.held.insert(path);
+        const QString url = upstream.url(path);
+
+        Covers::CoverArtCache covers;
+        covers.timeoutMs_ = 200;
+        covers.retryDelayMs_ = 10;
+        QStringList askedFor;
+        covers.setProxyProvider([&askedFor](const QString& sourceId, const QUrl&) {
+            askedFor.append(sourceId);
+            return QNetworkProxy(QNetworkProxy::NoProxy);
+        });
+        QSignalSpy ready(&covers, &Covers::CoverArtCache::pixmapReady);
+        QVERIFY(covers.pixmap(url, QSize(64, 64)).isNull());
+        QTRY_COMPARE(upstream.requests.size(), 1);
+        QVERIFY(askedFor.isEmpty());
+        covers.assignSource(QStringLiteral("fake"), url);
+        upstream.held.clear();
+        QVERIFY(ready.wait(5000));
+        QVERIFY(!covers.source(url).isNull());
+        QCOMPARE(upstream.requests.size(), 2);
+        QCOMPARE(askedFor, QStringList { QStringLiteral("fake") });
+    }
+
+    // It's tried a few times, then left until it's wanted again; one the
+    // server doesn't have isn't tried again at all.
+    void aCoverThatDoesntComeIsGivenUp()
+    {
+        FakeUpstream upstream;
+        const QString hung = QStringLiteral("/hung-%1.png").arg(QRandomGenerator::global()->generate());
+        const QString missing = QStringLiteral("/missing-%1.png").arg(QRandomGenerator::global()->generate());
+        upstream.held.insert(hung);
+
+        Covers::CoverArtCache covers;
+        covers.timeoutMs_ = 100;
+        covers.retryDelayMs_ = 10;
+        covers.request(upstream.url(missing));
+        QTRY_VERIFY(covers.inFlight_.isEmpty());
+        QCOMPARE(covers.fetches_, 1);
+        covers.request(upstream.url(hung));
+        QTRY_VERIFY(covers.inFlight_.isEmpty());
+        QCOMPARE(covers.fetches_, 4);
+        covers.request(upstream.url(hung));
+        QCOMPARE(covers.fetches_, 5);
     }
 
     // The one disk limit holds for the network cache's store and the
