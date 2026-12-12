@@ -3,7 +3,8 @@
 # release — creating the release if the tag was
 # pushed from git, or reusing it if it was created in the GitHub UI
 # (which also creates the tag and triggers this same push event). An
-# annotated tag's message becomes the release notes.
+# annotated tag's message becomes the release notes. The tests (tests.yml) run
+# beside the builds, and a release is published only when they pass.
 name: Release
 
 on:
@@ -22,8 +23,13 @@ jobs:
     with:
       release: true
 
+  # Beside the builds, not before them: they take long, and a failure here
+  # only keeps the release from being published.
+  tests:
+    uses: ./.github/workflows/tests.yml
+
   publish:
-    needs: build
+    needs: [build, tests]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

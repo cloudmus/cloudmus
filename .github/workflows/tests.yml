@@ -13,6 +13,8 @@ on:
       - develop
       - master
   pull_request:
+  # release.yml runs them beside its builds and publishes only if they pass.
+  workflow_call:
 
 # A newer push to the same branch or pull request makes the run of the one
 # before it pointless.
