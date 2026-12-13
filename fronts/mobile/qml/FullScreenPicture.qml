@@ -223,7 +223,19 @@ Popup {
         gliding.stop()
         keepAwake(false)
     }
-    Component.onDestruction: keepAwake(false)
+    // Coming and going too: the swipes under it stay off (Pictures).
+    property bool _counted: false
+    function _count(on) {
+        if (on === _counted)
+            return
+        _counted = on
+        Pictures._shown += on ? 1 : -1
+    }
+    onVisibleChanged: _count(visible)
+    Component.onDestruction: {
+        keepAwake(false)
+        _count(false)
+    }
 
     enter: Transition {
         NumberAnimation {
@@ -342,7 +354,8 @@ Popup {
                 objectName: "fullScreenTouch"
                 anchors.fill: parent
                 // Or what's under (the mini player's swipe) takes the finger over:
-                // a modal popup doesn't keep that from happening.
+                // a modal popup doesn't keep that from happening. The pinch's
+                // second finger: see Pictures.
                 preventStealing: true
                 property point pressedAt
                 property point pressedPan

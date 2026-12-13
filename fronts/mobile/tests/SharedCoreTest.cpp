@@ -1538,6 +1538,76 @@ private slots:
         QTRY_VERIFY(core.nowPlaying().positionMs() > before);
     }
 
+    // A pinch over a picture is the picture's: its second finger, going across
+    // the mini player under it, doesn't seek, nor go up and open the player.
+    void aPinchOverAPictureStaysOffWhatsUnder()
+    {
+        QTemporaryDir dir;
+        App::MobileCore core({ dir.filePath("core.ini") });
+        Ui::Backend backend(core);
+        Ui::Platform platform(dir.path());
+        playFake(core);
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("aura"), new Ui::AuraImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new Ui::CoverImageProvider);
+        engine.addImageProvider(QStringLiteral("qr"), new Ui::QrImageProvider);
+        engine.setInitialProperties({
+            { "backend", QVariant::fromValue<QObject*>(&backend) },
+            { "platform", QVariant::fromValue<QObject*>(&platform) },
+        });
+        engine.loadFromModule("Cloudmus.Mobile", "Main");
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(420, 860);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(startScreenGone(window));
+        auto* sheet = window->findChild<QQuickItem*>("nowPlayingSheet");
+        QVERIFY(sheet);
+        QTRY_VERIFY(window->findChild<QQuickItem*>("nowPlaying") != nullptr);
+        auto* page = window->findChild<QQuickItem*>("nowPlaying");
+        auto* bubble = findItem(page, QStringLiteral("miniSeekBubble"));
+        QVERIFY(bubble);
+        QTRY_VERIFY(core.nowPlaying().durationMs() > 0);
+        auto* picture = window->findChild<QObject*>("trackCoverViewer");
+        QVERIFY(picture);
+        QMetaObject::invokeMethod(picture, "open");
+        QTRY_VERIFY(picture->property("opened").toBool());
+
+        // One finger on the picture, the other down on the mini player's place,
+        // then across it, and up.
+        static QPointingDevice* fingers = QTest::createTouchDevice();
+        const QPoint first(210, 400);
+        QPoint second(100, 860 - 80);
+        QTest::touchEvent(window, fingers).press(0, first);
+        QTest::qWait(30);
+        QTest::touchEvent(window, fingers).stationary(0).press(1, second);
+        bool seeking = false;
+        for (int i = 1; i <= 12; ++i) {
+            QTest::qWait(30);
+            second = QPoint(100 + 210 * i / 12, 860 - 80 - 20 * i);
+            QTest::touchEvent(window, fingers).stationary(0).move(1, second);
+            seeking = seeking || bubble->property("shown").toBool();
+        }
+        QTest::touchEvent(window, fingers).stationary(0).release(1, second);
+        QTest::qWait(30);
+        QTest::touchEvent(window, fingers).release(0, first);
+        QVERIFY(!seeking);
+        QTest::qWait(300);
+        QCOMPARE(sheet->property("progress").toReal(), 0.0);
+
+        // Gone, what's under it takes the fingers again.
+        QMetaObject::invokeMethod(picture, "close");
+        QTRY_VERIFY(!picture->property("visible").toBool());
+        const int y = 860 - 80;
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, QPoint(100, y));
+        for (int i = 1; i <= 12; ++i) {
+            QTest::qWait(30);
+            QTest::mouseMove(window, QPoint(100 + 210 * i / 12, y));
+        }
+        QTRY_VERIFY(bubble->property("shown").toBool());
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, QPoint(310, y));
+    }
+
     // On a head unit a swipe works all over the panel's side of the screen, in
     // either layout, also where the panel itself has moved away from: not on the
     // list beside it.

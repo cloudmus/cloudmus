@@ -186,6 +186,7 @@ endif()
 
 set_source_files_properties(qml/PlaybackPosition.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 set_source_files_properties(qml/Links.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(qml/Pictures.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(cloudmus-mobile-ui
     URI Cloudmus.Mobile
@@ -210,6 +211,7 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/HelperInstaller.qml
         qml/BrowserOffer.qml
         qml/Links.qml
+        qml/Pictures.qml
         qml/CloudsBackdrop.qml
         qml/ConfirmDialog.qml
         qml/DropMenu.qml

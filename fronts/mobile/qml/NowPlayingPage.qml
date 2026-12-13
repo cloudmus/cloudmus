@@ -145,7 +145,7 @@ Item {
         AxisSwipe {
             id: seekSwipe
             objectName: "miniSeekSwipe"
-            allowed: page.swipeEnabled && page.progress <= 0 && page.nowPlaying !== null
+            allowed: page.swipeEnabled && !Pictures.shown && page.progress <= 0 && page.nowPlaying !== null
                 && PlaybackPosition.durationFor(page.nowPlaying) > 0
             property real startMs: 0
             onBegan: page._scrubMs = startMs = PlaybackPosition.valueFor(page.nowPlaying)
@@ -163,7 +163,7 @@ Item {
         DragHandler {
             id: swipe
             // One way for a whole gesture, whichever it began as.
-            enabled: page.swipeEnabled && !trackPanel.swipedSideways && seekSwipe.axis === 0
+            enabled: page.swipeEnabled && !Pictures.shown && !trackPanel.swipedSideways && seekSwipe.axis === 0
             target: null
             xAxis.enabled: false
             property real from: 0

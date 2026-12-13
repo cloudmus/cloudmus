@@ -178,6 +178,7 @@ Popup {
             height: sheet.wide ? parent.height : sheet.topPadding
             DragHandler {
                 target: null
+                enabled: !Pictures.shown
                 xAxis.enabled: sheet.wide
                 yAxis.enabled: !sheet.wide
                 property real velocity: 0
@@ -379,7 +380,7 @@ Popup {
         // Up and down is the list's: one or the other per touch, see AxisSwipe.
         AxisSwipe {
             objectName: "sheetSwipe"
-            allowed: sheet.wide
+            allowed: sheet.wide && !Pictures.shown
             view: scroller
             onMoved: (distance) => {
                 slideBack.stop()

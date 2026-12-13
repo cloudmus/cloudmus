@@ -473,7 +473,7 @@ Item {
         id: trackSwipe
         objectName: "trackSwipe"
         parent: panel.swipeSurface
-        allowed: panel.swipeEnabled && !panel._handingOver && panel._landed === 0
+        allowed: panel.swipeEnabled && !Pictures.shown && !panel._handingOver && panel._landed === 0
         vertical: panel.volumeSwipe
         accepts: (way, scenePress) => way === Qt.Horizontal
             || (panel.platform !== null && panel._atRest && panel.collapse <= 0 && !panel._swiping
