@@ -194,7 +194,8 @@ The DSN ends up in the public binary, as the GA4 ID does. The release
 workflow reads the secret of that name and fails if it is missing.
 
 The release builds carry `-g1` debug info, and each build leaves its
-unstripped executable in `dist/symbols/`. The workflow uploads it with
+unstripped executable in `dist/symbols/` (macOS: a dSYM, plus the bundled Qt's
+binaries for their function names). The workflow uploads it with
 `sentry-cli debug-files upload --include-sources`, so stacks in Sentry get
 function names and lines, and each frame shows the source around its line
 (our own code and sentry-native's). The sources are found by the paths in the

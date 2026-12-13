@@ -253,7 +253,8 @@ downloads the release's DMG of the running arch, copies `CloudMus.app` out
 of it next to the running one, and once the app has quit swaps the two and
 opens the new one; it works for an app outside the DMG in a folder the user
 can write to (`/Applications` for an admin). Crash reports go to Sentry as
-on Linux and Windows; the symbols are a dSYM (`dist/symbols/CloudMus.dSYM`).
+on Linux and Windows; the symbols are a dSYM (`dist/symbols/CloudMus.dSYM`)
+and the bundled Qt's unstripped binaries beside it.
 The Linux D-Bus integrations (MPRIS, the portal) aren't built there.
 While the window is in the tray (the menu bar), the app stays in the Dock
 and Cmd+Tab, cover and all, as music players do; a click on its Dock icon

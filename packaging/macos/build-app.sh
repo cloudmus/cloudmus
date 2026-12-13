@@ -84,7 +84,7 @@ if [[ -n ${CLOUDMUS_SENTRY_DSN:-} ]]; then sentry=ON; fi
 # stack; it goes into the dSYM below, macdeployqt strips what ships.
 PKG_CONFIG_PATH=$deps/lib/pkgconfig cmake -S fronts/desktop -B "$build" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
-    -DCMAKE_C_FLAGS=-g1 -DCMAKE_CXX_FLAGS=-g1 \
+    -DCMAKE_C_FLAGS=-g1 -DCMAKE_CXX_FLAGS=-g1 -DCMAKE_OBJCXX_FLAGS=-g1 \
     -DCLOUDMUS_SENTRY="$sentry" \
     -DCMAKE_PREFIX_PATH="$qt_dir" \
     -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" \
@@ -113,6 +113,17 @@ plutil -replace CFBundleVersion -string "$bundle_version" "$app/Contents/Info.pl
 echo '==> Bundling Qt and libmpv'
 # Signing comes last, once everything is in.
 "$qt_dir/bin/macdeployqt" "$app" -libpath="$deps/lib" -verbose=1
+# Qt's own names in a crash stack: what was bundled, taken from the Qt it
+# came from, as the copies in the app are stripped (same LC_UUID).
+if [[ -n ${CLOUDMUS_SENTRY_DSN:-} ]]; then
+    for framework in "$app"/Contents/Frameworks/Qt*.framework; do
+        name=$(basename "$framework" .framework)
+        cp "$qt_dir/lib/$name.framework/Versions/A/$name" "$repo/dist/symbols/"
+    done
+    for plugin in "$app"/Contents/PlugIns/*/*.dylib; do
+        cp "$qt_dir/plugins/${plugin#"$app/Contents/PlugIns/"}" "$repo/dist/symbols/"
+    done
+fi
 cp LICENSE "$resources/LICENSE.txt"
 cp "$here/THIRD_PARTY.txt" "$resources/THIRD_PARTY.txt"
 
