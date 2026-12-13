@@ -220,6 +220,9 @@ namespace {
         {
             const QPointer<WebKitEngine> self(this);
             WKHTTPCookieStore* const store = view_.configuration.websiteDataStore.httpCookieStore;
+            // A copy: a block captures a reference as a reference, and the
+            // caller's list is gone before WebKit answers.
+            const QStringList asked = urls;
             [view_ evaluateJavaScript:@"navigator.userAgent"
                     completionHandler:^(id agent, NSError*) {
                         const QString userAgent = [agent isKindOfClass:NSString.class]
@@ -230,7 +233,7 @@ namespace {
                                 return;
                             const CookieJar jar(all);
                             QMap<QString, QString> headers;
-                            for (const QString& url : urls)
+                            for (const QString& url : asked)
                                 headers.insert(url, jar.header(QUrl(url)));
                             emit self->cookies(headers, userAgent);
                         }];
