@@ -208,7 +208,9 @@ int main(int argc, char** argv)
     App::SingleInstance singleInstance;
     if (!singleInstance.claim(currentLaunch(app)))
         return 0;
-    // Before anything opens debug.log or the crash directory.
+    // The macOS move must finish before legacy logs and crashes are moved
+    // out of the config directory and before settings or backends open it.
+    Config::migrateMacStorage();
     Config::migrateLegacyState();
     installLogging(); // reads --debug / CLOUDMUS_QT_DEBUG — see Logging.h
     // Next to debug.log. Right after logging, so the report of even an

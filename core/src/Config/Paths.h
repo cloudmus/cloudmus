@@ -1,22 +1,34 @@
 #pragma once
 
+#include <QProcessEnvironment>
 #include <QString>
 
-// Where the Qt front keeps what is not configuration. config.ini and the
-// like stay under the config directory (see Settings); logs and crash
-// reports are state — they must survive a restart, but nobody should back
-// them up or sync them — and live in the XDG state directory.
 namespace Config {
 
+// The parent directory of cloudmus/ for configuration and saved data.
+QString configHome();
+
 // <state home>/cloudmus/fronts/qt: debug.log and crashes/. The state home is
-// $XDG_STATE_HOME or ~/.local/state; on Windows, which has no such thing,
-// it is %LOCALAPPDATA%, where these files always were.
+// an absolute $XDG_STATE_HOME or the platform default: ~/Library/Logs on
+// macOS and ~/.local/state on Linux. Windows continues to use %LOCALAPPDATA%.
 QString stateDir();
 
-// The state home itself, from the two values it depends on (the
-// environment's XDG_STATE_HOME, which counts only when absolute, and the
-// home directory). Split out so tests don't need to touch the environment.
-QString stateHomeFor(const QString& xdgStateHome, const QString& homeDir);
+QString stateHomeFor(const QString& xdgStateHome, const QString& defaultStateHome);
+
+struct MacStoragePaths {
+    QString preferencesDir;
+    QString legacyConfigDir;
+    QString legacyCacheDir;
+    QString legacyStateDir;
+    QString configDir;
+    QString cacheDir;
+    QString stateDir;
+};
+
+// Moves CloudMus data from the older macOS locations before any consumer
+// opens it. Existing destination files win and conflicting sources stay.
+void migrateMacStorage();
+void migrateMacStorage(const MacStoragePaths& paths, const QProcessEnvironment& environment);
 
 // Earlier versions kept debug.log, crashes/ (with the crash service's unsent
 // events) and the AppImage's asan.log.* under the config directory. Moves

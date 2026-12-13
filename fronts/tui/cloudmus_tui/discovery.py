@@ -1,9 +1,9 @@
 """Backend discovery via manifest files (docs/development.md, "Backend discovery and supervision").
 
-Production: scans ~/.config/cloudmus/backends.d/*.json for manifests dropped
-there by installed backends. Dev mode (CLOUDMUS_DEV_BACKENDS=1) additionally
-scans repo-relative backends/*/manifest.json, so running straight out of a
-checkout works without installing anything into that directory first.
+Production: scans backends.d/*.json in the CloudMus config directory for
+manifests dropped there by installed backends. Dev mode (CLOUDMUS_DEV_BACKENDS=1)
+additionally scans repo-relative backends/*/manifest.json, so running straight
+out of a checkout works without installing anything into that directory first.
 """
 from __future__ import annotations
 
@@ -12,7 +12,9 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-MANIFEST_DIR = Path.home() / ".config" / "cloudmus" / "backends.d"
+from .platform_paths import config_dir
+
+MANIFEST_DIR = config_dir() / "backends.d"
 
 
 @dataclass

@@ -35,7 +35,7 @@ struct ProxyConfig {
     bool operator==(const ProxyConfig&) const = default;
 };
 
-// QSettings-backed, ~/.config/cloudmus/fronts/qt/config.ini
+// QSettings-backed, cloudmus/fronts/qt/config.ini under Config::configHome().
 class Settings {
 public:
     explicit Settings(const QString& filePath = { });

@@ -32,7 +32,7 @@ struct BackendManifest {
     QString displayName(const QString& locale) const;
 };
 
-// Scans ~/.config/cloudmus/backends.d/*.json for installed backend
+// Scans cloudmus/backends.d/*.json under Config::configHome() for installed backend
 // manifests, plus — if CLOUDMUS_DEV_BACKENDS is truthy (1/true/yes) —
 // repo-relative backends/*/manifest.json (only filling in ids not already
 // provided by the installed set), matching discovery.py's dev-mode

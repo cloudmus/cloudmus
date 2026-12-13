@@ -12,6 +12,7 @@
 
 #include "CoverArtCache.h"
 #include "DiskSpace.h"
+#include "Paths.h"
 
 namespace Config {
 
@@ -28,8 +29,7 @@ constexpr std::pair<Settings::DownloadLayout, const char*> kDownloadLayoutNames[
 
 QString configFilePath()
 {
-    const QString configHome = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
-    return configHome + QStringLiteral("/cloudmus/fronts/qt/config.ini");
+    return configHome() + QStringLiteral("/cloudmus/fronts/qt/config.ini");
 }
 } // namespace
 

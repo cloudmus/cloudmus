@@ -7,8 +7,8 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSet>
-#include <QStandardPaths>
 
+#include "Paths.h"
 #include "ProtocolParseError.h"
 
 namespace History {
@@ -24,8 +24,7 @@ constexpr int kMaxEntriesPerSource = 500;
 
 QString historyFilePath()
 {
-    const QString configHome = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
-    return configHome + QStringLiteral("/cloudmus/fronts/qt/history.json");
+    return Config::configHome() + QStringLiteral("/cloudmus/fronts/qt/history.json");
 }
 } // namespace
 

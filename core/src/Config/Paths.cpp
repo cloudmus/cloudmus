@@ -9,10 +9,13 @@ namespace Config {
 namespace {
 
 constexpr char kSubdirectory[] = "/cloudmus/fronts/qt";
+#ifdef Q_OS_MACOS
+constexpr char kMacStateSubdirectory[] = "/Library/Logs";
+#endif
 
 QString legacyDir()
 {
-    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QLatin1String(kSubdirectory);
+    return configHome() + QLatin1String(kSubdirectory);
 }
 
 // Moves source to target: as it is when the target is free, entry by entry
@@ -38,26 +41,74 @@ void moveInto(const QString& source, const QString& target)
     QDir().rmdir(source);
 }
 
+void moveStorageDir(const QString& source, const QString& target)
+{
+    if (QDir(source).exists() && QDir().mkpath(QFileInfo(target).absolutePath()))
+        moveInto(source, target);
+}
+
 } // namespace
 
-QString stateHomeFor(const QString& xdgStateHome, const QString& homeDir)
+QString configHome()
+{
+#ifdef Q_OS_MACOS
+    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+#else
+    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
+#endif
+}
+
+QString stateHomeFor(const QString& xdgStateHome, const QString& defaultStateHome)
 {
     if (QDir::isAbsolutePath(xdgStateHome))
         return QDir::cleanPath(xdgStateHome);
-    return QDir::cleanPath(homeDir + QStringLiteral("/.local/state"));
+    return QDir::cleanPath(defaultStateHome);
 }
 
 QString stateDir()
 {
 #ifdef Q_OS_WIN
-    const QString home = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
+    const QString home = configHome();
 #else
-    // Not QStandardPaths::GenericStateLocation: it needs Qt 6.7.
+#ifdef Q_OS_MACOS
+    const QString defaultStateHome = QDir::homePath() + QLatin1String(kMacStateSubdirectory);
+#else
+    const QString defaultStateHome = QDir::homePath() + QStringLiteral("/.local/state");
+#endif
     const QString home = QStandardPaths::isTestModeEnabled()
         ? QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + QStringLiteral("/state")
-        : stateHomeFor(qEnvironmentVariable("XDG_STATE_HOME"), QDir::homePath());
+        : stateHomeFor(qEnvironmentVariable("XDG_STATE_HOME"), defaultStateHome);
 #endif
     return home + QLatin1String(kSubdirectory);
+}
+
+void migrateMacStorage()
+{
+#ifdef Q_OS_MACOS
+    const QString home = QDir::homePath();
+    migrateMacStorage({
+        .preferencesDir = home + QStringLiteral("/Library/Preferences/cloudmus"),
+        .legacyConfigDir = home + QStringLiteral("/.config/cloudmus"),
+        .legacyCacheDir = home + QStringLiteral("/.cache/cloudmus"),
+        .legacyStateDir = home + QStringLiteral("/.local/state/cloudmus"),
+        .configDir = configHome() + QStringLiteral("/cloudmus"),
+        .cacheDir = QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + QStringLiteral("/cloudmus"),
+        .stateDir = home + QLatin1String(kMacStateSubdirectory) + QStringLiteral("/cloudmus"),
+    }, QProcessEnvironment::systemEnvironment());
+#endif
+}
+
+void migrateMacStorage(const MacStoragePaths& paths, const QProcessEnvironment& environment)
+{
+    // Empty counts as unset, as it does for the backends.
+    const auto isSet = [&environment](const char* name) { return !environment.value(QLatin1String(name)).isEmpty(); };
+    moveStorageDir(paths.preferencesDir, paths.configDir);
+    if (!isSet("XDG_CONFIG_HOME"))
+        moveStorageDir(paths.legacyConfigDir, paths.configDir);
+    if (!isSet("XDG_CACHE_HOME"))
+        moveStorageDir(paths.legacyCacheDir, paths.cacheDir);
+    if (!isSet("XDG_STATE_HOME"))
+        moveStorageDir(paths.legacyStateDir, paths.stateDir);
 }
 
 void migrateLegacyState() { migrateLegacyState(legacyDir(), stateDir()); }

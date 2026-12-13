@@ -41,8 +41,8 @@ need it come in when it gives no stream, or its URL is refused. Streams with
 the account need the engine for every track. The
 packages carry QuickJS-ng (`CLOUDMUS_JS_RUNTIME`, or `qjs` in the bundled
 interpreter's scripts folder); from a checkout, `deno`, Node 22+ or QuickJS on
-`PATH` is used. What yt-dlp prepares from YouTube's player is kept in
-`~/.cache/cloudmus/yt-dlp/`, the newest few players.
+`PATH` is used. The newest few players that yt-dlp prepares are kept in
+`yt-dlp/` under the [CloudMus cache directory](../../README.md#file-locations).
 
 ## Authentication
 
@@ -84,7 +84,8 @@ Google forcing re-auth), sign in again.
 
 ### Config files
 
-In `~/.config/cloudmus/backends/youtube-music/`:
+The following files are in `backends/youtube-music/` under the
+[CloudMus configuration directory](../../README.md#file-locations).
 
 | File | Purpose |
 |---|---|

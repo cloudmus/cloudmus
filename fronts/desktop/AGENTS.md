@@ -19,7 +19,8 @@ On macOS the app is `build/bin/CloudMus.app` (run
   (window, offscreen). The test binaries act as their own fake backend
   (`core/tests/FakeBackend.h`) — no Python needed.
 - `CLOUDMUS_QT_DEBUG=1` enables the debug log; settings live in
-  `~/.config/cloudmus/fronts/qt/config.ini`.
+  `~/.config/cloudmus/fronts/qt/config.ini` (other systems: `README.md`, "File
+  locations").
 - Three platforms: Linux, Windows, macOS (setup: `docs/development.md`,
   "macOS"). "Not Windows" isn't "Linux": D-Bus, X11 and Wayland code goes
   under `Q_OS_LINUX`. macOS stubs and integrations live in `*Mac.cpp`.

@@ -6,9 +6,10 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QStandardPaths>
 #include <QThread>
 #include <QThreadPool>
+
+#include "Paths.h"
 
 #include <cstdio>
 #include <iostream>
@@ -259,8 +260,7 @@ void installFakeBackendManifest()
 void installFakeBackendManifests(const QList<FakeBackendSource>& sources)
 {
     qunsetenv("CLOUDMUS_DEV_BACKENDS");
-    QDir dir(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
-        + QStringLiteral("/cloudmus/backends.d"));
+    QDir dir(Config::configHome() + QStringLiteral("/cloudmus/backends.d"));
     dir.removeRecursively();
     dir.mkpath(QStringLiteral("."));
     for (const auto& source : sources) {

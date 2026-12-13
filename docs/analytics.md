@@ -156,9 +156,9 @@ dimension takes up to about 24 hours to appear in reports.
 
 ## Checking it
 
-Start the Qt front with `CLOUDMUS_QT_DEBUG=1` (or `--debug`). Its
-`~/.local/state/cloudmus/fronts/qt/debug.log` records analytics initialization
-with the `User-Agent`, each request's parameters and events, and the HTTP
+Start the Qt front with `CLOUDMUS_QT_DEBUG=1` (or `--debug`). The `debug.log`
+file in the [desktop log directory](../README.md#file-locations) records
+analytics initialization with the `User-Agent`, each request's parameters and events, and the HTTP
 status or network error; the installation ID is redacted. In this mode
 events are also marked for GA4's DebugView (**Admin → DebugView**), which
 shows them live. An HTTP 2xx means Google's endpoint received the request,

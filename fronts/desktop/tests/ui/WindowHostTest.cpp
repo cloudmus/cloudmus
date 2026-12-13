@@ -12,7 +12,6 @@
 #include <QSignalSpy>
 #include <QSlider>
 #include <QSplitter>
-#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QToolButton>
@@ -26,6 +25,7 @@
 #include "HeroPanel.h"
 #include "MainWindow.h"
 #include "NowPlayingBar.h"
+#include "Paths.h"
 #include "PlaylistSheet.h"
 #include "PowerSaver.h"
 #include "RpcClient.h"
@@ -60,8 +60,7 @@ private slots:
     void initTestCase()
     {
         installFakeBackendManifest();
-        QFile::remove(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
-            + QStringLiteral("/cloudmus/fronts/qt/config.ini"));
+        QFile::remove(Config::configHome() + QStringLiteral("/cloudmus/fronts/qt/config.ini"));
     }
 
     void powerSaverIndicatorFollowsTheActiveMode()

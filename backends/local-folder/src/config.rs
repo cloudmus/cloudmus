@@ -28,22 +28,35 @@ fn expand(path: &str) -> PathBuf {
     }
 }
 
-pub fn config_file() -> PathBuf {
-    let base = if cfg!(windows) {
-        env_path("APPDATA").unwrap_or_else(|| home().join("AppData/Roaming"))
-    } else {
-        env_path("XDG_CONFIG_HOME").unwrap_or_else(|| home().join(".config"))
+enum Storage {
+    Config,
+    Cache,
+}
+
+fn storage_home(
+    storage: Storage,
+    target_os: &str,
+    read_env_path: impl FnOnce(&str) -> Option<PathBuf>,
+) -> PathBuf {
+    let (variable, default) = match (storage, target_os) {
+        (Storage::Config, "windows") => ("APPDATA", "AppData/Roaming"),
+        (Storage::Cache, "windows") => ("LOCALAPPDATA", "AppData/Local"),
+        (Storage::Config, "macos") => ("XDG_CONFIG_HOME", "Library/Application Support"),
+        (Storage::Cache, "macos") => ("XDG_CACHE_HOME", "Library/Caches"),
+        (Storage::Config, _) => ("XDG_CONFIG_HOME", ".config"),
+        (Storage::Cache, _) => ("XDG_CACHE_HOME", ".cache"),
     };
-    base.join("cloudmus/backends/local-folder/config.json")
+    read_env_path(variable).unwrap_or_else(|| home().join(default))
+}
+
+pub fn config_file() -> PathBuf {
+    storage_home(Storage::Config, env::consts::OS, env_path)
+        .join("cloudmus/backends/local-folder/config.json")
 }
 
 pub fn cover_dir() -> PathBuf {
-    let base = if cfg!(windows) {
-        env_path("LOCALAPPDATA").unwrap_or_else(|| home().join("AppData/Local"))
-    } else {
-        env_path("XDG_CACHE_HOME").unwrap_or_else(|| home().join(".cache"))
-    };
-    base.join("cloudmus/backends/local-folder/covers")
+    storage_home(Storage::Cache, env::consts::OS, env_path)
+        .join("cloudmus/backends/local-folder/covers")
 }
 
 #[cfg(windows)]
@@ -74,6 +87,7 @@ fn default_music() -> PathBuf {
     }
     #[cfg(not(windows))]
     {
+        // The XDG music-folder setting still lives in the XDG config directory.
         let config = env_path("XDG_CONFIG_HOME").unwrap_or_else(|| home().join(".config"));
         if let Ok(contents) = fs::read_to_string(config.join("user-dirs.dirs")) {
             for value in contents
@@ -249,4 +263,46 @@ pub fn update(
         Ok(())
     };
     write().map_err(|error| ("musicDir".into(), error.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn storage_home_uses_platform_defaults() {
+        for (target_os, config, cache) in [
+            ("macos", "Library/Application Support", "Library/Caches"),
+            ("linux", ".config", ".cache"),
+            ("windows", "AppData/Roaming", "AppData/Local"),
+        ] {
+            assert_eq!(
+                storage_home(Storage::Config, target_os, |_| None),
+                home().join(config)
+            );
+            assert_eq!(
+                storage_home(Storage::Cache, target_os, |_| None),
+                home().join(cache)
+            );
+        }
+    }
+
+    #[test]
+    fn xdg_overrides_storage_defaults() {
+        for target_os in ["macos", "linux"] {
+            let overrides = |key: &str| match key {
+                "XDG_CONFIG_HOME" => Some(PathBuf::from("custom-config")),
+                "XDG_CACHE_HOME" => Some(PathBuf::from("custom-cache")),
+                _ => None,
+            };
+            assert_eq!(
+                storage_home(Storage::Config, target_os, overrides),
+                PathBuf::from("custom-config")
+            );
+            assert_eq!(
+                storage_home(Storage::Cache, target_os, overrides),
+                PathBuf::from("custom-cache")
+            );
+        }
+    }
 }

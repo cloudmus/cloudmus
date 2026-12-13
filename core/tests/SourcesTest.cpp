@@ -1,6 +1,5 @@
 #include <QFile>
 #include <QSignalSpy>
-#include <QStandardPaths>
 #include <QDir>
 #include <QTemporaryDir>
 #include <QTest>
@@ -9,6 +8,7 @@
 #include "CoverArtCache.h"
 #include "FakeBackend.h"
 #include "Messages.h"
+#include "Paths.h"
 #include "PlaybackController.h"
 #include "PlaylistEditing.h"
 #include "RpcClient.h"
@@ -52,11 +52,9 @@ private slots:
     {
         // A fresh settings file — favorites and collapsed rows live there
         // (the test-mode location, see main.cpp).
-        QFile::remove(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
-            + QStringLiteral("/cloudmus/fronts/qt/config.ini"));
+        QFile::remove(Config::configHome() + QStringLiteral("/cloudmus/fronts/qt/config.ini"));
         if (!keepLists_)
-            QDir(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
-                + QStringLiteral("/cloudmus/fronts/qt/playlists"))
+            QDir(Config::configHome() + QStringLiteral("/cloudmus/fronts/qt/playlists"))
                 .removeRecursively();
         settings_ = std::make_unique<Config::Settings>();
         sourceManager_ = std::make_unique<Rpc::SourceManager>();

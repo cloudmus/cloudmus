@@ -18,7 +18,7 @@ struct HistoryEntry {
 
 // Every track PlaybackController actually starts playing gets recorded here
 // (see MainWindow's connection to PlaybackController::trackChanged) and
-// persisted to ~/.config/cloudmus/fronts/qt/history.json, most-recent-first,
+// persisted to cloudmus/fronts/qt/history.json under Config::configHome(), most-recent-first,
 // capped per source — so the user can scroll back through everything
 // they've listened to and replay any of it. Surfaced in the UI as the
 // sidebar's "History" entry (MainWindow::showHistory()), a synthetic

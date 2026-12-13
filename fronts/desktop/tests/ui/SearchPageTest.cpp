@@ -7,7 +7,6 @@
 #include <QPointer>
 #include <QPushButton>
 #include <QScrollBar>
-#include <QStandardPaths>
 #include <QTest>
 #include <QToolButton>
 #include <QTreeView>
@@ -18,6 +17,7 @@
 #include "DesktopCore.h"
 #include "FakeBackend.h"
 #include "MainWindow.h"
+#include "Paths.h"
 #include "PictureTile.h"
 #include "PlaylistSheet.h"
 #include "SearchPanel.h"
@@ -53,8 +53,7 @@ private slots:
             { kFirst, QStringLiteral("First Search") },
             { kSecond, QStringLiteral("Second Search"), 40 },
         });
-        const QDir dir(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
-            + QStringLiteral("/cloudmus/backends.d"));
+        const QDir dir(Config::configHome() + QStringLiteral("/cloudmus/backends.d"));
         QVERIFY(QFile::copy(QStringLiteral(":/icons/symbols/album.svg"), dir.filePath(QStringLiteral("first.svg"))));
         QVERIFY(QFile::copy(QStringLiteral(":/icons/symbols/person.svg"), dir.filePath(QStringLiteral("second.svg"))));
         setIcon(dir, kFirst, QStringLiteral("first.svg"));

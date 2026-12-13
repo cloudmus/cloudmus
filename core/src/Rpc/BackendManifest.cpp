@@ -9,7 +9,8 @@
 #include <QJsonObject>
 #include <QProcessEnvironment>
 #include <QSet>
-#include <QStandardPaths>
+
+#include "Paths.h"
 
 #ifndef CLOUDMUS_DEV_REPO_ROOT
 #define CLOUDMUS_DEV_REPO_ROOT ""
@@ -34,7 +35,7 @@ bool envFlagTruthy(const QString& value)
 // — which doesn't have the backend packages installed (they're only
 // `pip install -e`'d into the repo's .venv) and fails at import time. Only
 // applied to *dev-mode* discovery (repo-relative backends/*/manifest.json);
-// installed manifests (~/.config/cloudmus/backends.d/) are a packaging
+// installed manifests (cloudmus/backends.d/) are a packaging
 // concern and are left untouched.
 void preferRepoVenvInterpreter(BackendManifest& manifest, const QString& repoRoot)
 {
@@ -143,8 +144,7 @@ QList<BackendManifest> discoverManifests()
     QList<BackendManifest> result;
     QSet<QString> seenIds;
 
-    const QString configHome = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
-    scanDir(QDir(configHome + QStringLiteral("/cloudmus/backends.d")), result, seenIds);
+    scanDir(QDir(Config::configHome() + QStringLiteral("/cloudmus/backends.d")), result, seenIds);
 
     // The backends that ship with the app (packaging/windows,
     // packaging/macos/build-app.sh).

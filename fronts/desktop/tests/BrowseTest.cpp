@@ -1,7 +1,6 @@
 #include <QFile>
 #include <QPointer>
 #include <QSignalSpy>
-#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -11,6 +10,7 @@
 #include "CoverArtCache.h"
 #include "FakeBackend.h"
 #include "Messages.h"
+#include "Paths.h"
 #include "PlaybackController.h"
 #include "PlaybackHistory.h"
 #include "PlaylistEditing.h"
@@ -34,8 +34,7 @@ private slots:
 
     void init()
     {
-        QFile::remove(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
-            + QStringLiteral("/cloudmus/fronts/qt/config.ini"));
+        QFile::remove(Config::configHome() + QStringLiteral("/cloudmus/fronts/qt/config.ini"));
         settings_ = std::make_unique<Config::Settings>();
     }
 

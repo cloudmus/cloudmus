@@ -42,8 +42,11 @@ implementation detail of the process on either side.
 On startup a front reads backend manifests (`manifest.json`: `id`, `name`,
 `argv`, `protocolVersion`, optional `icon` and `logo`, and `name[<language>]`
 for the name in other languages, as in a KDE `.desktop` file; `name` is the English fallback) from
-`~/.config/cloudmus/backends.d/*.json` — or, with `CLOUDMUS_DEV_BACKENDS=1`,
-from `backends/*/manifest.json` in this checkout (run with its `.venv`).
+`backends.d/*.json` under its CloudMus configuration directory. See the
+[default file locations](../README.md#file-locations) for the desktop front.
+The TUI uses the macOS location on macOS, and `~/.config/cloudmus/` on Linux
+and Windows. With `CLOUDMUS_DEV_BACKENDS=1`, a front can also read
+`backends/*/manifest.json` in this checkout (run with its `.venv`).
 It spawns each backend, performs the `initialize` handshake, and restarts a
 crashed backend after 2 s, 5 s, then 10 s; after three failed attempts the
 backend is treated as gone.
@@ -338,9 +341,9 @@ names the package to install. Not Qt WebEngine: Google refuses to sign in in it
    front shows the one for its language, else `name`), `icon`: a monochrome 24×24 SVG, path relative to the manifest
    — the Qt front tints it to its theme; and `logo`: the service's
    full-color square SVG logo, shown as is on the source's page). Installed
-   fronts, the AppImage included, pick up manifests from
-   `~/.config/cloudmus/backends.d/`, so a backend of your own works with a
-   release build too.
+   fronts, the AppImage included, pick up manifests from `backends.d/` in
+   their [configuration directory](#backend-discovery-and-supervision), so a
+   backend of your own works with a release build too.
 3. Implement the protocol methods (`initialize`, `catalog.*`, `playback.*`,
    …) on top of `backends/py-rpc-common`.
 4. Make it pass the conformance suite.
@@ -379,7 +382,7 @@ reaches the backends too (docs/protocol.md §7.8).
 | Variable | Effect |
 |---|---|
 | `CLOUDMUS_DEV_BACKENDS=1` | Discover backends from this checkout |
-| `CLOUDMUS_QT_DEBUG=1` | Desktop front debug log (`~/.local/state/cloudmus/fronts/qt/debug.log`), same as `--debug` |
+| `CLOUDMUS_QT_DEBUG=1` | Write `debug.log` in the [desktop log directory](../README.md#file-locations), same as `--debug` |
 | `CLOUDMUS_UPDATE_CONNECTIONS=N` | Qt front: download an update over N connections at once (1–6) instead of 5 |
 | `CLOUDMUS_HOTKEYS_BACKEND=kglobalaccel\|portal\|x11\|none` | Qt front: use one global-hotkeys mechanism whatever the desktop (to try the portal on KDE, say) |
 | `CLOUDMUS_TUI_DEBUG=1` | TUI debug log, `./cloudmus-tui-debug.log` |
@@ -387,15 +390,14 @@ reaches the backends too (docs/protocol.md §7.8).
 
 ## Crash reports
 
-When the Qt front crashes, it writes `crash-<unix time>.txt` to
-`$XDG_STATE_HOME/cloudmus/fronts/qt/crashes/` (`~/.local/state/…` by default;
-`%LOCALAPPDATA%\cloudmus\fronts\qt\crashes\` on Windows). Logs and crash
-reports are state, not configuration, so they are not under `~/.config`;
-earlier versions kept them there, and the first start moves them
-(`Config::migrateLegacyState`). The report holds
-the reason, the stack and the last 40 log lines, whether or not debug
-logging is on. On Windows a minidump (`.dmp`) is written next to it. The
-next start logs the report's path and renames it to `*.reported.txt`, and
+When the Qt front crashes, it writes `crash-<unix time>.txt` in `crashes/`
+under the [desktop log directory](../README.md#file-locations). On macOS and
+Linux, an absolute `XDG_STATE_HOME` sets the root for `cloudmus/fronts/qt/`.
+The first start after upgrading also moves any logs and crash reports kept
+inside the old configuration directory (`Config::migrateLegacyState`). The
+report holds the reason, the stack and the last 40 log lines, whether or not
+debug logging is on. On Windows a minidump (`.dmp`) is written next to it.
+The next start logs the report's path and renames it to `*.reported.txt`, and
 only the newest ten are kept.
 
 This local report is written whether or not Sentry is on. A build made with

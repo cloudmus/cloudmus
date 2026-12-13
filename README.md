@@ -127,9 +127,8 @@ Applications, not run from the DMG). Or download the new DMG and replace
 the app.
 
 **Uninstalling:** quit CloudMus and move it from Applications to the Bin.
-To remove everything, also delete `~/Library/Preferences/cloudmus/`,
-`~/Library/Caches/cloudmus/`, `~/.config/cloudmus/`, `~/.cache/cloudmus/`,
-`~/.local/state/cloudmus/` and, if launch at login was on,
+To remove everything, also delete `~/Library/Application Support/cloudmus/`,
+`~/Library/Caches/cloudmus/`, `~/Library/Logs/cloudmus/` and, if launch at login was on,
 `~/Library/LaunchAgents/io.github.cloudmus.CloudMus.autostart.plist`.
 
 What works on macOS:
@@ -308,15 +307,26 @@ per service leaves it out. More services are planned — see above.
 
 ## Settings and troubleshooting
 
-- Settings, sign-in tokens and history: `~/.config/cloudmus/`; logs and
-  crash reports: `~/.local/state/cloudmus/`; cached covers:
-  `~/.cache/cloudmus/` (`~/Library/Caches/cloudmus/` on macOS, where the
-  app's own settings are in `~/Library/Preferences/cloudmus/`). On Windows
-  they are under `%APPDATA%\cloudmus` and `%LOCALAPPDATA%\cloudmus`.
-- To report a bug, run the app with `--debug` (or `CLOUDMUS_QT_DEBUG=1`)
-  and attach `~/.local/state/cloudmus/fronts/qt/debug.log`.
-- CloudMus sends anonymous usage statistics, which can be turned off in
-  **Settings → Privacy** — see [what is sent](docs/analytics.md).
+### File locations
+
+| System | Settings, sign-ins and history | Caches | Desktop logs and crash reports |
+|---|---|---|---|
+| macOS | `~/Library/Application Support/cloudmus/` | `~/Library/Caches/cloudmus/` | `~/Library/Logs/cloudmus/fronts/qt/` |
+| Linux | `~/.config/cloudmus/` | `~/.cache/cloudmus/` | `~/.local/state/cloudmus/fronts/qt/` |
+| Windows | `%LOCALAPPDATA%\cloudmus\` (sign-ins: `%APPDATA%\cloudmus\`) | `%LOCALAPPDATA%\cloudmus\` | `%LOCALAPPDATA%\cloudmus\fronts\qt\` |
+
+These are the default directories. On macOS, `XDG_CONFIG_HOME` and
+`XDG_CACHE_HOME` override the corresponding defaults. On the first start
+after upgrading, the desktop front moves files from the old macOS folders
+into the new locations. With the default paths, that includes settings from
+`~/Library/Preferences/cloudmus/` and `~/.config/cloudmus/`, caches from
+`~/.cache/cloudmus/`, and logs and crash reports from `~/.local/state/cloudmus/`.
+
+To report a bug, run the app with `--debug` (or `CLOUDMUS_QT_DEBUG=1`)
+and attach `debug.log` from the desktop log directory above.
+
+CloudMus sends anonymous usage statistics, which can be turned off in
+**Settings → Privacy**. See [what is sent](docs/analytics.md).
 
 There is also a terminal version of the player; it's run from source, see
 the developer guide.
