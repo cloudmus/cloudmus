@@ -35,34 +35,9 @@ Item {
         : backend.playlist ? backend.playlist.title : ""
     // Where a seek along the mini player would land, ms.
     property real _scrubMs: 0
-    // Finger down, or let go and the seek not there yet: the bar stays where it
-    // was put, not back to where the track still is for a moment.
-    readonly property bool _scrubbing: seekSwipe.axis === Qt.Horizontal || _landing
-    property bool _landing: false
-    Timer {
-        id: landingTimeout
-        interval: 1500
-        onTriggered: page._landing = false
-    }
-    // Landed once the core has said so and the sampler has taken it: the sampler
-    // is set at once by the seek, but the core's still-old report resets it, so it
-    // alone says nothing yet.
-    function _checkLanded() {
-        if (!_landing || !nowPlaying)
-            return
-        if (Math.abs(nowPlaying.positionMs - _scrubMs) < 1000 && Math.abs(PlaybackPosition.positionMs - _scrubMs) < 1000) {
-            _landing = false
-            landingTimeout.stop()
-        }
-    }
-    Connections {
-        target: PlaybackPosition
-        function onPositionMsChanged() { page._checkLanded() }
-    }
-    Connections {
-        target: page.nowPlaying
-        function onPositionMsChanged() { page._checkLanded() }
-    }
+    // Finger down, or let go and the seek not there yet (PlaybackPosition.landing):
+    // the bar stays where it was put, not back to where the track still is.
+    readonly property bool _scrubbing: seekSwipe.axis === Qt.Horizontal || PlaybackPosition.landing
     function _part(from, to) { return Math.max(0, Math.min(1, (progress - from) / (to - from))) }
 
     // What there is of it, on up under the status bar once open (it's see-through).
@@ -179,8 +154,6 @@ Item {
                 page._scrubMs = Math.max(0, Math.min(total, startMs + distance / page.width * total))
             }
             onReleased: {
-                page._landing = true
-                landingTimeout.restart()
                 PlaybackPosition.seek(page.nowPlaying, page._scrubMs)
             }
         }

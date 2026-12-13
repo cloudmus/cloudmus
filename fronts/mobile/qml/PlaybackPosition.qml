@@ -11,7 +11,27 @@ Item {
     readonly property real positionMs: sampler.positionMs
     readonly property real bufferedMs: sampler.bufferedMs
     readonly property real durationMs: sampler.durationMs
+    // After a seek, until the core's report and the sampler have both reached
+    // it: a bar shows `landingMs` meanwhile, not where the track still is for a
+    // moment (the sampler is set at once by the seek, but the core's still-old
+    // report resets it, so it alone says nothing yet).
+    property bool landing: false
+    property real landingMs: 0
     signal resetApplied()
+    Timer {
+        id: landingTimeout
+        interval: 1500
+        onTriggered: position.landing = false
+    }
+    function _checkLanded() {
+        if (!landing || !source)
+            return
+        if (Math.abs(source.positionMs - landingMs) < 1000 && Math.abs(positionMs - landingMs) < 1000) {
+            landing = false
+            landingTimeout.stop()
+        }
+    }
+    onPositionMsChanged: _checkLanded()
     function reset() {
         if (source)
             sampler.reset(source.positionMs, source.durationMs,
@@ -21,7 +41,12 @@ Item {
     }
     function report() { sampler.setPosition(source ? source.positionMs : 0, source ? source.durationMs : 0) }
     function seek(nowPlaying, targetMs) {
-        if (nowPlaying === source) sampler.seek(Math.max(0, Math.min(source.durationMs, targetMs)))
+        if (nowPlaying === source) {
+            sampler.seek(Math.max(0, Math.min(source.durationMs, targetMs)))
+            landingMs = Math.max(0, Math.min(source.durationMs, targetMs))
+            landing = true
+            landingTimeout.restart()
+        }
         nowPlaying.seek(targetMs)
     }
     onSourceChanged: reset()
@@ -34,9 +59,9 @@ Item {
     Connections {
         target: position.source
         ignoreUnknownSignals: true
-        function onPositionMsChanged() { position.report() }
+        function onPositionMsChanged() { position.report(); position._checkLanded() }
         function onPlayingChanged() { position.reset() }
-        function onTrackChanged() { position.reset() }
+        function onTrackChanged() { position.landing = false; position.reset() }
         function onTitleChanged() { position.reset() }
         function onHasTrackChanged() { position.reset() }
         function onDurationMsChanged() { sampler.setDuration(position.source.durationMs) }
@@ -48,7 +73,7 @@ Item {
             && position.source.playing === true && Theme.settled && !PowerSaver.active
         onTriggered: sampler.frame()
     }
-    function valueFor(nowPlaying) { return nowPlaying === source ? positionMs : nowPlaying ? nowPlaying.positionMs : 0 }
+    function valueFor(nowPlaying) { return nowPlaying === source ? (landing ? landingMs : positionMs) : nowPlaying ? nowPlaying.positionMs : 0 }
     function bufferFor(nowPlaying) {
         return nowPlaying === source && PowerSaver.active ? bufferedMs
             : nowPlaying && nowPlaying.bufferedMs !== undefined ? nowPlaying.bufferedMs : -1
