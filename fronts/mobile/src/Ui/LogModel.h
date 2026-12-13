@@ -61,6 +61,7 @@ public:
     // The row where the newest session of the system (the latest boot)
     // begins, -1 if none is shown.
     Q_INVOKABLE int lastBootRow() const;
+    Q_INVOKABLE void refresh() { poll(); }
 
 signals:
     void directoryChanged();

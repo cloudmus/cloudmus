@@ -10,8 +10,11 @@ Page {
 
     property QtObject backend
     property QtObject platform
+    property alias pullRefreshEnabled: scroll.pullRefreshEnabled
+    property alias refreshing: scroll.refreshing
     default property alias groups: content.data
     signal closeRequested()
+    signal refreshRequested()
 
     background: Rectangle { color: Theme.surface0 }
 
@@ -21,11 +24,13 @@ Page {
     }
 
     ScrollArea {
+        id: scroll
         anchors.fill: parent
         anchors.leftMargin: Theme.padding
         anchors.rightMargin: Theme.padding
         contentHeight: content.implicitHeight + Theme.padding * 2
         clip: true
+        onRefreshRequested: page.refreshRequested()
 
         ColumnLayout {
             id: content

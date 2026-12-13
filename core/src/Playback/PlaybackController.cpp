@@ -179,6 +179,74 @@ void PlaybackController::loadQueue(const QVector<QueueEntry>& entries, int start
     playIndex(startIndex);
 }
 
+void PlaybackController::replaceQueue(const QVector<QueueEntry>& entries)
+{
+    if (waveMode_)
+        return;
+    const auto findEntry = [](const QVector<QueueEntry>& list, const QueueEntry& target, int nearIndex) {
+        if (nearIndex >= 0 && nearIndex < list.size() && list[nearIndex].sourceId == target.sourceId
+            && list[nearIndex].track.id == target.track.id)
+            return nearIndex;
+        for (int i = 0; i < list.size(); ++i) {
+            if (list[i].sourceId == target.sourceId && list[i].track.id == target.track.id)
+                return i;
+        }
+        return -1;
+    };
+
+    const bool hadQueue = hasQueue();
+    QVector<QueueEntry> next = entries;
+
+    int newIndex = -1;
+    if (hasCurrentTrack()) {
+        const QueueEntry current = queue_[index_];
+        newIndex = findEntry(next, current, index_);
+        if (newIndex < 0) {
+            newIndex = qBound(0, index_, int(next.size()));
+            next.insert(newIndex, current);
+        }
+    }
+
+    int newStarting = -1;
+    if (startingIndex_ >= 0 && startingIndex_ < queue_.size()) {
+        const QueueEntry starting = queue_[startingIndex_];
+        newStarting = findEntry(next, starting, startingIndex_);
+        if (newStarting < 0) {
+            newStarting = qBound(0, startingIndex_, int(next.size()));
+            next.insert(newStarting, starting);
+            if (newIndex >= newStarting)
+                ++newIndex;
+        }
+    }
+
+    int newAwaited = -1;
+    if (awaitedIndex_ >= 0 && awaitedIndex_ < queue_.size()) {
+        const QueueEntry awaited = queue_[awaitedIndex_];
+        newAwaited = findEntry(next, awaited, awaitedIndex_);
+        if (newAwaited < 0) {
+            newAwaited = qBound(0, awaitedIndex_, int(next.size()));
+            next.insert(newAwaited, awaited);
+            if (newIndex >= newAwaited)
+                ++newIndex;
+            if (newStarting >= newAwaited)
+                ++newStarting;
+        }
+    }
+
+    invalidatePrepared();
+    queue_ = std::move(next);
+    index_ = newIndex;
+    startingIndex_ = newStarting;
+    awaitedIndex_ = newAwaited;
+    if (shuffleActive())
+        reshuffle(hasCurrentTrack() ? index_ : -1);
+    if (hadQueue != hasQueue())
+        emit queueAvailabilityChanged(hasQueue());
+    emit queueChanged();
+    if (hasCurrentTrack() || isStarting())
+        updatePreloadWindow();
+}
+
 void PlaybackController::reportError(const QString& sourceId, const QString& reason, const QString& message)
 {
     emit failed(sourceId, reason);
@@ -690,8 +758,9 @@ Rpc::Task<void> PlaybackController::playIndexAsync(int index, bool isRetry)
     if (transition != transitionGeneration_ || id != latestRequestId_)
         co_return;
 
+    const int current = startingIndex_ >= 0 ? startingIndex_ : index;
     startingIndex_ = -1;
-    becomeCurrent(index, entry, isRetry);
+    becomeCurrent(current, entry, isRetry);
     if (earlyStreamReady_) {
         const StreamReadyParams ready = *earlyStreamReady_;
         earlyStreamReady_.reset();

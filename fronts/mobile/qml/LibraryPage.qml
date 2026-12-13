@@ -398,6 +398,10 @@ Page {
                 clip: true
                 contentWidth: width
                 contentHeight: column.implicitHeight + Theme.padding * 2
+                pullRefreshEnabled: !!page.library && page.library.currentSourceId !== ""
+                                    && page.library.authNeeded !== true && page._pendingSourceId === ""
+                refreshing: !!page.library && page.library.loading === true
+                onRefreshRequested: if (page.library) page.library.refresh()
                 // Another source: its playlists from the top.
                 Connections {
                     target: page.library

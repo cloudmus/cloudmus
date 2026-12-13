@@ -130,6 +130,8 @@ Page {
         anchors.fill: parent
         clip: true
         model: log
+        pullRefreshEnabled: true
+        onRefreshRequested: log.refresh()
         // Follows new lines while at the bottom; touching it stops that at
         // once (not only when the scroll ends: the jump to the end fought
         // the finger), letting go at the bottom starts it again.

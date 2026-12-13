@@ -283,6 +283,26 @@ private slots:
             QVERIFY(value.toObject().value(QStringLiteral("method")).toString() != QStringLiteral("catalog.listTracks"));
     }
 
+    void refreshRequeriesAllEnabledSourcesKeepingResultsVisible()
+    {
+        install(20);
+        start();
+        QTRY_COMPARE(search().sources().size(), 2);
+        submit(QStringLiteral("sea"));
+        QTRY_COMPARE(search().tracks().size(), 6);
+        QTRY_VERIFY(!search().searching());
+        QCOMPARE(queries(kFirst).size(), 1);
+        QCOMPARE(queries(kSecond).size(), 1);
+
+        search().refresh();
+        QVERIFY(search().searching());
+        QCOMPARE(search().tracks().size(), 6);
+        QTRY_VERIFY(!search().searching());
+        QCOMPARE(search().tracks().size(), 6);
+        QCOMPARE(queries(kFirst).size(), 2);
+        QCOMPARE(queries(kSecond).size(), 2);
+    }
+
 private:
     void install(int delay, bool fails = false)
     {

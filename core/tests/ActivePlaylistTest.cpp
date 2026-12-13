@@ -955,6 +955,94 @@ private slots:
             Config::Settings::kMaxRadioRepeatGap);
     }
 
+    void refreshingActivePlaylistUpdatesQueueWithoutStoppingPlayback()
+    {
+        start();
+        await(active_->activateAndPlay(QStringLiteral("fake"), playlist(QStringLiteral("p1"))));
+        QTRY_VERIFY(playback_->hasCurrentTrack());
+        QCOMPARE(playback_->currentTrack().id, QStringLiteral("t1"));
+        QVERIFY(active_->canRefresh());
+        QVERIFY(!active_->isRadio());
+
+        // Replacing the queue moves the playing track to its new row without
+        // interrupting playback.
+        const QVector<Playback::QueueEntry> reordered {
+            { QStringLiteral("fake"), track(QStringLiteral("t2")) },
+            { QStringLiteral("fake"), track(QStringLiteral("t1")) },
+            { QStringLiteral("fake"), track(QStringLiteral("t3")) },
+        };
+        playback_->replaceQueue(reordered);
+        QCOMPARE(playback_->queue().size(), 3);
+        QCOMPARE(playback_->currentIndex(), 1);
+        QCOMPARE(playback_->currentTrack().id, QStringLiteral("t1"));
+
+        // If the playing track left the refreshed playlist, it stays in place
+        // so playback never cuts out.
+        const QVector<Playback::QueueEntry> withoutCurrent {
+            { QStringLiteral("fake"), track(QStringLiteral("t2")) },
+            { QStringLiteral("fake"), track(QStringLiteral("t3")) },
+        };
+        playback_->replaceQueue(withoutCurrent);
+        QCOMPARE(playback_->queue().size(), 3);
+        QCOMPARE(playback_->currentTrack().id, QStringLiteral("t1"));
+
+        // Explicit refresh re-fetches from the source and updates the queue.
+        QSignalSpy loading(active_.get(), &ViewModel::ActivePlaylist::loadingChanged);
+        active_->refresh();
+        QTRY_VERIFY(!active_->isLoading() && loading.count() >= 2);
+        QCOMPARE(playback_->queue().size(), 2);
+        QCOMPARE(playback_->currentTrack().id, QStringLiteral("t1"));
+    }
+
+    void refreshingActiveRadioReloadsWave()
+    {
+        start();
+        history_.record(QStringLiteral("fake"), track(QStringLiteral("heard-1")));
+        history_.record(QStringLiteral("fake"), track(QStringLiteral("heard-2")));
+        settings_->setSourceRadioRepeatGap(QStringLiteral("fake"), 2);
+        Playlist station = playlist(QStringLiteral("recent-check"));
+        station.kind = QStringLiteral("radioStation");
+        active_->activate({ QStringLiteral("fake"), station }, { }, 0);
+        QTRY_COMPARE(playback_->queue().size(), 2);
+        QVERIFY(active_->isRadio());
+        QVERIFY(active_->canRefresh());
+
+        settings_->setSourceRadioRepeatGap(QStringLiteral("fake"), 1);
+        active_->refresh();
+        QTRY_COMPARE(playback_->queue().size(), 1);
+        QCOMPARE(playback_->queue()[0].track.id, QStringLiteral("recent:heard-2"));
+    }
+
+    void refreshingOpenPlaylistAndArtistKeepsContentWhileLoading()
+    {
+        start();
+        ViewModel::OpenPlaylist open(*sourceManager_, trackStates_, coverArtCache_, history_, *active_, *editing_,
+            messages_, *playlistTracks_);
+        open.open(QStringLiteral("fake"), playlist(QStringLiteral("p1")));
+        QTRY_COMPARE(open.rows().size(), 2);
+        QTRY_VERIFY(!open.isLoading());
+
+        QSignalSpy playlistLoading(&open, &ViewModel::OpenPlaylist::loadingChanged);
+        open.refresh();
+        QCOMPARE(open.rows().size(), 2);
+        QTRY_VERIFY(!open.isLoading() && playlistLoading.count() >= 2);
+        QCOMPARE(open.rows().size(), 2);
+
+        ViewModel::OpenPlaylist popular(*sourceManager_, trackStates_, coverArtCache_, history_, *active_, *editing_,
+            messages_, *playlistTracks_);
+        ViewModel::OpenArtist artist(*sourceManager_, coverArtCache_, popular);
+        artist.open(QStringLiteral("fake"), QStringLiteral("artist-1"), QStringLiteral("Track Artist"));
+        QTRY_VERIFY(artist.hasDetails() && !artist.loading());
+        QTRY_COMPARE(popular.rows().size(), 2);
+
+        artist.refresh();
+        QVERIFY(artist.loading());
+        QVERIFY(artist.hasDetails());
+        QCOMPARE(popular.rows().size(), 2);
+        QTRY_VERIFY(!artist.loading());
+        QCOMPARE(artist.details().name, QStringLiteral("The Artist"));
+    }
+
     void anEditToTheActivePlaylistShowsInItsTracks()
     {
         settings_->setLastActivePlaylist({ QStringLiteral("fake"), QStringLiteral("p1"), QStringLiteral("playlist") });

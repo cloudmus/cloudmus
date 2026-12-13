@@ -19,8 +19,8 @@ namespace ViewModel {
 namespace {
 
 template <typename Row, typename Item>
-void merge(QList<Row>& rows, const QStringList& ids, const QList<SearchResult>& answers,
-    QList<Item> SearchResult::* items)
+void merge(
+    QList<Row>& rows, const QStringList& ids, const QList<SearchResult>& answers, QList<Item> SearchResult::* items)
 {
     for (qsizetype row = 0;; ++row) {
         bool more = false;
@@ -87,11 +87,11 @@ bool Search::searching() const
 {
     if (query_.isEmpty() || sources_.isEmpty())
         return false;
-    return debounce_.isPending() || batchOpen_ || std::any_of(sources_.cbegin(), sources_.cend(),
-        [this](const Source& source) {
-            const auto it = requests_.constFind(source.id);
-            return source.enabled && it != requests_.cend() && it->pending;
-        });
+    return debounce_.isPending() || batchOpen_
+        || std::any_of(sources_.cbegin(), sources_.cend(), [this](const Source& source) {
+               const auto it = requests_.constFind(source.id);
+               return source.enabled && it != requests_.cend() && it->pending;
+           });
 }
 
 bool Search::showSources() const
@@ -109,9 +109,8 @@ Search::State Search::state() const
         return State::Results;
     if (searching())
         return State::Searching;
-    const auto enabled = std::count_if(sources_.cbegin(), sources_.cend(), [](const Source& source) {
-        return source.enabled;
-    });
+    const auto enabled
+        = std::count_if(sources_.cbegin(), sources_.cend(), [](const Source& source) { return source.enabled; });
     return failures().size() == enabled ? State::Failed : State::Empty;
 }
 
@@ -126,10 +125,7 @@ QStringList Search::failures() const
     return names;
 }
 
-QString Search::error() const
-{
-    return failed() ? tr("Search failed in all selected sources.") : QString();
-}
+QString Search::error() const { return failed() ? tr("Search failed in all selected sources.") : QString(); }
 
 void Search::setQuery(const QString& text)
 {
@@ -177,6 +173,20 @@ void Search::retry()
     ask(ids);
 }
 
+void Search::refresh()
+{
+    if (query_.isEmpty() || sources_.isEmpty())
+        return;
+    ++revision_;
+    requests_.clear();
+    ready_.clear();
+    initialIds_.clear();
+    batchOpen_ = false;
+    batchTimer_.stop();
+    debounce_.cancel();
+    start();
+}
+
 void Search::start()
 {
     for (const Source& source : sources_) {
@@ -205,8 +215,7 @@ void Search::refreshSources()
             continue;
         const auto caps = client->capabilities();
         const auto auth = auth_.state(id);
-        if (!caps.value(QStringLiteral("browse")).toObject().value(QStringLiteral("search")).toBool()
-            || auth.hasProblem
+        if (!caps.value(QStringLiteral("browse")).toObject().value(QStringLiteral("search")).toBool() || auth.hasProblem
             || (caps.value(QStringLiteral("auth")).toObject().value(QStringLiteral("required")).toBool()
                 && !auth.authenticated))
             continue;
@@ -257,12 +266,12 @@ void Search::refreshSources()
 
 void Search::setSourceEnabled(const QString& sourceId, bool enabled)
 {
-    const auto source = std::find_if(sources_.cbegin(), sources_.cend(),
-        [&](const Source& item) { return item.id == sourceId; });
+    const auto source
+        = std::find_if(sources_.cbegin(), sources_.cend(), [&](const Source& item) { return item.id == sourceId; });
     if (source == sources_.cend() || source->enabled == enabled)
         return;
-    if (!enabled && std::count_if(sources_.cbegin(), sources_.cend(),
-        [](const Source& item) { return item.enabled; }) == 1)
+    if (!enabled
+        && std::count_if(sources_.cbegin(), sources_.cend(), [](const Source& item) { return item.enabled; }) == 1)
         return;
 
     // Fallback-enabled chips represent what the user sees now before this edit.
@@ -357,9 +366,9 @@ Rpc::Task<void> Search::fetch(QString sourceId, QString query, quint64 revision,
 void Search::finishBatchIfReady()
 {
     if (batchOpen_ && std::none_of(initialIds_.cbegin(), initialIds_.cend(), [this](const QString& id) {
-        const auto it = requests_.constFind(id);
-        return it != requests_.cend() && it->pending;
-    }))
+            const auto it = requests_.constFind(id);
+            return it != requests_.cend() && it->pending;
+        }))
         finishBatch();
 }
 
@@ -386,7 +395,8 @@ void Search::finishBatch()
     merge(albums_, ids, answers, &SearchResult::albums);
     merge(tracks_, ids, answers, &SearchResult::tracks);
     // Songs of every source first, then the videos.
-    std::stable_partition(tracks_.begin(), tracks_.end(), [](const TrackRow& row) { return !row.track.video.value_or(false); });
+    std::stable_partition(
+        tracks_.begin(), tracks_.end(), [](const TrackRow& row) { return !row.track.video.value_or(false); });
     notify(!artists_.isEmpty() || !albums_.isEmpty() || !tracks_.isEmpty());
     appendReady();
 }
@@ -442,18 +452,21 @@ void Search::notify(bool results, bool sources)
         return;
     // Publish after the whole transition. A slot can start a new transition
     // without interrupting a merge or a batch of requests.
-    QMetaObject::invokeMethod(this, [this] {
-        notificationPending_ = false;
-        const bool results = std::exchange(resultsDirty_, false);
-        const bool sources = std::exchange(sourcesDirty_, false);
-        const QPointer<Search> self(this);
-        if (results)
-            emit resultsChanged();
-        if (self && sources)
-            emit sourcesChanged();
-        if (self)
-            emit stateChanged();
-    }, Qt::QueuedConnection);
+    QMetaObject::invokeMethod(
+        this,
+        [this] {
+            notificationPending_ = false;
+            const bool results = std::exchange(resultsDirty_, false);
+            const bool sources = std::exchange(sourcesDirty_, false);
+            const QPointer<Search> self(this);
+            if (results)
+                emit resultsChanged();
+            if (self && sources)
+                emit sourcesChanged();
+            if (self)
+                emit stateChanged();
+        },
+        Qt::QueuedConnection);
 }
 
 void Search::playTrack(int row)
@@ -470,7 +483,7 @@ void Search::playTrack(int row)
             start = int(queue.size());
         queue.append({ sourceId, tracks_[i].track });
     }
-    Playlist playlist {};
+    Playlist playlist { };
     playlist.id = QStringLiteral("search:") + shownQuery_;
     playlist.title = tr("Search: %1").arg(shownQuery_);
     playlist.kind = QStringLiteral("search");
@@ -485,9 +498,8 @@ void Search::dropTracks(const QString& sourceId, const QStringList& trackIds)
     const auto it = requests_.find(sourceId);
     if (it != requests_.end() && it->result)
         it->result->tracks.removeIf([&](const Track& track) { return trackIds.contains(track.id); });
-    if (tracks_.removeIf([&](const TrackRow& row) {
-        return row.sourceId == sourceId && trackIds.contains(row.track.id);
-    }))
+    if (tracks_.removeIf(
+            [&](const TrackRow& row) { return row.sourceId == sourceId && trackIds.contains(row.track.id); }))
         notify(true);
 }
 

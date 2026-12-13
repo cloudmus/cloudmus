@@ -6128,6 +6128,83 @@ private slots:
         QCOMPARE(slider->property("value").toDouble(), 60000.0);
     }
 
+    void pullToRefreshTriggersPastThresholdAndCancelsShortPull()
+    {
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData(R"(
+            import QtQuick
+            import Cloudmus.Mobile
+            Window {
+                id: win
+                width: 360
+                height: 640
+                visible: true
+                property bool allowRefresh: true
+                property bool busy: false
+                property int triggers: 0
+                ScrollList {
+                    id: list
+                    objectName: "testList"
+                    anchors.fill: parent
+                    pullRefreshEnabled: win.allowRefresh
+                    refreshing: win.busy
+                    onRefreshRequested: {
+                        win.triggers += 1
+                        win.busy = true
+                    }
+                    model: 20
+                    delegate: Item {
+                        width: list.width
+                        height: 48
+                    }
+                }
+            }
+        )", QUrl());
+        std::unique_ptr<QObject> object(component.create());
+        QVERIFY2(object, qPrintable(component.errorString()));
+        auto* window = qobject_cast<QQuickWindow*>(object.get());
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        auto* ptr = findItem(window->contentItem(), QStringLiteral("pullToRefresh"));
+        auto* badge = findItem(window->contentItem(), QStringLiteral("pullToRefreshBadge"));
+        QVERIFY(ptr && badge);
+
+        std::unique_ptr<QPointingDevice> finger(QTest::createTouchDevice());
+        const auto pull = [&](int distance) {
+            QTest::touchEvent(window, finger.get()).press(0, QPoint(180, 80), window);
+            QTest::qWait(16);
+            constexpr int steps = 10;
+            for (int i = 1; i <= steps; ++i) {
+                QTest::touchEvent(window, finger.get()).move(0, QPoint(180, 80 + distance * i / steps), window);
+                QTest::qWait(16);
+            }
+            QTest::touchEvent(window, finger.get()).release(0, QPoint(180, 80 + distance), window);
+        };
+
+        // Short pull below threshold cancels without triggering.
+        pull(40);
+        QTest::qWait(250);
+        QCOMPARE(object->property("triggers").toInt(), 0);
+        QVERIFY(!ptr->property("active").toBool());
+        QTRY_COMPARE(badge->property("opacity").toReal(), 0.0);
+
+        // Pull past threshold triggers and keeps indicator visible until busy clears.
+        pull(260);
+        QTRY_COMPARE(object->property("triggers").toInt(), 1);
+        QVERIFY(ptr->property("active").toBool());
+        QTRY_VERIFY(badge->property("opacity").toReal() > 0.9);
+
+        object->setProperty("busy", false);
+        QTRY_VERIFY(!ptr->property("active").toBool());
+        QTRY_COMPARE(badge->property("opacity").toReal(), 0.0);
+
+        // Disabled pull-to-refresh ignores pulls.
+        object->setProperty("allowRefresh", false);
+        pull(260);
+        QTest::qWait(250);
+        QCOMPARE(object->property("triggers").toInt(), 1);
+    }
+
 };
 
 int main(int argc, char** argv)

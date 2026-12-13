@@ -63,6 +63,8 @@ ActivePlaylist::ActivePlaylist(Playback::PlaybackController& playback, Rpc::Sour
             savePosition();
     });
     connect(this, &ActivePlaylist::contextChanged, this, &ActivePlaylist::titleChanged);
+    connect(this, &ActivePlaylist::contextChanged, this, &ActivePlaylist::isRadioChanged);
+    connect(this, &ActivePlaylist::contextChanged, this, &ActivePlaylist::canRefreshChanged);
     connect(this, &ActivePlaylist::entriesChanged, this, &ActivePlaylist::countChanged);
     connect(&playback_, &Playback::PlaybackController::queueChanged, this, [this]() {
         // A radio's track list grows through notifications, outside loadTracks().
@@ -135,9 +137,8 @@ ActivePlaylist::ActivePlaylist(Playback::PlaybackController& playback, Rpc::Sour
         // behind it, and a radio's station.
         playback_.sourceCameUp(sourceId);
         // What failed to load for lack of a network, now that there is one.
-        if (tracksStale_ && !context_.isHistory && playlistHasSource(context_.playlist)
-            && context_.sourceId == sourceId && pendingRestore_.playlistId.isEmpty()
-            && !sources_.listingFailed(sourceId))
+        if (tracksStale_ && !context_.isHistory && playlistHasSource(context_.playlist) && context_.sourceId == sourceId
+            && pendingRestore_.playlistId.isEmpty() && !sources_.listingFailed(sourceId))
             loadTracks(context_).detach();
         if (context_.isRadio() && context_.sourceId == sourceId && playback_.awaitsStation())
             attachStation(sourceId, context_.playlist.id).detach();
@@ -150,7 +151,7 @@ ActivePlaylist::ActivePlaylist(Playback::PlaybackController& playback, Rpc::Sour
                 [this, sourceId, playlistId]() { refreshRadioLikes(sourceId, playlistId).detach(); });
         }
     });
-    Playlist savedPlaylist {};
+    Playlist savedPlaylist { };
     savedPlaylist.kind = saved.kind;
     if (saved.kind == QStringLiteral("history")) {
         if (!context_.isValid())
@@ -171,8 +172,8 @@ ActivePlaylist::ActivePlaylist(Playback::PlaybackController& playback, Rpc::Sour
     // History is back already, but a saved song that is not on disk can only
     // play once the source it came from is up.
     connect(&sources_, &Sources::playlistsLoaded, this, [this](const QString& sourceId, const QList<Playlist>&) {
-        if (resumePending_ && (context_.isHistory || !playlistHasSource(context_.playlist))
-            && !tracks_.isEmpty() && tracks_[resumeIndex()].sourceId == sourceId)
+        if (resumePending_ && (context_.isHistory || !playlistHasSource(context_.playlist)) && !tracks_.isEmpty()
+            && tracks_[resumeIndex()].sourceId == sourceId)
             resumePlayback();
     });
 }
@@ -256,7 +257,7 @@ void ActivePlaylist::loadCachedTracks()
         if (!playlist.isObject() || !rows.isArray())
             return;
         QJsonObject header = playlist.toObject();
-        Playlist localKind {};
+        Playlist localKind { };
         localKind.kind = saved.kind;
         const bool local = !playlistHasSource(localKind);
         // The saved context carries the front-only kind. Validate the rest
@@ -420,7 +421,7 @@ void ActivePlaylist::setContext(const PlaylistContext& context)
         sources_.model().setActivePlaylist(context.isHistory ? QString() : context.sourceId,
             context.isHistory ? QStringLiteral("history") : context.playlist.id);
     else
-        sources_.model().setActivePlaylist({}, {});
+        sources_.model().setActivePlaylist({ }, { });
     settings_.setLastActivePlaylist({ context.isHistory ? QString() : context.sourceId, context.playlist.id,
         context.isHistory ? QStringLiteral("history") : context.playlist.kind });
     // Something the user made active wins over what's still to restore.
@@ -667,8 +668,25 @@ void ActivePlaylist::play()
 
 void ActivePlaylist::restartRadio()
 {
-    if (context_.isRadio())
-        play();
+    if (!context_.isRadio() || startingRadio_)
+        return;
+    if (!sourceAnswers(context_.sourceId) && !sourceManager_.isStarting(context_.sourceId))
+        startOfflineRadio(context_, sources_.model().sourceName(context_.sourceId));
+    else
+        startRadio(context_.sourceId, context_.playlist.id, context_).detach();
+}
+
+void ActivePlaylist::refresh()
+{
+    if (!canRefresh())
+        return;
+    if (context_.isRadio()) {
+        restartRadio();
+        return;
+    }
+    if (loading_)
+        return;
+    loadTracks(context_, /*explicitRefresh=*/true).detach();
 }
 
 void ActivePlaylist::playRow(int row)
@@ -696,7 +714,7 @@ void ActivePlaylist::playRow(int row)
         activate(context_, tracks_, row);
 }
 
-Rpc::Task<void> ActivePlaylist::loadTracks(PlaylistContext context)
+Rpc::Task<void> ActivePlaylist::loadTracks(PlaylistContext context, bool explicitRefresh)
 {
     if (context.isRadio() || (!context.isHistory && !playlistHasSource(context.playlist)))
         co_return;
@@ -716,6 +734,8 @@ Rpc::Task<void> ActivePlaylist::loadTracks(PlaylistContext context)
             playlist = std::move(fetched.playlist);
         } catch (const std::exception& e) {
             qCWarning(lcActivePlaylist) << "loading tracks failed for" << context.sourceId << ":" << e.what();
+            if (explicitRefresh)
+                messages_.failure(QString(), e, /*quietOffline=*/true);
             loaded = false;
         }
         loading_ = false;
@@ -732,10 +752,13 @@ Rpc::Task<void> ActivePlaylist::loadTracks(PlaylistContext context)
         saveCachedTracks();
         if (playlist)
             emit contextChanged();
-        emit entriesChanged();
+        if (explicitRefresh && playback_.hasQueue() && !playback_.isRadio())
+            playback_.replaceQueue(entries);
+        else
+            emit entriesChanged();
     }
     // History resumes once its song's source is up (see the constructor).
-    if (!context.isHistory)
+    if (!explicitRefresh && !context.isHistory)
         resumePlayback(); // the cached tracks, if the fresh ones failed
 }
 
@@ -796,8 +819,8 @@ void ActivePlaylist::restoreFrom(const QString& sourceId, const QList<Playlist>&
     if (context_.isValid() && (context_.sourceId != sourceId || context_.playlist.id != playlistId))
         return;
     const bool resume = resumePending_;
-    const auto found = std::find_if(playlists.cbegin(), playlists.cend(),
-        [&](const Playlist& playlist) { return playlist.id == playlistId; });
+    const auto found = std::find_if(
+        playlists.cbegin(), playlists.cend(), [&](const Playlist& playlist) { return playlist.id == playlistId; });
     if (found != playlists.cend()) {
         setContext(PlaylistContext { sourceId, *found });
     } else if (!context_.isValid() || (playlistIsListed(context_.playlist) && !context_.isRadio())) {

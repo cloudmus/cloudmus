@@ -42,11 +42,27 @@ public:
         bool enabled;
         bool operator==(const Source&) const = default;
     };
-    struct ArtistRow { QString sourceId; SavedArtist artist; };
-    struct AlbumRow { QString sourceId; Playlist album; };
-    struct TrackRow { QString sourceId; Track track; };
+    struct ArtistRow {
+        QString sourceId;
+        SavedArtist artist;
+    };
+    struct AlbumRow {
+        QString sourceId;
+        Playlist album;
+    };
+    struct TrackRow {
+        QString sourceId;
+        Track track;
+    };
 
-    enum class State { NoQuery, NoSources, Searching, Results, Empty, Failed };
+    enum class State {
+        NoQuery,
+        NoSources,
+        Searching,
+        Results,
+        Empty,
+        Failed
+    };
     Q_ENUM(State)
 
     Search(Rpc::SourceManager& manager, Sources& sources, Rpc::AuthStates& auth, Config::Settings& settings,
@@ -69,6 +85,7 @@ public:
     void setQuery(const QString& text);
     void submit();
     void retry();
+    void refresh();
     void setSourceEnabled(const QString& sourceId, bool enabled);
     void playTrack(int row);
     void dropTracks(const QString& sourceId, const QStringList& trackIds);

@@ -7,6 +7,9 @@ SettingsSubpage {
     title: page.screen ? page.screen.name : ""
 
     readonly property QtObject screen: backend.sourceSettings
+    pullRefreshEnabled: screen !== null && screen.enabled === true
+    refreshing: screen !== null && screen.fieldsLoading === true
+    onRefreshRequested: if (screen !== null) screen.reloadFields()
 
     SettingsGroup {
         SettingSwitch {

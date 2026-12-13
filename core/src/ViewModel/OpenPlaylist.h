@@ -58,6 +58,7 @@ public:
 
     void open(const QString& sourceId, const Playlist& playlist);
     void openHistory();
+    void refresh();
     void close();
 
     // Plays it from `row` (making it the active one).

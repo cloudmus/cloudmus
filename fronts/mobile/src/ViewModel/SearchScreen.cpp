@@ -10,7 +10,7 @@ namespace ViewModel {
 
 namespace {
 
-template<typename T, typename Notify>
+template <typename T, typename Notify>
 void publish(T& previous, T value, Notify notify)
 {
     if (previous == value)
@@ -54,12 +54,18 @@ QString SearchScreen::query() const { return core_.search().query(); }
 QString SearchScreen::state() const
 {
     switch (core_.search().state()) {
-    case Search::State::NoQuery: return QStringLiteral("noQuery");
-    case Search::State::NoSources: return QStringLiteral("noSources");
-    case Search::State::Searching: return QStringLiteral("searching");
-    case Search::State::Results: return QStringLiteral("results");
-    case Search::State::Empty: return QStringLiteral("empty");
-    case Search::State::Failed: return QStringLiteral("failed");
+        case Search::State::NoQuery:
+            return QStringLiteral("noQuery");
+        case Search::State::NoSources:
+            return QStringLiteral("noSources");
+        case Search::State::Searching:
+            return QStringLiteral("searching");
+        case Search::State::Results:
+            return QStringLiteral("results");
+        case Search::State::Empty:
+            return QStringLiteral("empty");
+        case Search::State::Failed:
+            return QStringLiteral("failed");
     }
     Q_UNREACHABLE();
 }
@@ -82,6 +88,7 @@ void SearchScreen::announceState()
 void SearchScreen::setQuery(const QString& text) { core_.search().setQuery(text); }
 void SearchScreen::submit() { core_.search().submit(); }
 void SearchScreen::retry() { core_.search().retry(); }
+void SearchScreen::refresh() { core_.search().refresh(); }
 void SearchScreen::setSourceEnabled(const QString& sourceId, bool enabled)
 {
     core_.search().setSourceEnabled(sourceId, enabled);

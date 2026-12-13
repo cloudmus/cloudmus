@@ -17,8 +17,8 @@ SourceSettingsScreen::SourceSettingsScreen(App::Core& core, SourceSettings& sour
     , core_(core)
     , sourceSettings_(sourceSettings)
     , connectionRows_({ "connectionId", "title", "isCurrent" })
-    , fieldRows_({ "key", "groupTitle", "groupDescription", "isFirst", "isLast", "label", "description", "type", "value", "isSet", "minimum",
-          "maximum", "options", "placeholder", "pathKind", "error" })
+    , fieldRows_({ "key", "groupTitle", "groupDescription", "isFirst", "isLast", "label", "description", "type",
+          "value", "isSet", "minimum", "maximum", "options", "placeholder", "pathKind", "error" })
 {
     Rpc::SourceManager& manager = core_.sourceManager();
     const auto refreshIfOpen = [this](const QString& sourceId) {
@@ -103,6 +103,14 @@ void SourceSettingsScreen::open(const QString& sourceId)
     refresh();
 }
 
+void SourceSettingsScreen::reloadFields()
+{
+    if (sourceId_.isEmpty() || fieldsLoading_)
+        return;
+    fieldsClient_ = nullptr;
+    refresh();
+}
+
 void SourceSettingsScreen::setEnabled(bool enabled)
 {
     if (enabled == this->enabled())
@@ -120,8 +128,7 @@ void SourceSettingsScreen::setConnection(const QString& connection)
 
 void SourceSettingsScreen::setRadioRepeatGap(int tracks)
 {
-    core_.settings().setSourceRadioRepeatGap(
-        sourceId_, qBound(0, tracks, Config::Settings::kMaxRadioRepeatGap));
+    core_.settings().setSourceRadioRepeatGap(sourceId_, qBound(0, tracks, Config::Settings::kMaxRadioRepeatGap));
     emit radioRepeatGapChanged();
 }
 

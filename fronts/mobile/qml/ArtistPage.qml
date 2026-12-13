@@ -112,6 +112,10 @@ Page {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
+            pullRefreshEnabled: page.artist !== null && page.name !== ""
+            refreshing: page.artist !== null
+                        && (page.artist.loading === true || (page.screen !== null && page.screen.loading === true))
+            onRefreshRequested: if (page.artist) page.artist.refresh()
             cacheBuffer: Theme.rowHeight * 6
             model: {
                 page.backend.levelsRevision

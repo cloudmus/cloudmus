@@ -35,6 +35,7 @@ class PlaylistScreen : public QObject {
     Q_PROPERTY(bool isSaved READ isSaved NOTIFY isSavedChanged)
     Q_PROPERTY(QString coverIcon READ coverIcon NOTIFY coverIconChanged)
     Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
+    Q_PROPERTY(bool canRefresh READ canRefresh NOTIFY canRefreshChanged)
     Q_PROPERTY(bool isRadio READ isRadio NOTIFY isRadioChanged)
     Q_PROPERTY(bool isHistory READ isHistory NOTIFY isHistoryChanged)
     Q_PROPERTY(bool canStar READ canStar NOTIFY canStarChanged)
@@ -82,6 +83,7 @@ public:
     bool isSaved() const;
     QString coverIcon() const;
     bool loading() const { return open_.isLoading(); }
+    bool canRefresh() const;
     bool isRadio() const { return open_.context().isRadio(); }
     bool isHistory() const { return open_.context().isHistory; }
     bool isFavorite() const;
@@ -101,6 +103,7 @@ public slots:
     void toggleSaved();
     void openPlaylist(const QString& sourceId, const QString& playlistId);
     void openHistory();
+    void refresh();
     // Asked first, by the page. `rows`: of the filtered rows; the ones that
     // can't be deleted are left.
     void deleteRows(const QVariantList& rows);
@@ -127,6 +130,7 @@ signals:
     void coverUrlChanged();
     void coverIconChanged();
     void loadingChanged();
+    void canRefreshChanged();
     void isRadioChanged();
     void isHistoryChanged();
     void isFavoriteChanged();

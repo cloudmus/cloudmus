@@ -9,6 +9,10 @@ Flickable {
     // Off for a background that isn't one color, to dissolve the content some
     // other way.
     property alias fadeShown: edgeFade.visible
+    property bool pullRefreshEnabled: false
+    property bool refreshing: false
+    property real pullRefreshTopOffset: 0
+    signal refreshRequested()
 
     boundsBehavior: Flickable.StopAtBounds
     boundsMovement: Flickable.StopAtBounds
@@ -67,5 +71,13 @@ Flickable {
         // The view's, not its content's: it stays put as that scrolls.
         parent: area
         view: area
+    }
+
+    PullToRefresh {
+        view: area
+        enabled: area.pullRefreshEnabled
+        refreshing: area.refreshing
+        topOffset: area.pullRefreshTopOffset
+        onTriggered: area.refreshRequested()
     }
 }

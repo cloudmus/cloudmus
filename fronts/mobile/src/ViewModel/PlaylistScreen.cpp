@@ -2,9 +2,9 @@
 
 #include <algorithm>
 
-#include "FileUrl.h"
 #include "ArtistRows.h"
 #include "Core.h"
+#include "FileUrl.h"
 #include "ImageCaption.h"
 
 namespace ViewModel {
@@ -77,7 +77,8 @@ QString PlaylistScreen::coverIcon() const
 bool PlaylistScreen::isFavorite() const
 {
     const PlaylistContext& context = open_.context();
-    return context.playlist.kind == QStringLiteral("album") ? isSaved()
+    return context.playlist.kind == QStringLiteral("album")
+        ? isSaved()
         : isListed() && core_.sources().isFavorite(context.sourceId, context.playlist.id);
 }
 
@@ -98,6 +99,12 @@ bool PlaylistScreen::isSaved() const
 bool PlaylistScreen::canStar() const
 {
     return open_.context().playlist.kind == QStringLiteral("album") ? canSave() : isListed();
+}
+
+bool PlaylistScreen::canRefresh() const
+{
+    const PlaylistContext& context = open_.context();
+    return context.isValid() && (context.isRadio() || context.isHistory || playlistHasSource(context.playlist));
 }
 
 void PlaylistScreen::toggleSaved()
@@ -149,9 +156,8 @@ bool PlaylistScreen::canDeletePlaylist() const
 
 bool PlaylistScreen::canDeleteTracks() const
 {
-    return std::any_of(open_.rows().cbegin(), open_.rows().cend(), [this](const OpenPlaylist::Row& row) {
-        return core_.trackDeletion().canDelete(row.sourceId, row.track);
-    });
+    return std::any_of(open_.rows().cbegin(), open_.rows().cend(),
+        [this](const OpenPlaylist::Row& row) { return core_.trackDeletion().canDelete(row.sourceId, row.track); });
 }
 
 void PlaylistScreen::deleteRows(const QVariantList& rows)
@@ -208,10 +214,19 @@ void PlaylistScreen::openHistory()
     open_.openHistory();
 }
 
-void PlaylistScreen::close()
+void PlaylistScreen::refresh()
 {
-    open_.close();
+    if (!canRefresh())
+        return;
+    const PlaylistContext& context = open_.context();
+    if (!context.isHistory && !context.isRadio() && !context.sourceId.isEmpty()
+        && (context.playlist.kind == QStringLiteral("folder") || folders_.rowCount() > 0)) {
+        core_.sources().refresh(context.sourceId);
+    }
+    open_.refresh();
 }
+
+void PlaylistScreen::close() { open_.close(); }
 
 void PlaylistScreen::playRow(int row) { open_.playRow(filter_.sourceRow(row)); }
 
@@ -243,9 +258,9 @@ void PlaylistScreen::downloadAll()
 void PlaylistScreen::readDownload()
 {
     const PlaylistContext& context = open_.context();
-    const Downloads::Job* job
-        = (context.isHistory || !playlistHasSource(context.playlist))
-        ? nullptr : core_.downloads().playlistJob(context.sourceId, context.playlist.id);
+    const Downloads::Job* job = (context.isHistory || !playlistHasSource(context.playlist))
+        ? nullptr
+        : core_.downloads().playlistJob(context.sourceId, context.playlist.id);
     // Saving turned on or off in Settings.
     if (const bool can = canDownload(); can != canDownload_) {
         canDownload_ = can;
@@ -302,6 +317,7 @@ void PlaylistScreen::announce()
     emit sizeTextChanged();
     emit coverUrlChanged();
     emit coverIconChanged();
+    emit canRefreshChanged();
     emit isRadioChanged();
     emit isHistoryChanged();
     emit isFavoriteChanged();

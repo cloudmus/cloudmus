@@ -52,6 +52,23 @@ void OpenPlaylist::openHistory()
     fillHistory();
 }
 
+void OpenPlaylist::refresh()
+{
+    if (!context_.isValid())
+        return;
+    if (context_.isHistory) {
+        fillHistory();
+        return;
+    }
+    if (context_.isRadio()) {
+        playAll();
+        return;
+    }
+    if (!playlistHasSource(context_.playlist) || loading_)
+        return;
+    fetch(context_, ++revision_).detach();
+}
+
 void OpenPlaylist::close()
 {
     setContext(PlaylistContext());
@@ -80,8 +97,8 @@ void OpenPlaylist::load()
                 rows_.append(Row { entry.sourceId, entry.track, QDateTime() });
         }
     } else if (!context_.isRadio()) {
-        const auto cached = App::cachedTracks(
-            playlistTracks_, trackStates_, coverArtCache_, context_.sourceId, context_.playlist);
+        const auto cached
+            = App::cachedTracks(playlistTracks_, trackStates_, coverArtCache_, context_.sourceId, context_.playlist);
         if (cached) {
             for (const Playback::QueueEntry& entry : *cached)
                 rows_.append(Row { entry.sourceId, entry.track, QDateTime() });
@@ -194,8 +211,8 @@ void OpenPlaylist::applyEdit(
 
 void OpenPlaylist::dropTracks(const QString& sourceId, const QStringList& trackIds)
 {
-    const qsizetype removed = rows_.removeIf(
-        [&](const Row& row) { return row.sourceId == sourceId && trackIds.contains(row.track.id); });
+    const qsizetype removed
+        = rows_.removeIf([&](const Row& row) { return row.sourceId == sourceId && trackIds.contains(row.track.id); });
     if (removed > 0)
         emit rowsChanged();
 }

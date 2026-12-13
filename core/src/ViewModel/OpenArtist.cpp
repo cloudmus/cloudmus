@@ -22,8 +22,8 @@ bool isWebLink(const QString& link)
 }
 }
 
-OpenArtist::OpenArtist(Rpc::SourceManager& sources, Covers::CoverArtCache& covers, OpenPlaylist& popular,
-    QObject* parent)
+OpenArtist::OpenArtist(
+    Rpc::SourceManager& sources, Covers::CoverArtCache& covers, OpenPlaylist& popular, QObject* parent)
     : QObject(parent)
     , sources_(sources)
     , covers_(covers)
@@ -33,11 +33,9 @@ OpenArtist::OpenArtist(Rpc::SourceManager& sources, Covers::CoverArtCache& cover
 
 QString OpenArtist::facts() const
 {
-    QStringList facts {
-        details_.genres.value_or(QStringList()).join(QStringLiteral(", ")),
+    QStringList facts { details_.genres.value_or(QStringList()).join(QStringLiteral(", ")),
         details_.countries.value_or(QStringList()).join(QStringLiteral(", ")),
-        details_.listeners ? tr("%1 listeners").arg(*details_.listeners) : QString()
-    };
+        details_.listeners ? tr("%1 listeners").arg(*details_.listeners) : QString() };
     facts.removeAll(QString());
     return facts.join(QStringLiteral(" · "));
 }
@@ -74,7 +72,7 @@ void OpenArtist::open(const QString& sourceId, const QString& artistId, const QS
         return;
     sourceId_ = sourceId;
     artistId_ = artistId;
-    ArtistDetails hint {};
+    ArtistDetails hint { };
     hint.id = artistId;
     hint.name = name;
     details_ = std::move(hint);
@@ -103,12 +101,24 @@ void OpenArtist::retry()
         fetch(sourceId_, artistId_, revision).detach();
 }
 
+void OpenArtist::refresh()
+{
+    if (sourceId_.isEmpty() || artistId_.isEmpty() || loading_)
+        return;
+    const quint64 revision = ++revision_;
+    error_.clear();
+    loading_ = true;
+    emit changed();
+    if (revision == revision_)
+        fetch(sourceId_, artistId_, revision).detach();
+}
+
 void OpenArtist::close()
 {
     ++revision_;
     sourceId_.clear();
     artistId_.clear();
-    details_ = {};
+    details_ = { };
     error_.clear();
     loading_ = false;
     hasDetails_ = false;

@@ -20,8 +20,8 @@ class OpenArtist : public QObject {
     Q_OBJECT
 
 public:
-    OpenArtist(Rpc::SourceManager& sources, Covers::CoverArtCache& covers, OpenPlaylist& popular,
-        QObject* parent = nullptr);
+    OpenArtist(
+        Rpc::SourceManager& sources, Covers::CoverArtCache& covers, OpenPlaylist& popular, QObject* parent = nullptr);
 
     const QString& sourceId() const { return sourceId_; }
     const QString& artistId() const { return artistId_; }
@@ -39,6 +39,7 @@ public:
     void open(const QString& sourceId, const QString& artistId, const QString& name);
     void restore(const QString& sourceId, const ArtistDetails& details);
     void retry();
+    void refresh();
     void close();
 
 signals:
@@ -53,7 +54,7 @@ private:
     OpenPlaylist& popular_;
     QString sourceId_;
     QString artistId_;
-    ArtistDetails details_ {};
+    ArtistDetails details_ { };
     QString error_;
     quint64 revision_ = 0;
     bool loading_ = false;
