@@ -270,8 +270,6 @@ Page {
             clip: true
             pullRefreshEnabled: page.screen !== null && page.screen.canRefresh === true && !page.selecting
             refreshing: page.loading
-                        || (page.screen !== null && page.screen.isRadio === true
-                            && page.backend.playlist !== null && page.backend.playlist.startingRadio === true)
             onRefreshRequested: if (page.screen) page.screen.refresh()
             // The subfolders (each with everything under it), then the tracks:
             // one lazy list, so a folder with hundreds of subfolders builds

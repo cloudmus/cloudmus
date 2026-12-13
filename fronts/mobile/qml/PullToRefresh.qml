@@ -3,7 +3,7 @@ import QtQuick.Effects
 import Cloudmus.Mobile
 
 // Android Material–style pull-to-refresh indicator styled with CloudMus's
-// elevated surface, accent ring and AmbientClock/LoaderStyle spin. Keeps the
+// elevated surface, accent ring and CircularLoader. Keeps the
 // list stationary (Flickable.StopAtBounds) and pulls a floating circular badge
 // out from the top edge; releasing past the threshold emits triggered().
 Item {
@@ -146,7 +146,6 @@ Item {
             else
                 fallbackTimer.restart()
             settleAnim.restart()
-            spinner.requestPaint()
             root.triggered()
         } else {
             retractAnim.restart()
@@ -321,10 +320,13 @@ Item {
             }
         }
 
-        AmbientClock {
-            id: clock
-            running: root.active && badge.visible
-            onTick: spinner.requestPaint()
+        CircularLoader {
+            id: busyLoader
+            anchors.centerIn: parent
+            width: Theme.dp(19) + lineWidth
+            height: width
+            lineWidth: Math.max(2, Theme.dp(2.7))
+            running: (root.active || dismissAnim.running) && badge.visible
         }
 
         Canvas {
@@ -332,6 +334,7 @@ Item {
             anchors.centerIn: parent
             width: Theme.dp(34)
             height: width
+            visible: !busyLoader.visible
             onWidthChanged: requestPaint()
             onHeightChanged: requestPaint()
             Connections {
@@ -349,28 +352,12 @@ Item {
                 if (radius <= 0)
                     return
 
-                ctx.lineWidth = stroke
-                ctx.strokeStyle = Theme.accent
-                ctx.fillStyle = Theme.accent
-
-                if (root.active) {
-                    // Spinning arc with gentle Material breathing, paced by
-                    // LoaderStyle and PowerSaver via AmbientClock.
-                    ctx.lineCap = "round"
-                    const t = clock.timeMs
-                    const baseRad = LoaderStyle.spinAngle(t) * Math.PI / 180
-                    const breath = 0.5 - 0.5 * Math.cos((t % 1600) / 1600 * Math.PI * 2)
-                    const sweep = (LoaderStyle.spinSweepDeg + breath * 130) * Math.PI / 180
-                    const from = -Math.PI / 2 + baseRad
-                    ctx.beginPath()
-                    ctx.arc(cx, cy, radius, from, from + sweep)
-                    ctx.stroke()
-                    return
-                }
-
                 const p = root.pullProgress
                 if (p <= 0.01)
                     return
+                ctx.lineWidth = stroke
+                ctx.strokeStyle = Theme.accent
+                ctx.fillStyle = Theme.accent
                 ctx.lineCap = "butt"
                 const from = -Math.PI / 2 + p * Math.PI * 1.05
                 const sweep = Math.max(0.25, p * Math.PI * 1.55)

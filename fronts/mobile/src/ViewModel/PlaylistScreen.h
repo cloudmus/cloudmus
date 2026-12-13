@@ -83,7 +83,7 @@ public:
     bool isSaved() const;
     QString coverIcon() const;
     bool loading() const { return open_.isLoading(); }
-    bool canRefresh() const;
+    bool canRefresh() const { return open_.context().canRefresh(); }
     bool isRadio() const { return open_.context().isRadio(); }
     bool isHistory() const { return open_.context().isHistory; }
     bool isFavorite() const;

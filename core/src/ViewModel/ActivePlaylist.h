@@ -79,10 +79,7 @@ public:
     // A radio is starting (the hero's Play button spins).
     bool isStartingRadio() const { return startingRadio_; }
     bool isRadio() const { return context_.isRadio(); }
-    bool canRefresh() const
-    {
-        return context_.isValid() && (context_.isRadio() || context_.isHistory || playlistHasSource(context_.playlist));
-    }
+    bool canRefresh() const;
 
     // Whether a source is known to be offline now (App::Connectivity): a
     // radio of it then starts from the disk without asking it first.

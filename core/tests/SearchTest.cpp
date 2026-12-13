@@ -1,6 +1,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
+#include <QJsonObject>
 #include <QSignalSpy>
 #include <QTest>
 
@@ -301,6 +302,67 @@ private slots:
         QCOMPARE(search().tracks().size(), 6);
         QCOMPARE(queries(kFirst).size(), 2);
         QCOMPARE(queries(kSecond).size(), 2);
+    }
+
+    void refreshKeepsRowsOfFailingSources()
+    {
+        install(20);
+        start();
+        QTRY_COMPARE(search().sources().size(), 2);
+        submit(QStringLiteral("sea"));
+        QTRY_COMPARE(search().tracks().size(), 6);
+        QTRY_VERIFY(!search().searching());
+
+        // One source fails on refresh, the other answers with new rows:
+        // the failing source's rows stay while the succeeding one's are replaced.
+        await(client(kFirst)->callVoid(
+            QStringLiteral("fake.searchControl"), QJsonObject { { QStringLiteral("tag"), QStringLiteral("v2") } }, 2000));
+        await(client(kSecond)->callVoid(
+            QStringLiteral("fake.searchControl"), QJsonObject { { QStringLiteral("fail"), true } }, 2000));
+        search().refresh();
+        QVERIFY(search().searching());
+        QTRY_VERIFY(!search().searching());
+
+        QCOMPARE(search().state(), Search::State::Results);
+        QVERIFY(!search().failed());
+        QCOMPARE(search().failures(), QStringList { QStringLiteral("Second Search") });
+        QCOMPARE(search().tracks().size(), 6);
+        QCOMPARE(trackIds(),
+            (QStringList {
+                QStringLiteral("search-first-sea-v2-1"),
+                QStringLiteral("search-second-sea-1"),
+                QStringLiteral("search-first-sea-v2-2"),
+                QStringLiteral("search-second-sea-2"),
+                QStringLiteral("search-first-sea-v2-3"),
+                QStringLiteral("search-second-sea-3"),
+            }));
+        QCOMPARE(search().artists().size(), 4);
+        QCOMPARE(search().artists()[0].artist.id, QStringLiteral("artist-1-v2"));
+        QCOMPARE(search().artists()[1].artist.id, QStringLiteral("artist-1"));
+        QCOMPARE(search().albums().size(), 2);
+        QCOMPARE(search().albums()[0].album.id, QStringLiteral("album-1-v2"));
+        QCOMPARE(search().albums()[1].album.id, QStringLiteral("album-1"));
+        QCOMPARE(queries(kFirst).size(), 2);
+        QCOMPARE(queries(kSecond).size(), 2);
+
+        // Now every source fails on refresh: every row stays as it was,
+        // state() stays Results, and failures() names all of them.
+        const QStringList beforeAllFail = trackIds();
+        await(client(kFirst)->callVoid(
+            QStringLiteral("fake.searchControl"), QJsonObject { { QStringLiteral("fail"), true } }, 2000));
+        search().refresh();
+        QVERIFY(search().searching());
+        QTRY_VERIFY(!search().searching());
+
+        QCOMPARE(search().state(), Search::State::Results);
+        QVERIFY(!search().failed());
+        QCOMPARE(search().failures(),
+            (QStringList { QStringLiteral("First Search"), QStringLiteral("Second Search") }));
+        QCOMPARE(trackIds(), beforeAllFail);
+        QCOMPARE(search().artists().size(), 4);
+        QCOMPARE(search().albums().size(), 2);
+        QCOMPARE(queries(kFirst).size(), 3);
+        QCOMPARE(queries(kSecond).size(), 3);
     }
 
 private:

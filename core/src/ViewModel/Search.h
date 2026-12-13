@@ -42,27 +42,11 @@ public:
         bool enabled;
         bool operator==(const Source&) const = default;
     };
-    struct ArtistRow {
-        QString sourceId;
-        SavedArtist artist;
-    };
-    struct AlbumRow {
-        QString sourceId;
-        Playlist album;
-    };
-    struct TrackRow {
-        QString sourceId;
-        Track track;
-    };
+    struct ArtistRow { QString sourceId; SavedArtist artist; };
+    struct AlbumRow { QString sourceId; Playlist album; };
+    struct TrackRow { QString sourceId; Track track; };
 
-    enum class State {
-        NoQuery,
-        NoSources,
-        Searching,
-        Results,
-        Empty,
-        Failed
-    };
+    enum class State { NoQuery, NoSources, Searching, Results, Empty, Failed };
     Q_ENUM(State)
 
     Search(Rpc::SourceManager& manager, Sources& sources, Rpc::AuthStates& auth, Config::Settings& settings,
@@ -131,12 +115,14 @@ private:
     QList<AlbumRow> albums_;
     QList<TrackRow> tracks_;
     QHash<QString, Request> requests_;
+    QHash<QString, SearchResult> savedResults_;
     QHash<QString, QSet<QString>> deletedTracks_;
     QStringList initialIds_;
     QStringList ready_;
     quint64 revision_ = 0;
     quint64 nextToken_ = 0;
     bool batchOpen_ = false;
+    bool refreshing_ = false;
     bool notificationPending_ = false;
     bool resultsDirty_ = false;
     bool sourcesDirty_ = false;

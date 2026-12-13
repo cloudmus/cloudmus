@@ -78,14 +78,14 @@ private:
     RowsModel albumRows_;
     TrackListModel trackRows_;
     // Last published values, used only to decide which replicas to notify.
-    QString publishedQuery_ { };
-    QString publishedState_ { };
-    bool publishedSearching_ { };
-    QStringList publishedFailures_ { };
-    bool publishedShowSources_ { };
-    int publishedTrackCount_ { };
-    int publishedArtistCount_ { };
-    int publishedAlbumCount_ { };
+    QString publishedQuery_{};
+    QString publishedState_{};
+    bool publishedSearching_{};
+    QStringList publishedFailures_{};
+    bool publishedShowSources_{};
+    int publishedTrackCount_{};
+    int publishedArtistCount_{};
+    int publishedAlbumCount_{};
 };
 
 } // namespace ViewModel

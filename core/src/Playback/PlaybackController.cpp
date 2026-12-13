@@ -183,63 +183,140 @@ void PlaybackController::replaceQueue(const QVector<QueueEntry>& entries)
 {
     if (waveMode_)
         return;
-    const auto findEntry = [](const QVector<QueueEntry>& list, const QueueEntry& target, int nearIndex) {
-        if (nearIndex >= 0 && nearIndex < list.size() && list[nearIndex].sourceId == target.sourceId
-            && list[nearIndex].track.id == target.track.id)
-            return nearIndex;
-        for (int i = 0; i < list.size(); ++i) {
-            if (list[i].sourceId == target.sourceId && list[i].track.id == target.track.id)
-                return i;
-        }
-        return -1;
-    };
 
     const bool hadQueue = hasQueue();
-    QVector<QueueEntry> next = entries;
+    const int oldSize = int(queue_.size());
+    const int newSize = int(entries.size());
 
-    int newIndex = -1;
-    if (hasCurrentTrack()) {
-        const QueueEntry current = queue_[index_];
-        newIndex = findEntry(next, current, index_);
-        if (newIndex < 0) {
-            newIndex = qBound(0, index_, int(next.size()));
-            next.insert(newIndex, current);
+    const auto isUserQueued = [](const QueueEntry& entry) {
+        return entry.userQueued || !entry.localInput.isEmpty();
+    };
+    const auto isPinned = [this](int i) {
+        return i == index_ || i == startingIndex_ || i == awaitedIndex_;
+    };
+    const auto entryKey = [](const QueueEntry& entry) {
+        return entry.sourceId + QChar(0x1f) + entry.track.id;
+    };
+
+    // Match old playlist (non-userQueued) entries to `entries` in occurrence
+    // order so duplicate tracks and user-queued entries with the same id are
+    // never confused.
+    QHash<QString, QVector<int>> oldByKey;
+    for (int i = 0; i < oldSize; ++i) {
+        if (!isUserQueued(queue_[i]))
+            oldByKey[entryKey(queue_[i])].append(i);
+    }
+    QHash<QString, QVector<int>> newByKey;
+    for (int j = 0; j < newSize; ++j)
+        newByKey[entryKey(entries[j])].append(j);
+
+    QVector<int> matchedNew(oldSize, -1);
+    for (auto it = oldByKey.cbegin(); it != oldByKey.cend(); ++it) {
+        const auto found = newByKey.constFind(it.key());
+        if (found == newByKey.cend())
+            continue;
+        const QVector<int>& oldIndices = it.value();
+        const QVector<int>& newIndices = found.value();
+        QVector<int> chosen;
+        if (oldIndices.size() <= newIndices.size()) {
+            chosen = oldIndices;
+        } else {
+            chosen.reserve(newIndices.size());
+            for (int i : oldIndices) {
+                if (isPinned(i) && chosen.size() < newIndices.size())
+                    chosen.append(i);
+            }
+            for (int i : oldIndices) {
+                if (!isPinned(i) && chosen.size() < newIndices.size())
+                    chosen.append(i);
+            }
+            std::sort(chosen.begin(), chosen.end());
+        }
+        for (int k = 0; k < chosen.size(); ++k)
+            matchedNew[chosen[k]] = newIndices[k];
+    }
+
+    // Keep user-queued entries and any unmatched pinned entry right after the
+    // entry they followed (or after the nearest earlier surviving entry).
+    QVector<int> beforeFirst;
+    QVector<QVector<int>> afterNew(newSize);
+    int anchor = -1;
+    for (int i = 0; i < oldSize; ++i) {
+        if (matchedNew[i] >= 0) {
+            anchor = matchedNew[i];
+        } else if (isUserQueued(queue_[i]) || isPinned(i)) {
+            if (anchor < 0)
+                beforeFirst.append(i);
+            else
+                afterNew[anchor].append(i);
         }
     }
 
-    int newStarting = -1;
-    if (startingIndex_ >= 0 && startingIndex_ < queue_.size()) {
-        const QueueEntry starting = queue_[startingIndex_];
-        newStarting = findEntry(next, starting, startingIndex_);
-        if (newStarting < 0) {
-            newStarting = qBound(0, startingIndex_, int(next.size()));
-            next.insert(newStarting, starting);
-            if (newIndex >= newStarting)
-                ++newIndex;
-        }
+    QVector<int> oldOfNew(newSize, -1);
+    for (int i = 0; i < oldSize; ++i) {
+        if (matchedNew[i] >= 0)
+            oldOfNew[matchedNew[i]] = i;
     }
 
-    int newAwaited = -1;
-    if (awaitedIndex_ >= 0 && awaitedIndex_ < queue_.size()) {
-        const QueueEntry awaited = queue_[awaitedIndex_];
-        newAwaited = findEntry(next, awaited, awaitedIndex_);
-        if (newAwaited < 0) {
-            newAwaited = qBound(0, awaitedIndex_, int(next.size()));
-            next.insert(newAwaited, awaited);
-            if (newIndex >= newAwaited)
-                ++newIndex;
-            if (newStarting >= newAwaited)
-                ++newStarting;
-        }
+    QVector<QueueEntry> next;
+    next.reserve(newSize + oldSize);
+    QVector<int> oldToNew(oldSize, -1);
+    const auto appendKept = [&](int oldIdx) {
+        oldToNew[oldIdx] = int(next.size());
+        next.append(queue_[oldIdx]);
+    };
+    for (int oldIdx : beforeFirst)
+        appendKept(oldIdx);
+    for (int j = 0; j < newSize; ++j) {
+        if (oldOfNew[j] >= 0)
+            oldToNew[oldOfNew[j]] = int(next.size());
+        next.append(entries[j]);
+        for (int oldIdx : afterNew[j])
+            appendKept(oldIdx);
     }
+
+    const auto remap = [&](int idx) {
+        return idx >= 0 && idx < oldSize ? oldToNew[idx] : -1;
+    };
+    const int newIndex = remap(index_);
+    const int newStarting = remap(startingIndex_);
+    const int newAwaited = remap(awaitedIndex_);
 
     invalidatePrepared();
     queue_ = std::move(next);
     index_ = newIndex;
     startingIndex_ = newStarting;
     awaitedIndex_ = newAwaited;
-    if (shuffleActive())
-        reshuffle(hasCurrentTrack() ? index_ : -1);
+
+    if (shuffleActive()) {
+        const int head = hasCurrentTrack() ? index_ : (startingIndex_ >= 0 ? startingIndex_ : awaitedIndex_);
+        if (order_.size() != oldSize) {
+            reshuffle(head);
+        } else {
+            QVector<int> newOrder;
+            newOrder.reserve(queue_.size());
+            QVector<bool> inOrder(queue_.size(), false);
+            for (int oldIdx : std::as_const(order_)) {
+                const int mapped = oldToNew[oldIdx];
+                if (mapped >= 0) {
+                    newOrder.append(mapped);
+                    inOrder[mapped] = true;
+                }
+            }
+            const int headPos = head >= 0 ? int(newOrder.indexOf(head)) : -1;
+            int tailStart = headPos + 1;
+            while (tailStart < newOrder.size() && isUserQueued(queue_[newOrder[tailStart]]))
+                ++tailStart;
+            for (int i = 0; i < queue_.size(); ++i) {
+                if (!inOrder[i]) {
+                    const int pos = QRandomGenerator::global()->bounded(tailStart, int(newOrder.size()) + 1);
+                    newOrder.insert(pos, i);
+                }
+            }
+            order_ = std::move(newOrder);
+        }
+    }
+
     if (hadQueue != hasQueue())
         emit queueAvailabilityChanged(hasQueue());
     emit queueChanged();
@@ -688,6 +765,7 @@ Rpc::Task<void> PlaybackController::playIndexAsync(int index, bool isRetry)
         const bool reachable = co_await reachable_(sourceId);
         if (!guard || transition != transitionGeneration_)
             co_return;
+        index = startingIndex_;
         startingIndex_ = -1;
         if (!reachable) {
             emit loadingChanged(false);
@@ -736,6 +814,7 @@ Rpc::Task<void> PlaybackController::playIndexAsync(int index, bool isRetry)
             // still answer and send the stream. That stream is no longer
             // anyone's: taken, it would play under the current track (or,
             // with none current, read queue_[-1]).
+            index = startingIndex_;
             latestRequestId_ = -1;
             startingIndex_ = -1;
             playTimeoutTimer_->stop();
@@ -758,9 +837,9 @@ Rpc::Task<void> PlaybackController::playIndexAsync(int index, bool isRetry)
     if (transition != transitionGeneration_ || id != latestRequestId_)
         co_return;
 
-    const int current = startingIndex_ >= 0 ? startingIndex_ : index;
+    index = startingIndex_;
     startingIndex_ = -1;
-    becomeCurrent(current, entry, isRetry);
+    becomeCurrent(index, entry, isRetry);
     if (earlyStreamReady_) {
         const StreamReadyParams ready = *earlyStreamReady_;
         earlyStreamReady_.reset();

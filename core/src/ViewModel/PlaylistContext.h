@@ -27,6 +27,7 @@ struct PlaylistContext {
 
     bool isValid() const { return isHistory || !playlist.id.isEmpty(); }
     bool isRadio() const { return playlist.kind == QStringLiteral("radioStation"); }
+    bool canRefresh() const { return isValid() && !isRadio() && (isHistory || playlistHasSource(playlist)); }
     bool sameAs(const PlaylistContext& other) const
     {
         return isHistory == other.isHistory && sourceId == other.sourceId && playlist.id == other.playlist.id
