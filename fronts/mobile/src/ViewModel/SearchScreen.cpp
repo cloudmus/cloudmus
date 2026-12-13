@@ -82,6 +82,7 @@ void SearchScreen::announceState()
 void SearchScreen::setQuery(const QString& text) { core_.search().setQuery(text); }
 void SearchScreen::submit() { core_.search().submit(); }
 void SearchScreen::retry() { core_.search().retry(); }
+void SearchScreen::refresh() { core_.search().refresh(); }
 void SearchScreen::setSourceEnabled(const QString& sourceId, bool enabled)
 {
     core_.search().setSourceEnabled(sourceId, enabled);

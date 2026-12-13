@@ -103,6 +103,18 @@ void OpenArtist::retry()
         fetch(sourceId_, artistId_, revision).detach();
 }
 
+void OpenArtist::refresh()
+{
+    if (sourceId_.isEmpty() || artistId_.isEmpty() || loading_)
+        return;
+    const quint64 revision = ++revision_;
+    error_.clear();
+    loading_ = true;
+    emit changed();
+    if (revision == revision_)
+        fetch(sourceId_, artistId_, revision).detach();
+}
+
 void OpenArtist::close()
 {
     ++revision_;

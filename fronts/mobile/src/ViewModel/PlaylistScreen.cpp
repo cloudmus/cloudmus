@@ -208,6 +208,18 @@ void PlaylistScreen::openHistory()
     open_.openHistory();
 }
 
+void PlaylistScreen::refresh()
+{
+    if (!canRefresh())
+        return;
+    const PlaylistContext& context = open_.context();
+    if (!context.isHistory && !context.sourceId.isEmpty()
+        && (context.playlist.kind == QStringLiteral("folder") || folders_.rowCount() > 0)) {
+        core_.sources().refresh(context.sourceId);
+    }
+    open_.refresh();
+}
+
 void PlaylistScreen::close()
 {
     open_.close();
@@ -302,6 +314,7 @@ void PlaylistScreen::announce()
     emit sizeTextChanged();
     emit coverUrlChanged();
     emit coverIconChanged();
+    emit canRefreshChanged();
     emit isRadioChanged();
     emit isHistoryChanged();
     emit isFavoriteChanged();

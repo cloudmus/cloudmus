@@ -112,6 +112,9 @@ public:
     // Same, for a queue whose entries can come from different sources
     // (e.g. History) — each QueueEntry carries its own sourceId.
     void loadQueue(const QVector<QueueEntry>& entries, int startIndex);
+    // Refreshes a non-radio queue's tracks in place without interrupting the
+    // track currently playing (keeping it in the queue if it left the list).
+    void replaceQueue(const QVector<QueueEntry>& entries);
     // Jumps to `index` within the current queue without replacing it.
     void playAt(int index);
     // An empty `stationId`: the station's tracks as they were last run,

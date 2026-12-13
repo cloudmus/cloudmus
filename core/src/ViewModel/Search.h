@@ -69,6 +69,7 @@ public:
     void setQuery(const QString& text);
     void submit();
     void retry();
+    void refresh();
     void setSourceEnabled(const QString& sourceId, bool enabled);
     void playTrack(int row);
     void dropTracks(const QString& sourceId, const QStringList& trackIds);
@@ -114,12 +115,14 @@ private:
     QList<AlbumRow> albums_;
     QList<TrackRow> tracks_;
     QHash<QString, Request> requests_;
+    QHash<QString, SearchResult> savedResults_;
     QHash<QString, QSet<QString>> deletedTracks_;
     QStringList initialIds_;
     QStringList ready_;
     quint64 revision_ = 0;
     quint64 nextToken_ = 0;
     bool batchOpen_ = false;
+    bool refreshing_ = false;
     bool notificationPending_ = false;
     bool resultsDirty_ = false;
     bool sourcesDirty_ = false;

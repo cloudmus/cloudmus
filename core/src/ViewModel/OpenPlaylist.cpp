@@ -52,6 +52,19 @@ void OpenPlaylist::openHistory()
     fillHistory();
 }
 
+void OpenPlaylist::refresh()
+{
+    if (!context_.canRefresh())
+        return;
+    if (context_.isHistory) {
+        fillHistory();
+        return;
+    }
+    if (loading_)
+        return;
+    fetch(context_, ++revision_).detach();
+}
+
 void OpenPlaylist::close()
 {
     setContext(PlaylistContext());

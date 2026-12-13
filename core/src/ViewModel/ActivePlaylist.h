@@ -47,6 +47,8 @@ class ActivePlaylist : public QObject {
     Q_PROPERTY(int count READ count NOTIFY countChanged)
     Q_PROPERTY(bool loading READ isLoading NOTIFY loadingChanged)
     Q_PROPERTY(bool startingRadio READ isStartingRadio NOTIFY startingRadioChanged)
+    Q_PROPERTY(bool isRadio READ isRadio NOTIFY isRadioChanged)
+    Q_PROPERTY(bool canRefresh READ canRefresh NOTIFY canRefreshChanged)
 
 public:
     ActivePlaylist(Playback::PlaybackController& playback, Rpc::SourceManager& sourceManager,
@@ -76,6 +78,8 @@ public:
     bool isLoading() const { return loading_; }
     // A radio is starting (the hero's Play button spins).
     bool isStartingRadio() const { return startingRadio_; }
+    bool isRadio() const { return context_.isRadio(); }
+    bool canRefresh() const;
 
     // Whether a source is known to be offline now (App::Connectivity): a
     // radio of it then starts from the disk without asking it first.
@@ -121,6 +125,9 @@ public slots:
     // A radio's queue made anew: a new station, from the settings as they
     // are now, in place of what it has queued. Nothing for a playlist.
     void restartRadio();
+    // Refreshes the active playlist's tracks (updating a running queue in
+    // place without interrupting playback), or reloads the wave for a radio.
+    void refresh();
 
 signals:
     void contextChanged();
@@ -129,11 +136,13 @@ signals:
     void countChanged();
     void loadingChanged(bool loading);
     void startingRadioChanged(bool starting);
+    void isRadioChanged();
+    void canRefreshChanged();
     // Something started playing from here — the sheet steps aside.
     void activated();
 
 private:
-    Rpc::Task<void> loadTracks(PlaylistContext context);
+    Rpc::Task<void> loadTracks(PlaylistContext context, bool explicitRefresh = false);
     Rpc::Task<void> refreshRadioLikes(QString sourceId, QString playlistId);
     void restoreFrom(const QString& sourceId, const QList<Playlist>& playlists);
     // Plays the restored playlist from its saved song, once, if a resume

@@ -65,6 +65,7 @@ public slots:
     void toggleSaved();
     void setFilter(const QString& text);
     void retry() { open_.retry(); }
+    void refresh() { open_.refresh(); }
 
 signals:
     void largeCoverUrlChanged();

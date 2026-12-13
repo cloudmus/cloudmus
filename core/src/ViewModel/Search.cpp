@@ -139,10 +139,12 @@ void Search::setQuery(const QString& text)
     query_ = trimmed;
     ++revision_;
     requests_.clear();
+    savedResults_.clear();
     deletedTracks_.clear();
     ready_.clear();
     initialIds_.clear();
     batchOpen_ = false;
+    refreshing_ = false;
     batchTimer_.stop();
     debounce_.cancel();
     if (query_.isEmpty() || sources_.isEmpty())
@@ -175,6 +177,30 @@ void Search::retry()
             ids.append(source.id);
     }
     ask(ids);
+}
+
+void Search::refresh()
+{
+    if (query_.isEmpty() || sources_.isEmpty())
+        return;
+    if (shownQuery_ == query_) {
+        refreshing_ = true;
+        for (auto it = requests_.cbegin(); it != requests_.cend(); ++it) {
+            if (it->result)
+                savedResults_.insert(it.key(), *it->result);
+        }
+    } else {
+        refreshing_ = false;
+        savedResults_.clear();
+    }
+    ++revision_;
+    requests_.clear();
+    ready_.clear();
+    initialIds_.clear();
+    batchOpen_ = false;
+    batchTimer_.stop();
+    debounce_.cancel();
+    start();
 }
 
 void Search::start()
@@ -222,8 +248,10 @@ void Search::refreshSources()
 
     const QList<Source> previous = std::exchange(sources_, std::move(available));
     for (const Source& source : previous) {
-        if (!availableIds.contains(source.id))
+        if (!availableIds.contains(source.id)) {
             requests_.remove(source.id);
+            savedResults_.remove(source.id);
+        }
         const auto current = std::find_if(sources_.cbegin(), sources_.cend(),
             [&](const Source& candidate) { return candidate.id == source.id && candidate.enabled; });
         if (current == sources_.cend()) {
@@ -343,6 +371,8 @@ Rpc::Task<void> Search::fetch(QString sourceId, QString query, quint64 revision,
     Request& request = requests_[sourceId];
     request.pending = false;
     request.result = std::move(result);
+    if (request.result)
+        savedResults_.remove(sourceId);
     const auto enabled = std::any_of(sources_.cbegin(), sources_.cend(),
         [&](const Source& source) { return source.id == sourceId && source.enabled; });
     if (enabled && request.result)
@@ -367,21 +397,35 @@ void Search::finishBatch()
 {
     batchOpen_ = false;
     batchTimer_.stop();
-    clearRows();
-    shownQuery_ = query_;
-    QStringList ids;
-    QList<SearchResult> answers;
+    const bool refreshing = std::exchange(refreshing_, false);
     const QString preferred = activePlaylist_.context().sourceId;
     const auto preferredIndex = initialIds_.indexOf(preferred);
     if (preferredIndex > 0)
         initialIds_.move(preferredIndex, 0);
+    QStringList ids;
+    QList<SearchResult> answers;
+    bool anyAnswered = false;
     for (const QString& id : std::as_const(initialIds_)) {
         if (ready_.removeAll(id)) {
             ids.append(id);
             answers.append(*requests_.constFind(id)->result);
+            anyAnswered = true;
+        } else if (refreshing) {
+            const auto saved = savedResults_.constFind(id);
+            if (saved != savedResults_.cend()) {
+                ids.append(id);
+                answers.append(*saved);
+            }
         }
     }
     initialIds_.clear();
+    if (refreshing && !anyAnswered) {
+        notify();
+        appendReady();
+        return;
+    }
+    clearRows();
+    shownQuery_ = query_;
     merge(artists_, ids, answers, &SearchResult::artists);
     merge(albums_, ids, answers, &SearchResult::albums);
     merge(tracks_, ids, answers, &SearchResult::tracks);
@@ -401,6 +445,7 @@ void Search::appendReady()
     }
     bool changed = false;
     for (const QString& id : std::as_const(ready_)) {
+        removeRows(id);
         const SearchResult& result = *requests_.constFind(id)->result;
         changed |= !result.artists.isEmpty() || !result.albums.isEmpty() || !result.tracks.isEmpty();
         for (const auto& artist : result.artists)
@@ -485,6 +530,8 @@ void Search::dropTracks(const QString& sourceId, const QStringList& trackIds)
     const auto it = requests_.find(sourceId);
     if (it != requests_.end() && it->result)
         it->result->tracks.removeIf([&](const Track& track) { return trackIds.contains(track.id); });
+    if (const auto saved = savedResults_.find(sourceId); saved != savedResults_.end())
+        saved->tracks.removeIf([&](const Track& track) { return trackIds.contains(track.id); });
     if (tracks_.removeIf([&](const TrackRow& row) {
         return row.sourceId == sourceId && trackIds.contains(row.track.id);
     }))

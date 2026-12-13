@@ -68,6 +68,8 @@ public:
 public slots:
     // Starts it, if it was left unstarted: its settings are only known then.
     void open(const QString& sourceId);
+    // Re-fetches the source's own settings schema and values.
+    void reloadFields();
     void setEnabled(bool enabled);
     void setConnection(const QString& connection);
     void setRadioRepeatGap(int tracks);

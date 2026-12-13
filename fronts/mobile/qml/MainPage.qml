@@ -69,8 +69,8 @@ Page {
     }
 
     // A radio has nothing to shuffle: its new tracks are asked for here.
-    readonly property bool canRestartRadio: nowPlaying !== null && nowPlaying.radio === true
-        && playlist !== null
+    readonly property bool canRestartRadio: playlist !== null
+        && (playlist.isRadio === true || (nowPlaying !== null && nowPlaying.radio === true))
     readonly property bool restartingRadio: playlist !== null && playlist.startingRadio === true
 
     component ListMenu: DropMenu {
@@ -601,6 +601,11 @@ Page {
                 ScrollList {
                     id: list
                     objectName: "mainList"
+                    pullRefreshEnabled: page.playlist !== null && page.playlist.canRefresh === true
+                                        && page.screenProgress < 0.5
+                    refreshing: page.playlist !== null
+                                && (page.playlist.loading === true || page.playlist.startingRadio === true)
+                    onRefreshRequested: if (page.playlist) page.playlist.refresh()
                     onMovementStarted: {
                         following.stop()
                         page._followRow = -1

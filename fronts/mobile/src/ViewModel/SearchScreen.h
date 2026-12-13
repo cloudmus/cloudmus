@@ -48,6 +48,7 @@ public slots:
     void setQuery(const QString& text);
     void submit();
     void retry();
+    void refresh();
     void setSourceEnabled(const QString& sourceId, bool enabled);
     void openArtist(int row, int depth);
     void openAlbum(int row, int depth);

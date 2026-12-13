@@ -5,6 +5,8 @@ SettingsSubpage {
     title: qsTr("Caching")
 
     readonly property QtObject screen: backend.settingsScreen
+    pullRefreshEnabled: screen !== null
+    onRefreshRequested: if (screen !== null) screen.refreshCachesUsage()
 
     // What the covers take on the disk is walked on demand; the page is the
     // demand.

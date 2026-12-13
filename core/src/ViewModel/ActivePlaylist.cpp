@@ -61,8 +61,16 @@ ActivePlaylist::ActivePlaylist(Playback::PlaybackController& playback, Rpc::Sour
     connect(&playback_, &Playback::PlaybackController::playingChanged, this, [this](bool playing) {
         if (!playing)
             savePosition();
+        if (context_.isRadio())
+            emit canRefreshChanged();
+    });
+    connect(&playback_, &Playback::PlaybackController::playModeChanged, this, [this]() {
+        if (context_.isRadio())
+            emit canRefreshChanged();
     });
     connect(this, &ActivePlaylist::contextChanged, this, &ActivePlaylist::titleChanged);
+    connect(this, &ActivePlaylist::contextChanged, this, &ActivePlaylist::isRadioChanged);
+    connect(this, &ActivePlaylist::contextChanged, this, &ActivePlaylist::canRefreshChanged);
     connect(this, &ActivePlaylist::entriesChanged, this, &ActivePlaylist::countChanged);
     connect(&playback_, &Playback::PlaybackController::queueChanged, this, [this]() {
         // A radio's track list grows through notifications, outside loadTracks().
@@ -667,8 +675,32 @@ void ActivePlaylist::play()
 
 void ActivePlaylist::restartRadio()
 {
+    if (!context_.isRadio() || startingRadio_)
+        return;
+    if (!sourceAnswers(context_.sourceId) && !sourceManager_.isStarting(context_.sourceId))
+        startOfflineRadio(context_, sources_.model().sourceName(context_.sourceId));
+    else
+        startRadio(context_.sourceId, context_.playlist.id, context_).detach();
+}
+
+bool ActivePlaylist::canRefresh() const
+{
     if (context_.isRadio())
-        play();
+        return playback_.isRadio() && playback_.isPlaying();
+    return context_.canRefresh();
+}
+
+void ActivePlaylist::refresh()
+{
+    if (!canRefresh())
+        return;
+    if (context_.isRadio()) {
+        restartRadio();
+        return;
+    }
+    if (loading_)
+        return;
+    loadTracks(context_, /*explicitRefresh=*/true).detach();
 }
 
 void ActivePlaylist::playRow(int row)
@@ -696,7 +728,7 @@ void ActivePlaylist::playRow(int row)
         activate(context_, tracks_, row);
 }
 
-Rpc::Task<void> ActivePlaylist::loadTracks(PlaylistContext context)
+Rpc::Task<void> ActivePlaylist::loadTracks(PlaylistContext context, bool explicitRefresh)
 {
     if (context.isRadio() || (!context.isHistory && !playlistHasSource(context.playlist)))
         co_return;
@@ -716,6 +748,8 @@ Rpc::Task<void> ActivePlaylist::loadTracks(PlaylistContext context)
             playlist = std::move(fetched.playlist);
         } catch (const std::exception& e) {
             qCWarning(lcActivePlaylist) << "loading tracks failed for" << context.sourceId << ":" << e.what();
+            if (explicitRefresh)
+                messages_.failure(QString(), e, /*quietOffline=*/true);
             loaded = false;
         }
         loading_ = false;
@@ -732,10 +766,13 @@ Rpc::Task<void> ActivePlaylist::loadTracks(PlaylistContext context)
         saveCachedTracks();
         if (playlist)
             emit contextChanged();
-        emit entriesChanged();
+        if (explicitRefresh && playback_.hasQueue() && !playback_.isRadio())
+            playback_.replaceQueue(entries);
+        else
+            emit entriesChanged();
     }
     // History resumes once its song's source is up (see the constructor).
-    if (!context.isHistory)
+    if (!explicitRefresh && !context.isHistory)
         resumePlayback(); // the cached tracks, if the fresh ones failed
 }
 

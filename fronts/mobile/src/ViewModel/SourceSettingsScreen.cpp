@@ -103,6 +103,14 @@ void SourceSettingsScreen::open(const QString& sourceId)
     refresh();
 }
 
+void SourceSettingsScreen::reloadFields()
+{
+    if (sourceId_.isEmpty() || fieldsLoading_)
+        return;
+    fieldsClient_ = nullptr;
+    refresh();
+}
+
 void SourceSettingsScreen::setEnabled(bool enabled)
 {
     if (enabled == this->enabled())

@@ -262,6 +262,10 @@ Page {
                 visible: opacity > 0
                 opacity: page.listShown ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Theme.durationPage } }
+                pullRefreshEnabled: page.search !== null && page.search.query !== ""
+                                    && page.searchState !== "noQuery" && page.searchState !== "noSources"
+                refreshing: page.search !== null && page.search.searching === true
+                onRefreshRequested: if (page.search) page.search.refresh()
 
                 // A header that grows does it upwards, taking what's on screen
                 // with it: the place from its top is kept instead (ArtistPage).

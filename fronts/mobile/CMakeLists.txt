@@ -242,6 +242,7 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/PictureTile.qml
         qml/PlaylistPage.qml
         qml/PreloadCells.qml
+        qml/PullToRefresh.qml
         qml/PulsingLogo.qml
         qml/Ripple.qml
         qml/ProxyPage.qml

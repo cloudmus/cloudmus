@@ -268,6 +268,9 @@ Page {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
+            pullRefreshEnabled: page.screen !== null && page.screen.canRefresh === true && !page.selecting
+            refreshing: page.loading
+            onRefreshRequested: if (page.screen) page.screen.refresh()
             // The subfolders (each with everything under it), then the tracks:
             // one lazy list, so a folder with hundreds of subfolders builds
             // only the rows in view.

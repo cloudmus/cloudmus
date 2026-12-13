@@ -134,7 +134,8 @@ QJsonObject album()
             { QStringLiteral("name"), QStringLiteral("The Artist") } } } } };
 }
 
-void replySearch(const FakeBackendSource& source, const QJsonValue& id, const QString& query)
+void replySearch(
+    const FakeBackendSource& source, const QJsonValue& id, const QString& query, const QString& tag = { })
 {
     QJsonArray artists;
     QJsonArray albums;
@@ -144,15 +145,18 @@ void replySearch(const FakeBackendSource& source, const QJsonValue& id, const QS
             replyError(id, 1300, QStringLiteral("search failed"));
             return;
         }
+        const QString suffix = tag.isEmpty() ? QString() : QStringLiteral("-") + tag;
         artists = QJsonArray {
-            QJsonObject { { QStringLiteral("id"), QStringLiteral("artist-1") },
+            QJsonObject { { QStringLiteral("id"), QStringLiteral("artist-1") + suffix },
                 { QStringLiteral("name"), QStringLiteral("The Artist") } },
-            QJsonObject { { QStringLiteral("id"), QStringLiteral("artist-2") },
+            QJsonObject { { QStringLiteral("id"), QStringLiteral("artist-2") + suffix },
                 { QStringLiteral("name"), QStringLiteral("Another Artist") } },
         };
-        albums.append(album());
+        QJsonObject foundAlbum = album();
+        foundAlbum.insert(QStringLiteral("id"), QStringLiteral("album-1") + suffix);
+        albums.append(foundAlbum);
         for (int i = 1; i <= 3; ++i) {
-            const QString trackId = QStringLiteral("%1-%2-%3").arg(source.id, query).arg(i);
+            const QString trackId = QStringLiteral("%1-%2%3-%4").arg(source.id, query, suffix).arg(i);
             tracks.append(QJsonObject { { QStringLiteral("id"), trackId },
                 { QStringLiteral("title"), trackId }, { QStringLiteral("artists"), QJsonArray {} },
                 { QStringLiteral("durationMs"), 180000 } });
@@ -300,6 +304,8 @@ int runFakeBackend(int argc, char** argv)
     bool rejectSave = false;
     QJsonValue heldSavedListId;
     QJsonObject heldSavedList;
+    bool failSearch = source.searchFails;
+    QString searchTag;
     int skipCount = 0;
     int topUpCount = 0;
     // The feedback and playlist edits that reached it, in order — what a
@@ -341,6 +347,15 @@ int runFakeBackend(int argc, char** argv)
                     { QStringLiteral("name"), QStringLiteral("The Artist") } } };
                 savedAlbums = QJsonArray { album() };
             }
+            reply(id, {});
+            continue;
+        }
+        if (method == QStringLiteral("fake.searchControl")) {
+            const auto params = request.value(QStringLiteral("params")).toObject();
+            if (params.contains(QStringLiteral("fail")))
+                failSearch = params.value(QStringLiteral("fail")).toBool();
+            if (params.contains(QStringLiteral("tag")))
+                searchTag = params.value(QStringLiteral("tag")).toString();
             reply(id, {});
             continue;
         }
@@ -450,12 +465,14 @@ int runFakeBackend(int argc, char** argv)
             if (hold && previous.isNull())
                 continue;
 
-            const auto respond = [source, id, query, previous, hold] {
+            FakeBackendSource replySource = source;
+            replySource.searchFails = failSearch;
+            const auto respond = [replySource, id, query, previous, hold, tag = searchTag] {
                 if (!hold)
-                    replySearch(source, id, query);
+                    replySearch(replySource, id, query, tag);
                 // Deliver the old result after the new one to exercise stale replies.
                 if (!previous.isNull())
-                    replySearch(source, previous, QStringLiteral("held"));
+                    replySearch(replySource, previous, QStringLiteral("held"), tag);
             };
             if (source.searchDelayMs > 0) {
                 searchReplies.start([delay = source.searchDelayMs, respond] {

@@ -39,6 +39,7 @@ public:
     void open(const QString& sourceId, const QString& artistId, const QString& name);
     void restore(const QString& sourceId, const ArtistDetails& details);
     void retry();
+    void refresh();
     void close();
 
 signals:
