@@ -6,9 +6,15 @@
 
 namespace Ui::TextLayout {
 
-QStringList wrapLines(const QFont& font, const QString& text, int width, int maxLines)
+namespace {
+struct Line {
+    QString text;
+    int start; // in the whole text
+};
+
+QList<Line> breakLines(const QFont& font, const QString& text, int width, int maxLines)
 {
-    QStringList lines;
+    QList<Line> lines;
     if (text.isEmpty() || width <= 0 || maxLines <= 0)
         return lines;
 
@@ -31,11 +37,21 @@ QStringList wrapLines(const QFont& font, const QString& text, int width, int max
         const bool lastAllowed = i == maxLines - 1;
         if (lastAllowed && ranges.size() > maxLines) {
             // Everything that didn't fit goes into this last line, elided.
-            lines.append(metrics.elidedText(text.mid(ranges[i].first).simplified(), Qt::ElideRight, width));
+            lines.append(
+                { metrics.elidedText(text.mid(ranges[i].first).simplified(), Qt::ElideRight, width), ranges[i].first });
         } else {
-            lines.append(text.mid(ranges[i].first, ranges[i].second).trimmed());
+            lines.append({ text.mid(ranges[i].first, ranges[i].second).trimmed(), ranges[i].first });
         }
     }
+    return lines;
+}
+} // namespace
+
+QStringList wrapLines(const QFont& font, const QString& text, int width, int maxLines)
+{
+    QStringList lines;
+    for (const Line& line : breakLines(font, text, width, maxLines))
+        lines.append(line.text);
     return lines;
 }
 
@@ -55,6 +71,33 @@ void drawWrapped(
         painter.drawText(QRect(rect.left(), y, rect.width(), metrics.lineSpacing()), hAlign | Qt::AlignVCenter, line);
         y += metrics.lineSpacing();
     }
+}
+
+QList<QRect> rangeRects(const QFont& font, const QRect& rect, Qt::Alignment hAlign, const QString& text, int maxLines,
+    int start, int length)
+{
+    const QFontMetrics metrics(font);
+    QList<QRect> rects;
+    int y = rect.top();
+    for (const Line& line : breakLines(font, text, rect.width(), maxLines)) {
+        // The "…" of an elided line stands for no characters of its own.
+        const int shown = line.text.size() - (line.text.endsWith(QChar(0x2026)) ? 1 : 0);
+        const int from = qMax(0, start - line.start);
+        const int to = qMin(shown, start + length - line.start);
+        if (from < to) {
+            const int width = metrics.horizontalAdvance(line.text);
+            int left = rect.left();
+            if (hAlign & Qt::AlignHCenter)
+                left += (rect.width() - width) / 2;
+            else if (hAlign & Qt::AlignRight)
+                left += rect.width() - width;
+            const int x = metrics.horizontalAdvance(line.text.left(from));
+            rects.append(
+                QRect(left + x, y, metrics.horizontalAdvance(line.text.left(to)) - x, metrics.lineSpacing()));
+        }
+        y += metrics.lineSpacing();
+    }
+    return rects;
 }
 
 } // namespace Ui::TextLayout

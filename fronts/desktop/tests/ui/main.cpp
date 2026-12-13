@@ -22,6 +22,7 @@ QObject* makeCachingUiTest();
 QObject* makeAmbientTickerTest();
 QObject* makeAboutDialogTest();
 QObject* makeCoverArtCacheTest();
+QObject* makeHeroPanelTest();
 QObject* makeDisabledLookTest();
 QObject* makeAutostartTest();
 QObject* makeToastNotifierTest();
@@ -51,7 +52,7 @@ int main(int argc, char** argv)
              Tests::makeCoverArtCacheTest, Tests::makeDisabledLookTest, Tests::makeAutostartTest,
              Tests::makeToastNotifierTest, Tests::makeThemedToolTipTest, Tests::makeQrCodeViewTest,
              Tests::makeAmbientTickerTest, Tests::makeSettingsDialogTest, Tests::makeHoldToQuitTest,
-             Tests::makeIntroductionOverlayTest, Tests::makeAuthCardTest, Tests::makeMenuPlacementTest, Tests::makeSearchPageTest }) {
+             Tests::makeIntroductionOverlayTest, Tests::makeAuthCardTest, Tests::makeMenuPlacementTest, Tests::makeSearchPageTest, Tests::makeHeroPanelTest }) {
         std::unique_ptr<QObject> test(make());
         failures += QTest::qExec(test.get(), argc, argv);
     }

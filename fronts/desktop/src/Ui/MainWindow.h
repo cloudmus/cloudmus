@@ -154,9 +154,8 @@ private:
     // What the hero shows of a track, the playing or the saved one; none for
     // a playlist.
     std::optional<Playback::QueueEntry> heroTrack() const;
-    // To the track's artist's page; with several, a menu to pick from at
+    // To the artist's page; with several, a menu to pick from at
     // `globalPos`.
-    void openTrackArtist(const QString& sourceId, const Track& track, const QPoint& globalPos);
     void openArtistOf(const QString& sourceId, const QList<Artist>& artists, const QPoint& globalPos);
     void attachHoverCard(QAbstractItemView* view);
     // A menu entry to each one's page.

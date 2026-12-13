@@ -629,6 +629,7 @@ add_executable(cloudmus-qt-ui-tests
     tests/ui/AboutDialogTest.cpp
     # Covers are QPixmaps, which need a GUI application.
     tests/ui/CoverArtCacheTest.cpp
+    tests/ui/HeroPanelTest.cpp
     tests/ui/DisabledLookTest.cpp
     tests/ui/ThemedToolTipTest.cpp
     tests/ui/HoldToQuitTest.cpp

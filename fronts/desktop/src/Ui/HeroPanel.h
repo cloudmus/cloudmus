@@ -80,10 +80,11 @@ public:
     // Where the cover is, in the panel; empty if there's none.
     QRect coverRectInPanel() const { return coverRect_; }
 
-    // A track's artist and album can be clicked while `check` says so of
-    // them, asked as the mouse comes: its source may not be up yet.
+    // A track's artists, each on its own, and its album can be clicked while
+    // `check` says so of them, asked as the mouse comes: its source may not
+    // be up yet. `artist` is the one meant; empty for the album.
     enum class Link { None, Artist, Album };
-    void setLinkCheck(std::function<bool(Link)> check) { linkCheck_ = std::move(check); }
+    void setLinkCheck(std::function<bool(Link, const Artist&)> check) { linkCheck_ = std::move(check); }
 
     // Hand-implemented against the same measurement relayout() uses —
     // there's no QLayout here to delegate to.
@@ -93,7 +94,7 @@ public:
 
 signals:
     void playClicked();
-    void linkClicked(Ui::HeroPanel::Link link, const QPoint& globalPos);
+    void linkClicked(Ui::HeroPanel::Link link, const Artist& artist);
     // The cover (a real one, not the placeholder) was clicked; `rect` is where it is, in the panel.
     void coverClicked(const QRect& rect);
 
@@ -123,6 +124,12 @@ private:
         bool isPromo = true;
         bool isTrack = false; // its subtitle is the artists
         QString album; // a track's; empty if none
+        QList<Artist> artists; // a track's, as named in the subtitle
+    };
+    struct Target {
+        Link link = Link::None;
+        int artist = -1; // in artists_, for Link::Artist
+        bool operator==(const Target&) const = default;
     };
     struct CoverLayer {
         QString url;
@@ -161,11 +168,11 @@ private:
     int albumHeight(int availWidth) const;
     // What's left of the width beside a link's icon.
     static int linkTextWidth(int availWidth);
-    // Where the link's text is drawn; empty if it isn't one now.
-    QRect linkRect(Link link) const;
-    Link linkAt(const QPoint& pos) const;
+    // Where the link's text is drawn, line by line; empty if it isn't one now.
+    QList<QRect> linkRects(const Target& target) const;
+    Target linkAt(const QPoint& pos) const;
     bool coverClickable(const QPoint& pos) const;
-    void setHoveredLink(Link link);
+    void setHoveredLink(const Target& target);
     // Swaps `layer` to `text` with a crossfade — or leaves it alone if it
     // already shows exactly that text. Geometry is filled in by relayout().
     static void setTextLayer(
@@ -210,9 +217,10 @@ private:
     QString titleText_;
     QString subtitleText_;
     QString albumText_;
-    std::function<bool(Link)> linkCheck_;
-    Link hoveredLink_ = Link::None;
-    Link pressedLink_ = Link::None;
+    QList<Artist> artists_;
+    std::function<bool(Link, const Artist&)> linkCheck_;
+    Target hoveredLink_;
+    Target pressedLink_;
     bool coverPressed_ = false;
     bool isTrack_ = false;
     QString currentCoverUrl_;

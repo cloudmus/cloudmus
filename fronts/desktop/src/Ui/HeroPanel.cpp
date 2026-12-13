@@ -45,6 +45,7 @@ constexpr qreal kSubtitleFontScale = 1.1;
 constexpr qreal kLinkFontScale = 1.35;
 constexpr int kLinkIconSide = 18;
 constexpr int kLinkIconGap = Theme::Spacing::space2;
+const QString kArtistSeparator = QStringLiteral(", ");
 // Fraction of the panel's shorter dimension the real-cover overlay
 // renders at (see overlayTargetSide()). Same history: 0.5 → ×1.5 → ×(1/1.2).
 constexpr qreal kCoverFraction = 0.75 / 1.2;
@@ -167,7 +168,7 @@ void HeroPanel::setTrack(const Track& track, bool showPlayButton)
     QString artistNames;
     for (int i = 0; i < track.artists.size(); ++i) {
         if (i > 0)
-            artistNames += QStringLiteral(", ");
+            artistNames += kArtistSeparator;
         artistNames += track.artists[i].name;
     }
 
@@ -182,8 +183,8 @@ void HeroPanel::setTrack(const Track& track, bool showPlayButton)
     if (album == track.title)
         album.clear();
 
-    applyContent(
-        Content { track.title, artistNames, coverUrl, bgSeed, /*isPromo=*/showPlayButton, /*isTrack=*/true, album });
+    applyContent(Content { track.title, artistNames, coverUrl, bgSeed, /*isPromo=*/showPlayButton, /*isTrack=*/true,
+        album, track.artists });
 }
 
 void HeroPanel::clearNowPlaying()
@@ -195,8 +196,9 @@ void HeroPanel::clearNowPlaying()
     titleText_.clear();
     subtitleText_.clear();
     albumText_.clear();
+    artists_.clear();
     isTrack_ = false;
-    setHoveredLink(Link::None);
+    setHoveredLink({ });
     titleHint_->hide();
     setAccessibleName(QString());
     coverLayer_.hide();
@@ -225,8 +227,9 @@ void HeroPanel::applyContent(const Content& content)
     titleText_ = content.title;
     subtitleText_ = content.subtitle;
     albumText_ = content.album;
+    artists_ = content.artists;
     isTrack_ = content.isTrack;
-    setHoveredLink(Link::None);
+    setHoveredLink({ });
     setAccessibleName(titleText_);
     setTextLayer(titleLayer_, titleText_);
     setTextLayer(subtitleLayer_, subtitleText_, isTrack_ ? QStringLiteral("person") : QString());
@@ -592,9 +595,21 @@ void HeroPanel::paintEvent(QPaintEvent* event)
     };
     titleLayer_.forEach(paintText(titleFont_, kWhiteText));
     subtitleLayer_.forEach(paintText(isTrack_ ? linkFont_ : subtitleFont_, kWhiteSubtext,
-        hoveredLink_ == Link::Artist ? subtitleLayer_.current() : nullptr));
+        nullptr));
     albumLayer_.forEach(
-        paintText(linkFont_, kWhiteSubtext, hoveredLink_ == Link::Album ? albumLayer_.current() : nullptr));
+        paintText(linkFont_, kWhiteSubtext, hoveredLink_.link == Link::Album ? albumLayer_.current() : nullptr));
+
+    // Only one of the artists' names is underlined, not their whole line.
+    if (hoveredLink_.link == Link::Artist) {
+        const QFontMetrics metrics(linkFont_);
+        QList<QRect> rects = linkRects(hoveredLink_);
+        if (hoveredLink_.artist == 0 && !rects.isEmpty())
+            rects.removeFirst(); // the icon
+        for (const QRect& name : std::as_const(rects))
+            painter.fillRect(QRect(name.left(), name.top() + metrics.ascent() + metrics.underlinePos(), name.width(),
+                                 qMax(1, metrics.lineWidth())),
+                kWhiteSubtext);
+    }
 }
 
 void HeroPanel::resizeEvent(QResizeEvent* event)
@@ -629,38 +644,59 @@ void HeroPanel::showEvent(QShowEvent* event)
     }
 }
 
-QRect HeroPanel::linkRect(Link link) const
+QList<QRect> HeroPanel::linkRects(const Target& target) const
 {
-    const bool album = link == Link::Album;
+    const bool album = target.link == Link::Album;
     const QRect rect = album ? albumRect_ : subtitleRect_;
-    if (!isTrack_ || link == Link::None || !rect.isValid() || !linkCheck_ || !linkCheck_(link))
+    if (!isTrack_ || target.link == Link::None || !rect.isValid() || !linkCheck_
+        || !linkCheck_(target.link, album ? Artist { } : artists_.value(target.artist)))
         return { };
-    // Just the icon and the words, not the panel's width.
-    const QFontMetrics metrics(linkFont_);
-    int textWidth = 0;
-    for (const QString& line : TextLayout::wrapLines(linkFont_, album ? albumText_ : subtitleText_,
-             linkTextWidth(rect.width()), album ? kAlbumMaxLines : kSubtitleMaxLines))
-        textWidth = qMax(textWidth, metrics.horizontalAdvance(line));
-    textWidth += kLinkIconSide + kLinkIconGap;
-    const int left = fillMode_ ? rect.left() + (rect.width() - textWidth) / 2 : rect.left();
-    return QRect(left, rect.top(), textWidth, rect.height());
-}
-
-HeroPanel::Link HeroPanel::linkAt(const QPoint& pos) const
-{
-    for (const Link link : { Link::Artist, Link::Album }) {
-        if (linkRect(link).contains(pos))
-            return link;
+    const QString& text = album ? albumText_ : subtitleText_;
+    const int maxLines = album ? kAlbumMaxLines : kSubtitleMaxLines;
+    int start = 0;
+    int length = text.size();
+    if (!album) {
+        for (int i = 0; i < target.artist; ++i)
+            start += artists_[i].name.size() + kArtistSeparator.size();
+        length = artists_[target.artist].name.size();
     }
-    return Link::None;
+    const Qt::Alignment align = fillMode_ ? Qt::AlignHCenter : Qt::AlignLeft;
+    const QRect textRect = rect.adjusted(kLinkIconSide + kLinkIconGap, 0, 0, 0);
+    QList<QRect> rects = TextLayout::rangeRects(linkFont_, textRect, align, text, maxLines, start, length);
+    // The icon before the first line is part of what it leads.
+    if (start == 0 && !rects.isEmpty()) {
+        const QList<QRect> whole
+            = TextLayout::rangeRects(linkFont_, textRect, align, text, maxLines, 0, text.size());
+        // Beside the widest line, as painted.
+        int left = whole.first().left();
+        for (const QRect& line : whole)
+            left = qMin(left, line.left());
+        rects.prepend(QRect(left - kLinkIconGap - kLinkIconSide, rect.top(), kLinkIconGap + kLinkIconSide,
+            QFontMetrics(linkFont_).lineSpacing()));
+    }
+    return rects;
 }
 
-void HeroPanel::setHoveredLink(Link link)
+HeroPanel::Target HeroPanel::linkAt(const QPoint& pos) const
 {
-    if (link == hoveredLink_)
+    QList<Target> targets { { Link::Album } };
+    for (int i = 0; i < artists_.size(); ++i)
+        targets.append({ Link::Artist, i });
+    for (const Target& target : std::as_const(targets)) {
+        for (const QRect& rect : linkRects(target)) {
+            if (rect.contains(pos))
+                return target;
+        }
+    }
+    return { };
+}
+
+void HeroPanel::setHoveredLink(const Target& target)
+{
+    if (target == hoveredLink_)
         return;
-    hoveredLink_ = link;
-    if (link == Link::None)
+    hoveredLink_ = target;
+    if (target.link == Link::None)
         unsetCursor();
     else
         setCursor(Qt::PointingHandCursor);
@@ -676,23 +712,24 @@ bool HeroPanel::coverClickable(const QPoint& pos) const
 void HeroPanel::mouseMoveEvent(QMouseEvent* event)
 {
     setHoveredLink(linkAt(event->position().toPoint()));
-    setCursor(coverClickable(event->position().toPoint()) ? Qt::PointingHandCursor : Qt::ArrowCursor);
+    const bool pointing = hoveredLink_.link != Link::None || coverClickable(event->position().toPoint());
+    setCursor(pointing ? Qt::PointingHandCursor : Qt::ArrowCursor);
     QWidget::mouseMoveEvent(event);
 }
 
 void HeroPanel::mousePressEvent(QMouseEvent* event)
 {
-    pressedLink_ = event->button() == Qt::LeftButton ? linkAt(event->position().toPoint()) : Link::None;
+    pressedLink_ = event->button() == Qt::LeftButton ? linkAt(event->position().toPoint()) : Target { };
     coverPressed_ = event->button() == Qt::LeftButton && coverClickable(event->position().toPoint());
     QWidget::mousePressEvent(event);
 }
 
 void HeroPanel::mouseReleaseEvent(QMouseEvent* event)
 {
-    const Link link = linkAt(event->position().toPoint());
-    if (event->button() == Qt::LeftButton && link != Link::None && link == pressedLink_)
-        emit linkClicked(link, event->globalPosition().toPoint());
-    pressedLink_ = Link::None;
+    const Target target = linkAt(event->position().toPoint());
+    if (event->button() == Qt::LeftButton && target.link != Link::None && target == pressedLink_)
+        emit linkClicked(target.link, artists_.value(target.artist));
+    pressedLink_ = { };
     if (event->button() == Qt::LeftButton && coverPressed_ && coverClickable(event->position().toPoint()))
         emit coverClicked(coverRect_);
     coverPressed_ = false;
@@ -701,7 +738,7 @@ void HeroPanel::mouseReleaseEvent(QMouseEvent* event)
 
 void HeroPanel::leaveEvent(QEvent* event)
 {
-    setHoveredLink(Link::None);
+    setHoveredLink({ });
     QWidget::leaveEvent(event);
 }
 

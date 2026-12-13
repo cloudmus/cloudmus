@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QList>
 #include <QRect>
 #include <QString>
 #include <QStringList>
@@ -24,5 +25,10 @@ int wrappedHeight(const QFont& font, const QString& text, int width, int maxLine
 // horizontally within rect per `hAlign` (Qt::AlignLeft/HCenter/Right).
 void drawWrapped(
     QPainter& painter, const QFont& font, const QRect& rect, Qt::Alignment hAlign, const QString& text, int maxLines);
+
+// Where the `length` characters of `text` from `start` are once drawn that
+// way: a rect for each line they are on. Empty if they were all cut off.
+QList<QRect> rangeRects(const QFont& font, const QRect& rect, Qt::Alignment hAlign, const QString& text, int maxLines,
+    int start, int length);
 
 } // namespace Ui::TextLayout

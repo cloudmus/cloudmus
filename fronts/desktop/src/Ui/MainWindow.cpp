@@ -515,23 +515,24 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     contentSplitter_->hide();
 
     attachHoverCard(trackListView_);
-    heroPanel_->setLinkCheck([this](HeroPanel::Link link) {
+    heroPanel_->setLinkCheck([this](HeroPanel::Link link, const Artist& artist) {
         const std::optional<Playback::QueueEntry> entry = heroTrack();
         if (!entry)
             return false;
-        return link == HeroPanel::Link::Album ? trackActions_.album(entry->sourceId, entry->track).has_value()
-                                              : !trackActions_.artists(entry->sourceId, entry->track).isEmpty();
+        if (link == HeroPanel::Link::Album)
+            return trackActions_.album(entry->sourceId, entry->track).has_value();
+        return !artist.id.isEmpty() && !trackActions_.artists(entry->sourceId, entry->track).isEmpty();
     });
     connect(heroPanel_, &HeroPanel::coverClicked, this, [this]() {
         if (const std::optional<ImageSubject> subject = heroSubject())
             showImageViewer(*subject, heroCoverRect());
     });
-    connect(heroPanel_, &HeroPanel::linkClicked, this, [this](HeroPanel::Link link, const QPoint& globalPos) {
+    connect(heroPanel_, &HeroPanel::linkClicked, this, [this](HeroPanel::Link link, const Artist& artist) {
         const std::optional<Playback::QueueEntry> entry = heroTrack();
         if (!entry)
             return;
         if (link == HeroPanel::Link::Artist)
-            openTrackArtist(entry->sourceId, entry->track, globalPos);
+            browse_.openArtist(entry->sourceId, artist.id, artist.name);
         else if (const std::optional<Playlist> album = trackActions_.album(entry->sourceId, entry->track))
             browse_.openAlbum(entry->sourceId, *album);
     });
@@ -2058,11 +2059,6 @@ void MainWindow::addItemMenu(const QPoint& globalPos, std::function<void()> open
 }
 
 void MainWindow::copyText(const QString& text) { QGuiApplication::clipboard()->setText(text); }
-
-void MainWindow::openTrackArtist(const QString& sourceId, const Track& track, const QPoint& globalPos)
-{
-    openArtistOf(sourceId, trackActions_.artists(sourceId, track), globalPos);
-}
 
 void MainWindow::openArtistOf(const QString& sourceId, const QList<Artist>& artists, const QPoint& globalPos)
 {
