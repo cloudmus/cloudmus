@@ -34,6 +34,8 @@ Popup {
     width: Math.min(parent ? parent.width - Theme.padding * 2 : 0, Theme.dp(400))
     modal: true
     dim: true
+    // Back comes to it and closes it, rather than the page under it.
+    focus: true
     padding: Theme.dp(20)
     // Comes up from a little lower and smaller, and goes back the same way.
     // Not y: anchors place the dialog; the share is a translation of its own.

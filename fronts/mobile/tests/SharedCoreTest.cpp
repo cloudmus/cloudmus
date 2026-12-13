@@ -6177,6 +6177,30 @@ private slots:
         QTest::keyClick(window, Qt::Key_Back);
         QTRY_COMPARE(depth(), 1);
 
+        // A dialog takes Back for itself: the page under it stays, and on the
+        // main page so does the app. Taken as it's pressed, or Android closes
+        // the window on the release. Escape here: Qt's popups have Back do the
+        // same, but only as built for Android.
+        auto* dialog = window->findChild<QObject*>("browserOffer");
+        QVERIFY(dialog);
+        const auto backClosesTheDialog = [&] {
+            QMetaObject::invokeMethod(dialog, "show", Q_ARG(QVariant, QStringLiteral("https://example.com")),
+                                      Q_ARG(QVariant, QStringLiteral("absent")));
+            if (!QTest::qWaitFor([&] { return dialog->property("opened").toBool(); }))
+                return false;
+            QKeyEvent press(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+            QCoreApplication::sendEvent(window, &press);
+            return press.isAccepted() && QTest::qWaitFor([&] { return !dialog->property("visible").toBool(); });
+        };
+        QVERIFY(backClosesTheDialog());
+        QMetaObject::invokeMethod(main, "settingsRequested");
+        QTRY_COMPARE(depth(), 2);
+        QVERIFY(backClosesTheDialog());
+        QCOMPARE(depth(), 2);
+        // The next one is the page's again.
+        QTest::keyClick(window, Qt::Key_Back);
+        QTRY_COMPARE(depth(), 1);
+
         // Focus nowhere near the stack: Android closes the window then.
         window->setProperty("closeIsBack", true);
         QMetaObject::invokeMethod(main, "aboutRequested");
