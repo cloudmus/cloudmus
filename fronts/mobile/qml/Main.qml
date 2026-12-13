@@ -137,12 +137,26 @@ ApplicationWindow {
     function stopAndQuit() {
         if (backend.nowPlaying)
             backend.nowPlaying.stop()
+        _quitting = true
         Qt.callLater(Qt.quit)
     }
+    // Quitting closes the window too, and that's not Back.
+    property bool _quitting: false
 
-    // Back on the main page closes the window on purpose; anywhere else it's a bug
-    // that the log should be able to tell apart.
-    onClosing: console.info("the window closes: depth", stack.depth, "now playing", nowPlayingSheet.shown)
+    // On Android a Back that nothing took closes the window. The stack only gets
+    // it while it has the focus, which it hasn't as a menu fades out, or for good
+    // if the menu's page went meanwhile: what there is to go back from, the window
+    // goes back from here.
+    property bool closeIsBack: Qt.platform.os === "android"
+    onClosing: (close) => {
+        console.info("the window closes: depth", stack.depth, "now playing", nowPlayingSheet.shown,
+                     "focus", window.activeFocusItem)
+        if (!closeIsBack || _quitting || !stack.canGoBack())
+            return
+        close.accepted = false
+        stack.goBack()
+        stack.forceActiveFocus()
+    }
 
     FontLoader { source: "qrc:/fonts/Manrope-Regular.ttf" }
     FontLoader { source: "qrc:/fonts/Manrope-Medium.ttf" }
@@ -248,6 +262,9 @@ ApplicationWindow {
                 pop()
         }
 
+        function canGoBack() {
+            return window.onboardingOpen || depth > 1 || nowPlayingSheet.shown || trackSheet.visible
+        }
         function goBack() {
             if (onboarding.item)
                 onboarding.item.close()
@@ -259,7 +276,7 @@ ApplicationWindow {
                 close()
         }
         Keys.onBackPressed: (event) => {
-            event.accepted = window.onboardingOpen || depth > 1 || nowPlayingSheet.shown || trackSheet.visible
+            event.accepted = canGoBack()
             goBack()
         }
         Keys.onEscapePressed: goBack()

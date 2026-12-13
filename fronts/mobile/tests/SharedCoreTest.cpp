@@ -6128,6 +6128,69 @@ private slots:
         QCOMPARE(slider->property("value").toDouble(), 60000.0);
     }
 
+    // Back goes a page back whatever was touched before it, and wherever the
+    // focus is: it never closes the app from a page deeper than the main one.
+    void backNeverClosesFromADeeperPage()
+    {
+        QTemporaryDir dir;
+        App::MobileCore core({ dir.filePath("core.ini") });
+        Ui::Backend backend(core);
+        Ui::Platform platform(dir.path());
+        playFake(core);
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("aura"), new Ui::AuraImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new Ui::CoverImageProvider);
+        engine.addImageProvider(QStringLiteral("qr"), new Ui::QrImageProvider);
+        engine.setInitialProperties({
+            { "backend", QVariant::fromValue<QObject*>(&backend) },
+            { "platform", QVariant::fromValue<QObject*>(&platform) },
+        });
+        engine.loadFromModule("Cloudmus.Mobile", "Main");
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(420, 860);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(startScreenGone(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        auto* stack = window->findChild<QQuickItem*>("stack");
+        auto* main = window->findChild<QQuickItem*>("playlist");
+        auto* sheet = window->findChild<QQuickItem*>("nowPlayingSheet");
+        QVERIFY(stack && main && sheet);
+        const auto depth = [&] { return stack->property("depth").toInt(); };
+
+        // The seek bar, in the player over the stack, leaves the focus there.
+        QTRY_VERIFY(window->findChild<QQuickItem*>("nowPlaying") != nullptr);
+        QMetaObject::invokeMethod(sheet, "open");
+        QTRY_COMPARE(sheet->property("progress").toReal(), 1.0);
+        auto* slider = findItem(window->findChild<QQuickItem*>("nowPlaying"), QStringLiteral("positionSlider"));
+        QVERIFY(slider);
+        QTRY_VERIFY(slider->isEnabled());
+        QSignalSpy pressed(slider, SIGNAL(pressedChanged()));
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          slider->mapToScene(slider->boundingRect().center()).toPoint());
+        QCOMPARE(pressed.count(), 2);
+        QTest::keyClick(window, Qt::Key_Back);
+        QTRY_COMPARE(sheet->property("progress").toReal(), 0.0);
+        QMetaObject::invokeMethod(main, "settingsRequested");
+        QTRY_COMPARE(depth(), 2);
+        QTest::keyClick(window, Qt::Key_Back);
+        QTRY_COMPARE(depth(), 1);
+
+        // Focus nowhere near the stack: Android closes the window then.
+        window->setProperty("closeIsBack", true);
+        QMetaObject::invokeMethod(main, "aboutRequested");
+        QTRY_COMPARE(depth(), 2);
+        window->contentItem()->setFocus(false);
+        QVERIFY(!stack->hasActiveFocus());
+        QVERIFY(!window->close());
+        QVERIFY(window->isVisible());
+        QTRY_COMPARE(depth(), 1);
+        QVERIFY(stack->hasActiveFocus());
+        // On the main page Back does close it.
+        QVERIFY(window->close());
+    }
+
 };
 
 int main(int argc, char** argv)

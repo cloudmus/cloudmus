@@ -38,6 +38,9 @@ ColumnLayout {
     Slider {
         id: slider
         objectName: "positionSlider"
+        // The player is outside the page stack: focus taken here would keep
+        // Back from it.
+        focusPolicy: Qt.NoFocus
         Layout.fillWidth: true
         from: 0
         to: Math.max(1, bar.durationMs)
