@@ -13,6 +13,7 @@
 #include <QUuid>
 #include <QVBoxLayout>
 
+#include <algorithm>
 #include <functional>
 
 #include "PasswordReveal.h"
@@ -179,12 +180,13 @@ private:
 };
 
 NetworkPage::NetworkPage(Config::Settings& settings, ViewModel::SourceSettings& sourceSettings, ToastNotifier& toasts,
-    RestartRequests& restarts, QObject* parent)
+    RestartRequests& restarts, bool savesAsYouType, QObject* parent)
     : Page(parent)
     , settings_(settings)
     , sourceSettings_(sourceSettings)
     , toasts_(toasts)
     , restarts_(restarts)
+    , savesAsYouType_(savesAsYouType)
 {
 }
 
@@ -261,19 +263,41 @@ QList<Config::ProxyConfig> NetworkPage::draft() const
     return proxies;
 }
 
-bool NetworkPage::isDirty() const { return widget_ && draft() != settings_.proxies(); }
+QList<Config::ProxyConfig> NetworkPage::saveable() const
+{
+    const QList<Config::ProxyConfig> saved = settings_.proxies();
+    QList<Config::ProxyConfig> proxies;
+    for (const Config::ProxyConfig& proxy : draft()) {
+        if (!proxy.host.isEmpty()) {
+            proxies.append(proxy);
+            continue;
+        }
+        const auto old = std::find_if(
+            saved.begin(), saved.end(), [&proxy](const Config::ProxyConfig& p) { return p.id == proxy.id; });
+        if (old != saved.end())
+            proxies.append(*old);
+    }
+    return proxies;
+}
+
+bool NetworkPage::isDirty() const
+{
+    return widget_ && (savesAsYouType_ ? saveable() : draft()) != settings_.proxies();
+}
 
 Rpc::Task<bool> NetworkPage::apply()
 {
-    const QList<Config::ProxyConfig> proxies = draft();
-    for (const Config::ProxyConfig& proxy : proxies) {
-        if (proxy.host.isEmpty()) {
-            toasts_.showError(tr("Every proxy needs a host"));
-            co_return false;
+    // Apply or Ok was pressed: say what's missing.
+    if (!savesAsYouType_) {
+        for (const Config::ProxyConfig& proxy : draft()) {
+            if (proxy.host.isEmpty()) {
+                toasts_.showError(tr("Every proxy needs a host"));
+                co_return false;
+            }
         }
     }
 
-    restarts_.sourceIds += sourceSettings_.saveProxies(proxies);
+    restarts_.sourceIds += sourceSettings_.saveProxies(saveable());
     co_return true;
 }
 

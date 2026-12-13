@@ -134,7 +134,8 @@ SettingsDialog::SettingsDialog(Config::Settings& settings, App::Analytics& analy
     addPage(new Settings::CachingPage(caching, this));
     // Ahead of the sources: applied first, so a proxy added and picked by
     // a source in the same apply exists by the time the source saves it.
-    auto* network = new Settings::NetworkPage(settings_, sourceSettings_, *toastNotifier_, restarts_, this);
+    auto* network = new Settings::NetworkPage(settings_, sourceSettings_, *toastNotifier_, restarts_,
+        applyMode == ApplyMode::Instant, this);
     addPage(network);
     addPage(new Settings::BatteryPage(settings_, this));
     addPage(new Settings::PrivacyPage(settings_, analytics, this));
@@ -142,7 +143,7 @@ SettingsDialog::SettingsDialog(Config::Settings& settings, App::Analytics& analy
         auto* page = new Settings::SourcePage(
             settings_, sourceManager, sourceSettings_, *toastNotifier_, restarts_, manifest, this);
         connect(network, &Settings::NetworkPage::draftChanged, page,
-            [page, network]() { page->setProxyChoices(network->draft()); });
+            [page, network]() { page->setProxyChoices(network->saveable()); });
         addPage(page);
     }
 

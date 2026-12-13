@@ -1,5 +1,6 @@
 #include <QCheckBox>
 #include <QDialogButtonBox>
+#include <QLineEdit>
 #include <QListView>
 #include <QPushButton>
 #include <QTemporaryDir>
@@ -58,6 +59,16 @@ private:
         dialog_ = std::make_unique<Ui::SettingsDialog>(*settings_, *analytics_, *sourceManager_, *downloads_,
             *preload_, *caching_, *hotkeys_, nullptr, id, Ui::SettingsDialog::ApplyMode::Instant);
         dialog_->show();
+    }
+
+    // The first visible button saying `text`.
+    QPushButton* buttonTexted(const QString& text) const
+    {
+        for (QPushButton* found : dialog_->findChildren<QPushButton*>()) {
+            if (found->text() == text && found->isVisible())
+                return found;
+        }
+        return nullptr;
     }
 
     QListView* sidebar() const { return dialog_->findChild<QListView*>(QStringLiteral("settingsSidebar")); }
@@ -199,6 +210,29 @@ private slots:
     {
         openAt(QStringLiteral("privacy"));
         QTRY_COMPARE(sidebar()->currentIndex().data().toString(), QStringLiteral("Privacy"));
+    }
+
+    // A proxy just added has no host yet: it waits for one, and doesn't
+    // hold back what else changes meanwhile.
+    void anUnfinishedProxyWaitsForItsHost()
+    {
+        settings_->setProxies({ { QStringLiteral("old"), QStringLiteral("Old"), Config::ProxyConfig::Type::Http,
+            QStringLiteral("10.0.0.1"), 8080, QString(), QString() } });
+        openAt(QStringLiteral("network"));
+        QTRY_VERIFY(buttonTexted(QStringLiteral("Add proxy")) != nullptr);
+        buttonTexted(QStringLiteral("Add proxy"))->click();
+        buttonTexted(QStringLiteral("Remove"))->click(); // the saved one's
+        QTRY_VERIFY(settings_->proxies().isEmpty());
+
+        QLineEdit* host = nullptr;
+        for (QLineEdit* edit : dialog_->findChildren<QLineEdit*>()) {
+            if (edit->placeholderText() == QLatin1String("e.g. 192.168.1.10") && edit->isVisible())
+                host = edit;
+        }
+        QVERIFY(host != nullptr);
+        host->setText(QStringLiteral("10.0.0.2"));
+        QTRY_COMPARE(settings_->proxies().size(), 1);
+        QCOMPARE(settings_->proxies().first().host, QStringLiteral("10.0.0.2"));
     }
 
     // Its proxies are applied first, so a source that picks one finds it.

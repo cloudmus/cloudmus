@@ -28,8 +28,10 @@ class NetworkPage : public Page {
     Q_OBJECT
 
 public:
+    // savesAsYouType: the dialog applies on its own, so a proxy still being
+    // filled in is left for later rather than refused.
     NetworkPage(Config::Settings& settings, ViewModel::SourceSettings& sourceSettings, ToastNotifier& toasts,
-        RestartRequests& restarts, QObject* parent = nullptr);
+        RestartRequests& restarts, bool savesAsYouType, QObject* parent = nullptr);
 
     QString id() const override { return QStringLiteral("network"); }
     QString title() const override;
@@ -43,6 +45,9 @@ public:
     // The list as currently edited — saved or not yet. Before
     // createWidget(), the saved one.
     QList<Config::ProxyConfig> draft() const;
+    // What of it can be saved: a proxy without a host is left out if new,
+    // and stays as saved otherwise.
+    QList<Config::ProxyConfig> saveable() const;
 
 signals:
     // Any edit, addition or removal: the sources' pages keep their
@@ -56,6 +61,7 @@ private:
     ViewModel::SourceSettings& sourceSettings_;
     ToastNotifier& toasts_;
     RestartRequests& restarts_;
+    const bool savesAsYouType_;
 
     QPointer<QWidget> widget_;
     QVBoxLayout* editorsLayout_ = nullptr;
