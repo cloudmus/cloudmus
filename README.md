@@ -17,7 +17,7 @@
   <a href="https://github.com/cloudmus/cloudmus/actions/workflows/tests.yml"><img src="https://github.com/cloudmus/cloudmus/actions/workflows/tests.yml/badge.svg?branch=develop" alt="Tests status"></a>
   <a href="https://github.com/cloudmus/cloudmus/releases/latest"><img src="https://img.shields.io/github/v/release/cloudmus/cloudmus" alt="Latest release"></a>
   <a href="https://github.com/cloudmus/cloudmus/releases"><img src="https://img.shields.io/github/downloads/cloudmus/cloudmus/total" alt="Downloads"></a>
-  <a href="#download-and-install"><img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-blue" alt="Platforms: Windows, macOS, Linux"></a>
+  <a href="#download-and-install"><img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-blue" alt="Platforms: Windows, macOS, Linux, Android"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/cloudmus/cloudmus" alt="License: MIT"></a>
 </p>
 
@@ -28,10 +28,10 @@
 ---
 
 CloudMus — *cloud music* — brings Yandex Music, YouTube Music and your
-local music folder into one native desktop app for Windows, macOS and Linux: a
-glass window that blurs your desktop behind it, big cover art, smooth animations, light
-and dark themes. No browser tabs, no Electron wrappers: one fast player with the
-same controls for every service.
+local music folder into one native app for Windows, macOS, Linux and Android: big
+cover art, smooth animations, light and dark themes, and on the desktop a glass
+window that blurs what's behind it. No browser tabs, no Electron wrappers: one
+fast player with the same controls for every service.
 
 Two streaming services are supported today, and more are on the way:
 Spotify, Apple Music, SoundCloud, TuneIn, VK Music, Zvuk (Sber) and others.
@@ -41,6 +41,9 @@ Spotify, Apple Music, SoundCloud, TuneIn, VK Music, Zvuk (Sber) and others.
 - **Every service in one place** — switch between Yandex Music, YouTube
   Music and your own files in the same sidebar, with one search, one queue, one
   history and one set of controls. More services can be added as plug-ins.
+- **Search and discover** — look for artists, albums and tracks in all the
+  services at once; artist pages with albums, popular tracks and similar
+  artists; save artists and albums at the service itself.
 - **Looks great** — a frosted-glass background (acrylic on Windows 11,
   blur on Windows 10, vibrancy on macOS, real blur on KDE Plasma and Wayland compositors,
   see-through on GNOME with Blur my Shell), light, dark or system theme, hero panels with large covers, overlay scrollbars
@@ -51,6 +54,9 @@ Spotify, Apple Music, SoundCloud, TuneIn, VK Music, Zvuk (Sber) and others.
   your favorite stations to the sidebar.
 - **No waiting between tracks** — the next track is preloaded while the
   current one plays, and the seek bar shows what's already buffered.
+- **Plays on without a network** — playlists open offline and play what's
+  downloaded, a radio goes on with downloaded tracks, and likes and playlist
+  edits reach the service once it's back.
 - **Downloads** — save single tracks or whole playlists, follow and cancel
   them in the downloads panel, sort them into folders by source, artist or
   album.
@@ -65,17 +71,22 @@ Spotify, Apple Music, SoundCloud, TuneIn, VK Music, Zvuk (Sber) and others.
   are set in Settings and work with the window out of focus too: on KDE
   Plasma, GNOME 48+ and other desktops with the global shortcuts portal,
   X11, Windows and macOS.
+- **On your phone and in the car** — the Android app runs on phones and car
+  head units, plays in the background and works with Android Auto.
 - **Proxies per service** — HTTP and SOCKS5 proxies, chosen per source;
   streams and covers go through them too.
 - **Picks up where you left off** — the last playlist and track are
   restored on start; everything you play lands in History.
+- **Easy on the battery** — the battery saver slows long-running animations,
+  always or along with the system's power saving mode.
 - **Self-contained downloads** — an AppImage for Linux, an installer for
-  Windows and a DMG for macOS; the app updates itself from them.
+  Windows, a DMG for macOS and an APK for Android; the app updates itself
+  from them.
 
 ## Download and install
 
-CloudMus runs on **Windows** (x64), **macOS** (Intel and Apple Silicon)
-and **Linux** (x86_64). All downloads are on the
+CloudMus runs on **Windows** (x64), **macOS** (Intel and Apple Silicon),
+**Linux** (x86_64) and **Android** (arm64). All downloads are on the
 [latest release](https://github.com/cloudmus/cloudmus/releases/latest)
 page.
 
@@ -88,7 +99,8 @@ page.
 2. Run it. It installs for the current user without administrator
    rights.
 
-**Updating:** close CloudMus and run a newer installer.
+**Updating:** CloudMus offers new versions itself. Or close it and run a newer
+installer.
 
 **Uninstalling:** remove CloudMus through Windows Settings. Settings and
 sign-in data are kept under `%APPDATA%\cloudmus`, and caches under
@@ -174,7 +186,8 @@ The AppImage needs no `libfuse2`. If it still refuses to start with a FUSE
 error (no FUSE at all, as in some containers), run it with
 `--appimage-extract-and-run`.
 
-**Updating:** download the new release's AppImage and replace the old file.
+**Updating:** CloudMus offers new versions itself. Or download the new
+release's AppImage and replace the old file.
 
 **Uninstalling:** delete the AppImage,
 `~/.local/share/applications/cloudmus-qt.desktop` and the
@@ -193,7 +206,7 @@ What works on Linux:
 - launch at login;
 - media keys and desktop media widgets through MPRIS (seek, volume,
   shuffle, repeat);
-- configurable global shortcuts (KDE Plasma, GNOME 48+, X11, Windows).
+- configurable global shortcuts (KDE Plasma, GNOME 48+, X11).
 
 #### Gentoo
 
@@ -277,6 +290,40 @@ Qt, mpv and TagLib come prebuilt from `cache.nixos.org`, so a build compiles
 CloudMus itself and takes a few minutes; the `Nix` workflow publishes the result
 to a binary cache, which turns an update into a download.
 
+### Android
+
+**Requirements:** Android 8 or newer on a 64-bit ARM (arm64) phone, tablet or
+car head unit.
+
+1. Download `CloudMus-<version>-arm64-v8a.apk` from the
+   [latest release](https://github.com/cloudmus/cloudmus/releases/latest).
+2. Open it and, when Android asks, allow the browser or file manager to
+   install apps.
+
+`CloudMus-<version>-arm64-v8a-signin.apk` in the same release isn't the
+player. It is CloudMus Sign-in, a helper for head units whose built-in
+browser is too old for a service's sign-in page; CloudMus offers to install
+it where it's needed.
+
+**Updating:** CloudMus offers new versions itself; Android asks to confirm the
+installation.
+
+**Uninstalling:** remove CloudMus, and CloudMus Sign-in if you installed it, as
+any other app. Settings and sign-ins go with it; tracks saved to the shared
+`Music/CloudMus` folder stay.
+
+What works on Android:
+
+- playback in the background, with controls in the notification, on the lock
+  screen and on headphones;
+- Android Auto: playlists, the queue and search on the car's screen. For an
+  app installed from an APK, turn on **Unknown sources** in Android Auto's
+  developer settings first;
+- car head units: a landscape layout, the steering wheel's buttons, signing in
+  with an Android phone by a QR code;
+- music kept on the device, and audio files opened from other apps;
+- system equalizers such as Poweramp Equalizer and Wavelet.
+
 ## First steps
 
 Sources are switched on and off, signed in and configured in
@@ -284,13 +331,15 @@ Sources are switched on and off, signed in and configured in
 
 - **Yandex Music** — sign in from the service's page: the app shows a code
   to enter on Yandex's site.
-- **YouTube Music** — sign in by pasting request headers copied from a
-  logged-in browser session (Google's own device sign-in is currently
-  broken, [sigma67/ytmusicapi#676](https://github.com/sigma67/ytmusicapi/issues/676)).
-  Step-by-step: [Setting up browser-header auth](backends/youtube-music/README.md#setting-up-browser-header-auth).
+- **YouTube Music** — press **Sign in** and sign in on Google's own page in the
+  window that opens. On Linux this needs WebKitGTK; where it's missing, the app
+  names the package to install. Pasting request headers copied from a browser
+  works too:
+  [step by step](backends/youtube-music/README.md#pasting-request-headers).
 - **Local folder** — plays your Music folder (XDG Music on Linux, the Windows
-  Music known folder on Windows, `~/Music` on macOS), each subfolder shown as a playlist, and a Wave of all of
+  Music known folder on Windows, `~/Music` on macOS), folders shown as playlists inside one another, and a Wave of all of
   it that learns from what you skip; another folder can be picked in the source's settings.
+  On Android it plays what CloudMus saved and, if you allow it, all the music on the device.
 - **Downloads** are off until turned on in Settings; they go to the same
   music folder unless you choose another one.
 
@@ -299,8 +348,8 @@ Sources are switched on and off, signed in and configured in
 | Service | Sign-in | Playlists & likes | Radio | Downloads |
 |---|---|---|---|---|
 | [Yandex Music](https://music.yandex.ru) | code on Yandex's site | yes, editable | My Wave, stations | yes |
-| [YouTube Music](https://music.youtube.com) | browser headers | yes, editable | personal mixes, from a track | yes |
-| Local folder | — | subfolders as playlists | Wave | — |
+| [YouTube Music](https://music.youtube.com) | on Google's page | yes, editable | personal mixes, from a track | yes |
+| Local folder | — | folders as playlists | Wave | — |
 
 Search looks for artists, albums and tracks in all of them at once; a chip
 per service leaves it out. More services are planned — see above.
