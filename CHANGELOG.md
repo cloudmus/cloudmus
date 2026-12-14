@@ -1,3 +1,38 @@
+# 0.8.0 (2026-12-13)
+
+- Android: the first release of CloudMus for phones and car head units, as an APK (arm64, Android 8 and later) attached to releases. It has the desktop's sources, radio, search, downloads and offline playback, takes local music from the device, works with Android Auto and system equalizers, and updates itself. On a device whose built-in browser is too old to sign in, sign in with a phone or with the separate CloudMus Sign-in app (`-signin.apk`)
+- Search: a page that looks for artists, albums and tracks in all the sources at once; YouTube Music's videos are found too and marked. Protocol 2.5: `catalog.search`
+- Artist and album pages with photos, descriptions, links, popular tracks and similar artists; artists and albums can be saved at the service and are listed in the sidebar. Protocol 2.3–2.4: `catalog.getArtist`, `catalog.listSaved`/`setSaved`
+- Offline: playlists open from their saved tracks and play what's downloaded, a radio goes on with downloaded tracks, and likes, playlist edits and plays are sent once the service is back; an indicator shows which service can't be reached. Protocol 1.19: `connection.check`, `feedback.played`
+- YouTube Music: sign in on Google's own page in a browser window instead of pasting request headers (Linux needs WebKitGTK). Protocol 2.0: sign-in methods instead of `auth.flow` (breaking for backends and fronts)
+- Local Folder: a Wave of all your music that learns from skips, folders inside folders with their sizes, deleting tracks and folders from the disk, and a track's path in its details. Protocol 1.21–1.25
+- Filter the active playlist by title, artist or album (Ctrl+F), and take the same words to Search
+- Battery saver: slows long-running animations, always or along with the system's power saving mode
+- Introduction at the first launch, also in the menu
+- Tray: middle-click pauses, the wheel changes the volume
+- Hotkeys: show the current track in a notification (Ctrl+Alt+Shift+I)
+- Radio: a button in place of shuffle for a new set of tracks
+- Settings: limits and clearing for the track and cover caches, and "Keep free on the disk" (1 GB by default): caches give way to it, so CloudMus never fills the disk
+- YouTube Music: a setting to get streams with the signed-in account, for when YouTube asks guests to prove they're human; off by default, as the account may get restricted
+- Portuguese translation
+- Settings are grouped anew; on macOS and GNOME they apply as they are made, without Ok and Apply
+- Source pages show how to sign in, with a QR code for Yandex Music, and what the source can do
+- macOS: the app menu is in the menu bar, Cmd+Q has to be held to quit, and files are kept in ~/Library/Application Support, Caches and Logs (moved on the first start)
+- Local Folder is rewritten in Rust and no longer needs Python
+- After a restart the last track is back with its cover and position, and Play goes on with it at once
+- The list glides to the playing track and keeps its place when a radio's queue changes; the playing track is marked on its cover
+- Error messages are short, with the technical details behind a chevron
+- "Track start timeout" for each source, 20 s by default instead of 10
+- Smaller downloads: the AppImage is about 80 MB instead of 195, the Windows installer 44 MB instead of 76. The AppImage also starts faster and no longer needs libfuse2
+- About: contributors, technologies, and a logo that sounds when clicked
+- YouTube Music: fewer bot checks, more ways to get a stream, and playback stops with an explanation when YouTube refuses the connection instead of skipping through the whole queue
+- YouTube Music: fix playlists and Liked cut off at 200 tracks
+- YouTube Music: fix playable tracks being marked unavailable until a restart
+- Yandex Music: fix an error when a sign-in code runs out; sign-in goes on with the same code after a restart
+- Fix a track picked right after launch failing with "Source is unavailable"
+- Fix covers of the playlist restored at startup not loading through the source's proxy
+- Fix the update check failing when GitHub limits requests from a shared address
+
 # 0.7.0 (2026-10-31)
 
 - macOS: CloudMus.app for Intel and Apple Silicon, as DMGs attached to releases: glass behind the window and popups, Now Playing and media keys, global hotkeys, a Dock menu with the playing track, track change notifications, launch at login, self-update from the release DMG and crash reports to Sentry. The app stays in the Dock while in the tray, and a Dock click brings the window back; a setting picks what a click on the menu bar icon does. The DMGs are signed ad hoc: the first start of a downloaded copy needs System Settings → Privacy & Security → Open Anyway
