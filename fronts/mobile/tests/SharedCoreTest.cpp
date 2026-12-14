@@ -3032,12 +3032,14 @@ private slots:
         QTRY_COMPARE(backend.artistLinksAt(0)->rowCount(), 1);
         QTRY_COMPARE(backend.openTracksAt(0)->rowCount(), 2);
 
+        backend.prepareLevel(1);
+        QTRY_VERIFY(backend.playlistScreenAt(1));
         QVERIFY(QMetaObject::invokeMethod(backend.playlistScreens(), "openArtistAlbum", Q_ARG(int, 0),
             Q_ARG(QString, QStringLiteral("album-1")), Q_ARG(int, 1)));
-        QTRY_VERIFY(backend.playlistScreenAt(1));
         auto* album = backend.playlistScreenAt(1);
         QTRY_COMPARE(album->property("subtitle").toString(), QStringLiteral("The Artist · 2024"));
         QVERIFY(!album->property("isListed").toBool());
+        QTRY_COMPARE(album->property("count").toInt(), 2);
         QTRY_COMPARE(backend.openTracksAt(1)->rowCount(), 2);
         auto* track = backend.trackScreen();
         QVERIFY(QMetaObject::invokeMethod(track, "showOpenRowAt", Q_ARG(int, 1), Q_ARG(int, 0)));
@@ -3614,6 +3616,12 @@ private slots:
         QVERIFY(toggle && panel && title && picture && aura && list);
 
         QSignalSpy titleWidth(title, SIGNAL(widthChanged()));
+        int titleWidthMidway = 0;
+        connect(title, &QQuickItem::widthChanged, panel, [&] {
+            const qreal p = panel->property("progress").toReal();
+            if (p > 0.0 && p < 1.0)
+                ++titleWidthMidway;
+        });
         QSignalSpy titleFont(title, SIGNAL(titleSizeChanged()));
         QSignalSpy coverSize(picture, SIGNAL(widthChanged()));
         QSignalSpy coverPixels(picture, SIGNAL(_sideChanged()));
@@ -3635,6 +3643,7 @@ private slots:
             "list width %6").arg(titleWidth.size()).arg(titleFont.size()).arg(coverSize.size())
             .arg(coverPixels.size()).arg(auraPixels.size()).arg(listWidth.size());
         // Only at the ends for the title, which is laid out for where it arrives.
+        QCOMPARE(titleWidthMidway, 0);
         QVERIFY(titleWidth.size() <= 6);
         QCOMPARE(titleFont.size(), 0); // it jumps otherwise, at the end of the way
         QCOMPARE(coverSize.size(), 0);

@@ -772,6 +772,7 @@ Item {
                         property: "width"
                         value: titleSlot.shownWidth / titleBlock.scale
                         when: panel._atRest
+                        delayed: true
                         restoreMode: Binding.RestoreNone
                     }
                     // Folding or unfolding: the wider of the two, once, as it sets out.
