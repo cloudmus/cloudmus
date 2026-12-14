@@ -14,6 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/cloudmus/cloudmus/actions/workflows/develop.yml"><img src="https://github.com/cloudmus/cloudmus/actions/workflows/develop.yml/badge.svg?branch=develop" alt="Build status"></a>
+  <a href="https://github.com/cloudmus/cloudmus/actions/workflows/tests.yml"><img src="https://github.com/cloudmus/cloudmus/actions/workflows/tests.yml/badge.svg?branch=develop" alt="Tests status"></a>
   <a href="https://github.com/cloudmus/cloudmus/releases/latest"><img src="https://img.shields.io/github/v/release/cloudmus/cloudmus" alt="Latest release"></a>
   <a href="https://github.com/cloudmus/cloudmus/releases"><img src="https://img.shields.io/github/downloads/cloudmus/cloudmus/total" alt="Downloads"></a>
   <a href="#download-and-install"><img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-blue" alt="Platforms: Windows, macOS, Linux"></a>
@@ -38,7 +39,7 @@ Spotify, Apple Music, SoundCloud, TuneIn, VK Music, Zvuk (Sber) and others.
 ## Why CloudMus
 
 - **Every service in one place** — switch between Yandex Music, YouTube
-  Music and your own files in the same sidebar, with one queue, one
+  Music and your own files in the same sidebar, with one search, one queue, one
   history and one set of controls. More services can be added as plug-ins.
 - **Looks great** — a frosted-glass background (acrylic on Windows 11,
   blur on Windows 10, vibrancy on macOS, real blur on KDE Plasma and Wayland compositors,
@@ -126,20 +127,19 @@ Applications, not run from the DMG). Or download the new DMG and replace
 the app.
 
 **Uninstalling:** quit CloudMus and move it from Applications to the Bin.
-To remove everything, also delete `~/Library/Preferences/cloudmus/`,
-`~/Library/Caches/cloudmus/`, `~/.config/cloudmus/`, `~/.cache/cloudmus/`,
-`~/.local/state/cloudmus/` and, if launch at login was on,
+To remove everything, also delete `~/Library/Application Support/cloudmus/`,
+`~/Library/Caches/cloudmus/`, `~/Library/Logs/cloudmus/` and, if launch at login was on,
 `~/Library/LaunchAgents/io.github.cloudmus.CloudMus.autostart.plist`.
 
 What works on macOS:
 
 - glass background: the window and popups blend with what's behind them;
 - menu bar icon with playback controls (a click opens its menu; Settings →
-  General can make it show the window instead);
+  Startup and tray can make it show the window instead);
 - Now Playing in Control Center and on the lock screen, media keys and
   AirPods controls;
 - the Dock menu with the playing track and its controls, the cover on the
-  Dock icon (Settings → General); the app stays in the Dock while its window
+  Dock icon (Settings → Startup and tray); the app stays in the Dock while its window
   is closed to the menu bar, and a click on the Dock icon brings it back;
 - track notifications;
 - launch at login;
@@ -170,8 +170,8 @@ afterwards it can be started from there. Keep the AppImage where you put
 it — the menu entry points at that file; if you move it, launch it once
 from the new place.
 
-If the AppImage refuses to start with a FUSE error, install `libfuse2`
-(`libfuse2t64` on Ubuntu 24.04+), or run it with
+The AppImage needs no `libfuse2`. If it still refuses to start with a FUSE
+error (no FUSE at all, as in some containers), run it with
 `--appimage-extract-and-run`.
 
 **Updating:** download the new release's AppImage and replace the old file.
@@ -254,7 +254,7 @@ installs it into your profile and `nix run github:cloudmus/cloudmus` starts it
 once.
 
 Usage statistics and crash reports are on, exactly as in the AppImage; both
-switches are in **Settings → General**. To build without them, or with your own
+switches are in **Settings → Privacy**. To build without them, or with your own
 Google Analytics property and Sentry project:
 
 ```nix
@@ -289,8 +289,8 @@ Sources are switched on and off, signed in and configured in
   broken, [sigma67/ytmusicapi#676](https://github.com/sigma67/ytmusicapi/issues/676)).
   Step-by-step: [Setting up browser-header auth](backends/youtube-music/README.md#setting-up-browser-header-auth).
 - **Local folder** — plays your Music folder (XDG Music on Linux, the Windows
-  Music known folder on Windows, `~/Music` on macOS), each subfolder shown as a playlist; another folder can be
-  picked in the source's settings.
+  Music known folder on Windows, `~/Music` on macOS), each subfolder shown as a playlist, and a Wave of all of
+  it that learns from what you skip; another folder can be picked in the source's settings.
 - **Downloads** are off until turned on in Settings; they go to the same
   music folder unless you choose another one.
 
@@ -300,21 +300,33 @@ Sources are switched on and off, signed in and configured in
 |---|---|---|---|---|
 | [Yandex Music](https://music.yandex.ru) | code on Yandex's site | yes, editable | My Wave, stations | yes |
 | [YouTube Music](https://music.youtube.com) | browser headers | yes, editable | personal mixes, from a track | yes |
-| Local folder | — | subfolders as playlists | — | — |
+| Local folder | — | subfolders as playlists | Wave | — |
 
-Search isn't available yet. More services are planned — see above.
+Search looks for artists, albums and tracks in all of them at once; a chip
+per service leaves it out. More services are planned — see above.
 
 ## Settings and troubleshooting
 
-- Settings, sign-in tokens and history: `~/.config/cloudmus/`; logs and
-  crash reports: `~/.local/state/cloudmus/`; cached covers:
-  `~/.cache/cloudmus/` (`~/Library/Caches/cloudmus/` on macOS, where the
-  app's own settings are in `~/Library/Preferences/cloudmus/`). On Windows
-  they are under `%APPDATA%\cloudmus` and `%LOCALAPPDATA%\cloudmus`.
-- To report a bug, run the app with `--debug` (or `CLOUDMUS_QT_DEBUG=1`)
-  and attach `~/.local/state/cloudmus/fronts/qt/debug.log`.
-- CloudMus sends anonymous usage statistics, which can be turned off in
-  **Settings → General** — see [what is sent](docs/analytics.md).
+### File locations
+
+| System | Settings, sign-ins and history | Caches | Desktop logs and crash reports |
+|---|---|---|---|
+| macOS | `~/Library/Application Support/cloudmus/` | `~/Library/Caches/cloudmus/` | `~/Library/Logs/cloudmus/fronts/qt/` |
+| Linux | `~/.config/cloudmus/` | `~/.cache/cloudmus/` | `~/.local/state/cloudmus/fronts/qt/` |
+| Windows | `%LOCALAPPDATA%\cloudmus\` (sign-ins: `%APPDATA%\cloudmus\`) | `%LOCALAPPDATA%\cloudmus\` | `%LOCALAPPDATA%\cloudmus\fronts\qt\` |
+
+These are the default directories. On macOS, `XDG_CONFIG_HOME` and
+`XDG_CACHE_HOME` override the corresponding defaults. On the first start
+after upgrading, the desktop front moves files from the old macOS folders
+into the new locations. With the default paths, that includes settings from
+`~/Library/Preferences/cloudmus/` and `~/.config/cloudmus/`, caches from
+`~/.cache/cloudmus/`, and logs and crash reports from `~/.local/state/cloudmus/`.
+
+To report a bug, run the app with `--debug` (or `CLOUDMUS_QT_DEBUG=1`)
+and attach `debug.log` from the desktop log directory above.
+
+CloudMus sends anonymous usage statistics, which can be turned off in
+**Settings → Privacy**. See [what is sent](docs/analytics.md).
 
 There is also a terminal version of the player; it's run from source, see
 the developer guide.

@@ -131,6 +131,21 @@ async def test_offline_error_stops_instead_of_skipping_through_the_queue(engine)
 
 
 @pytest.mark.asyncio
+async def test_blocked_error_stops_and_shows_the_sources_message(engine):
+    eng, client = engine
+    errors = []
+    eng.on_error = errors.append
+    await eng.load_queue("local-folder", [_track("1"), _track("2")], start_index=0)
+
+    assert eng.handle_track_error("local-folder", {"trackId": "1", "reason": "blocked"}, "Verify you're human")
+    await asyncio.sleep(0.05)
+
+    assert eng.current().track["id"] == "1"
+    assert len([c for c in client.calls if c[0] == "playback.play"]) == 1
+    assert errors == ["Verify you're human"]
+
+
+@pytest.mark.asyncio
 async def test_error_about_another_track_is_not_handled(engine):
     eng, _ = engine
     await eng.load_queue("local-folder", [_track("1"), _track("2")], start_index=0)

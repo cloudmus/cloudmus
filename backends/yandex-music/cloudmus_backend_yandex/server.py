@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timezone
 
 from rpc_common import errors
 from rpc_common.generated.methods import emit_track_stream_ready
@@ -8,9 +9,11 @@ from rpc_common.generated.models import StreamReadyParams
 from rpc_common.server import BackendError, BackendServer
 
 from .i18n import tr, translator
-from . import catalog, client as client_module, config, playback
+from . import artists, catalog, client as client_module, config, http_session, playback, search
 from .auth import DeviceAuthSession
 from .radio import RadioSession
+
+API_ROOT = "https://api.music.yandex.net/"
 
 CAPABILITIES = {
     "playback": {
@@ -19,14 +22,37 @@ CAPABILITIES = {
         "selfPlayback": False,
         "controls": {"pause": False, "seek": False, "volume": False},
     },
-    "browse": {"playlists": True, "likedTracks": True, "radio": True, "search": False, "editPlaylists": True},
-    "feedback": {"like": True, "dislike": True, "skip": True},
+    "browse": {
+        "playlists": True,
+        "likedTracks": True,
+        "radio": True,
+        "search": True,
+        "editPlaylists": True,
+        "artists": True,
+        "albums": True,
+        "savedArtists": True,
+        "savedAlbums": True,
+    },
+    "feedback": {"like": True, "dislike": True, "skip": True, "played": True},
     # Saved by the front from the stream playback.resolveStream returns —
     # in the quality set for streaming (docs/protocol.md §7.5).
     "download": False,
     "downloadFromStream": True,
-    "auth": {"required": True, "flow": "deviceCode"},
+    "auth": {"required": True},
 }
+
+
+def _iso_millis(value: str) -> str:
+    """The front's ISO-8601 UTC time as play-audio wants it
+    (YYYY-MM-DDThh:mm:ss.SSSZ): without the milliseconds it answers
+    invalid-timestamp."""
+    try:
+        moment = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        moment = datetime.now(timezone.utc)
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.") + f"{moment.microsecond // 1000:03d}Z"
 
 
 def build_server() -> BackendServer:
@@ -44,6 +70,14 @@ def build_server() -> BackendServer:
     settings = config.settings_store()
     settings.register(server)
 
+    # connection.check (docs/protocol.md §7.9): the API's root answers
+    # without a session, through the same pooled session and proxy as the
+    # rest.
+    async def probe() -> None:
+        await asyncio.to_thread(http_session.probe, API_ROOT)
+
+    connection = server.set_connection_probe(probe)
+
     auth_session = DeviceAuthSession()
     radio_session: RadioSession | None = None
     inflight_plays: dict[int, asyncio.Task] = {}
@@ -52,7 +86,7 @@ def build_server() -> BackendServer:
         nonlocal radio_session
         client = client_module.get_client()
         if radio_session is None or radio_session.client is not client:
-            radio_session = RadioSession(client, server.notify)
+            radio_session = RadioSession(client, server.notify, connection)
         return radio_session
 
     # --- auth ---
@@ -78,7 +112,7 @@ def build_server() -> BackendServer:
 
     @server.method("auth.submit")
     def handle_auth_submit(params: dict, request_id: int) -> dict:
-        # deviceCode flow never uses auth.submit; nothing to do.
+        # The `code` method submits nothing; nothing to do.
         return {}
 
     # --- catalog ---
@@ -97,6 +131,21 @@ def build_server() -> BackendServer:
                 tr("Playlist not found"),
                 errors.app_error_data(retryable=False, detail=f"playlistId={params['playlistId']}"),
             )
+
+    @server.method("catalog.getArtist")
+    async def handle_get_artist(params: dict, request_id: int) -> dict:
+        try:
+            return await artists.get_artist(client_module.get_client(), params["artistId"])
+        except LookupError:
+            raise BackendError(
+                errors.RESOURCE_NOT_FOUND,
+                tr("Artist not found"),
+                errors.app_error_data(retryable=False, detail=f"artistId={params['artistId']}"),
+            )
+
+    @server.method("catalog.search")
+    async def handle_search(params: dict, request_id: int) -> dict:
+        return await search.search(client_module.get_client(), params["query"])
 
     def not_found(message: str, detail: str) -> BackendError:
         return BackendError(
@@ -126,6 +175,22 @@ def build_server() -> BackendServer:
     @server.method("catalog.listLiked")
     async def handle_list_liked(params: dict, request_id: int) -> dict:
         return await catalog.list_liked(client_module.get_client())
+
+    @server.method("catalog.listSaved")
+    async def handle_list_saved(params: dict, request_id: int) -> dict:
+        return await catalog.list_saved(client_module.get_client())
+
+    @server.method("catalog.setSaved")
+    async def handle_set_saved(params: dict, request_id: int) -> dict:
+        try:
+            return await catalog.set_saved(
+                client_module.get_client(), params["kind"], params["id"], params["saved"]
+            )
+        except LookupError:
+            raise not_found(
+                tr("Artist or album not found"),
+                f"kind={params['kind']} id={params['id']}",
+            )
 
     @server.method("catalog.startRadio")
     async def handle_start_radio(params: dict, request_id: int) -> dict:
@@ -262,12 +327,38 @@ def build_server() -> BackendServer:
 
     @server.method("feedback.trackFinished")
     async def handle_track_finished(params: dict, request_id: int) -> dict:
-        await get_radio_session().track_finished(params["trackId"], params["playedMs"], params.get("queuedAfter"))
+        await get_radio_session().track_finished(
+            params["trackId"],
+            params["playedMs"],
+            params.get("queuedAfter"),
+            played_at=params.get("playedAt"),
+            deferred=bool(params.get("deferred")),
+        )
         return {}
 
     @server.method("feedback.skip")
     async def handle_skip(params: dict, request_id: int) -> dict:
-        await get_radio_session().skip(params["trackId"], params["playedMs"])
+        await get_radio_session().skip(
+            params["trackId"], params["playedMs"], played_at=params.get("playedAt"), deferred=bool(params.get("deferred"))
+        )
+        return {}
+
+    @server.method("feedback.played")
+    async def handle_played(params: dict, request_id: int) -> dict:
+        # The account's listening history (docs/protocol.md §7.4): what
+        # the service's own players send at the end of a play.
+        track_id, _, album_id = params["trackId"].partition(":")
+        seconds = params["playedMs"] / 1000
+        await asyncio.to_thread(
+            client_module.get_client().play_audio,
+            track_id,
+            "cloudmus",
+            album_id or track_id,
+            from_cache=bool(params.get("deferred")),
+            timestamp=_iso_millis(params["playedAt"]),
+            total_played_seconds=seconds,
+            end_position_seconds=seconds,
+        )
         return {}
 
     return server

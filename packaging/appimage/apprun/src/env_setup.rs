@@ -112,12 +112,9 @@ pub fn prepare(appdir: &Path, dirs: &Dirs, appimage: Option<&OsString>) -> Prepa
         }
     }
 
-    // libavformat (mpv's network layer) links GnuTLS, built by Debian with
-    // Debian's CA bundle path, which doesn't exist on every distro (openSUSE
-    // has hashed symlinks instead). TLS verification then fails silently:
-    // mpv reports an empty Mime-type and "No format found" for a normal
-    // stream URL. AudioPlayer.cpp hands this file to mpv as --tls-ca-file;
-    // it is the certifi bundle the backends already depend on.
+    // FFmpeg and Qt share OpenSSL 3, but its default CA path is not
+    // portable across distros. AudioPlayer.cpp passes the existing certifi
+    // bundle to mpv as --tls-ca-file for HTTPS streams.
     let certifi = appdir.join("usr/python-runtime/lib/python3.11/site-packages/certifi/cacert.pem");
     if certifi.is_file() {
         env.push(("CLOUDMUS_TLS_CA_FILE", certifi.into_os_string()));
@@ -217,19 +214,37 @@ fn write_manifests(appdir: &Path, dir: &Path) -> Vec<PathBuf> {
     let python = appdir.join("usr/bin/python3");
     let mut written = Vec::new();
     for (id, module, name) in [
-        ("local-folder", "cloudmus_backend_local", "Local Folder"),
+        ("local-folder", "", "Local Folder"),
         ("yandex-music", "cloudmus_backend_yandex", "Yandex Music"),
         ("youtube-music", "cloudmus_backend_ytmusic", "YouTube Music"),
     ] {
-        let manifest = json!({
+        let argv = if module.is_empty() {
+            json!([appdir.join("usr/bin/cloudmus-backend-local-folder")])
+        } else {
+            json!([python, "-m", module])
+        };
+        let mut manifest = json!({
             "id": id,
             "name": name,
-            "argv": [python.to_string_lossy(), "-m", module],
+            "argv": argv,
             "protocolVersion": "1.2",
             "icon": appdir.join(format!("usr/share/cloudmus/backend-icons/{id}.svg")).to_string_lossy(),
             // Not every backend has one; the front skips a missing file.
             "logo": appdir.join(format!("usr/share/cloudmus/backend-icons/{id}-logo.svg")).to_string_lossy(),
         });
+        // The names in other languages come from the backend's own manifest,
+        // copied in at build time: written here they'd be a second list.
+        let shipped = appdir.join(format!("usr/share/cloudmus/backend-icons/{id}.json"));
+        if let Some(source) = fs::read_to_string(shipped)
+            .ok()
+            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+        {
+            for (key, value) in source.as_object().into_iter().flatten() {
+                if key.starts_with("name[") {
+                    manifest[key] = value.clone();
+                }
+            }
+        }
         let path = dir.join(format!("{id}.json"));
         match fs::write(&path, format!("{manifest}\n")) {
             Ok(()) => written.push(path),
@@ -257,7 +272,18 @@ fn install_desktop_entry(appdir: &Path, data: &Path, appimage: &OsString) {
             icon_dir.join("cloudmus-qt.png"),
         )?;
         let template = fs::read_to_string(appdir.join("usr/share/applications/cloudmus-qt.desktop"))?;
-        fs::write(apps_dir.join("cloudmus-qt.desktop"), desktop_entry(&template, &appimage.to_string_lossy()))
+        // Replaced, not written in place: KDE notices a changed entry by its
+        // directory's modification time, which only a rename updates. The
+        // kbuildsycoca below can't stand in for that: it refreshes the cache
+        // of this environment (XDG_DATA_DIRS, language), which isn't the
+        // menu's when the app is started from, say, an IDE's terminal.
+        let entry = apps_dir.join("cloudmus-qt.desktop");
+        let new = apps_dir.join(format!(".cloudmus-qt.desktop.{}", std::process::id()));
+        fs::write(&new, desktop_entry(&template, &appimage.to_string_lossy()))
+            .and_then(|()| fs::rename(&new, &entry))
+            .inspect_err(|_| {
+                let _ = fs::remove_file(&new);
+            })
     })();
     if let Err(e) = result {
         warn("can't install the desktop entry", &e);
@@ -351,5 +377,19 @@ mod tests {
         assert_eq!(manifest["argv"][0], "/tmp/.mount_x\"y/AppDir/usr/bin/python3");
         assert_eq!(manifest["argv"][2], "cloudmus_backend_yandex");
         assert_eq!(manifest["protocolVersion"], "1.2");
+    }
+
+    #[test]
+    fn manifests_carry_the_shipped_names_in_other_languages() {
+        let appdir = temp("names-appdir");
+        let icons = appdir.join("usr/share/cloudmus/backend-icons");
+        fs::create_dir_all(&icons).unwrap();
+        fs::write(icons.join("local-folder.json"), r#"{"name":"Local Folder","name[ru]":"Файлы"}"#).unwrap();
+        let dir = temp("names");
+        write_manifests(&appdir, &dir);
+        let manifest: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(dir.join("local-folder.json")).unwrap()).unwrap();
+        assert_eq!(manifest["name[ru]"], "Файлы");
+        assert_eq!(manifest["name"], "Local Folder");
     }
 }

@@ -1,16 +1,12 @@
 FROM ubuntu:24.04
-
 ENV DEBIAN_FRONTEND=noninteractive \
     WINEARCH=win64 \
     WINEPREFIX=/opt/cloudmus-wine \
     WINEDEBUG=-all
 
-ARG HTTP_PROXY
-ARG HTTPS_PROXY
-ARG NO_PROXY
-ARG http_proxy
-ARG https_proxy
-ARG no_proxy
+# The proxy (build-windows.sh passes it as --build-arg) is one of Docker's
+# predefined build arguments, deliberately not declared: every RUN sees it,
+# while the image and its layer cache don't (see the AppImage's Dockerfile).
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates curl git python3 python3-venv python3-pip \
@@ -42,34 +38,17 @@ RUN mkdir -p /opt/windows-ninja && \
     && unzip -q /tmp/ninja.zip -d /opt/windows-ninja \
     && rm /tmp/ninja.zip
 
-# This archive has the headers, MinGW import library and standard x64 DLL.
-# It is the non-v3 Windows build linked from mpv.io/installation/.
-ARG MPV_ARCHIVE=mpv-dev-x86_64-20260928-git-e470f8986e.7z
-ARG MPV_SHA256=81795d759e01016f1550fd71651a1a5d59ab5c28ef31c0b6793224e9cff39459
-RUN curl -fL --retry 3 -o /tmp/mpv.7z \
-        "https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20260928/${MPV_ARCHIVE}" \
-    && echo "${MPV_SHA256}  /tmp/mpv.7z" | sha256sum -c - \
-    && mkdir -p /opt/mpv/lib \
-    && 7z x -y /tmp/mpv.7z -o/opt/mpv >/dev/null \
-    && mv /opt/mpv/libmpv.dll.a /opt/mpv/lib/ \
-    && rm /tmp/mpv.7z
-
-# libmpv imports vulkan-1.dll directly, and Windows ships it only with a
-# GPU driver — without one (a VM, say) libmpv doesn't load at all. The
-# Khronos loader alone is enough: with no Vulkan driver it just finds no
-# devices, and audio playback never needs one.
-ARG VULKAN_RT_VERSION=1.4.357.0
-ARG VULKAN_RT_SHA256=a14672efed15aafc7f5a16572d35cd3a3416eadf670aeee3cdf50ee32d5fbf83
-RUN curl -fL --retry 3 -o /tmp/vulkan-rt.zip \
-        "https://sdk.lunarg.com/sdk/download/${VULKAN_RT_VERSION}/windows/VulkanRT-X64-${VULKAN_RT_VERSION}-Components.zip" \
-    && echo "${VULKAN_RT_SHA256}  /tmp/vulkan-rt.zip" | sha256sum -c - \
-    && mkdir -p /opt/vulkan-rt \
-    && unzip -j -q /tmp/vulkan-rt.zip '*/x64/vulkan-1.dll' '*/VulkanRT-License.txt' -d /opt/vulkan-rt \
-    && rm /tmp/vulkan-rt.zip
-
 ARG PYTHON_VERSION=3.13.7
 RUN curl -fL --retry 3 -o /opt/python-embed.zip \
     "https://www.python.org/ftp/python/${PYTHON_VERSION}/python-${PYTHON_VERSION}-embed-amd64.zip"
+
+# QuickJS-ng: the JavaScript engine the bundled yt-dlp runs YouTube's
+# challenges in.
+ARG QUICKJS_VERSION=0.18.0
+ARG QUICKJS_SHA256=ff03398d74ea6e6bd3a8e58058f7003225abcac229d7d57775b7aaae812a49c7
+RUN curl -fL --retry 3 -o /opt/qjs.exe \
+        "https://github.com/quickjs-ng/quickjs/releases/download/v${QUICKJS_VERSION}/qjs-windows-x86_64.exe" \
+    && echo "${QUICKJS_SHA256}  /opt/qjs.exe" | sha256sum -c -
 
 RUN mkdir -p "${WINEPREFIX}" && xvfb-run -a wineboot --init && wineserver -w
 
@@ -101,3 +80,46 @@ RUN curl -fL --retry 3 -o /tmp/taglib.tar.gz \
     && mkdir -p /opt/taglib \
     && tar -xzf /tmp/taglib.tar.gz -C /opt/taglib --strip-components=1 \
     && rm /tmp/taglib.tar.gz
+
+# Rust builds the native local-folder backend with the Windows GNU ABI.
+ARG RUST_VERSION=1.98.0
+ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo
+ENV PATH=/opt/cargo/bin:$PATH
+RUN apt-get update && apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64 \
+    && rm -rf /var/lib/apt/lists/* \
+    && curl -fsSL --retry 3 https://sh.rustup.rs -o /tmp/rustup.sh \
+    && sh /tmp/rustup.sh -y --profile minimal --no-modify-path --default-toolchain "${RUST_VERSION}" \
+        --target x86_64-pc-windows-gnu \
+    && rm /tmp/rustup.sh
+# Cargo's procedural macros link for the Linux host even during a cross-build.
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# libmpv is cross-built on Linux, outside Wine. Keep this after Qt so
+# changing the dependency build never downloads the Qt toolchain again.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        g++-mingw-w64-x86-64 make cmake ninja-build pkg-config nasm xz-utils \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir meson glad2
+
+# ccache for the Windows compiler, run under Wine like the rest of the
+# toolchain: build-in-docker.sh puts it on the PATH, fronts/desktop's CMake finds it there.
+ARG CCACHE_VERSION=4.14.4
+ARG CCACHE_SHA256=e3084bd3660319dd27d561edb95e33a926b11ca1617985ea50ed8a2ec24fe80e
+RUN curl -fL --retry 3 -o /tmp/ccache.zip \
+        "https://github.com/ccache/ccache/releases/download/v${CCACHE_VERSION}/ccache-${CCACHE_VERSION}-windows-x86_64.zip" \
+    && echo "${CCACHE_SHA256}  /tmp/ccache.zip" | sha256sum -c - \
+    && unzip -q /tmp/ccache.zip -d /tmp/ccache \
+    && mkdir -p /opt/windows-ccache \
+    && find /tmp/ccache -name '*.exe' -exec mv {} /opt/windows-ccache/ \; \
+    && rm -rf /tmp/ccache /tmp/ccache.zip
+
+# WebView2's SDK, for the sign-in window: its header and the loader that ships
+# with the app. The browser itself is the system's.
+ARG WEBVIEW2_VERSION=1.0.4370.26
+ARG WEBVIEW2_SHA256=1c0dacac84b70109b3fd42f90c53a0ba942abc3a87590d7a4e0ccd86e4a06cf4
+RUN curl -fL --retry 3 -o /tmp/webview2.zip \
+        "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/${WEBVIEW2_VERSION}/microsoft.web.webview2.${WEBVIEW2_VERSION}.nupkg" \
+    && echo "${WEBVIEW2_SHA256}  /tmp/webview2.zip" | sha256sum -c - \
+    && unzip -q /tmp/webview2.zip -d /opt/webview2 \
+    && rm /tmp/webview2.zip

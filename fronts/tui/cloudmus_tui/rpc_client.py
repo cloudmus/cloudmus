@@ -22,6 +22,8 @@ NotificationHandler = Callable[[str, dict[str, Any]], None]
 
 DEFAULT_TIMEOUT = 5.0
 DOWNLOAD_TIMEOUT = 60.0
+# A long playlist comes to the backend page by page.
+TRACK_LIST_TIMEOUT = 60.0
 STDERR_TAIL_LINES = 50
 
 
@@ -69,7 +71,7 @@ class BackendClient:
         result = await self.request(
             "initialize",
             {
-                "protocolVersion": "1.0",
+                "protocolVersion": "2.4",
                 "front": {"name": "cloudmus-tui", "version": "0.1.0"},
                 # Backends answer in the user's language (docs/protocol.md §7.8)
                 **({"locale": locale} if (locale := _system_locale()) else {}),

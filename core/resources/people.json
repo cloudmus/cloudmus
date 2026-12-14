@@ -1,0 +1,31 @@
+{
+    "authors": [
+        {
+            "name": "Vladislav Navrocky",
+            "email": "navrocky.vlad@gmail.com",
+            "url": "https://github.com/navrocky"
+        }
+    ],
+    "contributors": [
+        {
+            "name": "Sergey Kostyuchenko",
+            "email": "derfenix@gmail.com",
+            "url": "https://github.com/derfenix"
+        },
+        {
+            "name": "Vitaly Zdanevich",
+            "email": "zdanevich.vitaly@ya.ru",
+            "url": "https://github.com/vitaly-zdanevich"
+        },
+        {
+            "name": "Andrew D.Laptev",
+            "email": "a.d.laptev@gmail.com",
+            "url": "https://github.com/agsh"
+        },
+        {
+            "name": "Andrey Novoselov",
+            "email": "dluhhbiu@gmail.com",
+            "url": "https://github.com/dluhhbiu"
+        }
+    ]
+}

@@ -13,6 +13,9 @@
 # only the AppImage shows. Never for publishing.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
+# The keys and IDs of a production build, from .env.local if it exists.
+. packaging/load-env.sh
+. packaging/builder-image.sh
 
 asan_run_envs=()
 for arg in "$@"; do
@@ -65,22 +68,24 @@ docker run --rm \
     -v "$PWD":/workspace:z \
     -w /workspace/packaging/appimage/apprun \
     rust:1.98.0-alpine \
-    cargo build --release --locked
+    sh -ec 'cargo build --release --locked
+            cargo build --release --locked --manifest-path /workspace/backends/local-folder/Cargo.toml'
 
-docker build \
-    "${proxy_build_args[@]}" \
-    -t cloudmus-appimage-builder \
-    -f packaging/appimage/Dockerfile \
-    packaging/appimage
+# Another tag for the builder image lets two checkouts (worktrees) with
+# different Dockerfiles build at the same time.
+image="${CLOUDMUS_APPIMAGE_IMAGE:-cloudmus-appimage-builder}"
+builder_image "${image}" appimage "${proxy_build_args[@]}"
 
 mkdir -p dist
+worktree_git_mounts
 
 docker run --rm \
     "${proxy_run_envs[@]}" \
     "${ga4_run_envs[@]}" \
     "${sentry_run_envs[@]}" \
     "${asan_run_envs[@]}" \
+    "${git_mounts[@]}" \
     -v "$PWD":/workspace:z \
     -w /workspace \
-    cloudmus-appimage-builder \
+    "${image}" \
     bash packaging/appimage/build-in-docker.sh

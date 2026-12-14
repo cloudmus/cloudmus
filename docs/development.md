@@ -40,27 +40,32 @@ implementation detail of the process on either side.
 ### Backend discovery and supervision
 
 On startup a front reads backend manifests (`manifest.json`: `id`, `name`,
-`argv`, `protocolVersion`, optional `icon` and `logo`) from
-`~/.config/cloudmus/backends.d/*.json` — or, with `CLOUDMUS_DEV_BACKENDS=1`,
-from `backends/*/manifest.json` in this checkout (run with its `.venv`).
+`argv`, `protocolVersion`, optional `icon` and `logo`, and `name[<language>]`
+for the name in other languages, as in a KDE `.desktop` file; `name` is the English fallback) from
+`backends.d/*.json` under its CloudMus configuration directory. See the
+[default file locations](../README.md#file-locations) for the desktop front.
+The TUI uses the macOS location on macOS, and `~/.config/cloudmus/` on Linux
+and Windows. With `CLOUDMUS_DEV_BACKENDS=1`, a front can also read
+`backends/*/manifest.json` in this checkout (run with its `.venv`).
 It spawns each backend, performs the `initialize` handshake, and restarts a
 crashed backend after 2 s, 5 s, then 10 s; after three failed attempts the
 backend is treated as gone.
 
 ## Components
 
-| Backend | Service | Auth flow | Playlists / likes | Radio | Download |
+| Backend | Service | Sign-in methods | Playlists / likes | Radio | Download |
 |---|---|---|---|---|---|
-| `backends/yandex-music` | Yandex Music | `deviceCode` (OAuth) | yes | My Wave, stations | yes |
-| `backends/youtube-music` | YouTube Music | `usernamePassword` (browser headers, see its [README](../backends/youtube-music/README.md)) | yes | mixes, from a track | yes |
-| `backends/local-folder` | A local music folder (subfolders → playlists) | none | playlists | — | — |
+| `backends/yandex-music` | Yandex Music | `code` (OAuth device flow) | yes | My Wave, stations | yes |
+| `backends/youtube-music` | YouTube Music | `browser`, `form` (pasted request headers, see its [README](../backends/youtube-music/README.md)) | yes | mixes, from a track | yes |
+| `backends/local-folder` | A local music folder (subfolders → playlists) | none | playlists | Wave of all of it | — |
 
 `backends/py-rpc-common` is the shared Python NDJSON/JSON-RPC transport and
 the conformance suite.
 
 | Front | Description | Stack |
 |---|---|---|
-| `fronts/qt` | Desktop app, shipped as the AppImage | C++20, Qt 6, libmpv, CMake — see [`fronts/qt/AGENTS.md`](../fronts/qt/AGENTS.md) |
+| `core` | Shared C++ library (`cloudmus-core`) of both Qt fronts — see [`core/AGENTS.md`](../core/AGENTS.md) | C++20, Qt 6.7+, libmpv, CMake |
+| `fronts/desktop` | Desktop app, shipped as the AppImage | C++20, Qt 6, libmpv, CMake — see [`fronts/desktop/AGENTS.md`](../fronts/desktop/AGENTS.md) |
 | `fronts/tui` | Terminal player | Python 3.11+, Textual, python-mpv |
 
 ## Building from source
@@ -80,9 +85,14 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install jinja2 pyyaml
 python protocol/codegen/generate.py --lang python cpp
 
-# Shared transport, all backends, and the TUI front
+# Shared transport, the Python backends, and the TUI front
 pip install -e backends/py-rpc-common -e backends/yandex-music \
-    -e backends/local-folder -e backends/youtube-music -e fronts/tui
+    -e backends/youtube-music -e fronts/tui
+# YouTube Music also wants a JavaScript engine on PATH: deno, Node 22+ or
+# QuickJS (the packages carry their own).
+
+# Rust backend, used by both fronts in dev mode
+cargo build --locked --manifest-path backends/local-folder/Cargo.toml
 ```
 
 Run the TUI:
@@ -94,9 +104,9 @@ CLOUDMUS_DEV_BACKENDS=1 cloudmus      # or: python -m cloudmus_tui
 Build and run the Qt front (CMake regenerates the C++ stubs itself):
 
 ```bash
-cmake -S fronts/qt -B fronts/qt/build
-cmake --build fronts/qt/build
-CLOUDMUS_DEV_BACKENDS=1 ./fronts/qt/build/bin/cloudmus-qt
+cmake -S fronts/desktop -B fronts/desktop/build
+cmake --build fronts/desktop/build
+CLOUDMUS_DEV_BACKENDS=1 ./fronts/desktop/build/bin/cloudmus-qt
 ```
 
 The build is faster with `ccache` and `mold` (or `lld`) installed: CMake uses
@@ -106,9 +116,12 @@ precompiled either way. Each can be switched off with
 ccache keys on the build directory's path, so a clean rebuild in the same
 directory is almost free, while a new directory starts cold (set
 `CCACHE_BASEDIR` to the checkout's parent to share between directories).
-`./build-appimage.sh` keeps its cache in `.ccache/` (gitignored) and CI
-restores it between runs; the Windows build runs under Wine, where ccache
-can't be used, and gets only the precompiled headers.
+`./build-appimage.sh` and `./build-windows.sh` (a Windows ccache, under Wine)
+keep their caches in `.ccache/` (gitignored). CI restores a compiler cache
+between runs on every platform but Nix.
+The Docker images the AppImage and Windows builds run in are kept in GHCR,
+tagged by their Dockerfile's hash (`packaging/builder-image.sh`): a changed
+Dockerfile is built anew, and saved by the next develop build.
 
 To try the updater, run with `--update-from=0.0.1`: it then checks (at startup
 too) as if that version were running, and offers the latest GitHub release.
@@ -118,7 +131,8 @@ the dialog offers the release page instead.
 To test the Linux install itself, copy an old AppImage somewhere writable and
 run it with that flag: `CloudMus-0.2.0-x86_64.AppImage --update-from=0.0.1`.
 `--update-feed=<url>` takes the releases from another URL, in the format of
-GitHub's `GET /repos/{owner}/{repo}/releases` — a file of one's own served
+GitHub's `GET /repos/{owner}/{repo}/releases` (without it: the latest release's
+`releases.json`, and the API if there's none) — a file of one's own served
 locally offers a package that isn't released yet (on macOS, a DMG from
 `packaging/macos/build-app.sh`).
 
@@ -156,12 +170,23 @@ The Windows builder in `packaging/windows/` installs the official Qt MinGW
 toolchain and runs Windows CMake under Wine. Its first run downloads several
 large archives; subsequent runs reuse Docker layers. It also bundles a
 Windows Python runtime and the three backends. `build-windows/` and
-`dist/windows-stage/` are generated and can be deleted. A release tag supplies
-the installer and About-dialog version. `CLOUDMUS_GA4_MEASUREMENT_ID` is
+`dist/windows-stage/` are generated and can be deleted. libmpv is cross-built
+on Linux from `packaging/mpv/` into the cached `build-windows-deps/` prefix,
+with WASAPI, OpenGL render API and schannel TLS. Set
+`CLOUDMUS_WINDOWS_IMAGE` to isolate the Docker image tag for a worktree.
+A release tag supplies the installer and About-dialog version. `CLOUDMUS_GA4_MEASUREMENT_ID` is
 forwarded to either Docker build when set.
 
 Quick Windows compile checks, running the build under Wine and what that
 can't tell: [`docs/windows.md`](windows.md).
+
+The AppImage builds its own libmpv with
+`packaging/mpv/build-deps.sh --target linux build-appimage-deps` inside the
+Debian 11 builder. The prefix, source cache and build stamps persist between
+runs. Remove `build-appimage-deps` after changing source pins or build options
+(CI keys the cache on `packaging/mpv/**`). FFmpeg uses the bundled OpenSSL 3,
+keeps native codecs and lavfi filters, and links dav1d statically; mpv keeps
+PulseAudio/ALSA and the OpenGL render API. No system libmpv is bundled.
 
 ### macOS
 
@@ -173,11 +198,12 @@ repo's `.venv` (above):
 ```bash
 pip install cmake ninja meson pkgconf aqtinstall
 aqt install-qt mac desktop 6.9.3 clang_64 -O ~/Qt     # the Qt the other builds use
-packaging/macos/build-deps.sh                         # libmpv, once (~20 min)
+packaging/mpv/build-deps.sh --target macos \
+    packaging/macos/deps/$(uname -m)                  # libmpv, once (~20 min)
 PKG_CONFIG_PATH=$PWD/packaging/macos/deps/$(uname -m)/lib/pkgconfig \
-    cmake -S fronts/qt -B fronts/qt/build -G Ninja -DCMAKE_PREFIX_PATH=$HOME/Qt/6.9.3/macos
-cmake --build fronts/qt/build
-CLOUDMUS_DEV_BACKENDS=1 ./fronts/qt/build/bin/CloudMus.app/Contents/MacOS/CloudMus
+    cmake -S fronts/desktop -B fronts/desktop/build -G Ninja -DCMAKE_PREFIX_PATH=$HOME/Qt/6.9.3/macos
+cmake --build fronts/desktop/build
+CLOUDMUS_DEV_BACKENDS=1 ./fronts/desktop/build/bin/CloudMus.app/Contents/MacOS/CloudMus
 ```
 
 The app is built as `CloudMus.app` (signed ad hoc on every build): macOS
@@ -192,9 +218,18 @@ changing it, `lsregister -f` the bundle (in
 dependencies from tarballs checked against their sha256, for
 `MACOSX_DEPLOYMENT_TARGET` 12.0, into `packaging/macos/deps/<arch>/`. Only
 `libmpv.2.dylib` is shared; the rest is linked into it. A rerun skips what's
-built. To change a version, edit the script and delete that directory.
+built. To change a version, edit `packaging/mpv/sources.txt` and delete that
+directory.
 The TUI's python-mpv finds that libmpv with
 `DYLD_FALLBACK_LIBRARY_PATH=$PWD/packaging/macos/deps/$(uname -m)/lib`.
+
+The build scripts (`build-android.sh`, `build-appimage.sh`, `build-windows.sh`,
+`packaging/macos/build-app.sh`) read `.env.local` from the repository's root
+if it exists (`packaging/load-env.sh`): the GA4 ID, the Sentry DSNs and the
+Android release key of a production build, one `KEY=VALUE` per line. It is not
+committed. An empty value leaves that part out of the build, and a variable
+already set in the shell wins over the file. CI takes the same names from
+GitHub secrets.
 
 `packaging/macos/build-app.sh` builds what a release ships,
 `dist/CloudMus-<version>-<arch>.dmg` (this machine's arch, `x86_64` or
@@ -210,7 +245,7 @@ Anyway (or `xattr -dr com.apple.quarantine /Applications/CloudMus.app`).
 On macOS, Now Playing (`NowPlayingCenterMac.mm`, MediaPlayer.framework)
 stands in for MPRIS: Control Center, the media keys, AirPods, the Touch Bar
 and the lock screen. The Dock's menu has the playing track and its controls,
-and Settings → General can put its cover on the Dock icon (`DockTileMac.cpp`).
+and Settings → Startup and tray can put its cover on the Dock icon (`DockTileMac.cpp`).
 Track notifications go through UserNotifications
 (`NotificationToastMac.mm`), which needs the bundle signed: the build signs
 it ad hoc. Launch at login is a launchd agent,
@@ -221,24 +256,26 @@ downloads the release's DMG of the running arch, copies `CloudMus.app` out
 of it next to the running one, and once the app has quit swaps the two and
 opens the new one; it works for an app outside the DMG in a folder the user
 can write to (`/Applications` for an admin). Crash reports go to Sentry as
-on Linux and Windows; the symbols are a dSYM (`dist/symbols/CloudMus.dSYM`).
+on Linux and Windows; the symbols are a dSYM (`dist/symbols/CloudMus.dSYM`)
+and the bundled Qt's unstripped binaries beside it.
 The Linux D-Bus integrations (MPRIS, the portal) aren't built there.
 While the window is in the tray (the menu bar), the app stays in the Dock
 and Cmd+Tab, cover and all, as music players do; a click on its Dock icon
 (a reopen event, `DockIconMac.mm`) brings the window back. A click on the
 menu bar icon opens its
-menu, as on macOS; Settings → General can make it show the window instead.
+menu, as on macOS; Settings → Startup and tray can make it show the window instead.
 
 ## Tests
 
 ```bash
-pytest backends/                               # all backend tests, from the repo root
+pytest backends/                               # Python backends, from the repo root
+cargo test --locked --manifest-path backends/local-folder/Cargo.toml
 (cd fronts/tui && python -m pytest tests/ -q)   # TUI
-ctest --test-dir fronts/qt/build                # Qt front
+ctest --test-dir fronts/desktop/build                # Desktop front, with the core's tests
 
 # Conformance suite: drives a real backend over the wire, validates against the schemas
 python -m rpc_common.testing.conformance python3 -m cloudmus_backend_yandex
-python -m rpc_common.testing.conformance python3 -m cloudmus_backend_local
+python -m rpc_common.testing.conformance backends/local-folder/target/debug/cloudmus-backend-local-folder
 python -m rpc_common.testing.conformance python3 -m cloudmus_backend_ytmusic
 ```
 
@@ -256,10 +293,10 @@ the user set a number on the source's settings page. To see what more
 connections are worth on a line, time a real file:
 
 ```bash
-cmake --build fronts/qt/build --target cloudmus-download-bench
+cmake --build fronts/desktop/build --target cloudmus-download-bench
 U=https://github.com/cloudmus/cloudmus/releases/download/0.6.3/CloudMus-0.6.3-x86_64.AppImage
-fronts/qt/build/bin/cloudmus-download-bench $U 1 --direct --seconds 30
-fronts/qt/build/bin/cloudmus-download-bench $U 5 --direct --seconds 30
+fronts/desktop/build/bin/cloudmus-download-bench $U 1 --direct --seconds 30
+fronts/desktop/build/bin/cloudmus-download-bench $U 5 --direct --seconds 30
 ```
 
 Without `--direct` it goes through the proxy the app would use
@@ -278,52 +315,74 @@ download's speed under `cloudmus.net.download`.
   `protocol/codegen/` — the Python/C++ stub generator. See
   [`protocol/README.md`](../protocol/README.md).
 
+## Signing in in a browser window
+
+The desktop front carries out a source's `browser` sign-in (`protocol.md`
+§10.2) in a window of its own: `SignIn::Session` (`fronts/desktop/src/SignIn/`)
+decides when it's through, a `SignIn::Engine` is the platform's browser. Its
+session is thrown away afterwards, and it connects as the source does, through
+`Net::ProxyTunnel` where that's a proxy.
+
+On Windows the engine is the system's WebView2 (`EngineWin.cpp`; the build
+needs its SDK, `CLOUDMUS_WEBVIEW2_ROOT`), on macOS WKWebView (`EngineMac.mm`).
+Both show a native window, which the app's modal dialogs don't block.
+
+On Linux it is `cloudmus-signin-webkit`
+(`fronts/desktop/signin-webkit/`), a separate process that loads the system's
+WebKitGTK (4.1, 6.0 or 4.0) at run time. Where there's none, the sign-in card
+names the package to install. Not Qt WebEngine: Google refuses to sign in in it
+("This browser or app may not be secure"), whatever its User-Agent.
+
 ## Adding a new backend
 
 1. Create `backends/<service-name>/`.
 2. Write a `manifest.json` (`id`, `name`, `argv`, `protocolVersion`, and
-   optionally `icon`: a monochrome 24×24 SVG, path relative to the manifest
+   optionally `name[<language>]` (translated names, e.g. `"name[ru]"`; the
+   front shows the one for its language, else `name`), `icon`: a monochrome 24×24 SVG, path relative to the manifest
    — the Qt front tints it to its theme; and `logo`: the service's
    full-color square SVG logo, shown as is on the source's page). Installed
-   fronts, the AppImage included, pick up manifests from
-   `~/.config/cloudmus/backends.d/`, so a backend of your own works with a
-   release build too.
+   fronts, the AppImage included, pick up manifests from `backends.d/` in
+   their [configuration directory](#backend-discovery-and-supervision), so a
+   backend of your own works with a release build too.
 3. Implement the protocol methods (`initialize`, `catalog.*`, `playback.*`,
    …) on top of `backends/py-rpc-common`.
 4. Make it pass the conformance suite.
 5. Translate what it sends to the front (docs/protocol.md §7.8). Each
    backend has its own dictionaries, `<package>/locales/<lang>.py`
-   (`STRINGS = {english text: translation}`, for ru, fr, es, de, it, be),
+   (`STRINGS = {english text: translation}`, for ru, fr, es, de, it, be, pt),
    collected into a `Translator` (`<package>/i18n.py`) that is passed to
    `BackendServer`. Wrap user-visible text in `tr("English text")`; settings
    labels, groups and option labels are looked up in the dictionary by the
-   settings store. The dictionary must also hold the strings `rpc_common`
-   produces itself: the settings validation messages (`expected a whole
-   number`, `must be at most {n}`, …), `unknown setting`, and `Download
-   cancelled` — copy them from an existing backend. A missing entry shows
-   English.
+   settings store. What more than one backend says, and `rpc_common`'s own
+   messages, are in `backends/py-rpc-common/rpc_common/locales/` already. A
+   missing entry shows English.
 
 ## Translations
 
-The languages are ru, fr, es, de, it and be, besides English (the source
+The languages are ru, fr, es, de, it, pt and be, besides English (the source
 language). The language follows the system or the Language setting, and
 reaches the backends too (docs/protocol.md §7.8).
 
-- **Qt front**: texts are `tr("…")` in the code; the catalogs are
-  `fronts/qt/translations/cloudmus_<lang>.ts`, compiled into the app by the
-  build. After adding or changing a text, run
-  `cmake --build fronts/qt/build --target update_translations` and translate
-  the new entries (`linguist`, or edit the `.ts`). Text built once in a
-  constructor is fine: a language change replaces the main window; but never
+- **Qt fronts and the core**: texts are `tr("…")` in the code, `qsTr("…")` in
+  QML; both fronts share one catalog per language,
+  `core/translations/cloudmus_<lang>.ts`, compiled into the apps by the build. A
+  text is in it once: an English text has one translation wherever it's shown.
+  A word that needs two is told apart in the code, the same way in both fronts:
+  `tr("Next", "introduction")`. After adding or changing a text, run
+  `python3 core/tools/update-translations.py` (needs Qt's `lupdate`; or
+  `cmake --build fronts/desktop/build --target update_translations`) and
+  translate the entries it names (`linguist`, or edit the `.ts`). Text built
+  once in a constructor is fine: a language change replaces the main window; but never
   cache a translated string in a `static`.
-- **Backends**: each has its own dictionaries, see *Adding a new backend*.
+- **Backends**: each has its own dictionaries over the common ones
+  (`rpc_common/locales/`), see *Adding a new backend*.
 
 ## Environment variables
 
 | Variable | Effect |
 |---|---|
 | `CLOUDMUS_DEV_BACKENDS=1` | Discover backends from this checkout |
-| `CLOUDMUS_QT_DEBUG=1` | Qt front debug log (`~/.local/state/cloudmus/fronts/qt/debug.log`), same as `--debug` |
+| `CLOUDMUS_QT_DEBUG=1` | Write `debug.log` in the [desktop log directory](../README.md#file-locations), same as `--debug` |
 | `CLOUDMUS_UPDATE_CONNECTIONS=N` | Qt front: download an update over N connections at once (1–6) instead of 5 |
 | `CLOUDMUS_HOTKEYS_BACKEND=kglobalaccel\|portal\|x11\|none` | Qt front: use one global-hotkeys mechanism whatever the desktop (to try the portal on KDE, say) |
 | `CLOUDMUS_TUI_DEBUG=1` | TUI debug log, `./cloudmus-tui-debug.log` |
@@ -331,15 +390,14 @@ reaches the backends too (docs/protocol.md §7.8).
 
 ## Crash reports
 
-When the Qt front crashes, it writes `crash-<unix time>.txt` to
-`$XDG_STATE_HOME/cloudmus/fronts/qt/crashes/` (`~/.local/state/…` by default;
-`%LOCALAPPDATA%\cloudmus\fronts\qt\crashes\` on Windows). Logs and crash
-reports are state, not configuration, so they are not under `~/.config`;
-earlier versions kept them there, and the first start moves them
-(`Config::migrateLegacyState`). The report holds
-the reason, the stack and the last 40 log lines, whether or not debug
-logging is on. On Windows a minidump (`.dmp`) is written next to it. The
-next start logs the report's path and renames it to `*.reported.txt`, and
+When the Qt front crashes, it writes `crash-<unix time>.txt` in `crashes/`
+under the [desktop log directory](../README.md#file-locations). On macOS and
+Linux, an absolute `XDG_STATE_HOME` sets the root for `cloudmus/fronts/qt/`.
+The first start after upgrading also moves any logs and crash reports kept
+inside the old configuration directory (`Config::migrateLegacyState`). The
+report holds the reason, the stack and the last 40 log lines, whether or not
+debug logging is on. On Windows a minidump (`.dmp`) is written next to it.
+The next start logs the report's path and renames it to `*.reported.txt`, and
 only the newest ten are kept.
 
 This local report is written whether or not Sentry is on. A build made with
@@ -370,7 +428,7 @@ itself never delivers it to the app.
 
 Stack frames read `module+offset`. To resolve one of the app's own frames,
 pass `addr2line` the offset plus the module's image base, from the build
-that shipped (the Windows exe is not stripped):
+that shipped (build-windows/bin/ keeps the unstripped Windows exe):
 
 ```bash
 base=$(x86_64-w64-mingw32-objdump -p build-windows/bin/cloudmus-qt.exe | awk '/^ImageBase/ {print $2}')
@@ -480,7 +538,8 @@ fronts/              tui/ (Python, Textual), qt/ (C++20, Qt 6)
 packaging/appimage/  AppImage build (Dockerfile, build script, apprun/: the Rust AppRun)
 packaging/windows/   Windows NSIS build (Dockerfile, build script, installer)
 .github/workflows/   Release, develop and pull request builds (build.yml is shared)
-docs/                Protocol spec, this guide, Windows, releasing, analytics
+docs/                Protocol spec, this guide, Android, Windows, releasing, analytics
+docs/plans/          Plans and open work, not how things are now
 art/                 Logo and screenshots
 ```
 

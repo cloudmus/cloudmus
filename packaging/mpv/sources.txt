@@ -1,0 +1,14 @@
+# name version url sha256 (build order)
+zlib 1.3.1 https://zlib.net/fossils/zlib-1.3.1.tar.gz 9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23
+dav1d 1.5.5 https://download.videolan.org/videolan/dav1d/1.5.5/dav1d-1.5.5.tar.xz ca96b1d0ba3f01f55de7231d775892b64994ba061aaeeaaa4f662a390b3abf9e
+mbedtls 3.6.8 https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.8/mbedtls-3.6.8.tar.bz2 bc54b818e87f49c0b3281dd85d24adaede0e63b4e822e3fbd49c005a38b9595b
+ffmpeg 8.1 https://ffmpeg.org/releases/ffmpeg-8.1.tar.xz b072aed6871998cce9b36e7774033105ca29e33632be5b6347f3206898e0756a
+freetype 2.14.3 https://download.savannah.gnu.org/releases/freetype/freetype-2.14.3.tar.xz 36bc4f1cc413335368ee656c42afca65c5a3987e8768cc28cf11ba775e785a5f
+fribidi 1.0.16 https://github.com/fribidi/fribidi/releases/download/v1.0.16/fribidi-1.0.16.tar.xz 1b1cde5b235d40479e91be2f0e88a309e3214c8ab470ec8a2744d82a5a9ea05c
+harfbuzz 14.4.0 https://github.com/harfbuzz/harfbuzz/releases/download/14.4.0/harfbuzz-14.4.0.tar.xz 2357ed966c6ced7bfa720b0640c0231065af01158fbea215093ffa15aed44371
+libass 0.17.5 https://github.com/libass/libass/releases/download/0.17.5/libass-0.17.5.tar.xz 2dca25c0e0c837ddf00b52011b3f82cac1e4ddd3ad018227806b0c2288864acc
+vulkan_headers 1.4.360 https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/v1.4.360.tar.gz 8f01247c7bbe3d1eb3fee60e19810b1503486b4342535d5e689d940b4d9414da
+fast_float 8.2.10 https://github.com/fastfloat/fast_float/archive/refs/tags/v8.2.10.tar.gz 76f958dd97b1cf4d8862d1f0986a47d4bdfa8845252bae15ef0f40de3b95961f
+libplacebo 7.360.1 https://github.com/haasn/libplacebo/archive/refs/tags/v7.360.1.tar.gz d05fdf90bea2f629eaa2d115e909fd356388ac639e54f77b87a018a6d76224bd
+mpv 0.41.0 https://github.com/mpv-player/mpv/archive/refs/tags/v0.41.0.tar.gz ee21092a5ee427353392360929dc64645c54479aefdb5babc5cfbb5fad626209
+quickjs 0.18.0 https://github.com/quickjs-ng/quickjs/archive/refs/tags/v0.18.0.tar.gz 28bcd89aa3683fd2a946537e5ce3f11cc46b5cbf3383c7561aaef3df5ff9f1dd

@@ -1,6 +1,9 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
+# The keys and IDs of a production build, from .env.local if it exists.
+. packaging/load-env.sh
+. packaging/builder-image.sh
 
 proxy_build_args=()
 proxy_run_envs=()
@@ -21,9 +24,12 @@ if [ -n "${CLOUDMUS_SENTRY_DSN:-}" ]; then
     sentry_run_envs+=(-e "CLOUDMUS_SENTRY_DSN")
 fi
 
-docker build "${proxy_build_args[@]}" -t cloudmus-windows-builder \
-    -f packaging/windows/Dockerfile packaging/windows
+# A separate tag lets worktrees with different Dockerfiles build independently.
+image="${CLOUDMUS_WINDOWS_IMAGE:-cloudmus-windows-builder}"
+builder_image "${image}" windows "${proxy_build_args[@]}"
+worktree_git_mounts
+
 mkdir -p dist
-docker run --rm "${proxy_run_envs[@]}" "${ga4_run_envs[@]}" "${sentry_run_envs[@]}" \
-    -v "$PWD":/workspace:z -w /workspace cloudmus-windows-builder \
+docker run --rm "${git_mounts[@]}" "${proxy_run_envs[@]}" "${ga4_run_envs[@]}" "${sentry_run_envs[@]}" \
+    -v "$PWD":/workspace:z -w /workspace "${image}" \
     bash packaging/windows/build-in-docker.sh

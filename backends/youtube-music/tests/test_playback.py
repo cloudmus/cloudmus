@@ -1,4 +1,5 @@
 import asyncio
+import time
 
 import pytest
 import yt_dlp
@@ -108,6 +109,8 @@ async def test_cancel_event_aborts_retry(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_fails_fast_on_non_transient_error(monkeypatch):
+    # Asked once more on a fresh session, not through all the retries.
+    monkeypatch.setattr(playback, "RETRY_INITIAL_DELAY", 0.01)
     calls = {"n": 0}
 
     def fake_extract(vid):
@@ -117,7 +120,28 @@ async def test_fails_fast_on_non_transient_error(monkeypatch):
     monkeypatch.setattr(playback, "_extract_info", fake_extract)
     with pytest.raises(LookupError):
         await playback.resolve_stream_with_retry("abc", asyncio.Event())
-    assert calls["n"] == 1
+    assert calls["n"] == playback.UNAVAILABLE_ANSWERS
+
+
+@pytest.mark.asyncio
+async def test_an_unavailable_answer_that_does_not_repeat_plays(monkeypatch):
+    # YouTube says "unavailable" to tracks that play a moment later.
+    monkeypatch.setattr(playback, "RETRY_INITIAL_DELAY", 0.01)
+    answers = iter([yt_dlp.utils.DownloadError("ERROR: [youtube] abc: Video unavailable"), None])
+
+    def fake_extract(vid):
+        error = next(answers)
+        if error:
+            raise error
+        return {"formats": [_format(abr=128, url="https://u")]}
+
+    monkeypatch.setattr(playback, "_extract_info", fake_extract)
+    monkeypatch.setattr(playback, "_stream_accepted", lambda url, headers, size=None: True)
+    dropped = {"n": 0}
+    monkeypatch.setattr(playback, "_drop_session", lambda: dropped.__setitem__("n", dropped["n"] + 1))
+    stream = await playback.resolve_stream_with_retry("abc", asyncio.Event())
+    assert stream.url == "https://u"
+    assert dropped["n"] == 1  # the second ask is on a fresh session
 
 
 @pytest.mark.asyncio
@@ -184,11 +208,12 @@ def test_session_is_dropped_on_extraction_error_and_after_max_age(monkeypatch):
         def __init__(self, opts):
             created.append(self)
             self.fail = False
+            self.cookiejar = []
 
         def extract_info(self, url, download=False):
             if self.fail:
                 raise TimeoutError("boom")
-            return {"formats": []}
+            return {"formats": [{"acodec": "opus", "vcodec": "none"}]}
 
     monkeypatch.setattr(playback.yt_dlp, "YoutubeDL", FakeYdl)
     monkeypatch.setattr(playback, "_ydl", None)
@@ -261,6 +286,7 @@ async def test_stream_uses_the_quality_level(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_not_available_video_fails_fast(monkeypatch):
+    monkeypatch.setattr(playback, "RETRY_INITIAL_DELAY", 0.01)
     calls = {"n": 0}
 
     def fake_extract(vid):
@@ -270,7 +296,7 @@ async def test_not_available_video_fails_fast(monkeypatch):
     monkeypatch.setattr(playback, "_extract_info", fake_extract)
     with pytest.raises(LookupError):
         await playback.resolve_stream_with_retry("abc", asyncio.Event())
-    assert calls["n"] == 1
+    assert calls["n"] == playback.UNAVAILABLE_ANSWERS
 
 
 @pytest.mark.asyncio
@@ -292,3 +318,65 @@ async def test_network_down_is_reported_offline_after_two_attempts(monkeypatch):
     with pytest.raises(OfflineError):
         await playback.resolve_stream_with_retry("abc", asyncio.Event())
     assert calls["n"] == playback.OFFLINE_ATTEMPTS
+
+
+def _expiring_url(seconds_left: float, path="u") -> str:
+    return f"https://rr1.googlevideo.com/{path}?expire={int(time.time() + seconds_left)}&ip=1.2.3.4"
+
+
+@pytest.mark.asyncio
+async def test_a_stream_is_reused_until_near_its_expiry(monkeypatch):
+    calls = []
+    url = _expiring_url(6 * 3600)
+    monkeypatch.setattr(
+        playback, "_extract_info", lambda vid: calls.append(vid) or {"formats": [_format(abr=128, url=url)]}
+    )
+    first = await playback.resolve_stream_with_retry("abc", asyncio.Event())
+    again = await playback.resolve_stream_with_retry("abc", asyncio.Event())
+    assert again.url == first.url == url
+    assert calls == ["abc"]
+    await playback.resolve_stream_with_retry("abc", asyncio.Event(), "low")
+    assert calls == ["abc", "abc"]  # another quality is another stream
+
+
+@pytest.mark.asyncio
+async def test_a_stream_near_its_expiry_or_without_one_is_not_kept(monkeypatch):
+    calls = []
+    urls = iter([_expiring_url(playback.STREAM_CACHE_MARGIN - 60), "https://no-expiry", "https://no-expiry"])
+    monkeypatch.setattr(
+        playback, "_extract_info", lambda vid: calls.append(vid) or {"formats": [_format(abr=128, url=next(urls))]}
+    )
+    for _ in range(3):
+        await playback.resolve_stream_with_retry("abc", asyncio.Event())
+    assert len(calls) == 3
+
+
+@pytest.mark.asyncio
+async def test_a_kept_stream_the_server_refuses_is_asked_for_anew(monkeypatch):
+    # Bound to the address it was asked from: a new proxy refuses it.
+    urls = iter([_expiring_url(3600, "old"), _expiring_url(3600, "new")])
+    monkeypatch.setattr(playback, "_extract_info", lambda vid: {"formats": [_format(abr=128, url=next(urls))]})
+    await playback.resolve_stream_with_retry("abc", asyncio.Event())
+    monkeypatch.setattr(playback, "_stream_accepted", lambda url, headers, size=None: "old" not in url)
+    stream = await playback.resolve_stream_with_retry("abc", asyncio.Event())
+    assert "new" in stream.url
+
+
+@pytest.mark.asyncio
+async def test_a_dropped_session_forgets_its_streams(monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        playback, "_extract_info",
+        lambda vid: calls.append(vid) or {"formats": [_format(abr=128, url=_expiring_url(3600))]},
+    )
+    await playback.resolve_stream_with_retry("abc", asyncio.Event())
+    playback._drop_session()
+    await playback.resolve_stream_with_retry("abc", asyncio.Event())
+    assert len(calls) == 2
+
+
+def test_only_the_most_recent_streams_are_kept(monkeypatch):
+    monkeypatch.setattr(playback, "STREAM_CACHE_SIZE", 2)
+    for vid in "abc":
+        playback._remember_stream((vid,), playback.StreamDescriptor(kind="url", url=_expiring_url(3600), mimeType="audio/webm"))
+    assert list(playback._streams) == [("b",), ("c",)]

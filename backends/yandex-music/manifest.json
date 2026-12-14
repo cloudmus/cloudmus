@@ -1,8 +1,9 @@
 {
   "id": "yandex-music",
   "name": "Yandex Music",
+  "name[ru]": "Яндекс Музыка",
   "argv": ["python3", "-m", "cloudmus_backend_yandex"],
-  "protocolVersion": "1.8",
+  "protocolVersion": "2.4",
   "icon": "icon.svg",
   "logo": "logo.svg"
 }

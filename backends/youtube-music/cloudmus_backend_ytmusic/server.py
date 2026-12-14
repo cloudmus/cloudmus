@@ -3,17 +3,31 @@ from __future__ import annotations
 import asyncio
 import functools
 
+import requests
+
 from ytmusicapi import LikeStatus
 
 from rpc_common import errors
 from rpc_common.generated.methods import emit_track_stream_ready
-from rpc_common.generated.models import StreamReadyParams
+from rpc_common.generated.models import StreamReadyParams, SubmitParams
 from rpc_common.server import BackendError, BackendServer
 
 from .i18n import tr, translator
-from . import catalog, client as client_module, config, playback
+from . import artists, catalog, client as client_module, config, playback, search
 from .auth import BrowserAuthSession
 from .radio import RadioSession
+
+# What connection.check asks (docs/protocol.md §7.9): the front page,
+# without a session — the proxy comes from the environment like the rest.
+PROBE_URL = "https://music.youtube.com/"
+PROBE_TIMEOUT_SEC = 5
+
+
+def _probe() -> None:
+    resp = requests.head(PROBE_URL, timeout=PROBE_TIMEOUT_SEC, allow_redirects=False)
+    if resp.status_code >= 500:
+        raise ConnectionError(f"HTTP {resp.status_code}")
+
 
 CAPABILITIES = {
     "playback": {
@@ -22,21 +36,29 @@ CAPABILITIES = {
         "selfPlayback": False,
         "controls": {"pause": False, "seek": False, "volume": False},
     },
-    "browse": {"playlists": True, "likedTracks": True, "radio": True, "search": False, "editPlaylists": True},
-    "feedback": {"like": True, "dislike": True, "skip": True},
+    "browse": {
+        "playlists": True,
+        "likedTracks": True,
+        "radio": True,
+        "search": True,
+        "editPlaylists": True,
+        "artists": True,
+        "albums": True,
+        "savedArtists": True,
+        "savedAlbums": True,
+    },
+    "feedback": {"like": True, "dislike": True, "skip": True, "played": True},
     # Saved by the front from the stream playback.resolveStream returns
     # (docs/protocol.md §7.5).
     "download": False,
     "downloadFromStream": True,
-    # usernamePassword, not deviceCode: device-code OAuth login itself still
-    # works, but every data call made with the resulting token currently
-    # 400s due to a confirmed upstream break (see auth.py's module
-    # docstring, sigma67/ytmusicapi#676) — repurposed here to collect
-    # pasted browser request-headers instead of a username/password pair.
-    # Flip back to "deviceCode" (and instantiate DeviceOAuthSession below
-    # instead) once that's fixed upstream.
-    "auth": {"required": True, "flow": "usernamePassword"},
+    "auth": {"required": True},
 }
+
+
+def blocked_data(track_id: str) -> dict:
+    """The error data of a track refused to this connection (docs/protocol.md §9.1)."""
+    return errors.app_error_data(retryable=False, track_id=track_id, reason=errors.REASON_BLOCKED)
 
 
 def build_server() -> BackendServer:
@@ -52,6 +74,11 @@ def build_server() -> BackendServer:
     settings = config.settings_store()
     settings.register(server)
 
+    async def probe() -> None:
+        await asyncio.to_thread(_probe)
+
+    connection = server.set_connection_probe(probe)
+
     auth_session = BrowserAuthSession()
     radio_session: RadioSession | None = None
     inflight_plays: dict[int, tuple[asyncio.Task, asyncio.Event]] = {}
@@ -60,7 +87,7 @@ def build_server() -> BackendServer:
         nonlocal radio_session
         client = client_module.get_client()
         if radio_session is None or radio_session.client is not client:
-            radio_session = RadioSession(client, server.notify)
+            radio_session = RadioSession(client, server.notify, connection)
         return radio_session
 
     # --- auth ---
@@ -86,7 +113,7 @@ def build_server() -> BackendServer:
 
     @server.method("auth.submit")
     async def handle_auth_submit(params: dict, request_id: int) -> dict:
-        await auth_session.submit(params["fields"], server.notify)
+        await auth_session.submit(SubmitParams.from_dict(params), server.notify)
         return {}
 
     def with_account(handler):
@@ -126,6 +153,23 @@ def build_server() -> BackendServer:
                 errors.app_error_data(retryable=False, detail=f"playlistId={params['playlistId']}"),
             )
 
+    @server.method("catalog.getArtist")
+    @with_account
+    async def handle_get_artist(params: dict, request_id: int) -> dict:
+        try:
+            return await artists.get_artist(client_module.get_client(), params["artistId"])
+        except LookupError:
+            raise BackendError(
+                errors.RESOURCE_NOT_FOUND,
+                tr("Artist not found"),
+                errors.app_error_data(retryable=False, detail=f"artistId={params['artistId']}"),
+            )
+
+    @server.method("catalog.search")
+    @with_account
+    async def handle_search(params: dict, request_id: int) -> dict:
+        return await search.search(client_module.get_client(), params["query"])
+
     @server.method("catalog.getTrackPlaylists")
     @with_account
     async def handle_get_track_playlists(params: dict, request_id: int) -> dict:
@@ -154,6 +198,25 @@ def build_server() -> BackendServer:
     @with_account
     async def handle_list_liked(params: dict, request_id: int) -> dict:
         return await catalog.list_liked(client_module.get_client())
+
+    @server.method("catalog.listSaved")
+    @with_account
+    async def handle_list_saved(params: dict, request_id: int) -> dict:
+        return await catalog.list_saved(client_module.get_client())
+
+    @server.method("catalog.setSaved")
+    @with_account
+    async def handle_set_saved(params: dict, request_id: int) -> dict:
+        try:
+            return await catalog.set_saved(
+                client_module.get_client(), params["kind"], params["id"], params["saved"]
+            )
+        except LookupError:
+            raise BackendError(
+                errors.RESOURCE_NOT_FOUND,
+                tr("Artist or album not found"),
+                errors.app_error_data(retryable=False, detail=f"kind={params['kind']} id={params['id']}"),
+            )
 
     @server.method("catalog.startRadio")
     @with_account
@@ -187,6 +250,8 @@ def build_server() -> BackendServer:
                     retryable=False, track_id=params["trackId"], reason=errors.REASON_UNAVAILABLE
                 ),
             ) from e
+        except playback.BotCheckRequired as e:
+            raise BackendError(errors.UPSTREAM_RATE_LIMITED, str(e), blocked_data(params["trackId"])) from e
         except Exception as e:
             offline = isinstance(e, errors.OfflineError)
             raise BackendError(
@@ -222,6 +287,12 @@ def build_server() -> BackendServer:
                             retryable=False, track_id=track_id, reason=errors.REASON_UNAVAILABLE
                         ),
                     },
+                )
+                return
+            except playback.BotCheckRequired as e:
+                await server.notify(
+                    "error",
+                    {"code": errors.UPSTREAM_RATE_LIMITED, "message": str(e), "data": blocked_data(track_id)},
                 )
                 return
             except Exception as e:
@@ -295,12 +366,22 @@ def build_server() -> BackendServer:
 
     @server.method("feedback.trackFinished")
     async def handle_track_finished(params: dict, request_id: int) -> dict:
-        await get_radio_session().track_finished(params["trackId"], params["playedMs"], params.get("queuedAfter"))
+        await get_radio_session().track_finished(
+            params["trackId"], params["playedMs"], params.get("queuedAfter"), deferred=bool(params.get("deferred"))
+        )
         return {}
 
     @server.method("feedback.skip")
     async def handle_skip(params: dict, request_id: int) -> dict:
-        await get_radio_session().skip(params["trackId"], params["playedMs"])
+        await get_radio_session().skip(params["trackId"], params["playedMs"], deferred=bool(params.get("deferred")))
+        return {}
+
+    @server.method("feedback.played")
+    async def handle_played(params: dict, request_id: int) -> dict:
+        # The account's history (docs/protocol.md §7.4). YouTube takes no time
+        # of play: a deferred one lands as played now.
+        ytm = client_module.get_client()
+        await asyncio.to_thread(lambda: ytm.add_history_item(ytm.get_song(params["trackId"])))
         return {}
 
     return server

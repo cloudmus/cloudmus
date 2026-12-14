@@ -16,7 +16,7 @@ BEST = "best"
 # above the nominal bitrate in the label: the real average of a "70 kbps"
 # stream is anywhere between 60 and 75.
 LEVELS: list[tuple[str, str, int | None]] = [
-    (BEST, "Best available (up to 130 kbps, 256 with Premium)", None),
+    (BEST, "Best (up to 256 kbps with Premium)", None),
     ("medium", "Up to 70 kbps", 80),
     ("low", "Up to 50 kbps", 56),
 ]

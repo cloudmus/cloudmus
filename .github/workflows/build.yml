@@ -1,6 +1,9 @@
-# The AppImage, the Windows installer and the macOS DMGs, built the same way
-# for a release (release.yml) and for every push to develop (develop.yml).
+# The AppImage, the Windows installer, the macOS DMGs and the Android APK, built the same way
+# for a release (release.yml), for every push to develop (develop.yml) and for
+# pull requests (pull-request.yml).
 # Uploads them as workflow artifacts, and the debug symbols to Sentry.
+# Also builds the Nix package (flake.nix), so a broken flake fails the pull
+# request and blocks the release like any other platform.
 name: Build
 
 on:
@@ -8,6 +11,14 @@ on:
     inputs:
       release:
         description: Release build, with usage statistics (a develop build leaves them out)
+        type: boolean
+        default: false
+      require-secrets:
+        description: Fail without the Sentry secrets and upload the debug symbols (off for a pull request from a fork, which gets no secrets)
+        type: boolean
+        default: true
+      push-images:
+        description: Save the Docker images built in, for later runs to pull (the caller must grant packages write; the others need read)
         type: boolean
         default: false
       retention-days:
@@ -35,21 +46,48 @@ jobs:
           key: ccache-appimage-${{ github.run_id }}
           restore-keys: ccache-appimage-
 
+      - name: Restore libmpv
+        uses: actions/cache@v6
+        with:
+          path: build-appimage-deps
+          key: appimage-deps-${{ hashFiles('packaging/mpv/**') }}
+
+      # The crates AppRun and the local-folder backend are built from; their
+      # own sources are always rebuilt. The script names the Rust version.
+      - name: Restore the Rust dependencies
+        uses: actions/cache@v6
+        with:
+          path: build-apprun
+          key: appimage-rust-${{ hashFiles('build-appimage.sh', 'packaging/appimage/apprun/Cargo.lock', 'backends/local-folder/Cargo.lock') }}
+
+      # Where the builder images are kept (packaging/builder-image.sh). Only
+      # saves time, so a failure isn't one of the build's.
+      - name: Log in to the container registry
+        continue-on-error: true
+        run: docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
+        env:
+          TOKEN: ${{ github.token }}
+
       - name: Build AppImage
         env:
+          CLOUDMUS_BUILDER_REGISTRY: ghcr.io/${{ github.repository }}
+          CLOUDMUS_BUILDER_PUSH: ${{ inputs.push-images }}
           # Test builds send no usage statistics: they would only skew the
           # numbers of real users.
           CLOUDMUS_GA4_MEASUREMENT_ID: ${{ inputs.release && secrets.CLOUDMUS_GA4_MEASUREMENT_ID || '' }}
           CLOUDMUS_SENTRY_DSN: ${{ secrets.CLOUDMUS_SENTRY_DSN }}
           RELEASE: ${{ inputs.release }}
+          REQUIRE_SECRETS: ${{ inputs.require-secrets }}
         # A build must contain working crash reports, and a release working
-        # analytics too, not silently omit them.
+        # analytics too, not silently omit them. A fork's pull request is the
+        # exception: it has no secrets to build them in with.
         run: |
           if [ "$RELEASE" = true ]; then test -n "$CLOUDMUS_GA4_MEASUREMENT_ID"; fi
-          test -n "$CLOUDMUS_SENTRY_DSN"
+          if [ "$REQUIRE_SECRETS" = true ]; then test -n "$CLOUDMUS_SENTRY_DSN"; fi
           ./build-appimage.sh
 
       - name: Upload debug symbols to Sentry
+        if: inputs.require-secrets
         uses: ./.github/actions/upload-symbols
         with:
           auth-token: ${{ secrets.SENTRY_AUTH_TOKEN }}
@@ -68,17 +106,50 @@ jobs:
         with:
           fetch-depth: 0
 
+      # As the AppImage's: build-in-docker.sh keeps it in .ccache/windows.
+      - name: Restore the compiler cache
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-windows-${{ github.run_id }}
+          restore-keys: ccache-windows-
+
+      - name: Restore libmpv
+        uses: actions/cache@v6
+        with:
+          path: build-windows-deps
+          key: windows-deps-${{ hashFiles('packaging/mpv/**') }}
+
+      # The Dockerfile names the Rust version.
+      - name: Restore the Rust dependencies
+        uses: actions/cache@v6
+        with:
+          path: build-windows/rust
+          key: windows-rust-${{ hashFiles('packaging/windows/Dockerfile', 'backends/local-folder/Cargo.lock') }}
+
+      # Where the builder images are kept (packaging/builder-image.sh). Only
+      # saves time, so a failure isn't one of the build's.
+      - name: Log in to the container registry
+        continue-on-error: true
+        run: docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
+        env:
+          TOKEN: ${{ github.token }}
+
       - name: Build Windows installer
         env:
+          CLOUDMUS_BUILDER_REGISTRY: ghcr.io/${{ github.repository }}
+          CLOUDMUS_BUILDER_PUSH: ${{ inputs.push-images }}
           CLOUDMUS_GA4_MEASUREMENT_ID: ${{ inputs.release && secrets.CLOUDMUS_GA4_MEASUREMENT_ID || '' }}
           CLOUDMUS_SENTRY_DSN: ${{ secrets.CLOUDMUS_SENTRY_DSN }}
           RELEASE: ${{ inputs.release }}
+          REQUIRE_SECRETS: ${{ inputs.require-secrets }}
         run: |
           if [ "$RELEASE" = true ]; then test -n "$CLOUDMUS_GA4_MEASUREMENT_ID"; fi
-          test -n "$CLOUDMUS_SENTRY_DSN"
+          if [ "$REQUIRE_SECRETS" = true ]; then test -n "$CLOUDMUS_SENTRY_DSN"; fi
           ./build-windows.sh
 
       - name: Upload debug symbols to Sentry
+        if: inputs.require-secrets
         uses: ./.github/actions/upload-symbols
         with:
           auth-token: ${{ secrets.SENTRY_AUTH_TOKEN }}
@@ -102,6 +173,11 @@ jobs:
           - runner: macos-15
             arch: arm64
     runs-on: ${{ matrix.runner }}
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_COMPILERCHECK: content
+      CCACHE_MAXSIZE: 500M
     steps:
       - uses: actions/checkout@v7
         with:
@@ -111,13 +187,30 @@ jobs:
         with:
           python-version: '3.13'
 
+      - name: Restore the compiler cache
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-macos-${{ matrix.arch }}-${{ github.run_id }}
+          restore-keys: ccache-macos-${{ matrix.arch }}-
+
+      - name: Find the Rust version
+        id: rust
+        run: echo "version=$(rustc --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the Rust dependencies
+        uses: actions/cache@v6
+        with:
+          path: build-macos-${{ matrix.arch }}/rust
+          key: macos-rust-${{ matrix.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('backends/local-folder/Cargo.lock') }}
+
       # libmpv and what it's built from take ~20 minutes; rebuilt only when
-      # build-deps.sh (its versions) changes.
+      # packaging/mpv/ (source pins or build options) changes.
       - name: Restore libmpv
         uses: actions/cache@v6
         with:
           path: packaging/macos/deps/${{ matrix.arch }}
-          key: macos-deps-${{ matrix.arch }}-${{ hashFiles('packaging/macos/build-deps.sh') }}
+          key: macos-deps-${{ matrix.arch }}-${{ hashFiles('packaging/mpv/**') }}
 
       - name: Restore Qt
         uses: actions/cache@v6
@@ -132,18 +225,30 @@ jobs:
           if [ ! -d "$HOME/Qt/6.9.3/macos" ]; then
               .venv/bin/aqt install-qt mac desktop 6.9.3 clang_64 -O "$HOME/Qt"
           fi
+          # ccache's own universal binary: Homebrew may have none for Intel
+          # and would compile it. fronts/desktop's CMake finds it on the PATH.
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/ccache.tar.gz" \
+              https://github.com/ccache/ccache/releases/download/v4.14.4/ccache-4.14.4-darwin.tar.gz
+          echo "de1429cbcd37d761c5b01153aa99f6f7df7b9a6796d0bd6661bea72782954c72  $RUNNER_TEMP/ccache.tar.gz" | shasum -a 256 -c -
+          mkdir "$RUNNER_TEMP/ccache"
+          tar xzf "$RUNNER_TEMP/ccache.tar.gz" -C "$RUNNER_TEMP/ccache" --strip-components=1
+          echo "$RUNNER_TEMP/ccache" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/ccache/ccache" --zero-stats
 
       - name: Build the DMG
         env:
           CLOUDMUS_GA4_MEASUREMENT_ID: ${{ inputs.release && secrets.CLOUDMUS_GA4_MEASUREMENT_ID || '' }}
           CLOUDMUS_SENTRY_DSN: ${{ secrets.CLOUDMUS_SENTRY_DSN }}
           RELEASE: ${{ inputs.release }}
+          REQUIRE_SECRETS: ${{ inputs.require-secrets }}
         run: |
           if [ "$RELEASE" = true ]; then test -n "$CLOUDMUS_GA4_MEASUREMENT_ID"; fi
-          test -n "$CLOUDMUS_SENTRY_DSN"
+          if [ "$REQUIRE_SECRETS" = true ]; then test -n "$CLOUDMUS_SENTRY_DSN"; fi
           packaging/macos/build-app.sh
+          ccache --show-stats
 
       - name: Upload debug symbols to Sentry
+        if: inputs.require-secrets
         uses: ./.github/actions/upload-symbols
         with:
           auth-token: ${{ secrets.SENTRY_AUTH_TOKEN }}
@@ -155,3 +260,170 @@ jobs:
           name: macos-${{ matrix.arch }}
           path: dist/CloudMus-*-${{ matrix.arch }}.dmg
           retention-days: ${{ inputs.retention-days }}
+
+  android:
+    runs-on: ubuntu-latest
+    env:
+      # fronts/mobile's CMake knows nothing of ccache: CMake itself reads these.
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_COMPILERCHECK: content
+      CCACHE_MAXSIZE: 500M
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Restore Qt
+        uses: actions/cache@v6
+        with:
+          path: ~/Qt/6.7.3
+          # The modules are in the key: a kit cached without one isn't reused.
+          key: android-qt-6.7.3-remoteobjects-shadertools
+
+      - name: Restore Gradle's downloads
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: android-gradle-${{ hashFiles('fronts/mobile/android/build.gradle', 'fronts/mobile/signin-helper/build.gradle') }}
+
+      - name: Restore the compiler cache
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-android-${{ github.run_id }}
+          restore-keys: ccache-android-
+
+      - name: Find the Rust version
+        id: rust
+        run: echo "version=$(rustc --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the Rust dependencies
+        uses: actions/cache@v6
+        with:
+          path: build-android/rust
+          key: android-rust-${{ steps.rust.outputs.version }}-${{ hashFiles('backends/local-folder/Cargo.lock') }}
+
+      # Source pins, build options and per-dependency stamps, as on desktop.
+      - name: Restore libmpv for Android
+        uses: actions/cache@v6
+        with:
+          path: build-android/mpv-*
+          key: android-libmpv-${{ hashFiles('packaging/mpv/**') }}
+
+      - name: Install the build tools
+        run: |
+          sudo apt-get update -qq
+          # Besides ninja, what Qt's own tools (qmlimportscanner, moc) run on.
+          sudo apt-get install -y -qq ninja-build ccache nasm pkg-config libglib2.0-0t64 libgl1 libegl1 libdbus-1-3
+          # bundle-python.sh and the protocol's code generation use the repo's .venv.
+          python -m venv .venv
+          .venv/bin/pip install --quiet aqtinstall jinja2 pyyaml meson glad2
+          if [ ! -d "$HOME/Qt/6.7.3/android_arm64_v8a" ]; then
+              .venv/bin/aqt install-qt linux desktop 6.7.3 linux_gcc_64 -O "$HOME/Qt" -m qtremoteobjects qtshadertools
+              .venv/bin/aqt install-qt linux android 6.7.3 android_arm64_v8a -O "$HOME/Qt" -m qtremoteobjects qtshadertools
+          fi
+          ccache --zero-stats
+          rustup target add aarch64-linux-android
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+              "platforms;android-34" "build-tools;35.0.0" "ndk;26.1.10909125" \
+              "platforms;android-37.2" "build-tools;36.0.0" > /dev/null
+
+      - name: Build the APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CLOUDMUS_ANDROID_KEYSTORE_BASE64 }}
+          CLOUDMUS_ANDROID_KEY_ALIAS: ${{ secrets.CLOUDMUS_ANDROID_KEY_ALIAS }}
+          CLOUDMUS_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.CLOUDMUS_ANDROID_KEYSTORE_PASSWORD }}
+          CLOUDMUS_GA4_MEASUREMENT_ID: ${{ inputs.release && secrets.CLOUDMUS_GA4_MEASUREMENT_ID || '' }}
+          # Its own Sentry project, apart from the desktop's cloudmus-qt.
+          CLOUDMUS_ANDROID_SENTRY_DSN: ${{ secrets.CLOUDMUS_ANDROID_SENTRY_DSN }}
+          RELEASE: ${{ inputs.release }}
+          REQUIRE_SECRETS: ${{ inputs.require-secrets }}
+        # Always the one key: Android won't update an app from an APK signed
+        # with another, and uninstalling it takes the sign-ins with it.
+        run: |
+          test -n "$KEYSTORE_BASE64" && test -n "$CLOUDMUS_ANDROID_KEY_ALIAS"
+          test -n "$CLOUDMUS_ANDROID_KEYSTORE_PASSWORD"
+          if [ "$RELEASE" = true ]; then test -n "$CLOUDMUS_GA4_MEASUREMENT_ID"; fi
+          if [ "$REQUIRE_SECRETS" = true ]; then test -n "$CLOUDMUS_ANDROID_SENTRY_DSN"; fi
+          export CLOUDMUS_ANDROID_KEYSTORE="$RUNNER_TEMP/release.keystore"
+          base64 -d <<< "$KEYSTORE_BASE64" > "$CLOUDMUS_ANDROID_KEYSTORE"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME" CLOUDMUS_JAVA17_HOME="$JAVA_HOME_17_X64" QT_ROOT="$HOME/Qt/6.7.3"
+          ./build-android.sh arm64-v8a
+          ccache --show-stats
+
+      - name: Upload debug symbols to Sentry
+        if: inputs.require-secrets
+        uses: ./.github/actions/upload-symbols
+        with:
+          auth-token: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          org: ${{ secrets.SENTRY_ORG }}
+          project: cloudmus-android
+          path: dist/symbols-android/arm64-v8a
+          # Built on the runner itself: the debug info names its checkout.
+          source-root: ${{ github.workspace }}
+          check-file: fronts/mobile/src/Android/ServiceMain.cpp
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: |
+            dist/CloudMus-*-arm64-v8a.apk
+            dist/CloudMus-*-arm64-v8a-signin.apk
+          retention-days: ${{ inputs.retention-days }}
+
+  # The Nix package, built with nixpkgs' dependencies rather than the ones the
+  # other platforms bundle, so it breaks on its own (a backend dependency
+  # nixpkgs lacks). Published to a Cachix binary cache when one is configured:
+  # NixOS users then download the binary instead of compiling it themselves.
+  # Set CACHIX_CACHE_NAME as a repository variable and CACHIX_AUTH_TOKEN as a
+  # secret; without them the cache steps are skipped. `release` does not apply:
+  # a Nix build never calls itself a release (nix/package.nix).
+  nix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: cachix/install-nix-action@v31
+
+      - name: Set up the binary cache
+        if: inputs.require-secrets && vars.CACHIX_CACHE_NAME != ''
+        uses: cachix/cachix-action@v17
+        with:
+          name: ${{ vars.CACHIX_CACHE_NAME }}
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+
+      - name: Build
+        run: nix build .#default --print-build-logs
+
+      - name: Push to the binary cache
+        if: inputs.require-secrets && vars.CACHIX_CACHE_NAME != ''
+        run: cachix push "$CACHE" ./result
+        env:
+          CACHE: ${{ vars.CACHIX_CACHE_NAME }}
+
+      # A crash from a NixOS build has to arrive with symbols, as one from the
+      # AppImage does. The `debug` output of nix/package.nix is what sentry-cli
+      # reads; there are no sources to attach — the debug information names the
+      # build sandbox, not this checkout — so frames are symbolized from the
+      # DWARF alone, without the upload-symbols action.
+      - name: Upload debug symbols to Sentry
+        if: inputs.require-secrets
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: cloudmus-qt
+        run: |
+          test -n "$SENTRY_AUTH_TOKEN"
+          symbols=$(nix build --print-out-paths .#default^debug)
+          # sentry-cli from nixpkgs: the job has Nix anyway, so the runner needs
+          # no Python of its own for it.
+          nix run nixpkgs#sentry-cli -- debug-files upload "$symbols"

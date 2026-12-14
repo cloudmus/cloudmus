@@ -2,13 +2,13 @@
 # Builds dist/CloudMus-<version>-<arch>.dmg (arch: x86_64 or arm64, this
 # machine's) — CloudMus.app with Qt, libmpv, a Python runtime and the
 # backends inside, here and in GitHub Actions alike. The update installer
-# (fronts/qt/src/Update/InstallerMac.cpp) expects CloudMus.app at the DMG's
+# (fronts/desktop/src/Update/InstallerMac.cpp) expects CloudMus.app at the DMG's
 # root, and release.yml the file's name.
 #
 # Needs what docs/development.md's "macOS" section sets up: Xcode's Command
 # Line Tools, the repo's .venv with cmake, ninja, meson, pkgconf, and Qt
 # 6.9.3 from aqt in ~/Qt (or QT_DIR). Builds libmpv first if
-# packaging/macos/deps/<arch>/ has none (build-deps.sh).
+# packaging/macos/deps/<arch>/ has none (packaging/mpv/build-deps.sh).
 #
 # Signed ad hoc: no Developer ID yet, so the first start of a downloaded
 # copy needs "Open Anyway" (System Settings → Privacy & Security). Updates
@@ -26,6 +26,8 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 cd "$repo"
+# The signing identity and the DSN of a production build, from .env.local if it exists.
+. packaging/load-env.sh
 arch=$(uname -m)
 qt_dir=${QT_DIR:-$HOME/Qt/6.9.3/macos}
 identity=${CLOUDMUS_CODESIGN_IDENTITY:--}
@@ -52,7 +54,7 @@ case $arch in
         exit 1
         ;;
 esac
-backends=(local-folder yandex-music youtube-music)
+backends=(yandex-music youtube-music)
 
 # Same derivation as cmake/Version.cmake and packaging/windows/build-in-docker.sh.
 version="$(git describe --tags --dirty --match '[0-9]*' --match 'v[0-9]*' 2>/dev/null || true)"
@@ -65,9 +67,9 @@ version="${version#v}"
 bundle_version=${version%%[-+]*}
 
 deps=$here/deps/$arch
-if [[ ! -f $deps/lib/libmpv.2.dylib ]]; then
+if [[ ! -f $deps/lib/libmpv.2.dylib || ! -x $deps/bin/qjs ]]; then
     echo '==> Building libmpv'
-    "$here/build-deps.sh" "$deps"
+    "$repo/packaging/mpv/build-deps.sh" --target macos "$deps"
 fi
 
 echo '==> Generating protocol sources'
@@ -80,9 +82,9 @@ sentry=OFF
 if [[ -n ${CLOUDMUS_SENTRY_DSN:-} ]]; then sentry=ON; fi
 # -g1: enough debug info for Sentry to name functions and lines in a crash
 # stack; it goes into the dSYM below, macdeployqt strips what ships.
-PKG_CONFIG_PATH=$deps/lib/pkgconfig cmake -S fronts/qt -B "$build" -G Ninja \
+PKG_CONFIG_PATH=$deps/lib/pkgconfig cmake -S fronts/desktop -B "$build" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
-    -DCMAKE_C_FLAGS=-g1 -DCMAKE_CXX_FLAGS=-g1 \
+    -DCMAKE_C_FLAGS=-g1 -DCMAKE_CXX_FLAGS=-g1 -DCMAKE_OBJCXX_FLAGS=-g1 \
     -DCLOUDMUS_SENTRY="$sentry" \
     -DCMAKE_PREFIX_PATH="$qt_dir" \
     -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" \
@@ -111,6 +113,17 @@ plutil -replace CFBundleVersion -string "$bundle_version" "$app/Contents/Info.pl
 echo '==> Bundling Qt and libmpv'
 # Signing comes last, once everything is in.
 "$qt_dir/bin/macdeployqt" "$app" -libpath="$deps/lib" -verbose=1
+# Qt's own names in a crash stack: what was bundled, taken from the Qt it
+# came from, as the copies in the app are stripped (same LC_UUID).
+if [[ -n ${CLOUDMUS_SENTRY_DSN:-} ]]; then
+    for framework in "$app"/Contents/Frameworks/Qt*.framework; do
+        name=$(basename "$framework" .framework)
+        cp "$qt_dir/lib/$name.framework/Versions/A/$name" "$repo/dist/symbols/"
+    done
+    for plugin in "$app"/Contents/PlugIns/*/*.dylib; do
+        cp "$qt_dir/plugins/${plugin#"$app/Contents/PlugIns/"}" "$repo/dist/symbols/"
+    done
+fi
 cp LICENSE "$resources/LICENSE.txt"
 cp "$here/THIRD_PARTY.txt" "$resources/THIRD_PARTY.txt"
 
@@ -127,14 +140,13 @@ python=$resources/python
 mkdir -p "$python"
 tar xzf "$python_archive" -C "$python" --strip-components=1
 pylib=$python/lib/python3.13
-# What no backend uses: Tk (and the Tcl/Tk libraries it loads), the test
-# suite, IDLE, the headers.
-rm -rf "$pylib"/{test,idlelib,tkinter,turtledemo} "$pylib"/lib-dynload/_tkinter*.so \
-    "$python"/lib/{libtcl,libtk}* "$python"/lib/{tcl,tk,itcl,thread}[0-9]* "$python/include" "$python/share"
 # pip's wheels name the macOS they need; one newer than the deployment
 # target is caught below, by the check of every Mach-O file.
 "$python/bin/python3" -m pip install --no-cache-dir --no-compile --disable-pip-version-check --quiet \
     ./backends/py-rpc-common "${backends[@]/#/./backends/}"
+python3 "$repo/packaging/python/prune.py" --stdlib "$pylib" --site-packages "$pylib/site-packages"
+# Tcl/Tk's native libraries and the development files live outside stdlib.
+rm -rf "$python"/lib/{libtcl,libtk}* "$python"/lib/{tcl,tk,itcl,thread}[0-9]* "$python/include" "$python/share"
 # Bytecode now, not on each backend's first start (the bundle is
 # read-only to a user without admin rights). Unchecked-hash: valid
 # whatever mtimes the copy from the DMG gives the sources.
@@ -143,9 +155,14 @@ rm -rf "$pylib"/{test,idlelib,tkinter,turtledemo} "$pylib"/lib-dynload/_tkinter*
 # this machine's absolute interpreter path in their #! line (broken once
 # moved), and the rest is gone with what was removed above.
 find "$python/bin" -mindepth 1 ! -name python3 ! -name python3.13 -delete
+# Where the YouTube backend looks for its JavaScript engine.
+cp "$deps/bin/qjs" "$python/bin/qjs"
 
 mkdir -p "$resources/backends"
-python3 - "$resources/backends" "${backends[@]}" <<'PY'
+cargo build --release --locked --target "$python_triple" \
+    --manifest-path backends/local-folder/Cargo.toml --target-dir "$build/rust"
+cp "$build/rust/$python_triple/release/cloudmus-backend-local-folder" "$resources/backends/"
+python3 - "$resources/backends" local-folder "${backends[@]}" <<'PY'
 import json
 import pathlib
 import sys
@@ -156,21 +173,43 @@ for backend_id in sys.argv[2:]:
     manifest = json.loads((source / 'manifest.json').read_text(encoding='utf-8'))
     # Relative to the manifest (Rpc::BackendManifest's bundled scan). -s:
     # no user site-packages (~/Library/Python/3.13) to shadow the bundle's.
-    manifest['argv'] = ['../python/bin/python3', '-s', *manifest['argv'][1:]]
+    manifest['argv'] = (
+        ['cloudmus-backend-local-folder'] if backend_id == 'local-folder'
+        else ['../python/bin/python3', '-s', *manifest['argv'][1:]]
+    )
     # All the backends' files share one folder: the icon goes by the id.
     if 'icon' in manifest:
         manifest['icon'] = f'{backend_id}.svg'
         (dest / f'{backend_id}.svg').write_bytes((source / 'icon.svg').read_bytes())
+    if 'logo' in manifest:
+        manifest['logo'] = f'{backend_id}-logo.svg'
+        (dest / f'{backend_id}-logo.svg').write_bytes((source / 'logo.svg').read_bytes())
     (dest / f'{backend_id}.json').write_text(json.dumps(manifest, ensure_ascii=False), encoding='utf-8')
 PY
 
 echo '==> Checking the bundle'
+# By the magic numbers (thin and universal), all in one process: running
+# `file` on each of the bundle's thousands of files takes a minute in CI.
+python3 - "$app" > "$stage/machos" <<'PY'
+import os
+import sys
+
+magics = {b'\xcf\xfa\xed\xfe', b'\xce\xfa\xed\xfe', b'\xca\xfe\xba\xbe', b'\xca\xfe\xba\xbf'}
+for folder, _, names in os.walk(sys.argv[1]):
+    for name in names:
+        path = os.path.join(folder, name)
+        if os.path.islink(path):
+            continue
+        with open(path, 'rb') as f:
+            if f.read(4) in magics:
+                sys.stdout.buffer.write(os.fsencode(path) + b'\0')
+PY
 machos=()
 while IFS= read -r -d '' file; do
-    if file -b "$file" | grep -q '^Mach-O'; then
-        machos+=("$file")
-    fi
-done < <(find "$app" -type f -print0)
+    machos+=("$file")
+done < "$stage/machos"
+# None found would pass every check below.
+[[ ${#machos[@]} -gt 0 ]]
 failed=
 for file in "${machos[@]}"; do
     # Everything outside the system comes from the bundle itself.

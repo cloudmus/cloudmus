@@ -7,9 +7,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .platform_paths import config_dir
+
 
 def default_path() -> Path:
-    return Path.home() / ".config" / "cloudmus" / "fronts" / "tui" / "session.json"
+    return config_dir() / "fronts" / "tui" / "session.json"
 
 
 @dataclass(frozen=True)

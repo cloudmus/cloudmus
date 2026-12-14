@@ -1,9 +1,10 @@
-# Builds the AppImage, the Windows installer and the macOS DMGs on a
+# Builds the AppImage, the Windows installer, the macOS DMGs and the APK on a
 # release tag (x.y.z, e.g. 1.2.0) and attaches them to that tag's GitHub
 # release — creating the release if the tag was
 # pushed from git, or reusing it if it was created in the GitHub UI
 # (which also creates the tag and triggers this same push event). An
-# annotated tag's message becomes the release notes.
+# annotated tag's message becomes the release notes. The tests (tests.yml) run
+# beside the builds, and a release is published only when they pass.
 name: Release
 
 on:
@@ -13,6 +14,7 @@ on:
 
 permissions:
   contents: write
+  packages: read # the Docker images that develop's builds saved
 
 jobs:
   build:
@@ -21,8 +23,13 @@ jobs:
     with:
       release: true
 
+  # Beside the builds, not before them: they take long, and a failure here
+  # only keeps the release from being published.
+  tests:
+    uses: ./.github/workflows/tests.yml
+
   publish:
-    needs: build
+    needs: [build, tests]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -38,6 +45,10 @@ jobs:
           path: dist
       - uses: actions/download-artifact@v8
         with:
+          name: android
+          path: dist
+      - uses: actions/download-artifact@v8
+        with:
           pattern: macos-*
           merge-multiple: true
           path: dist
@@ -46,7 +57,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          # The AppImage/installer/DMGs are already named with their own
+          # The AppImage/installer/DMGs/APK are already named with their own
           # version (packaging/appimage and packaging/windows's
           # build-in-docker.sh, packaging/macos/build-app.sh, from `git
           # describe`), which matches TAG
@@ -54,11 +65,15 @@ jobs:
           appimage_asset="$(ls dist/CloudMus-*-x86_64.AppImage)"
           windows_asset="$(ls dist/CloudMus-*-x86_64-Setup.exe)"
           macos_assets=(dist/CloudMus-*.dmg)
+          android_asset="$(ls dist/CloudMus-*-arm64-v8a.apk)"
+          signin_asset="$(ls dist/CloudMus-*-arm64-v8a-signin.apk)"
           # Only the builds of this very tag: a name with a commit count or
           # hash (0.5.1-12-gabc1234, -dirty) is an intermediate build and
           # never goes to a release.
           test "$appimage_asset" = "dist/CloudMus-${TAG}-x86_64.AppImage"
           test "$windows_asset" = "dist/CloudMus-${TAG}-x86_64-Setup.exe"
+          test "$android_asset" = "dist/CloudMus-${TAG}-arm64-v8a.apk"
+          test "$signin_asset" = "dist/CloudMus-${TAG}-arm64-v8a-signin.apk"
           test "${macos_assets[*]}" = "dist/CloudMus-${TAG}-arm64.dmg dist/CloudMus-${TAG}-x86_64.dmg"
           # Release notes = the annotated tag's message minus its first
           # line (the version), see docs/releasing.md. Re-fetched
@@ -79,4 +94,12 @@ jobs:
           else
               gh release create "$TAG" --verify-tag --title "$TAG" "${notes[@]}"
           fi
-          gh release upload "$TAG" "$appimage_asset" "$windows_asset" "${macos_assets[@]}" --clobber
+          gh release upload "$TAG" "$appimage_asset" "$windows_asset" "${macos_assets[@]}" "$android_asset" "$signin_asset" --clobber
+          # releases.json: what the app's update check reads (see
+          # Update::UpdateChecker), in the shape of GitHub's own list of
+          # releases, cut down to what it reads. After the upload, so it
+          # has this release's files.
+          gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=30" --jq '[.[] | select(.draft | not)
+              | {tag_name, draft, prerelease, published_at, body, html_url,
+                 assets: [.assets[] | select(.name != "releases.json") | {name, browser_download_url, size}]}]' > releases.json
+          gh release upload "$TAG" releases.json --clobber

@@ -1,4 +1,4 @@
-# Test builds: the AppImage, the Windows installer and the macOS DMGs of
+# Test builds: the AppImage, the Windows installer, the macOS DMGs and the APK of
 # every commit pushed to the develop branch, as workflow artifacts (Actions →
 # the run → Artifacts). The file names carry `git describe` (e.g.
 # 0.5.1-12-gabc1234). Crashes of these builds go to Sentry like a release's
@@ -15,10 +15,16 @@ concurrency:
   group: develop
   cancel-in-progress: true
 
+# packages: the Docker images the builds run in, saved for the runs to come.
+permissions:
+  contents: read
+  packages: write
+
 jobs:
   build:
     uses: ./.github/workflows/build.yml
     secrets: inherit
     with:
       release: false
+      push-images: true
       retention-days: 14

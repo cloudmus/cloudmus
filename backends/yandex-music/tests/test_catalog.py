@@ -2,7 +2,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from cloudmus_backend_yandex import catalog
+from rpc_common.generated.models import Playlist, SavedArtist
+
+from cloudmus_backend_yandex import catalog, server
 
 
 @pytest.fixture(autouse=True)
@@ -10,6 +12,12 @@ def _fresh_like_cache(monkeypatch):
     # catalog.likes is module state — never let one test's cache leak into another.
     monkeypatch.setattr(catalog, "likes", catalog.LikeCache())
     monkeypatch.setattr(catalog, "membership", catalog.PlaylistMembership())
+
+
+def test_saved_browsing_is_declared():
+    # The front calls catalog.listSaved / setSaved only once it sees these.
+    assert server.CAPABILITIES["browse"]["savedArtists"] is True
+    assert server.CAPABILITIES["browse"]["savedAlbums"] is True
 
 
 def _artist(id=1, name="Artist"):
@@ -280,4 +288,313 @@ async def test_remove_from_playlist_deletes_its_first_occurrence():
 async def test_remove_from_playlist_raises_for_a_track_not_in_it():
     with pytest.raises(LookupError):
         await catalog.remove_from_playlist(_EditClient(), "1:5", "10")
+
+
+# --- an artist's popular tracks and an album (docs/protocol.md §7.1) ---
+
+
+def _full_album(id=10, title="Album", **overrides):
+    # Everything to_album() and the album branch of list_tracks() read.
+    album = SimpleNamespace(
+        id=id,
+        title=title,
+        version=None,
+        year=2020,
+        original_release_year=None,
+        type="album",
+        track_count=99,  # the metadata count can lag behind the volumes
+        description=None,
+        short_description=None,
+        cover_uri="img/album/%%",
+        og_image=None,
+        artists=[_artist()],
+        error=None,
+        volumes=[],
+    )
+    for key, value in overrides.items():
+        setattr(album, key, value)
+    return album
+
+
+class _TrackSourcesClient:
+    """Fake yandex_music client answering artists_tracks and albums_with_tracks."""
+
+    def __init__(self, artist_tracks=None, album=None):
+        self.artist_tracks = artist_tracks
+        self.album = album
+
+    def artists_tracks(self, artist_id, page=0, page_size=20):
+        return SimpleNamespace(tracks=self.artist_tracks)
+
+    def albums_with_tracks(self, album_id):
+        return self.album
+
+    def users_likes_tracks(self):
+        return SimpleNamespace(tracks_ids=[])
+
+    def users_dislikes_tracks(self):
+        return SimpleNamespace(tracks_ids=[])
+
+
+@pytest.mark.asyncio
+async def test_list_tracks_serves_an_artists_popular_tracks():
+    client = _TrackSourcesClient(artist_tracks=[_track(track_id="123")])
+    result = await catalog.list_tracks(client, "artist:1")
+    assert [t["id"] for t in result["tracks"]] == ["123"]
+    assert "playlist" not in result
+
+
+@pytest.mark.asyncio
+async def test_list_tracks_artist_id_must_be_numeric():
+    with pytest.raises(LookupError):
+        await catalog.list_tracks(_TrackSourcesClient(), "artist:playlistish")
+
+
+@pytest.mark.asyncio
+async def test_list_tracks_serves_an_album_with_its_volumes_flattened():
+    disc_one = _track(track_id="101", title="One", albums=[])
+    disc_two = _track(track_id="102", title="Two", albums=[])
+    album = _full_album(
+        version="Deluxe",
+        year=2021,
+        type="single",
+        description="Deluxe description",
+        volumes=[[disc_one], [disc_two]],
+    )
+    client = _TrackSourcesClient(album=album)
+
+    result = await catalog.list_tracks(client, "10")
+
+    assert [t["title"] for t in result["tracks"]] == ["One", "Two"]
+    # Tracks the album's own list doesn't name the album on still get it —
+    # to_track() builds the track's album and web url from it.
+    assert all(t["album"]["id"] == "10" for t in result["tracks"])
+    # What is actually listed, not album.track_count.
+    assert result["playlist"] == {
+        "id": "10",
+        "title": "Album (Deluxe)",
+        "description": "Deluxe description",
+        "coverUrl": "https://img/album/400x400",
+        "largeCoverUrl": "https://img/album/1000x1000",
+        "trackCount": 2,
+        "kind": "album",
+        "coverIcon": "album",
+        "artists": [{"id": "1", "name": "Artist"}],
+        "year": 2021,
+        "releaseType": "single",
+    }
+
+
+@pytest.mark.asyncio
+async def test_list_tracks_album_uses_original_release_year_when_no_year():
+    album = _full_album(year=None, original_release_year=1999, type=None, artists=[])
+    result = await catalog.list_tracks(_TrackSourcesClient(album=album), "10")
+    assert result["playlist"]["year"] == 1999
+    assert result["playlist"]["releaseType"] == "album"
+    assert "artists" not in result["playlist"]
+
+
+@pytest.mark.asyncio
+async def test_list_tracks_unknown_album():
+    with pytest.raises(LookupError):
+        await catalog.list_tracks(_TrackSourcesClient(album=None), "10")
+    with pytest.raises(LookupError):
+        await catalog.list_tracks(_TrackSourcesClient(album=_full_album(error="not-found")), "10")
+
+
+@pytest.mark.asyncio
+async def test_list_tracks_a_bare_non_numeric_id_is_not_a_playlist():
+    # A bare id is an album's; only "<uid>:<kind>" is a playlist now.
+    with pytest.raises(LookupError):
+        await catalog.list_tracks(_TrackSourcesClient(), "playlistish")
+
+
+# --- saved artists and albums (docs/protocol.md §7.1) ---
+
+
+def _saved_artist(id=1, name="Artist", error=None):
+    # Everything _photo() and list_saved() read off a liked artist.
+    return SimpleNamespace(
+        id=id,
+        name=name,
+        error=error,
+        cover=SimpleNamespace(uri="img/artist/%%"),
+        og_image=None,
+        op_image=None,
+    )
+
+
+def _like(timestamp=None, artist=None, album=None):
+    return SimpleNamespace(timestamp=timestamp, artist=artist, album=album)
+
+
+class _SavedClient:
+    """Fake yandex_music client answering the two likes lists."""
+
+    def __init__(self, artist_likes=(), album_likes=()):
+        self.artist_likes = list(artist_likes)
+        self.album_likes = list(album_likes)
+
+    def users_likes_artists(self):
+        return self.artist_likes
+
+    def users_likes_albums(self, rich=True):
+        assert rich  # without it the likes carry ids only, no payloads
+        return self.album_likes
+
+
+@pytest.mark.asyncio
+async def test_list_saved_maps_artists_and_albums():
+    result = await catalog.list_saved(
+        _SavedClient(
+            artist_likes=[_like(timestamp="2024-01-02T03:04:05+00:00", artist=_saved_artist())],
+            album_likes=[_like(timestamp="2024-01-02T03:04:05+00:00", album=_full_album())],
+        )
+    )
+    # The shapes the front hands to its models.
+    artists = [SavedArtist.from_dict(a) for a in result["artists"]]
+    albums = [Playlist.from_dict(a) for a in result["albums"]]
+    assert [(a.id, a.name, a.coverUrl) for a in artists] == [
+        ("1", "Artist", "https://img/artist/400x400")
+    ]
+    assert [(p.id, p.title, p.kind) for p in albums] == [("10", "Album", "album")]
+    assert albums[0].coverUrl == "https://img/album/400x400"
+    assert albums[0].largeCoverUrl == "https://img/album/1000x1000"
+
+
+@pytest.mark.asyncio
+async def test_list_saved_orders_by_timestamp_latest_first():
+    # The API answers in whatever order it likes; the likes themselves
+    # say when each was saved.
+    likes = [
+        _like(timestamp="2023-05-05T10:00:00+00:00", artist=_saved_artist(id=1)),
+        _like(timestamp="2024-01-02T03:04:05+00:00", artist=_saved_artist(id=2)),
+        _like(artist=_saved_artist(id=3)),  # no timestamp — last, API order
+        _like(timestamp="not a date", artist=_saved_artist(id=4)),  # unreadable — likewise
+        _like(timestamp="2023-05-05T10:00:00+00:00", artist=_saved_artist(id=5)),  # a tie: API order
+    ]
+    result = await catalog.list_saved(_SavedClient(artist_likes=likes))
+    assert [a["id"] for a in result["artists"]] == ["2", "1", "5", "3", "4"]
+
+
+@pytest.mark.asyncio
+async def test_list_saved_skips_empty_and_error_likes():
+    result = await catalog.list_saved(
+        _SavedClient(
+            artist_likes=[
+                _like(artist=None),  # the payload didn't come
+                _like(artist=_saved_artist(error="not-found")),  # the artist is gone
+                _like(artist=_saved_artist(id=None)),
+                _like(artist=_saved_artist(id=7)),
+            ],
+            album_likes=[
+                _like(album=None),
+                _like(album=_full_album(error="not-found")),
+                _like(album=_full_album(id=11)),
+            ],
+        )
+    )
+    assert [a["id"] for a in result["artists"]] == ["7"]
+    assert [a["id"] for a in result["albums"]] == ["11"]
+
+
+@pytest.mark.asyncio
+async def test_list_saved_one_request_failing_fails_the_whole_method():
+    # A partial list would pass for the complete one, and the front would
+    # drop what it kept of the kind that failed.
+
+    class _FailingAlbums(_SavedClient):
+        def users_likes_albums(self, rich=True):
+            raise RuntimeError("blip")
+
+    class _FailingArtists(_SavedClient):
+        def users_likes_artists(self):
+            raise RuntimeError("blip")
+
+    for client in (_FailingAlbums(artist_likes=[_like(artist=_saved_artist())]),
+                   _FailingArtists(album_likes=[_like(album=_full_album())])):
+        with pytest.raises(RuntimeError):
+            await catalog.list_saved(client)
+
+
+class _SetSavedClient:
+    """Fake yandex_music client: the four like actions, recorded."""
+
+    def __init__(self, result=True):
+        self.result = result
+        self.calls = []
+
+    def users_likes_artists_add(self, ids, user_id=None):
+        self.calls.append(("artists_add", ids))
+        return self.result
+
+    def users_likes_artists_remove(self, ids, user_id=None):
+        self.calls.append(("artists_remove", ids))
+        return self.result
+
+    def users_likes_albums_add(self, ids, user_id=None):
+        self.calls.append(("albums_add", ids))
+        return self.result
+
+    def users_likes_albums_remove(self, ids, user_id=None):
+        self.calls.append(("albums_remove", ids))
+        return self.result
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "kind,saved,expected",
+    [
+        ("artist", True, ("artists_add", "5")),
+        ("artist", False, ("artists_remove", "5")),
+        ("album", True, ("albums_add", "5")),
+        ("album", False, ("albums_remove", "5")),
+    ],
+)
+async def test_set_saved_calls_the_matching_like_action(kind, saved, expected):
+    client = _SetSavedClient()
+    assert await catalog.set_saved(client, kind, "5", saved) == {}
+    assert client.calls == [expected]
+
+
+@pytest.mark.asyncio
+async def test_set_saved_rejects_a_non_numeric_id():
+    with pytest.raises(LookupError):
+        await catalog.set_saved(_SetSavedClient(), "artist", "artist:1", True)
+
+
+@pytest.mark.asyncio
+async def test_set_saved_a_refused_change_is_an_error_not_silence():
+    # The API answered but didn't do it — the front must not be left
+    # believing its save took.
+    with pytest.raises(RuntimeError):
+        await catalog.set_saved(_SetSavedClient(result=False), "album", "5", True)
+
+
+def test_playlists_and_albums_carry_a_large_cover():
+    p = catalog.to_playlist(
+        SimpleNamespace(
+            playlist_id="1:3",
+            title="T",
+            track_count=1,
+            cover=SimpleNamespace(uri="img/own/%%", items_uri=None),
+            og_image=None,
+        )
+    )
+    assert p.coverUrl == "https://img/own/400x400"
+    assert p.largeCoverUrl == "https://img/own/1000x1000"
+    # No picture of its own: the mosaic's first album stands in, large too.
+    p = catalog.to_playlist(
+        SimpleNamespace(
+            playlist_id="1:3",
+            title="T",
+            track_count=1,
+            cover=SimpleNamespace(uri=None, items_uri=["img/first-album/%%"]),
+            og_image="",
+        )
+    )
+    assert (p.coverUrl, p.largeCoverUrl) == (
+        "https://img/first-album/400x400",
+        "https://img/first-album/1000x1000",
+    )
 

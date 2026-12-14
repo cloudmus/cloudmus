@@ -1,0 +1,273 @@
+#include <QCheckBox>
+#include <QDialogButtonBox>
+#include <QLineEdit>
+#include <QListView>
+#include <QPushButton>
+#include <QTemporaryDir>
+#include <QTest>
+
+#include "Analytics.h"
+#include "AuthStates.h"
+#include "Caching.h"
+#include "CoverArtCache.h"
+#include "Downloads.h"
+#include "FakeBackend.h"
+#include "Messages.h"
+#include "PlaybackController.h"
+#include "Preload.h"
+#include "Registry.h"
+#include "Settings.h"
+#include "SettingsDialog.h"
+#include "SourceManager.h"
+#include "SourceSession.h"
+#include "TestSupport.h"
+#include "TrackStates.h"
+
+namespace Tests {
+
+// The Settings dialog in both ApplyModes: without buttons a change saves
+// itself once the burst of edits has gone quiet and closing doesn't lose
+// what is still waiting; with them nothing is saved until Apply or Ok.
+class SettingsDialogTest : public QObject {
+    Q_OBJECT
+
+private:
+    // The Interface page's track-change notifications checkbox: a plain
+    // bool in Config::Settings, with no side effects beyond it.
+    QCheckBox* notificationCheck() const
+    {
+        for (QCheckBox* check : dialog_->findChildren<QCheckBox*>()) {
+            if (check->text() == QLatin1String("Show a notification when the track changes"))
+                return check;
+        }
+        return nullptr;
+    }
+
+    // The dialog under test, shown with its first page built.
+    void open(Ui::SettingsDialog::ApplyMode mode)
+    {
+        dialog_ = std::make_unique<Ui::SettingsDialog>(*settings_, *analytics_, *sourceManager_,
+            *downloads_, *preload_, *caching_, *hotkeys_, nullptr, QString(), mode);
+        // The first page is built only once shown (Settings::PageStack).
+        dialog_->show();
+        QTRY_VERIFY(notificationCheck() != nullptr);
+    }
+
+    // The dialog opened at the page `id`, shown.
+    void openAt(const QString& id)
+    {
+        dialog_ = std::make_unique<Ui::SettingsDialog>(*settings_, *analytics_, *sourceManager_, *downloads_,
+            *preload_, *caching_, *hotkeys_, nullptr, id, Ui::SettingsDialog::ApplyMode::Instant);
+        dialog_->show();
+    }
+
+    // The first visible button saying `text`.
+    QPushButton* buttonTexted(const QString& text) const
+    {
+        for (QPushButton* found : dialog_->findChildren<QPushButton*>()) {
+            if (found->text() == text && found->isVisible())
+                return found;
+        }
+        return nullptr;
+    }
+
+    QListView* sidebar() const { return dialog_->findChild<QListView*>(QStringLiteral("settingsSidebar")); }
+
+    // The sidebar row showing `title`; -1 if none does.
+    int sidebarRow(const QString& title) const
+    {
+        for (int row = 0; row < sidebar()->model()->rowCount(); ++row) {
+            if (sidebar()->model()->index(row, 0).data().toString() == title)
+                return row;
+        }
+        return -1;
+    }
+
+    QPushButton* button(QDialogButtonBox::StandardButton which) const
+    {
+        return dialog_->findChild<QDialogButtonBox*>()->button(which);
+    }
+
+    QTemporaryDir dir_;
+    Rpc::AuthStates authStates_;
+    Library::TrackStates trackStates_;
+    Covers::CoverArtCache coverArtCache_;
+    ViewModel::Messages messages_;
+    std::unique_ptr<Config::Settings> settings_;
+    std::unique_ptr<App::Analytics> analytics_;
+    std::unique_ptr<Rpc::SourceManager> sourceManager_;
+    std::unique_ptr<Playback::PlaybackController> playback_;
+    std::unique_ptr<App::SourceSession> session_;
+    std::unique_ptr<ViewModel::Downloads> downloads_;
+    std::unique_ptr<ViewModel::Preload> preload_;
+    std::unique_ptr<ViewModel::Caching> caching_;
+    std::unique_ptr<Hotkeys::Registry> hotkeys_;
+    std::unique_ptr<Ui::SettingsDialog> dialog_;
+
+private slots:
+    // A source to have a "Sources" section in the sidebar.
+    void initTestCase() { installFakeBackendManifest(); }
+
+    void init()
+    {
+        settings_ = std::make_unique<Config::Settings>(dir_.filePath(QStringLiteral("config.ini")));
+        analytics_ = std::make_unique<App::Analytics>(*settings_);
+        sourceManager_ = std::make_unique<Rpc::SourceManager>();
+        playback_ = std::make_unique<Playback::PlaybackController>(*sourceManager_);
+        session_ = std::make_unique<App::SourceSession>(
+            *sourceManager_, *playback_, authStates_, trackStates_, coverArtCache_, messages_);
+        downloads_ = std::make_unique<ViewModel::Downloads>(
+            *sourceManager_, *session_, trackStates_, coverArtCache_, *settings_, messages_);
+        preload_ = std::make_unique<ViewModel::Preload>(*playback_, *settings_);
+        caching_ = std::make_unique<ViewModel::Caching>(*playback_, coverArtCache_, *settings_);
+        hotkeys_ = std::make_unique<Hotkeys::Registry>(*settings_);
+    }
+
+    void cleanup()
+    {
+        dialog_.reset();
+        hotkeys_.reset();
+        caching_.reset();
+        preload_.reset();
+        downloads_.reset();
+        session_.reset();
+        playback_.reset();
+        sourceManager_.reset();
+        analytics_.reset();
+        settings_.reset();
+        QFile::remove(dir_.filePath(QStringLiteral("config.ini")));
+    }
+
+    void savesAChangeOnceItHasGoneQuiet()
+    {
+        open(Ui::SettingsDialog::ApplyMode::Instant);
+        QVERIFY(dialog_->findChild<QDialogButtonBox*>() == nullptr);
+        const bool wanted = !settings_->trackNotifications();
+        notificationCheck()->setChecked(wanted);
+        // Not on the click itself — only once the burst has coalesced and
+        // the dialog's debounced apply has run.
+        QVERIFY(settings_->trackNotifications() != wanted);
+        QTRY_COMPARE(settings_->trackNotifications(), wanted);
+    }
+
+    void closingSavesWhatIsStillPending()
+    {
+        open(Ui::SettingsDialog::ApplyMode::Instant);
+        const bool wanted = !settings_->trackNotifications();
+        notificationCheck()->setChecked(wanted);
+        QVERIFY(settings_->trackNotifications() != wanted);
+        // Closed before the debounce could fire: what it was still
+        // holding applies first, then the dialog closes.
+        dialog_->reject();
+        QVERIFY(!dialog_->isVisible());
+        QCOMPARE(settings_->trackNotifications(), wanted);
+    }
+
+    void applyButtonSavesWhatChanged()
+    {
+        open(Ui::SettingsDialog::ApplyMode::Buttons);
+        QVERIFY(!button(QDialogButtonBox::Apply)->isEnabled());
+        const bool wanted = !settings_->trackNotifications();
+        notificationCheck()->setChecked(wanted);
+        QVERIFY(button(QDialogButtonBox::Apply)->isEnabled());
+        // Longer than the Instant mode's debounce: nothing saves itself.
+        QTest::qWait(700);
+        QVERIFY(settings_->trackNotifications() != wanted);
+        button(QDialogButtonBox::Apply)->click();
+        QCOMPARE(settings_->trackNotifications(), wanted);
+        QVERIFY(!button(QDialogButtonBox::Apply)->isEnabled());
+        QVERIFY(dialog_->isVisible());
+    }
+
+    void okSavesAndCloses()
+    {
+        open(Ui::SettingsDialog::ApplyMode::Buttons);
+        const bool wanted = !settings_->trackNotifications();
+        notificationCheck()->setChecked(wanted);
+        button(QDialogButtonBox::Ok)->click();
+        QCOMPARE(settings_->trackNotifications(), wanted);
+        QVERIFY(!dialog_->isVisible());
+        QCOMPARE(dialog_->result(), int(QDialog::Accepted));
+    }
+
+    void cancelDropsWhatWasNotApplied()
+    {
+        open(Ui::SettingsDialog::ApplyMode::Buttons);
+        const bool before = settings_->trackNotifications();
+        notificationCheck()->setChecked(!before);
+        button(QDialogButtonBox::Cancel)->click();
+        QVERIFY(!dialog_->isVisible());
+        QCOMPARE(settings_->trackNotifications(), before);
+    }
+
+    void opensAtTheBatteryPage()
+    {
+        openAt(QStringLiteral("battery"));
+        QTRY_COMPARE(sidebar()->currentIndex().data().toString(), QStringLiteral("Battery saver"));
+    }
+
+    void opensAtThePrivacyPage()
+    {
+        openAt(QStringLiteral("privacy"));
+        QTRY_COMPARE(sidebar()->currentIndex().data().toString(), QStringLiteral("Privacy"));
+    }
+
+    // A proxy just added has no host yet: it waits for one, and doesn't
+    // hold back what else changes meanwhile.
+    void anUnfinishedProxyWaitsForItsHost()
+    {
+        settings_->setProxies({ { QStringLiteral("old"), QStringLiteral("Old"), Config::ProxyConfig::Type::Http,
+            QStringLiteral("10.0.0.1"), 8080, QString(), QString() } });
+        openAt(QStringLiteral("network"));
+        QTRY_VERIFY(buttonTexted(QStringLiteral("Add proxy")) != nullptr);
+        buttonTexted(QStringLiteral("Add proxy"))->click();
+        buttonTexted(QStringLiteral("Remove"))->click(); // the saved one's
+        QTRY_VERIFY(settings_->proxies().isEmpty());
+
+        QLineEdit* host = nullptr;
+        for (QLineEdit* edit : dialog_->findChildren<QLineEdit*>()) {
+            if (edit->placeholderText() == QLatin1String("e.g. 192.168.1.10") && edit->isVisible())
+                host = edit;
+        }
+        QVERIFY(host != nullptr);
+        host->setText(QStringLiteral("10.0.0.2"));
+        QTRY_COMPARE(settings_->proxies().size(), 1);
+        QCOMPARE(settings_->proxies().first().host, QStringLiteral("10.0.0.2"));
+    }
+
+    // Its proxies are applied first, so a source that picks one finds it.
+    void theNetworkPageComesBeforeTheSources()
+    {
+        open(Ui::SettingsDialog::ApplyMode::Instant);
+        const int network = sidebarRow(QStringLiteral("Network"));
+        QVERIFY(network >= 0);
+        // A section heading is a row of its own, in capitals.
+        const int sources = sidebarRow(QStringLiteral("SOURCES"));
+        QVERIFY(sources >= 0);
+        QVERIFY(network < sources);
+    }
+
+#ifdef Q_OS_LINUX
+    void linuxModeFollowsTheDesktop()
+    {
+        const bool had = qEnvironmentVariableIsSet("XDG_CURRENT_DESKTOP");
+        const QByteArray old = qgetenv("XDG_CURRENT_DESKTOP");
+        qputenv("XDG_CURRENT_DESKTOP", "ubuntu:GNOME");
+        const auto gnome = Ui::SettingsDialog::platformApplyMode();
+        qputenv("XDG_CURRENT_DESKTOP", "KDE");
+        const auto kde = Ui::SettingsDialog::platformApplyMode();
+        if (had)
+            qputenv("XDG_CURRENT_DESKTOP", old);
+        else
+            qunsetenv("XDG_CURRENT_DESKTOP");
+        QVERIFY(gnome == Ui::SettingsDialog::ApplyMode::Instant);
+        QVERIFY(kde == Ui::SettingsDialog::ApplyMode::Buttons);
+    }
+#endif
+};
+
+QObject* makeSettingsDialogTest() { return new SettingsDialogTest; }
+
+} // namespace Tests
+
+#include "SettingsDialogTest.moc"

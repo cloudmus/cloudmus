@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="browser_back">Back</string>
+    <string name="browser_forward">Forward</string>
+    <string name="browser_reload">Reload</string>
+    <string name="browser_menu">Menu</string>
+    <string name="browser_zoom_out">Zoom out</string>
+    <string name="browser_zoom_in">Zoom in</string>
+</resources>

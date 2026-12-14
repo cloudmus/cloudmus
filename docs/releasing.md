@@ -2,10 +2,11 @@
 
 A release is an annotated `x.y.z` tag. Pushing it runs
 `.github/workflows/release.yml`, which builds the AppImage, the Windows NSIS
-installer and the macOS DMGs (x86_64 and arm64), and publishes them on the
+installer, the macOS DMGs (x86_64 and arm64) and the Android APK (arm64-v8a),
+and publishes them on the
 GitHub release with the tag's message as its release notes. The app's
 version (shown in the About dialog) comes from the same tag via
-`git describe` (`fronts/qt/cmake/Version.cmake`).
+`git describe` (`fronts/desktop/cmake/Version.cmake`).
 
 Branches follow git flow (`docs/development.md`, "Branches and git flow"):
 `develop` collects the work, `master` holds only released versions, and a
@@ -22,8 +23,11 @@ build of the one before it.
 
 A pull request from a branch of this repository gets the same builds, from
 `.github/workflows/pull-request.yml`, on every push to it. A pull request
-from a fork isn't built: GitHub gives it no secrets, and a build without the
-Sentry DSN fails on purpose.
+from a fork is built too, but GitHub gives it no secrets: its builds send no
+crash reports and no symbols are uploaded. The first one from a new
+contributor waits for "Approve and run workflows" on the pull request's page;
+look through what it changes (`.github/` and the build scripts above all)
+before pressing it.
 
 The release notes are also what the app's updater shows users: at startup
 and from the menu's "Check for Updates…", it lists the notes of every
@@ -33,9 +37,25 @@ names (`CloudMus-<v>-x86_64.AppImage`, `CloudMus-<v>-x86_64-Setup.exe`,
 `CloudMus-<v>-x86_64.dmg`, `CloudMus-<v>-arm64.dmg`). Drafts and
 prereleases are never offered.
 
+The check reads the list of releases from `releases.json`, a file the release
+workflow attaches to each release after its builds (GitHub's API, which limits
+requests by address, is only the fallback). Notes edited on GitHub after that
+reach the app with the next release, or by uploading a new `releases.json` to
+the latest one (the command is in `release.yml`).
+
 The DMGs are signed ad hoc, not with a Developer ID: the first start of a
 downloaded copy needs System Settings → Privacy & Security → Open Anyway
 (the release notes may say so). Updates installed by the app itself don't.
+
+The APK (`CloudMus-<v>-arm64-v8a.apk`) updates itself from the GitHub release,
+as the desktop builds do (`docs/android.md`, "Updates"). Every build, of a
+release or not, is signed with the one key
+from the secrets `CLOUDMUS_ANDROID_KEYSTORE_BASE64`, `CLOUDMUS_ANDROID_KEY_ALIAS`
+and `CLOUDMUS_ANDROID_KEYSTORE_PASSWORD`, and fails without them: Android won't
+update an app from an APK signed with another key, so losing this one means
+everyone reinstalls and signs in again — and the app's own updates stop
+working. Keep a copy of it outside GitHub.
+The APK has no crash reports or usage statistics yet.
 
 ## Changelog
 

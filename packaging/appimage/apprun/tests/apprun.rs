@@ -312,6 +312,12 @@ fn sets_up_the_environment_and_cleans_up_after_the_app() {
     fs::create_dir_all(h.root.join("AppDir/usr/share/applications")).unwrap();
     fs::write(h.root.join("AppDir/usr/share/icons/hicolor/512x512/apps/cloudmus-qt.png"), "png").unwrap();
     fs::write(h.root.join("AppDir/usr/share/applications/cloudmus-qt.desktop"), "[Desktop Entry]\nExec=cloudmus-qt\nIcon=cloudmus-qt\n").unwrap();
+    // Another build's entry, in a directory KDE last looked at long ago.
+    let applications = h.root.join("home/.local/share/applications");
+    fs::create_dir_all(&applications).unwrap();
+    fs::write(applications.join("cloudmus-qt.desktop"), "[Desktop Entry]\nExec=/x/Old.AppImage\n").unwrap();
+    let long_ago = std::time::SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000_000);
+    fs::File::open(&applications).unwrap().set_modified(long_ago).unwrap();
     // A user's own manifest, and what an earlier version left behind.
     let backends = h.root.join("home/.config/cloudmus/backends.d");
     fs::create_dir_all(&backends).unwrap();
@@ -348,6 +354,8 @@ fn sets_up_the_environment_and_cleans_up_after_the_app() {
     assert!(!h.root.join("home/.cache/cloudmus/mpv-appimage").exists());
     let desktop = fs::read_to_string(h.root.join("home/.local/share/applications/cloudmus-qt.desktop")).unwrap();
     assert!(desktop.contains("Exec=/x/CloudMus.AppImage\n"));
+    assert_ne!(fs::metadata(&applications).unwrap().modified().unwrap(), long_ago, "KDE sees the entry change");
+    assert_eq!(fs::read_dir(&applications).unwrap().count(), 1, "no temporary file left");
     assert!(h.root.join("home/.local/share/icons/hicolor/512x512/apps/cloudmus-qt.png").exists());
 }
 
