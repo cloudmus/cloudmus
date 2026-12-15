@@ -217,6 +217,8 @@ signals:
     void playingChanged(bool playing);
     void loadingChanged(bool loading);
     void positionChanged(qint64 positionMs, qint64 durationMs);
+    // The position jumped, rather than moved on as it plays.
+    void seeked();
     void bufferedChanged(qint64 bufferedMs); // -1: not cached (a local file)
     void queueAvailabilityChanged(bool available);
     void playModesChanged();

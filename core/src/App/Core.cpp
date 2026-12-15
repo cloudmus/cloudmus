@@ -44,6 +44,7 @@ Core::Core(QObject* parent)
     , sourcePage_(sourceSession_)
     , listeningTime_(playback_, analytics_)
     , connectionStatus_(connectivity_, sourceManager_, playback_)
+    , remoteControl_(*this)
 {
     connect(&trackDeletion_, &TrackDeletion::deleted, &activePlaylist_, &ViewModel::ActivePlaylist::dropTracks);
     connect(&trackDeletion_, &TrackDeletion::deleted, &search_, &ViewModel::Search::dropTracks);

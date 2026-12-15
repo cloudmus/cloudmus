@@ -348,9 +348,7 @@ Rpc::Task<void> Search::fetch(QString sourceId, QString query, quint64 revision,
     if (!current())
         co_return;
     if (result) {
-        deduplicate(result->artists);
-        deduplicate(result->albums);
-        deduplicate(result->tracks);
+        deduplicateResult(*result);
         const auto deleted = [&](const Track& track) {
             const auto it = deletedTracks_.constFind(sourceId);
             return it != deletedTracks_.cend() && it->contains(track.id);
@@ -426,13 +424,26 @@ void Search::finishBatch()
     }
     clearRows();
     shownQuery_ = query_;
-    merge(artists_, ids, answers, &SearchResult::artists);
-    merge(albums_, ids, answers, &SearchResult::albums);
-    merge(tracks_, ids, answers, &SearchResult::tracks);
-    // Songs of every source first, then the videos.
-    std::stable_partition(tracks_.begin(), tracks_.end(), [](const TrackRow& row) { return !row.track.video.value_or(false); });
+    mergeResults(ids, answers, artists_, albums_, tracks_);
     notify(!artists_.isEmpty() || !albums_.isEmpty() || !tracks_.isEmpty());
     appendReady();
+}
+
+void Search::deduplicateResult(SearchResult& result)
+{
+    deduplicate(result.artists);
+    deduplicate(result.albums);
+    deduplicate(result.tracks);
+}
+
+void Search::mergeResults(const QStringList& ids, const QList<SearchResult>& answers,
+    QList<ArtistRow>& artists, QList<AlbumRow>& albums, QList<TrackRow>& tracks)
+{
+    merge(artists, ids, answers, &SearchResult::artists);
+    merge(albums, ids, answers, &SearchResult::albums);
+    merge(tracks, ids, answers, &SearchResult::tracks);
+    // Songs of every source first, then the videos.
+    std::stable_partition(tracks.begin(), tracks.end(), [](const TrackRow& row) { return !row.track.video.value_or(false); });
 }
 
 void Search::appendReady()

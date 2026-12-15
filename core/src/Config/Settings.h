@@ -70,6 +70,15 @@ public:
     QString sidebarSelection() const;
     void setSidebarSelection(const QString& key);
 
+    bool webRemoteEnabled() const;
+    void setWebRemoteEnabled(bool enabled);
+    QString webRemoteKey() const;
+    void setWebRemoteKey(const QString& key);
+    quint16 webRemotePort() const;
+    void setWebRemotePort(quint16 port);
+    QString webRemoteHost() const;
+    void setWebRemoteHost(const QString& host);
+
     // Normal and quiet mode each keep their own level; `quiet` is which one
     // is in effect.
     int volume() const;

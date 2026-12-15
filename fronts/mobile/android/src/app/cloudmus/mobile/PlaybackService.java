@@ -83,6 +83,8 @@ public final class PlaybackService extends MediaLibraryService {
     private PendingIntent openScreen;
     private boolean autoplayed;
     private boolean openFirst;
+    private boolean remoteOn;
+    private RemoteHost remoteHost;
     // On a car's screen through Android Auto: the buttons are the car's then
     // (see buttons()).
     private CarProjection projection;
@@ -108,6 +110,9 @@ public final class PlaybackService extends MediaLibraryService {
         player = new CorePlayer(this, getMainLooper());
         CoreBridge.setListener(player);
         CoreBridge.setStopHandler(() -> new android.os.Handler(getMainLooper()).post(() -> close("stopped in the app")));
+        remoteHost = new RemoteHost(this);
+        android.os.Handler mainHandler = new android.os.Handler(getMainLooper());
+        CoreBridge.setRemoteListener((enabled, clients) -> mainHandler.post(() -> updateRemote(enabled, clients)));
         Intent open = new Intent(this, MainActivity.class);
         openScreen = PendingIntent.getActivity(this, 0, open,
             PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
@@ -325,24 +330,39 @@ public final class PlaybackService extends MediaLibraryService {
         stopSelf();
     }
 
+    private void updateRemote(boolean enabled, int clients) {
+        boolean changed = enabled != remoteOn;
+        remoteOn = enabled;
+        if (remoteHost != null)
+            remoteHost.update(enabled, clients);
+        if (changed && session != null) {
+            try {
+                onUpdateNotification(session, false);
+            } catch (IllegalStateException error) {
+                CmLog.w(TAG, "notification update for web remote: " + error.getMessage());
+            }
+        }
+    }
+
     @Override
     public void onUpdateNotification(MediaSession session, boolean startInForegroundRequired) {
         CmLog.i(TAG, "notification update, foreground " + startInForegroundRequired + ", playing "
-                + session.getPlayer().getPlayWhenReady() + ", items " + session.getPlayer().getMediaItemCount());
-        super.onUpdateNotification(session, startInForegroundRequired);
+                + session.getPlayer().getPlayWhenReady() + ", items " + session.getPlayer().getMediaItemCount()
+                + ", remote " + remoteOn);
+        super.onUpdateNotification(session, startInForegroundRequired || remoteOn);
     }
 
     @Override
     public void onTaskRemoved(Intent rootIntent) {
-        // The UI was swiped away; the music goes on. Without playback there
-        // is nothing to keep the service for.
-        CmLog.i(TAG, "task removed, playing: " + player.getPlayWhenReady());
+        // The UI was swiped away; the music goes on. Without playback or the
+        // web remote there is nothing to keep the service for.
+        CmLog.i(TAG, "task removed, playing: " + player.getPlayWhenReady() + ", remote: " + remoteOn);
         try {
             CoreBridge.nativeViewsGone();
         } catch (UnsatisfiedLinkError noCore) {
             CmLog.i(TAG, "no core to tell");
         }
-        if (!player.getPlayWhenReady())
+        if (!player.getPlayWhenReady() && !remoteOn)
             stopSelf();
     }
 
@@ -353,7 +373,12 @@ public final class PlaybackService extends MediaLibraryService {
         CmLog.i(TAG, "service onDestroy");
         CoreBridge.setListener(null);
         CoreBridge.setStopHandler(null);
+        CoreBridge.setRemoteListener(null);
         CoreBridge.setLibraryListener(null);
+        if (remoteHost != null) {
+            remoteHost.release();
+            remoteHost = null;
+        }
         projection.stop();
         if (session != null) {
             session.release();

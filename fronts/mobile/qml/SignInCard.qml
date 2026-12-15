@@ -104,11 +104,6 @@ Panel {
     property var _phoneLinks: []
     property int _phoneIndex: 0
     readonly property string _phoneLink: _phoneLinks.length > 0 ? _phoneLinks[_phoneIndex % _phoneLinks.length] : ""
-    // The address in the QR code, for the user to tell the networks apart.
-    readonly property string _phoneAddress: {
-        const match = /^http:\/\/([^/]+)\//.exec(_phoneLink)
-        return match ? match[1] : ""
-    }
     property bool _phoneOffered: false
     readonly property bool _offerPhone: _selected === "phone" && visible && !busy
 
@@ -255,22 +250,14 @@ Panel {
                 text: qsTr("Only an Android phone with CloudMus installed will do: an iPhone can't sign in for this device.")
                 color: Theme.inkSecondary
             }
-            BodyText {
-                objectName: "authPhoneAddress"
+            NetworkLink {
                 visible: card._selected === "phone" && card._phoneLink !== "" && !card.busy
-                text: card._phoneLinks.length > 1
-                      ? qsTr("Address in the code: %1 (network %2 of %3). If the phone can't open it, try another network.")
-                            .arg(card._phoneAddress).arg(card._phoneIndex + 1).arg(card._phoneLinks.length)
-                      : qsTr("Address in the code: %1").arg(card._phoneAddress)
-                color: Theme.inkSecondary
-                font.pixelSize: Theme.fontSmall
-            }
-            TextButton {
-                objectName: "authPhoneNextNetwork"
-                visible: card._selected === "phone" && card._phoneLinks.length > 1 && !card.busy
-                Layout.fillWidth: true
-                text: qsTr("Another network")
-                onClicked: card._phoneIndex = (card._phoneIndex + 1) % card._phoneLinks.length
+                link: card._phoneLink
+                index: card._phoneIndex
+                count: card._phoneLinks.length
+                addressObjectName: "authPhoneAddress"
+                nextObjectName: "authPhoneNextNetwork"
+                onNextRequested: card._phoneIndex = (card._phoneIndex + 1) % card._phoneLinks.length
             }
             TextButton {
                 objectName: "authShowPhoneCode"

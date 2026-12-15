@@ -33,6 +33,7 @@ QObject* makePreloaderTest();
 QObject* makePreloadTest();
 QObject* makeProxyTunnelTest();
 QObject* makeQrPictureTest();
+QObject* makeQueueEditingTest();
 QObject* makeRemotingTest();
 QObject* makeRpcClientTest();
 QObject* makeSavedItemsTest();
@@ -48,6 +49,9 @@ QObject* makeTrackFileTest();
 QObject* makeTrackListUpdateTest();
 QObject* makeTrackStatesTest();
 QObject* makeUpdateScreenTest();
+QObject* makeWebRemoteAccessTest();
+QObject* makeWebRemoteApiTest();
+QObject* makeWebRemoteServerTest();
 }
 
 int main(int argc, char** argv)
@@ -88,6 +92,7 @@ int main(int argc, char** argv)
              Tests::makePreloadTest,
              Tests::makeProxyTunnelTest,
              Tests::makeQrPictureTest,
+             Tests::makeQueueEditingTest,
              Tests::makeRemotingTest,
              Tests::makeRpcClientTest,
              Tests::makeSavedItemsTest,
@@ -102,7 +107,10 @@ int main(int argc, char** argv)
              Tests::makeTrackFileTest,
              Tests::makeTrackListUpdateTest,
              Tests::makeTrackStatesTest,
-             Tests::makeUpdateScreenTest }) {
+             Tests::makeUpdateScreenTest,
+             Tests::makeWebRemoteAccessTest,
+             Tests::makeWebRemoteApiTest,
+             Tests::makeWebRemoteServerTest }) {
         std::unique_ptr<QObject> test(make());
         failures += QTest::qExec(test.get(), argc, argv);
     }

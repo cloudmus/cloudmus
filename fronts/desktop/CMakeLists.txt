@@ -331,6 +331,7 @@ add_library(cloudmus-ui STATIC
     src/Ui/Settings/SourcePage.cpp
     src/Ui/Settings/SettingsForm.cpp
     src/Ui/Settings/NetworkPage.cpp
+    src/Ui/Settings/RemotePage.cpp
     src/Ui/Settings/HotkeysPage.cpp
     src/Ui/AppShortcuts.cpp
 
@@ -622,6 +623,7 @@ add_executable(cloudmus-qt-ui-tests
     tests/ui/FocusTest.cpp
     tests/ui/HotkeysPageTest.cpp
     tests/ui/BatteryPageTest.cpp
+    tests/ui/RemotePageTest.cpp
     tests/ui/SourcePageTest.cpp
     tests/ui/AmbientTickerTest.cpp
     tests/ui/PreloadUiTest.cpp

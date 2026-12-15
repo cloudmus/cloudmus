@@ -48,6 +48,7 @@ inline const QString sourceFields = QStringLiteral("SourceFields");
 inline const QString pulse = QStringLiteral("Pulse");
 inline const QString updateScreen = QStringLiteral("UpdateScreen");
 inline const QString signInHelper = QStringLiteral("SignInHelper");
+inline const QString remoteControl = QStringLiteral("RemoteControl");
 inline const QString viewSession = QStringLiteral("ViewSession");
 
 } // namespace Remote::Names

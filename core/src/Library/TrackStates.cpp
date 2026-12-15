@@ -116,6 +116,7 @@ void TrackStates::setUnavailable(const QString& sourceId, const QString& trackId
         return;
     s.unavailable = true;
     emit changed(sourceId, trackId);
+    emit availabilityChanged(sourceId, trackId);
 }
 
 void TrackStates::clearUnavailable(const QString& sourceId, const QString& trackId)
@@ -125,6 +126,7 @@ void TrackStates::clearUnavailable(const QString& sourceId, const QString& track
         return;
     it->unavailable = false;
     emit changed(sourceId, trackId);
+    emit availabilityChanged(sourceId, trackId);
 }
 
 } // namespace Library

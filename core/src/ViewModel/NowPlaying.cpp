@@ -80,6 +80,7 @@ NowPlaying::NowPlaying(Playback::PlaybackController& playback, Rpc::SourceManage
         emit feedbackChanged();
     });
     connect(&playback_, &Playback::PlaybackController::playingChanged, this, &NowPlaying::playingChanged);
+    connect(&playback_, &Playback::PlaybackController::seeked, this, &NowPlaying::seeked);
     connect(&playback_, &Playback::PlaybackController::loadingChanged, this, [this](bool loading) {
         loading_ = loading;
         emit loadingChanged(loading);
@@ -299,6 +300,7 @@ void NowPlaying::seek(qint64 positionMs)
     settings_.setLastActivePositionMs(std::clamp(positionMs, qint64(0), std::max(durationMs(), qint64(0))));
     emit positionChanged(this->positionMs(), durationMs());
     emit positionMsChanged();
+    emit seeked();
 }
 
 qint64 NowPlaying::positionMs() const

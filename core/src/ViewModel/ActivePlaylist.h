@@ -193,6 +193,7 @@ private:
     std::function<bool(const QString& sourceId)> offline_;
     PlaylistContext context_;
     QVector<Playback::QueueEntry> tracks_;
+    bool mirrorsQueue_ = false;
     QVector<QPair<int, Playback::QueueEntry>> restoredInputs_;
     QString lastLocalInputId_;
     bool loading_ = false;
