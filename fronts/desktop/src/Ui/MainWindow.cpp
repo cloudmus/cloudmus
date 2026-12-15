@@ -159,6 +159,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     , preload_(core.preload())
     , caching_(core.caching())
     , hotkeys_(core.hotkeys())
+    , remoteControl_(core.remoteControl())
     , playlistEditing_(core.playlistEditing())
     , sources_(core.sources())
     , activePlaylist_(core.activePlaylist())
@@ -217,6 +218,9 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     // menuRole is for).
     settingsAction->setMenuRole(QAction::PreferencesRole);
     connect(settingsAction, &QAction::triggered, this, [this]() { showSettingsDialog(); });
+    auto* remoteAction = new QAction(tr("Web remote…"), this);
+    remoteAction->setMenuRole(QAction::ApplicationSpecificRole);
+    connect(remoteAction, &QAction::triggered, this, [this]() { showSettingsDialog(QStringLiteral("remote")); });
     auto* updatesAction = new QAction(tr("Check for updates"), this);
     updatesAction->setMenuRole(QAction::ApplicationSpecificRole);
     connect(updatesAction, &QAction::triggered, this, &MainWindow::checkForUpdatesRequested);
@@ -243,6 +247,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
         const auto glyph
             = [](const char* name) { return Theme::icon(QString::fromLatin1(name), Theme::IconColor::Ink, 16); };
         settingsAction->setIcon(glyph("tune"));
+        remoteAction->setIcon(glyph("smartphone"));
         updatesAction->setIcon(glyph("upgrade"));
         introductionAction->setIcon(glyph("info"));
         aboutAction->setIcon(glyph("cloudmus"));
@@ -265,6 +270,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
         // closeEvent()): into the tray, or out of the app.
         auto* appMenu = nativeBar->addMenu(tr("File"));
         appMenu->addAction(settingsAction);
+        appMenu->addAction(remoteAction);
         appMenu->addAction(updatesAction);
         appMenu->addAction(introductionAction);
         appMenu->addAction(aboutAction);
@@ -280,6 +286,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
         // named for the app the way macOS names its application menu.
         auto* appMenu = nativeBar->addMenu(QStringLiteral("CloudMus"));
         appMenu->addAction(settingsAction);
+        appMenu->addAction(remoteAction);
         appMenu->addAction(updatesAction);
         appMenu->addAction(introductionAction);
         appMenu->addAction(aboutAction);
@@ -312,6 +319,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
         menuButton->setPopupMode(QToolButton::InstantPopup);
         auto* menu = new QMenu(menuButton);
         menu->addAction(settingsAction);
+        menu->addAction(remoteAction);
         menu->addAction(updatesAction);
         menu->addAction(introductionAction);
         menu->addAction(aboutAction);
@@ -2344,7 +2352,7 @@ void MainWindow::showAboutDialog() { Ui::AboutDialog(audioPulse_, logoSound_, th
 void MainWindow::showSettingsDialog(const QString& openAt)
 {
     SettingsDialog dialog(
-        settings_, analytics_, sourceManager_, downloads_, preload_, caching_, hotkeys_, this, openAt);
+        settings_, analytics_, sourceManager_, downloads_, preload_, caching_, hotkeys_, remoteControl_, this, openAt);
     // While it's up, this window's toasts (an auth error from App::SourceSession,
     // a download finishing) go to the dialog instead: this window is
     // behind it, where they'd go unseen. Restored before the dialog, and

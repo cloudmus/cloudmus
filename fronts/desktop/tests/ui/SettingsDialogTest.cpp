@@ -9,6 +9,7 @@
 #include "Analytics.h"
 #include "AuthStates.h"
 #include "Caching.h"
+#include "Core.h"
 #include "CoverArtCache.h"
 #include "Downloads.h"
 #include "FakeBackend.h"
@@ -47,7 +48,7 @@ private:
     void open(Ui::SettingsDialog::ApplyMode mode)
     {
         dialog_ = std::make_unique<Ui::SettingsDialog>(*settings_, *analytics_, *sourceManager_,
-            *downloads_, *preload_, *caching_, *hotkeys_, nullptr, QString(), mode);
+            *downloads_, *preload_, *caching_, *hotkeys_, core_->remoteControl(), nullptr, QString(), mode);
         // The first page is built only once shown (Settings::PageStack).
         dialog_->show();
         QTRY_VERIFY(notificationCheck() != nullptr);
@@ -57,7 +58,8 @@ private:
     void openAt(const QString& id)
     {
         dialog_ = std::make_unique<Ui::SettingsDialog>(*settings_, *analytics_, *sourceManager_, *downloads_,
-            *preload_, *caching_, *hotkeys_, nullptr, id, Ui::SettingsDialog::ApplyMode::Instant);
+            *preload_, *caching_, *hotkeys_, core_->remoteControl(), nullptr, id,
+            Ui::SettingsDialog::ApplyMode::Instant);
         dialog_->show();
     }
 
@@ -102,6 +104,8 @@ private:
     std::unique_ptr<ViewModel::Preload> preload_;
     std::unique_ptr<ViewModel::Caching> caching_;
     std::unique_ptr<Hotkeys::Registry> hotkeys_;
+    // Only for its RemoteControl, which the dialog's page shows.
+    std::unique_ptr<App::Core> core_;
     std::unique_ptr<Ui::SettingsDialog> dialog_;
 
 private slots:
@@ -121,11 +125,13 @@ private slots:
         preload_ = std::make_unique<ViewModel::Preload>(*playback_, *settings_);
         caching_ = std::make_unique<ViewModel::Caching>(*playback_, coverArtCache_, *settings_);
         hotkeys_ = std::make_unique<Hotkeys::Registry>(*settings_);
+        core_ = std::make_unique<App::Core>();
     }
 
     void cleanup()
     {
         dialog_.reset();
+        core_.reset();
         hotkeys_.reset();
         caching_.reset();
         preload_.reset();
@@ -210,6 +216,12 @@ private slots:
     {
         openAt(QStringLiteral("privacy"));
         QTRY_COMPARE(sidebar()->currentIndex().data().toString(), QStringLiteral("Privacy"));
+    }
+
+    void opensAtTheRemotePage()
+    {
+        openAt(QStringLiteral("remote"));
+        QTRY_COMPARE(sidebar()->currentIndex().data().toString(), QStringLiteral("Web remote"));
     }
 
     // A proxy just added has no host yet: it waits for one, and doesn't

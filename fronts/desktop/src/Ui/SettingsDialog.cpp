@@ -28,6 +28,7 @@
 #include "Settings/PageStack.h"
 #include "Settings/PlaybackPage.h"
 #include "Settings/PrivacyPage.h"
+#include "Settings/RemotePage.h"
 #include "Settings/SourcePage.h"
 #include "Settings/StartupPage.h"
 #include "SidebarModel.h"
@@ -67,7 +68,8 @@ SettingsDialog::ApplyMode SettingsDialog::platformApplyMode()
 
 SettingsDialog::SettingsDialog(Config::Settings& settings, App::Analytics& analytics, Rpc::SourceManager& sourceManager,
     ViewModel::Downloads& downloads, ViewModel::Preload& preload, ViewModel::Caching& caching,
-    Hotkeys::Registry& hotkeys, QWidget* parent, const QString& openAt, ApplyMode applyMode)
+    Hotkeys::Registry& hotkeys, ViewModel::RemoteControl& remoteControl, QWidget* parent, const QString& openAt,
+    ApplyMode applyMode)
     : QDialog(parent)
     , settings_(settings)
     , sourceManager_(sourceManager)
@@ -137,6 +139,7 @@ SettingsDialog::SettingsDialog(Config::Settings& settings, App::Analytics& analy
     auto* network = new Settings::NetworkPage(settings_, sourceSettings_, *toastNotifier_, restarts_,
         applyMode == ApplyMode::Instant, this);
     addPage(network);
+    addPage(new Settings::RemotePage(remoteControl, this));
     addPage(new Settings::BatteryPage(settings_, this));
     addPage(new Settings::PrivacyPage(settings_, analytics, this));
     for (const Rpc::BackendManifest& manifest : sourceManager.manifests()) {

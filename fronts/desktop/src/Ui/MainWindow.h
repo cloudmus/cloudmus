@@ -48,6 +48,7 @@ class CoverArtCache;
 namespace ViewModel {
 class ConnectionStatus;
 class LogoSound;
+class RemoteControl;
 class SidebarModel;
 }
 
@@ -316,6 +317,8 @@ private:
     ViewModel::Caching& caching_;
     // The keyboard shortcuts' settings (the Settings dialog's page).
     Hotkeys::Registry& hotkeys_;
+    // The web remote's settings (the Settings dialog's page).
+    ViewModel::RemoteControl& remoteControl_;
     App::PlaylistEditing& playlistEditing_;
     // The sources and their playlists; owns sidebarModel_.
     ViewModel::Sources& sources_;
