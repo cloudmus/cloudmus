@@ -235,6 +235,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Aktion</translation>
     </message>
     <message>
+        <source>Add %1 to the queue</source>
+        <translation>„%1“ zur Warteschlange hinzufügen</translation>
+    </message>
+    <message>
         <source>Add proxy</source>
         <translation>Proxy hinzufügen</translation>
     </message>
@@ -251,12 +255,20 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Zur Warteschlange hinzufügen</translation>
     </message>
     <message>
+        <source>Add to the queue</source>
+        <translation>Zur Warteschlange hinzufügen</translation>
+    </message>
+    <message>
         <source>Added to &quot;%1&quot;</source>
         <translation>Zu „%1“ hinzugefügt</translation>
     </message>
     <message>
         <source>Added to Liked</source>
         <translation>Zu „Gefällt mir“ hinzugefügt</translation>
+    </message>
+    <message>
+        <source>Added to the queue: %1</source>
+        <translation>Zur Warteschlange hinzugefügt: %1</translation>
     </message>
     <message>
         <source>Address in the code: %1</source>
@@ -333,6 +345,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
     <message>
         <source>Another network</source>
         <translation>Anderes Netzwerk</translation>
+    </message>
+    <message>
+        <source>Anyone who scans the code or gets the link can play, skip and change the queue. Your playlists and likes aren&apos;t shown.</source>
+        <translation>Wer den Code scannt oder den Link bekommt, kann Musik abspielen, überspringen und die Warteschlange ändern. Ihre Playlists und Likes werden nicht gezeigt.</translation>
     </message>
     <message>
         <source>App</source>
@@ -515,6 +531,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>CloudMus-Update</translation>
     </message>
     <message>
+        <source>CloudMus was restarted since. Find it again by searching.</source>
+        <translation>CloudMus wurde seitdem neu gestartet. Suchen Sie es erneut.</translation>
+    </message>
+    <message>
         <source>Confirm the update in Android&apos;s window. CloudMus closes and opens again in the new version.</source>
         <translation>Bestätige das Update im Android-Fenster. CloudMus wird geschlossen und in der neuen Version wieder geöffnet.</translation>
     </message>
@@ -551,6 +571,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Befehl kopieren</translation>
     </message>
     <message>
+        <source>Copy link</source>
+        <translation>Link kopieren</translation>
+    </message>
+    <message>
         <source>Copy message</source>
         <translation>Nachricht kopieren</translation>
     </message>
@@ -579,6 +603,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Die Anmeldeseite konnte nicht über den Proxy der Quelle verbunden werden.</translation>
     </message>
     <message>
+        <source>Couldn&apos;t do that. Try again.</source>
+        <translation>Das hat nicht geklappt. Versuchen Sie es erneut.</translation>
+    </message>
+    <message>
         <source>Couldn&apos;t find the file to save</source>
         <translation>Die zu speichernde Datei wurde nicht gefunden</translation>
     </message>
@@ -589,6 +617,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
     <message>
         <source>Couldn&apos;t load the settings: %1</source>
         <translation>Einstellungen konnten nicht geladen werden: %1</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t load this</source>
+        <translation>Konnte nicht geladen werden</translation>
     </message>
     <message>
         <source>Couldn&apos;t open %1 in a browser</source>
@@ -605,6 +637,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
     <message>
         <source>Couldn&apos;t save &quot;%1&quot;</source>
         <translation>„%1“ konnte nicht gespeichert werden</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t search in: %1</source>
+        <translation>Suche nicht möglich in: %1</translation>
     </message>
     <message>
         <source>Couldn&apos;t write the file to %1</source>
@@ -764,6 +800,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Downloads sind nur für Ihr eigenes Hören gedacht</translation>
     </message>
     <message>
+        <source>Drag to move</source>
+        <translation>Zum Verschieben ziehen</translation>
+    </message>
+    <message>
         <source>Duration</source>
         <translation>Dauer</translation>
     </message>
@@ -834,6 +874,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
     <message>
         <source>Filter the playlist</source>
         <translation>Wiedergabeliste filtern</translation>
+    </message>
+    <message>
+        <source>Find a track above and add it to the queue.</source>
+        <translation>Suchen Sie oben einen Titel und fügen Sie ihn zur Warteschlange hinzu.</translation>
     </message>
     <message>
         <source>Finish signing in in the window that has opened.</source>
@@ -928,6 +972,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Ich stimme zu</translation>
     </message>
     <message>
+        <source>If the page doesn&apos;t open on the phone, allow incoming connections to port %1 in this computer&apos;s firewall.</source>
+        <translation>Wenn sich die Seite auf dem Telefon nicht öffnet, erlauben Sie eingehende Verbindungen zu Port %1 in der Firewall dieses Computers.</translation>
+    </message>
+    <message>
         <source>If the player has found a place in your day, please give it a star on GitHub. It&apos;s easy for you and it makes the author happy.</source>
         <translation>Wenn der Player einen Platz in Ihrem Alltag gefunden hat, geben Sie ihm doch einen Stern auf GitHub. Für Sie ist es ein Klick, für den Autor eine große Freude.</translation>
     </message>
@@ -984,6 +1032,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>CloudMus bei der Anmeldung starten</translation>
     </message>
     <message>
+        <source>Let devices on this network control the music</source>
+        <translation>Geräte in diesem Netzwerk die Musik steuern lassen</translation>
+    </message>
+    <message>
         <source>License</source>
         <translation>Lizenz</translation>
     </message>
@@ -1014,6 +1066,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
     <message>
         <source>Likes</source>
         <translation>„Gefällt mir“</translation>
+    </message>
+    <message>
+        <source>Links given out before stop working.</source>
+        <translation>Bisher weitergegebene Links funktionieren dann nicht mehr.</translation>
     </message>
     <message>
         <source>Links open in CloudMus Sign-in&apos;s browser, a separate app (about 100 MB). Install the file %1 from the same release as this CloudMus, at %2.</source>
@@ -1073,6 +1129,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Mehr</translation>
     </message>
     <message>
+        <source>More tracks</source>
+        <translation>Weitere Titel</translation>
+    </message>
+    <message>
         <source>Music picked for you that never runs out</source>
         <translation>Für dich ausgewählte Musik, die nie ausgeht</translation>
     </message>
@@ -1095,6 +1155,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
     <message>
         <source>Never</source>
         <translation>Nie</translation>
+    </message>
+    <message>
+        <source>New code</source>
+        <translation>Neuer Code</translation>
     </message>
     <message>
         <source>New proxy</source>
@@ -1128,6 +1192,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
     <message>
         <source>No connection</source>
         <translation>Kein Netz</translation>
+    </message>
+    <message>
+        <source>No connection to CloudMus. Looking for it… If it doesn&apos;t come back, check that this device is on the same network and scan the code again.</source>
+        <translation>Keine Verbindung zu CloudMus. Wird gesucht … Wenn sie nicht zurückkommt, prüfen Sie, ob dieses Gerät im selben Netzwerk ist, und scannen Sie den Code erneut.</translation>
     </message>
     <message>
         <source>No description.</source>
@@ -1286,6 +1354,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>In der Seitenleiste erscheinen nur Favoriten sowie die regulären Playlists einer Quelle. Alles andere – Sender, Mixe, Titel mit „Gefällt mir“ – steht auf der Seite der Quelle: Klicken Sie in der Seitenleiste auf „%1“ und nutzen Sie den Stern neben einem Eintrag, um ihn zurückzuholen.</translation>
     </message>
     <message>
+        <source>Only the first tracks are shown.</source>
+        <translation>Nur die ersten Titel werden gezeigt.</translation>
+    </message>
+    <message>
         <source>Open</source>
         <translation>Öffnen</translation>
     </message>
@@ -1296,6 +1368,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
     <message>
         <source>Open %1 on any device and enter this code:</source>
         <translation>Öffnen Sie %1 auf einem beliebigen Gerät und geben Sie diesen Code ein:</translation>
+    </message>
+    <message>
+        <source>Open now: %1</source>
+        <translation>Gerade geöffnet: %1</translation>
     </message>
     <message>
         <source>Open Release Page</source>
@@ -1312,6 +1388,14 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
     <message>
         <source>Open the Library, pick a source and sign in</source>
         <translation>Öffne die Bibliothek, wähle eine Quelle und melde dich an</translation>
+    </message>
+    <message>
+        <source>Open the player</source>
+        <translation>Player öffnen</translation>
+    </message>
+    <message>
+        <source>Open the remote by its code</source>
+        <translation>Öffnen Sie die Fernbedienung über ihren Code</translation>
     </message>
     <message>
         <source>Open track page</source>
@@ -1366,6 +1450,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Wiedergabe</translation>
     </message>
     <message>
+        <source>Play %1</source>
+        <translation>„%1“ abspielen</translation>
+    </message>
+    <message>
         <source>Play / pause</source>
         <translation>Wiedergabe / Pause</translation>
     </message>
@@ -1390,6 +1478,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Wiedergabe</translation>
     </message>
     <message>
+        <source>Player</source>
+        <translation>Player</translation>
+    </message>
+    <message>
         <source>Playlist editing</source>
         <translation>Playlists bearbeiten</translation>
     </message>
@@ -1402,6 +1494,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Spielt einen Ton ab, der sagt, was getan wurde</translation>
     </message>
     <message>
+        <source>Plays next: %1</source>
+        <translation>Als Nächstes: %1</translation>
+    </message>
+    <message>
         <source>Plays the music</source>
         <translation>Spielt die Musik ab</translation>
     </message>
@@ -1412,6 +1508,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>Port</source>
         <translation>Port</translation>
+    </message>
+    <message>
+        <source>Position</source>
+        <translation>Position</translation>
     </message>
     <message>
         <source>Press play to start the station</source>
@@ -1442,6 +1542,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Qualität</translation>
     </message>
     <message>
+        <source>Queue</source>
+        <translation>Warteschlange</translation>
+    </message>
+    <message>
         <source>Quiet mode</source>
         <translation>Leisemodus</translation>
     </message>
@@ -1464,6 +1568,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>Radio: %1</source>
         <translation>Radio: %1</translation>
+    </message>
+    <message>
+        <source>Read more</source>
+        <translation>Weiterlesen</translation>
     </message>
     <message>
         <source>Recently played tracks stay out of the radio.</source>
@@ -1494,6 +1602,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Aus Favoriten entfernen</translation>
     </message>
     <message>
+        <source>Remove from the queue</source>
+        <translation>Aus der Warteschlange entfernen</translation>
+    </message>
+    <message>
         <source>Removed dislike</source>
         <translation>„Gefällt mir nicht“ entfernt</translation>
     </message>
@@ -1512,6 +1624,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>Removed from liked</source>
         <translation>Aus den Gefällt-mir-Titeln entfernt</translation>
+    </message>
+    <message>
+        <source>Repeat</source>
+        <translation>Wiederholen</translation>
     </message>
     <message>
         <source>Repeat: list</source>
@@ -1623,6 +1739,14 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Skalierung</translation>
     </message>
     <message>
+        <source>Scan the code in CloudMus again: Settings, Web remote.</source>
+        <translation>Scannen Sie den Code in CloudMus erneut: Einstellungen, Web-Fernbedienung.</translation>
+    </message>
+    <message>
+        <source>Scan the code in CloudMus: Settings, Web remote.</source>
+        <translation>Scannen Sie den Code in CloudMus: Einstellungen, Web-Fernbedienung.</translation>
+    </message>
+    <message>
         <source>Scan the code with your phone&apos;s camera and sign in on the phone. Both devices have to be on one network.</source>
         <translation>Scanne den Code mit der Kamera deines Telefons und melde dich dort an. Beide Geräte müssen im selben Netzwerk sein.</translation>
     </message>
@@ -1725,6 +1849,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>Show the window</source>
         <translation>Fenster anzeigen</translation>
+    </message>
+    <message>
+        <source>Shuffle</source>
+        <translation>Zufallswiedergabe</translation>
     </message>
     <message>
         <source>Shuffle: off</source>
@@ -1927,12 +2055,24 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Die Oberfläche, am Desktop und auf Smartphones</translation>
     </message>
     <message>
+        <source>The music service didn&apos;t answer.</source>
+        <translation>Der Musikdienst hat nicht geantwortet.</translation>
+    </message>
+    <message>
         <source>The music services&apos; backends</source>
         <translation>Die Backends der Musikdienste</translation>
     </message>
     <message>
         <source>The proxy was removed: using the system connection.</source>
         <translation>Proxy entfernt, die Systemverbindung wird verwendet.</translation>
+    </message>
+    <message>
+        <source>The queue has changed. Try again.</source>
+        <translation>Die Warteschlange hat sich geändert. Versuchen Sie es erneut.</translation>
+    </message>
+    <message>
+        <source>The queue is empty</source>
+        <translation>Die Warteschlange ist leer</translation>
     </message>
     <message>
         <source>The same shortcut as “%1”.</source>
@@ -1999,6 +2139,14 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Auf diesem Desktop können Anwendungen keine globalen Tastenkürzel verwenden.</translation>
     </message>
     <message>
+        <source>This device isn&apos;t connected to a network. Connect it to Wi-Fi or a cable, or turn on its hotspot.</source>
+        <translation>Dieses Gerät ist mit keinem Netzwerk verbunden. Verbinden Sie es per WLAN oder Kabel oder schalten Sie seinen Hotspot ein.</translation>
+    </message>
+    <message>
+        <source>This device isn&apos;t connected to a network. Connect it to Wi-Fi or turn on its hotspot.</source>
+        <translation>Dieses Gerät ist mit keinem Netzwerk verbunden. Verbinden Sie es mit einem WLAN oder schalten Sie seinen Hotspot ein.</translation>
+    </message>
+    <message>
         <source>This device&apos;s browser is old: the sign-in page may turn it away.</source>
         <translation>Der Browser dieses Geräts ist alt: Die Anmeldeseite weist ihn möglicherweise ab.</translation>
     </message>
@@ -2013,6 +2161,18 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>This folder isn&apos;t on the device&apos;s storage: pick one that is.</source>
         <translation>Dieser Ordner liegt nicht im Gerätespeicher: Wähle einen, der dort liegt.</translation>
+    </message>
+    <message>
+        <source>This link doesn&apos;t work any more</source>
+        <translation>Dieser Link funktioniert nicht mehr</translation>
+    </message>
+    <message>
+        <source>This list is out of date. Open it again.</source>
+        <translation>Diese Liste ist veraltet. Öffnen Sie sie erneut.</translation>
+    </message>
+    <message>
+        <source>This page is out of date</source>
+        <translation>Diese Seite ist veraltet</translation>
     </message>
     <message>
         <source>This system doesn&apos;t report its power saving mode.</source>
@@ -2043,6 +2203,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Um dich mit dem Telefon anzumelden, verbinde dieses Gerät mit dem Netzwerk des Telefons – zum Beispiel mit seinem Hotspot – und zeige den Code an.</translation>
     </message>
     <message>
+        <source>To the current track</source>
+        <translation>Zum aktuellen Titel</translation>
+    </message>
+    <message>
         <source>Today</source>
         <translation>Heute</translation>
     </message>
@@ -2069,6 +2233,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>Tracks downloaded in advance play on through a bad connection.</source>
         <translation>Vorab geladene Titel spielen auch bei schlechter Verbindung.</translation>
+    </message>
+    <message>
+        <source>Tracks, artists, albums</source>
+        <translation>Titel, Künstler, Alben</translation>
     </message>
     <message>
         <source>Tray icon for</source>
@@ -2161,6 +2329,14 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>Waiting for the code %1 to be confirmed</source>
         <translation>Warten auf die Bestätigung des Codes %1</translation>
+    </message>
+    <message>
+        <source>Web remote</source>
+        <translation>Web-Fernbedienung</translation>
+    </message>
+    <message>
+        <source>Web remote…</source>
+        <translation>Web-Fernbedienung …</translation>
     </message>
     <message>
         <source>Welcome to CloudMus</source>

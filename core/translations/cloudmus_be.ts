@@ -240,6 +240,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Дзеянне</translation>
     </message>
     <message>
+        <source>Add %1 to the queue</source>
+        <translation>Дадаць «%1» у чаргу</translation>
+    </message>
+    <message>
         <source>Add proxy</source>
         <translation>Дадаць проксі</translation>
     </message>
@@ -256,12 +260,20 @@ You can try again later or download the new version yourself.</source>
         <translation>Дадаць у чаргу</translation>
     </message>
     <message>
+        <source>Add to the queue</source>
+        <translation>Дадаць у чаргу</translation>
+    </message>
+    <message>
         <source>Added to &quot;%1&quot;</source>
         <translation>Дададзена ў «%1»</translation>
     </message>
     <message>
         <source>Added to Liked</source>
         <translation>Дададзена ў падабаныя</translation>
+    </message>
+    <message>
+        <source>Added to the queue: %1</source>
+        <translation>Дададзена ў чаргу: %1</translation>
     </message>
     <message>
         <source>Address in the code: %1</source>
@@ -338,6 +350,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Another network</source>
         <translation>Іншая сетка</translation>
+    </message>
+    <message>
+        <source>Anyone who scans the code or gets the link can play, skip and change the queue. Your playlists and likes aren&apos;t shown.</source>
+        <translation>Любы, хто адсканіруе код ці атрымае спасылку, зможа ўключаць і пераключаць музыку і змяняць чаргу. Вашы плэйлісты і лайкі не паказваюцца.</translation>
     </message>
     <message>
         <source>App</source>
@@ -520,6 +536,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Абнаўленне CloudMus</translation>
     </message>
     <message>
+        <source>CloudMus was restarted since. Find it again by searching.</source>
+        <translation>З таго часу CloudMus перазапускаўся. Знайдзіце гэта зноў праз пошук.</translation>
+    </message>
+    <message>
         <source>Confirm the update in Android&apos;s window. CloudMus closes and opens again in the new version.</source>
         <translation>Пацвердзіце абнаўленне ў акне Android. CloudMus закрыецца і адкрыецца зноў ужо ў новай версіі.</translation>
     </message>
@@ -556,6 +576,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Скапіяваць каманду</translation>
     </message>
     <message>
+        <source>Copy link</source>
+        <translation>Скапіраваць спасылку</translation>
+    </message>
+    <message>
         <source>Copy message</source>
         <translation>Скапіяваць паведамленне</translation>
     </message>
@@ -584,6 +608,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Не ўдалося адкрыць старонку ўваходу праз проксі крыніцы.</translation>
     </message>
     <message>
+        <source>Couldn&apos;t do that. Try again.</source>
+        <translation>Не атрымалася. Паспрабуйце яшчэ раз.</translation>
+    </message>
+    <message>
         <source>Couldn&apos;t find the file to save</source>
         <translation>Не ўдалося знайсці файл для захавання</translation>
     </message>
@@ -594,6 +622,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Couldn&apos;t load the settings: %1</source>
         <translation>Не атрымалася загрузіць налады: %1</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t load this</source>
+        <translation>Не ўдалося загрузіць</translation>
     </message>
     <message>
         <source>Couldn&apos;t open %1 in a browser</source>
@@ -610,6 +642,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Couldn&apos;t save &quot;%1&quot;</source>
         <translation>Не атрымалася захаваць «%1»</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t search in: %1</source>
+        <translation>Не ўдалося пашукаць у: %1</translation>
     </message>
     <message>
         <source>Couldn&apos;t write the file to %1</source>
@@ -772,6 +808,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Спампоўкі — толькі для асабістага праслухоўвання</translation>
     </message>
     <message>
+        <source>Drag to move</source>
+        <translation>Перацягніце, каб перамясціць</translation>
+    </message>
+    <message>
         <source>Duration</source>
         <translation>Даўжыня</translation>
     </message>
@@ -842,6 +882,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Filter the playlist</source>
         <translation>Фільтр па плэйлісце</translation>
+    </message>
+    <message>
+        <source>Find a track above and add it to the queue.</source>
+        <translation>Знайдзіце трэк у пошуку вышэй і дадайце яго ў чаргу.</translation>
     </message>
     <message>
         <source>Finish signing in in the window that has opened.</source>
@@ -936,6 +980,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Згодны</translation>
     </message>
     <message>
+        <source>If the page doesn&apos;t open on the phone, allow incoming connections to port %1 in this computer&apos;s firewall.</source>
+        <translation>Калі старонка не адкрываецца на тэлефоне, дазвольце ўваходныя падключэнні да порта %1 у файрволе гэтага камп&apos;ютара.</translation>
+    </message>
+    <message>
         <source>If the player has found a place in your day, please give it a star on GitHub. It&apos;s easy for you and it makes the author happy.</source>
         <translation>Калі плэер прыйшоўся вам даспадобы, пастаўце яму зорачку на GitHub. Вам няцяжка, а аўтару прыемна.</translation>
     </message>
@@ -992,6 +1040,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Запускаць CloudMus пры ўваходзе ў сістэму</translation>
     </message>
     <message>
+        <source>Let devices on this network control the music</source>
+        <translation>Кіраванне музыкай з прылад у гэтай сетцы</translation>
+    </message>
+    <message>
         <source>License</source>
         <translation>Ліцэнзія</translation>
     </message>
@@ -1022,6 +1074,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Likes</source>
         <translation>Лайкі</translation>
+    </message>
+    <message>
+        <source>Links given out before stop working.</source>
+        <translation>Выдадзеныя раней спасылкі перастануць працаваць.</translation>
     </message>
     <message>
         <source>Links open in CloudMus Sign-in&apos;s browser, a separate app (about 100 MB). Install the file %1 from the same release as this CloudMus, at %2.</source>
@@ -1081,6 +1137,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Яшчэ</translation>
     </message>
     <message>
+        <source>More tracks</source>
+        <translation>Яшчэ трэкі</translation>
+    </message>
+    <message>
         <source>Music picked for you that never runs out</source>
         <translation>Музыка, падабраная для вас, якая не сканчаецца</translation>
     </message>
@@ -1103,6 +1163,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Never</source>
         <translation>Ніколі</translation>
+    </message>
+    <message>
+        <source>New code</source>
+        <translation>Новы код</translation>
     </message>
     <message>
         <source>New proxy</source>
@@ -1136,6 +1200,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>No connection</source>
         <translation>Няма сеткі</translation>
+    </message>
+    <message>
+        <source>No connection to CloudMus. Looking for it… If it doesn&apos;t come back, check that this device is on the same network and scan the code again.</source>
+        <translation>Няма сувязі з CloudMus. Шукаем… Калі сувязь не вернецца, праверце, што гэтая прылада ў той жа сетцы, і адсканіруйце код зноў.</translation>
     </message>
     <message>
         <source>No description.</source>
@@ -1294,6 +1362,10 @@ You can try again later or download the new version yourself.</source>
         <translation>На бакавой панэлі паказаны толькі абраныя элементы і звычайныя плэйлісты крыніцы. Усё астатняе — станцыі, міксы, падабаныя трэкі — пералічана на старонцы крыніцы: націсніце «%1» на бакавой панэлі і скарыстайце зорку каля запісу, каб вярнуць яго.</translation>
     </message>
     <message>
+        <source>Only the first tracks are shown.</source>
+        <translation>Паказаны толькі першыя трэкі.</translation>
+    </message>
+    <message>
         <source>Open</source>
         <translation>Адкрыць</translation>
     </message>
@@ -1304,6 +1376,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Open %1 on any device and enter this code:</source>
         <translation>Адкрыйце %1 на любой прыладзе і ўвядзіце гэты код:</translation>
+    </message>
+    <message>
+        <source>Open now: %1</source>
+        <translation>Адкрыта зараз: %1</translation>
     </message>
     <message>
         <source>Open Release Page</source>
@@ -1320,6 +1396,14 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Open the Library, pick a source and sign in</source>
         <translation>Адкрыйце бібліятэку, выберыце крыніцу і ўвайдзіце</translation>
+    </message>
+    <message>
+        <source>Open the player</source>
+        <translation>Адкрыць плэер</translation>
+    </message>
+    <message>
+        <source>Open the remote by its code</source>
+        <translation>Адкрыйце пульт па кодзе</translation>
     </message>
     <message>
         <source>Open track page</source>
@@ -1374,6 +1458,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Прайграць</translation>
     </message>
     <message>
+        <source>Play %1</source>
+        <translation>Прайграць «%1»</translation>
+    </message>
+    <message>
         <source>Play / pause</source>
         <translation>Прайграванне / паўза</translation>
     </message>
@@ -1398,6 +1486,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Прайграванне</translation>
     </message>
     <message>
+        <source>Player</source>
+        <translation>Плэер</translation>
+    </message>
+    <message>
         <source>Playlist editing</source>
         <translation>Рэдагаванне плэйлістаў</translation>
     </message>
@@ -1410,6 +1502,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Прайгравае гук пра зробленае</translation>
     </message>
     <message>
+        <source>Plays next: %1</source>
+        <translation>Іграе наступным: %1</translation>
+    </message>
+    <message>
         <source>Plays the music</source>
         <translation>Грае музыку</translation>
     </message>
@@ -1420,6 +1516,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Port</source>
         <translation>Порт</translation>
+    </message>
+    <message>
+        <source>Position</source>
+        <translation>Пазіцыя</translation>
     </message>
     <message>
         <source>Press play to start the station</source>
@@ -1450,6 +1550,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Якасць</translation>
     </message>
     <message>
+        <source>Queue</source>
+        <translation>Чарга</translation>
+    </message>
+    <message>
         <source>Quiet mode</source>
         <translation>Ціхі рэжым</translation>
     </message>
@@ -1472,6 +1576,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Radio: %1</source>
         <translation>Радыё: %1</translation>
+    </message>
+    <message>
+        <source>Read more</source>
+        <translation>Чытаць далей</translation>
     </message>
     <message>
         <source>Recently played tracks stay out of the radio.</source>
@@ -1502,6 +1610,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Прыбраць з абранага</translation>
     </message>
     <message>
+        <source>Remove from the queue</source>
+        <translation>Прыбраць з чаргі</translation>
+    </message>
+    <message>
         <source>Removed dislike</source>
         <translation>«Не падабаецца» зняты</translation>
     </message>
@@ -1520,6 +1632,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Removed from liked</source>
         <translation>Выдалена з падабаных</translation>
+    </message>
+    <message>
+        <source>Repeat</source>
+        <translation>Паўтор</translation>
     </message>
     <message>
         <source>Repeat: list</source>
@@ -1631,6 +1747,14 @@ Do you agree to use downloads only this way?</source>
         <translation>Маштаб</translation>
     </message>
     <message>
+        <source>Scan the code in CloudMus again: Settings, Web remote.</source>
+        <translation>Адсканіруйце код у CloudMus нанова: Налады, Вэб-пульт.</translation>
+    </message>
+    <message>
+        <source>Scan the code in CloudMus: Settings, Web remote.</source>
+        <translation>Адсканіруйце код у CloudMus: Налады, Вэб-пульт.</translation>
+    </message>
+    <message>
         <source>Scan the code with your phone&apos;s camera and sign in on the phone. Both devices have to be on one network.</source>
         <translation>Адсканіруйце код камерай тэлефона і ўвайдзіце на тэлефоне. Абедзве прылады мусяць быць у адной сетцы.</translation>
     </message>
@@ -1733,6 +1857,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Show the window</source>
         <translation>Паказаць акно</translation>
+    </message>
+    <message>
+        <source>Shuffle</source>
+        <translation>Перамяшаць</translation>
     </message>
     <message>
         <source>Shuffle: off</source>
@@ -1935,12 +2063,24 @@ Do you agree to use downloads only this way?</source>
         <translation>Інтэрфейс на камп’ютары і на тэлефонах</translation>
     </message>
     <message>
+        <source>The music service didn&apos;t answer.</source>
+        <translation>Музычны сэрвіс не адказаў.</translation>
+    </message>
+    <message>
         <source>The music services&apos; backends</source>
         <translation>Бэкенды музычных сэрвісаў</translation>
     </message>
     <message>
         <source>The proxy was removed: using the system connection.</source>
         <translation>Проксі выдалены, выкарыстоўваецца сістэмнае падключэнне.</translation>
+    </message>
+    <message>
+        <source>The queue has changed. Try again.</source>
+        <translation>Чарга змянілася. Паспрабуйце яшчэ раз.</translation>
+    </message>
+    <message>
+        <source>The queue is empty</source>
+        <translation>Чарга пустая</translation>
     </message>
     <message>
         <source>The same shortcut as “%1”.</source>
@@ -2007,6 +2147,14 @@ Do you agree to use downloads only this way?</source>
         <translation>У гэтым асяроддзі працоўнага стала праграмы не могуць атрымаць глабальныя спалучэнні клавіш.</translation>
     </message>
     <message>
+        <source>This device isn&apos;t connected to a network. Connect it to Wi-Fi or a cable, or turn on its hotspot.</source>
+        <translation>Гэтая прылада не падключана да сеткі. Падключыце яе да Wi-Fi або кабелем ці ўключыце на ёй пункт доступу.</translation>
+    </message>
+    <message>
+        <source>This device isn&apos;t connected to a network. Connect it to Wi-Fi or turn on its hotspot.</source>
+        <translation>Гэтая прылада не падключана да сеткі. Падключыце яе да Wi-Fi ці ўключыце на ёй пункт доступу.</translation>
+    </message>
+    <message>
         <source>This device&apos;s browser is old: the sign-in page may turn it away.</source>
         <translation>Браўзер гэтай прылады састарэў: старонка ўваходу можа яго не пусціць.</translation>
     </message>
@@ -2021,6 +2169,18 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>This folder isn&apos;t on the device&apos;s storage: pick one that is.</source>
         <translation>Гэтая папка не ў памяці прылады: выберыце папку з яе.</translation>
+    </message>
+    <message>
+        <source>This link doesn&apos;t work any more</source>
+        <translation>Гэтая спасылка больш не працуе</translation>
+    </message>
+    <message>
+        <source>This list is out of date. Open it again.</source>
+        <translation>Гэты спіс састарэў. Адкрыйце яго нанова.</translation>
+    </message>
+    <message>
+        <source>This page is out of date</source>
+        <translation>Гэтая старонка састарэла</translation>
     </message>
     <message>
         <source>This system doesn&apos;t report its power saving mode.</source>
@@ -2051,6 +2211,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Каб увайсці з тэлефона, падключыце гэтую прыладу да сеткі тэлефона — напрыклад, да яго пункта доступу — і пакажыце код.</translation>
     </message>
     <message>
+        <source>To the current track</source>
+        <translation>Да бягучага трэка</translation>
+    </message>
+    <message>
         <source>Today</source>
         <translation>Сёння</translation>
     </message>
@@ -2077,6 +2241,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Tracks downloaded in advance play on through a bad connection.</source>
         <translation>Спампаваныя загадзя трэкі граюць і пры дрэннай сувязі.</translation>
+    </message>
+    <message>
+        <source>Tracks, artists, albums</source>
+        <translation>Трэкі, выканаўцы, альбомы</translation>
     </message>
     <message>
         <source>Tray icon for</source>
@@ -2169,6 +2337,14 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Waiting for the code %1 to be confirmed</source>
         <translation>Чакаем пацвярджэння кода %1</translation>
+    </message>
+    <message>
+        <source>Web remote</source>
+        <translation>Вэб-пульт</translation>
+    </message>
+    <message>
+        <source>Web remote…</source>
+        <translation>Вэб-пульт…</translation>
     </message>
     <message>
         <source>Welcome to CloudMus</source>

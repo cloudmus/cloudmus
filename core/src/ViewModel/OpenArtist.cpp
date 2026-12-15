@@ -31,12 +31,14 @@ OpenArtist::OpenArtist(Rpc::SourceManager& sources, Covers::CoverArtCache& cover
 {
 }
 
-QString OpenArtist::facts() const
+QString OpenArtist::facts() const { return factsFor(details_); }
+
+QString OpenArtist::factsFor(const ArtistDetails& details)
 {
     QStringList facts {
-        details_.genres.value_or(QStringList()).join(QStringLiteral(", ")),
-        details_.countries.value_or(QStringList()).join(QStringLiteral(", ")),
-        details_.listeners ? tr("%1 listeners").arg(*details_.listeners) : QString()
+        details.genres.value_or(QStringList()).join(QStringLiteral(", ")),
+        details.countries.value_or(QStringList()).join(QStringLiteral(", ")),
+        details.listeners ? tr("%1 listeners").arg(*details.listeners) : QString()
     };
     facts.removeAll(QString());
     return facts.join(QStringLiteral(" · "));

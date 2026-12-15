@@ -132,6 +132,7 @@ add_library(cloudmus-core STATIC
 
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/AudioPulse.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/LogoSound.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/RemoteControl.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/ConnectionStatus.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/Messages.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/NowPlaying.cpp
@@ -159,6 +160,13 @@ add_library(cloudmus-core STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Update/ReleaseFeed.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Update/UpdateChecker.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Update/UpdateDownloader.cpp
+
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Addresses.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Api.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Handles.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/HttpServer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Key.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Texts.cpp
 
     ${GENERATED_DIR}/RpcMethods.cpp
 )
@@ -193,6 +201,49 @@ set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/resources/sounds/cloudmu
 qt_add_resources(cloudmus-core "logoSound" PREFIX "/sounds"
     FILES ${CMAKE_CURRENT_SOURCE_DIR}/resources/sounds/cloudmus-logo.mp3)
 
+set(webRemoteFiles
+    web/index.html
+    web/app.js
+    web/style.css
+    fonts/Manrope-Regular.ttf
+    fonts/Manrope-SemiBold.ttf
+    fonts/Manrope-Bold.ttf
+    icons/logo.svg
+    icons/symbols/album.svg
+    icons/symbols/arrow_back.svg
+    icons/symbols/close.svg
+    icons/symbols/cloud_off.svg
+    icons/symbols/delete.svg
+    icons/symbols/expand_more.svg
+    icons/symbols/history.svg
+    icons/symbols/more_vert.svg
+    icons/symbols/music_note.svg
+    icons/symbols/pause.svg
+    icons/symbols/person.svg
+    icons/symbols/play_arrow.svg
+    icons/symbols/playlist_add.svg
+    icons/symbols/playlist_play.svg
+    icons/symbols/repeat.svg
+    icons/symbols/repeat_one.svg
+    icons/symbols/search.svg
+    icons/symbols/shuffle.svg
+    icons/symbols/skip_next.svg
+    icons/symbols/skip_previous.svg
+    icons/symbols/volume_down.svg
+    icons/symbols/volume_up.svg
+)
+set(webRemoteResources)
+foreach(file IN LISTS webRemoteFiles)
+    set(path "${CMAKE_CURRENT_SOURCE_DIR}/resources/${file}")
+    string(REGEX REPLACE "^web/|^icons/symbols/" "" alias "${file}")
+    if(file MATCHES "^icons/symbols/")
+        set(alias "icons/${alias}")
+    endif()
+    set_source_files_properties("${path}" PROPERTIES QT_RESOURCE_ALIAS "${alias}")
+    list(APPEND webRemoteResources "${path}")
+endforeach()
+qt_add_resources(cloudmus-core "webRemote" PREFIX "/web-remote" FILES ${webRemoteResources})
+
 target_include_directories(cloudmus-core PUBLIC
     ${GENERATED_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Rpc
@@ -206,6 +257,7 @@ target_include_directories(cloudmus-core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Timing
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Update
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote
 )
 
 target_link_libraries(cloudmus-core PUBLIC
@@ -313,6 +365,9 @@ if(BUILD_TESTING AND NOT ANDROID)
             tests/TrackListUpdateTest.cpp
             tests/TrackStatesTest.cpp
             tests/UpdateScreenTest.cpp
+            tests/WebRemoteAccessTest.cpp
+            tests/WebRemoteApiTest.cpp
+            tests/WebRemoteServerTest.cpp
         )
         target_link_libraries(cloudmus-core-tests PRIVATE cloudmus-core-test-support)
         # The test files' own directory: TrackFileTest finds data/ by it.

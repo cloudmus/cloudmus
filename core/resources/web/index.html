@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#14100d">
+<meta name="mobile-web-app-capable" content="yes">
+<title>CloudMus</title>
+<link rel="icon" href="/icons/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="app" hidden>
+  <header id="top">
+    <button id="back" class="icon-button" hidden><i class="icon" data-icon="arrow_back"></i></button>
+    <label id="search-box">
+      <i class="icon" data-icon="search"></i>
+      <input id="search" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button id="search-clear" class="icon-button" hidden><i class="icon" data-icon="close"></i></button>
+    </label>
+  </header>
+  <div id="offline" role="status" hidden></div>
+  <main id="view" tabindex="-1"></main>
+  <button id="to-current" hidden></button>
+  <section id="player"></section>
+</div>
+<div id="notice" hidden></div>
+<dialog id="sheet" tabindex="-1"></dialog>
+<div id="toasts" role="status" aria-live="polite"></div>
+<noscript>CloudMus needs JavaScript here.</noscript>
+<script src="/app.js" type="module"></script>
+</body>
+</html>

@@ -9,7 +9,8 @@ it, and neither's sources may be reached into from here.
 - `src/<Namespace>/` — a folder is named exactly after the namespace it
   implements (`namespace Rpc` → `src/Rpc/`). Backends and RPC (`Rpc`),
   playback (`Playback`), settings (`Config`), state (`App`), view models
-  (`ViewModel`), and the rest of what sits below the view.
+  (`ViewModel`), the web remote's server and API (`WebRemote`,
+  `docs/web-remote.md`), and the rest of what sits below the view.
 - `common/` — `cloudmus-common`: the little that needs Qt Core/Gui alone
   (`I18n`, `Covers/CoverPicture`, `Covers/MeshAura`, `About/People.h`, `Intro`, `Qr`, `Power`),
   which the mobile front's UI process links without the rest of the core.
@@ -18,6 +19,9 @@ it, and neither's sources may be reached into from here.
 - `resources/` — what both fronts embed: fonts, the icon symbols, the logo
   and cloud, the About data (`people.json`, agents, technologies), the sound
   logo. Each front lists what it needs in its own `.qrc` or CMake file.
+  `resources/web/` is the web remote's page, which the core itself embeds and
+  serves; plain files, no build step. Its texts are listed in
+  `WebRemote/Texts.cpp` for the translations (a test holds the two together).
 - `translations/` — the texts of both fronts and the core, each once per
   language (`docs/development.md`, "Translations").
 - `tests/` — QtTest, as `cloudmus-core-tests` (built by the desktop front's

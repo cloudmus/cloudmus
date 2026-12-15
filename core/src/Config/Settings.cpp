@@ -181,6 +181,27 @@ QString Settings::sidebarSelection() const { return settings_.value(QStringLiter
 
 void Settings::setSidebarSelection(const QString& key) { settings_.setValue(QStringLiteral("sidebar/selection"), key); }
 
+bool Settings::webRemoteEnabled() const { return settings_.value(QStringLiteral("webRemote/enabled"), false).toBool(); }
+
+void Settings::setWebRemoteEnabled(bool enabled) { settings_.setValue(QStringLiteral("webRemote/enabled"), enabled); }
+
+QString Settings::webRemoteKey() const { return settings_.value(QStringLiteral("webRemote/key")).toString(); }
+
+void Settings::setWebRemoteKey(const QString& key)
+{
+    settings_.setValue(QStringLiteral("webRemote/key"), key);
+    settings_.sync();
+    restrictPermissions();
+}
+
+quint16 Settings::webRemotePort() const { return settings_.value(QStringLiteral("webRemote/port")).value<quint16>(); }
+
+void Settings::setWebRemotePort(quint16 port) { settings_.setValue(QStringLiteral("webRemote/port"), port); }
+
+QString Settings::webRemoteHost() const { return settings_.value(QStringLiteral("webRemote/host")).toString(); }
+
+void Settings::setWebRemoteHost(const QString& host) { settings_.setValue(QStringLiteral("webRemote/host"), host); }
+
 int Settings::volume() const { return settings_.value(QStringLiteral("playback/volume"), 100).toInt(); }
 
 void Settings::setVolume(int volume0To100) { settings_.setValue(QStringLiteral("playback/volume"), volume0To100); }

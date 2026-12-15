@@ -88,6 +88,8 @@ signals:
     void changed(const QString& sourceId, const QString& trackId);
     // A successful user like/dislike action should also update cached playlists.
     void feedbackChanged(const QString& sourceId, const QString& trackId);
+    // changed(), but only for what became unavailable or available again.
+    void availabilityChanged(const QString& sourceId, const QString& trackId);
     // See requestStreamQuality(). Whoever can find it out answers with
     // setStreamQuality().
     void streamQualityWanted(const QString& sourceId, const QString& trackId);

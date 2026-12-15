@@ -46,6 +46,10 @@ public:
     struct AlbumRow { QString sourceId; Playlist album; };
     struct TrackRow { QString sourceId; Track track; };
 
+    static void deduplicateResult(SearchResult& result);
+    static void mergeResults(const QStringList& ids, const QList<SearchResult>& answers,
+        QList<ArtistRow>& artists, QList<AlbumRow>& albums, QList<TrackRow>& tracks);
+
     enum class State { NoQuery, NoSources, Searching, Results, Empty, Failed };
     Q_ENUM(State)
 

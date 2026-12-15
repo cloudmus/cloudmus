@@ -1,0 +1,126 @@
+# Web remote
+
+A page the app itself serves to browsers on the local network: the queue, the
+player, the volume, search, artists and albums. A guest opens it by a QR code
+or a copied link. Off by default. Both Qt fronts have it (the TUI doesn't): it
+is in `core/`, as `WebRemote::` (`core/src/WebRemote/`) with
+`ViewModel::RemoteControl` for the settings page, and the page itself is
+`core/resources/web/`. On Android it runs in the playback service's process.
+
+## In the app
+
+- Desktop: Settings → Web remote (`Ui::Settings::RemotePage`), also "Web
+  remote…" in the app menu.
+- Mobile: Settings → Web remote (`RemoteSettingsPage.qml`); on Android the
+  service stays in the foreground while it's on, and holds a Wi-Fi lock while a
+  page is open (`docs/android.md`, "Web remote").
+
+Both show the switch, the QR code and link of the address shown
+(`RemoteControl::shownLink`, with a copy button), "Another network", how many
+pages are open, and "New code".
+
+## What a guest can and can't do
+
+Whoever has the link controls all of it: the player, the volume, the queue
+(jump, add, move, remove). "New code" in the settings makes a new key, which
+ends the old links and the pages open by them.
+
+Never served: the owner's playlists (not even the name of the one that plays),
+saved artists and albums, likes and dislikes, history, files' paths. There is
+no way to like, dislike or save anything. "Next" is the app's own: in a radio
+the station hears of the skip.
+
+- Answers are put together from named fields, never from a protocol object's
+  `toJson()`.
+- Things are named by handles (`WebRemote::Handles`): random strings given out
+  for what was shown. A source's id, a file or a URL of the client's choosing
+  isn't accepted.
+
+## Access
+
+The link is `http://<address>:<port>/#<key>`. The key (128 bits) is in the
+fragment, which a browser doesn't send; the page sends it as
+`Authorization: Bearer <key>`, also for the event stream, which it therefore
+reads with `fetch` rather than `EventSource`, and for covers. There are no
+cookies, so another site's page can do nothing in a guest's name.
+
+Only clients on a local network are talked to (`isLocalPeer()`). It is plain
+HTTP: whoever can listen in on the network can read the key.
+
+The port is 8787, or any free one if that's taken, and is kept for the next
+run so that the links go on working.
+
+## Which address
+
+A device may have several: Wi-Fi, a hotspot of its own, a cable, a VPN; a head
+unit has a dozen, most of them the car's insides. Which one the guest's phone
+is on isn't known. So, as with signing in with a phone (`docs/android.md`):
+
+- the server listens on all of them, and there's a link for each, the likeliest
+  first (`WebRemote::rank()`; on Android `LocalAddresses.java`);
+- the settings show one, in words too, with "Another network" to go to the next;
+- the address a client last came in by goes first from then on;
+- an open page knows them all: when the connection is lost, it asks them all
+  at once (`/api/hello`) and moves to the one that answers.
+
+## API
+
+JSON both ways. Every `/api/` path but `texts` needs the key: 401
+`{"error": "key"}` without it. Other errors: 400 `request`, 404 `not_found`,
+405 `method`, 409 `conflict` (the queue has changed), 410 `gone` (a handle not
+known any more: after a restart, say; load anew), 502 `source` (the source
+failed or can't be reached). Actions answer 204. `null` fields are left out.
+
+| | |
+|---|---|
+| `GET /`, `/app.js`, `/style.css`, `/fonts/…`, `/icons/…` | the page; no key |
+| `GET /api/texts` | `{"language": "ru", "texts": {"Queue": "Очередь", …}}` by `Accept-Language`, keyed by the English text; no key |
+| `GET /api/hello` | `{"name": "CloudMus", "hosts": ["192.168.1.5:8787", …]}`. The only one another origin may read: CORS (and its `OPTIONS`) for this device's own addresses |
+| `GET /api/events` | `text/event-stream`: `player` and `queue` at once, then as they change |
+| `GET /api/queue?offset=0&limit=100` | `Queue`; `limit` up to 200 |
+| `POST /api/player/play`, `pause`, `next`, `previous` | |
+| `POST /api/player/seek` | `{"positionMs": 61000}` |
+| `POST /api/player/volume` | `{"volume": 40}`, 0–100 |
+| `POST /api/player/shuffle` | `{"on": true}` |
+| `POST /api/player/repeat` | `{"mode": "off" / "all" / "one"}` |
+| `POST /api/queue/play` | `{"uid": 12}`, or `{"index": 3}` while the queue isn't `editable` |
+| `POST /api/queue/remove` | `{"uid": 12}` |
+| `POST /api/queue/move` | `{"uid": 12, "before": 15}`; `before` 0: to the end |
+| `POST /api/queue/add` | `{"track": <handle>, "where": "next" / "end"}` |
+| `GET /api/search?q=…` | `{"artists": [Artist], "albums": [Album], "tracks": [Track], "failed": ["YouTube Music"]}`: every source that can search, theirs in turns |
+| `GET /api/artist/<handle>` | `{"artist": Artist, "description", "facts", "albums": [Album], "similar": [Artist], "popular": [Track]}` |
+| `GET /api/album/<handle>` | `{"album": Album, "description", "tracks": [Track], "more": true}`; `more`: there are further tracks than the first page |
+| `GET /api/cover/<handle>?size=large` | the picture; 404 if there's none to be had |
+
+```
+event: player
+data: {"track": Track, "playing": true, "loading": false, "positionMs": 1000,
+       "durationMs": 200000, "shuffle": false, "repeat": "off", "radio": false,
+       "volume": 60}
+
+event: queue
+data: {"revision": 7, "total": 120, "current": 4}
+```
+
+- `player`: without `track` nothing plays and nothing is there to go on with;
+  without `volume` it can't be changed. The position comes at most once every
+  few seconds and whenever it jumps; the page counts on by itself.
+- `queue`: the page loads the part it shows again when `revision` changes.
+  `current` is a place in the queue, -1 for none.
+
+```
+Track  {"id": handle, "title", "artists": [{"name", "id"?: handle}],
+        "album"?: {"title", "id"?: handle}, "durationMs", "cover"?: handle,
+        "explicit"?: true, "video"?: true, "source": "Yandex Music"}
+Artist {"id": handle, "name", "cover"?: handle, "source"}
+Album  {"id": handle, "title", "artists": […], "year"?, "cover"?: handle, "source"}
+Queue  {"revision", "total", "current", "offset", "editable": true,
+        "entries": [{"uid": 12, "fixed"?: true, "unavailable"?: true, "track": Track}]}
+```
+
+- An artist or album without an `id` has no page.
+- The queue is in play order (`PlaybackController::playOrder()`): shuffled, if
+  shuffle is on, unlike the app's own list. `fixed`: the entry that plays or is
+  starting, which can't be moved or removed.
+- Nothing played yet in this run: the queue is what Play goes on with, not
+  `editable`, its entries without `uid`.

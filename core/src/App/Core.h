@@ -23,6 +23,7 @@
 #include "PlaylistEditing.h"
 #include "Connectivity.h"
 #include "Preload.h"
+#include "RemoteControl.h"
 #include "ProxyRouting.h"
 #include "Settings.h"
 #include "TrackFetch.h"
@@ -80,6 +81,7 @@ public:
     Connectivity& connectivity() { return connectivity_; }
     ViewModel::ConnectionStatus& connectionStatus() { return connectionStatus_; }
     Library::SavedItems& savedItems() { return savedItems_; }
+    ViewModel::RemoteControl& remoteControl() { return remoteControl_; }
     Outbox& outbox() { return outbox_; }
 
 private:
@@ -134,6 +136,7 @@ private:
     ListeningTime listeningTime_;
     Connectivity connectivity_;
     ViewModel::ConnectionStatus connectionStatus_;
+    ViewModel::RemoteControl remoteControl_;
 };
 
 } // namespace App

@@ -235,6 +235,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Acción</translation>
     </message>
     <message>
+        <source>Add %1 to the queue</source>
+        <translation>Añadir «%1» a la cola</translation>
+    </message>
+    <message>
         <source>Add proxy</source>
         <translation>Añadir proxy</translation>
     </message>
@@ -251,12 +255,20 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Añadir a la cola</translation>
     </message>
     <message>
+        <source>Add to the queue</source>
+        <translation>Añadir a la cola</translation>
+    </message>
+    <message>
         <source>Added to &quot;%1&quot;</source>
         <translation>Añadido a «%1»</translation>
     </message>
     <message>
         <source>Added to Liked</source>
         <translation>Añadido a los que me gustan</translation>
+    </message>
+    <message>
+        <source>Added to the queue: %1</source>
+        <translation>Añadido a la cola: %1</translation>
     </message>
     <message>
         <source>Address in the code: %1</source>
@@ -333,6 +345,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
     <message>
         <source>Another network</source>
         <translation>Otra red</translation>
+    </message>
+    <message>
+        <source>Anyone who scans the code or gets the link can play, skip and change the queue. Your playlists and likes aren&apos;t shown.</source>
+        <translation>Quien escanee el código o reciba el enlace podrá reproducir, saltar canciones y cambiar la cola. Tus listas y tus «me gusta» no se muestran.</translation>
     </message>
     <message>
         <source>App</source>
@@ -515,6 +531,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Actualización de CloudMus</translation>
     </message>
     <message>
+        <source>CloudMus was restarted since. Find it again by searching.</source>
+        <translation>CloudMus se ha reiniciado desde entonces. Búscalo de nuevo.</translation>
+    </message>
+    <message>
         <source>Confirm the update in Android&apos;s window. CloudMus closes and opens again in the new version.</source>
         <translation>Confirma la actualización en la ventana de Android. CloudMus se cerrará y se abrirá de nuevo en la nueva versión.</translation>
     </message>
@@ -551,6 +571,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Copiar comando</translation>
     </message>
     <message>
+        <source>Copy link</source>
+        <translation>Copiar enlace</translation>
+    </message>
+    <message>
         <source>Copy message</source>
         <translation>Copiar mensaje</translation>
     </message>
@@ -579,6 +603,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>No se pudo conectar la página de inicio de sesión a través del proxy de la fuente.</translation>
     </message>
     <message>
+        <source>Couldn&apos;t do that. Try again.</source>
+        <translation>No se pudo. Inténtalo de nuevo.</translation>
+    </message>
+    <message>
         <source>Couldn&apos;t find the file to save</source>
         <translation>No se encontró el archivo para guardar</translation>
     </message>
@@ -589,6 +617,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
     <message>
         <source>Couldn&apos;t load the settings: %1</source>
         <translation>No se pudieron cargar los ajustes: %1</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t load this</source>
+        <translation>No se pudo cargar</translation>
     </message>
     <message>
         <source>Couldn&apos;t open %1 in a browser</source>
@@ -605,6 +637,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
     <message>
         <source>Couldn&apos;t save &quot;%1&quot;</source>
         <translation>No se pudo guardar «%1»</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t search in: %1</source>
+        <translation>No se pudo buscar en: %1</translation>
     </message>
     <message>
         <source>Couldn&apos;t write the file to %1</source>
@@ -764,6 +800,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Las descargas son solo para tu propia escucha</translation>
     </message>
     <message>
+        <source>Drag to move</source>
+        <translation>Arrastra para mover</translation>
+    </message>
+    <message>
         <source>Duration</source>
         <translation>Duración</translation>
     </message>
@@ -834,6 +874,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
     <message>
         <source>Filter the playlist</source>
         <translation>Filtrar la lista</translation>
+    </message>
+    <message>
+        <source>Find a track above and add it to the queue.</source>
+        <translation>Busca una canción arriba y añádela a la cola.</translation>
     </message>
     <message>
         <source>Finish signing in in the window that has opened.</source>
@@ -928,6 +972,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Acepto</translation>
     </message>
     <message>
+        <source>If the page doesn&apos;t open on the phone, allow incoming connections to port %1 in this computer&apos;s firewall.</source>
+        <translation>Si la página no se abre en el teléfono, permite las conexiones entrantes al puerto %1 en el cortafuegos de este ordenador.</translation>
+    </message>
+    <message>
         <source>If the player has found a place in your day, please give it a star on GitHub. It&apos;s easy for you and it makes the author happy.</source>
         <translation>Si el reproductor se ha ganado un sitio en tu día a día, dale una estrella en GitHub. A ti no te cuesta nada y al autor le hace mucha ilusión.</translation>
     </message>
@@ -984,6 +1032,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Iniciar CloudMus al iniciar sesión</translation>
     </message>
     <message>
+        <source>Let devices on this network control the music</source>
+        <translation>Permitir que los dispositivos de esta red controlen la música</translation>
+    </message>
+    <message>
         <source>License</source>
         <translation>Licencia</translation>
     </message>
@@ -1014,6 +1066,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
     <message>
         <source>Likes</source>
         <translation>Me gusta</translation>
+    </message>
+    <message>
+        <source>Links given out before stop working.</source>
+        <translation>Los enlaces compartidos antes dejarán de funcionar.</translation>
     </message>
     <message>
         <source>Links open in CloudMus Sign-in&apos;s browser, a separate app (about 100 MB). Install the file %1 from the same release as this CloudMus, at %2.</source>
@@ -1073,6 +1129,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Más</translation>
     </message>
     <message>
+        <source>More tracks</source>
+        <translation>Más canciones</translation>
+    </message>
+    <message>
         <source>Music picked for you that never runs out</source>
         <translation>Música elegida para ti que nunca se acaba</translation>
     </message>
@@ -1095,6 +1155,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
     <message>
         <source>Never</source>
         <translation>Nunca</translation>
+    </message>
+    <message>
+        <source>New code</source>
+        <translation>Nuevo código</translation>
     </message>
     <message>
         <source>New proxy</source>
@@ -1128,6 +1192,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
     <message>
         <source>No connection</source>
         <translation>Sin red</translation>
+    </message>
+    <message>
+        <source>No connection to CloudMus. Looking for it… If it doesn&apos;t come back, check that this device is on the same network and scan the code again.</source>
+        <translation>Sin conexión con CloudMus. Buscando… Si no vuelve, comprueba que este dispositivo está en la misma red y escanea el código de nuevo.</translation>
     </message>
     <message>
         <source>No description.</source>
@@ -1286,6 +1354,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>La barra lateral solo muestra los favoritos, además de las listas de reproducción normales de una fuente. Todo lo demás —emisoras, mixes, pistas que te gustan— aparece en la página de la fuente: haz clic en «%1» en la barra lateral y usa la estrella junto a un elemento para recuperarlo.</translation>
     </message>
     <message>
+        <source>Only the first tracks are shown.</source>
+        <translation>Solo se muestran las primeras canciones.</translation>
+    </message>
+    <message>
         <source>Open</source>
         <translation>Abrir</translation>
     </message>
@@ -1296,6 +1368,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
     <message>
         <source>Open %1 on any device and enter this code:</source>
         <translation>Abre %1 en cualquier dispositivo e introduce este código:</translation>
+    </message>
+    <message>
+        <source>Open now: %1</source>
+        <translation>Abiertas ahora: %1</translation>
     </message>
     <message>
         <source>Open Release Page</source>
@@ -1312,6 +1388,14 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
     <message>
         <source>Open the Library, pick a source and sign in</source>
         <translation>Abre la biblioteca, elige una fuente e inicia sesión</translation>
+    </message>
+    <message>
+        <source>Open the player</source>
+        <translation>Abrir el reproductor</translation>
+    </message>
+    <message>
+        <source>Open the remote by its code</source>
+        <translation>Abre el mando con su código</translation>
     </message>
     <message>
         <source>Open track page</source>
@@ -1366,6 +1450,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Reproducir</translation>
     </message>
     <message>
+        <source>Play %1</source>
+        <translation>Reproducir «%1»</translation>
+    </message>
+    <message>
         <source>Play / pause</source>
         <translation>Reproducir / pausa</translation>
     </message>
@@ -1390,6 +1478,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Reproducción</translation>
     </message>
     <message>
+        <source>Player</source>
+        <translation>Reproductor</translation>
+    </message>
+    <message>
         <source>Playlist editing</source>
         <translation>Edición de listas</translation>
     </message>
@@ -1402,6 +1494,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Reproduce un sonido que indica lo que hizo</translation>
     </message>
     <message>
+        <source>Plays next: %1</source>
+        <translation>Sonará a continuación: %1</translation>
+    </message>
+    <message>
         <source>Plays the music</source>
         <translation>Reproduce la música</translation>
     </message>
@@ -1412,6 +1508,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Port</source>
         <translation>Puerto</translation>
+    </message>
+    <message>
+        <source>Position</source>
+        <translation>Posición</translation>
     </message>
     <message>
         <source>Press play to start the station</source>
@@ -1442,6 +1542,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Calidad</translation>
     </message>
     <message>
+        <source>Queue</source>
+        <translation>Cola</translation>
+    </message>
+    <message>
         <source>Quiet mode</source>
         <translation>Modo silencioso</translation>
     </message>
@@ -1464,6 +1568,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Radio: %1</source>
         <translation>Radio: %1</translation>
+    </message>
+    <message>
+        <source>Read more</source>
+        <translation>Leer más</translation>
     </message>
     <message>
         <source>Recently played tracks stay out of the radio.</source>
@@ -1494,6 +1602,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Quitar de favoritos</translation>
     </message>
     <message>
+        <source>Remove from the queue</source>
+        <translation>Quitar de la cola</translation>
+    </message>
+    <message>
         <source>Removed dislike</source>
         <translation>«No me gusta» quitado</translation>
     </message>
@@ -1512,6 +1624,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Removed from liked</source>
         <translation>Quitado de los que me gustan</translation>
+    </message>
+    <message>
+        <source>Repeat</source>
+        <translation>Repetir</translation>
     </message>
     <message>
         <source>Repeat: list</source>
@@ -1623,6 +1739,14 @@ Do you agree to use downloads only this way?</source>
         <translation>Escala</translation>
     </message>
     <message>
+        <source>Scan the code in CloudMus again: Settings, Web remote.</source>
+        <translation>Escanea de nuevo el código en CloudMus: Ajustes, Mando web.</translation>
+    </message>
+    <message>
+        <source>Scan the code in CloudMus: Settings, Web remote.</source>
+        <translation>Escanea el código en CloudMus: Ajustes, Mando web.</translation>
+    </message>
+    <message>
         <source>Scan the code with your phone&apos;s camera and sign in on the phone. Both devices have to be on one network.</source>
         <translation>Escanea el código con la cámara del teléfono e inicia sesión en él. Ambos dispositivos deben estar en la misma red.</translation>
     </message>
@@ -1725,6 +1849,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Show the window</source>
         <translation>Mostrar la ventana</translation>
+    </message>
+    <message>
+        <source>Shuffle</source>
+        <translation>Aleatorio</translation>
     </message>
     <message>
         <source>Shuffle: off</source>
@@ -1927,12 +2055,24 @@ Do you agree to use downloads only this way?</source>
         <translation>La interfaz, en el escritorio y en los móviles</translation>
     </message>
     <message>
+        <source>The music service didn&apos;t answer.</source>
+        <translation>El servicio de música no respondió.</translation>
+    </message>
+    <message>
         <source>The music services&apos; backends</source>
         <translation>Los backends de los servicios de música</translation>
     </message>
     <message>
         <source>The proxy was removed: using the system connection.</source>
         <translation>El proxy se eliminó: se usa la conexión del sistema.</translation>
+    </message>
+    <message>
+        <source>The queue has changed. Try again.</source>
+        <translation>La cola ha cambiado. Inténtalo de nuevo.</translation>
+    </message>
+    <message>
+        <source>The queue is empty</source>
+        <translation>La cola está vacía</translation>
     </message>
     <message>
         <source>The same shortcut as “%1”.</source>
@@ -1999,6 +2139,14 @@ Do you agree to use downloads only this way?</source>
         <translation>Este escritorio no ofrece a las aplicaciones ninguna forma de tener atajos globales.</translation>
     </message>
     <message>
+        <source>This device isn&apos;t connected to a network. Connect it to Wi-Fi or a cable, or turn on its hotspot.</source>
+        <translation>Este dispositivo no está conectado a ninguna red. Conéctalo a una wifi o por cable, o activa su punto de acceso.</translation>
+    </message>
+    <message>
+        <source>This device isn&apos;t connected to a network. Connect it to Wi-Fi or turn on its hotspot.</source>
+        <translation>Este dispositivo no está conectado a ninguna red. Conéctalo a una wifi o activa su punto de acceso.</translation>
+    </message>
+    <message>
         <source>This device&apos;s browser is old: the sign-in page may turn it away.</source>
         <translation>El navegador de este dispositivo es antiguo: la página de inicio de sesión puede rechazarlo.</translation>
     </message>
@@ -2013,6 +2161,18 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>This folder isn&apos;t on the device&apos;s storage: pick one that is.</source>
         <translation>Esta carpeta no está en el almacenamiento del dispositivo: elige una que lo esté.</translation>
+    </message>
+    <message>
+        <source>This link doesn&apos;t work any more</source>
+        <translation>Este enlace ya no funciona</translation>
+    </message>
+    <message>
+        <source>This list is out of date. Open it again.</source>
+        <translation>Esta lista está desactualizada. Ábrela de nuevo.</translation>
+    </message>
+    <message>
+        <source>This page is out of date</source>
+        <translation>Esta página está desactualizada</translation>
     </message>
     <message>
         <source>This system doesn&apos;t report its power saving mode.</source>
@@ -2043,6 +2203,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Para iniciar sesión con el teléfono, conecta este dispositivo a la red del teléfono —por ejemplo, a su punto de acceso— y muestra el código.</translation>
     </message>
     <message>
+        <source>To the current track</source>
+        <translation>A la canción actual</translation>
+    </message>
+    <message>
         <source>Today</source>
         <translation>Hoy</translation>
     </message>
@@ -2069,6 +2233,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Tracks downloaded in advance play on through a bad connection.</source>
         <translation>Las pistas descargadas de antemano suenan aunque la conexión sea mala.</translation>
+    </message>
+    <message>
+        <source>Tracks, artists, albums</source>
+        <translation>Canciones, artistas, álbumes</translation>
     </message>
     <message>
         <source>Tray icon for</source>
@@ -2161,6 +2329,14 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Waiting for the code %1 to be confirmed</source>
         <translation>Esperando a que se confirme el código %1</translation>
+    </message>
+    <message>
+        <source>Web remote</source>
+        <translation>Mando web</translation>
+    </message>
+    <message>
+        <source>Web remote…</source>
+        <translation>Mando web…</translation>
     </message>
     <message>
         <source>Welcome to CloudMus</source>
