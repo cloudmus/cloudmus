@@ -77,6 +77,19 @@ final class LocalAddresses {
         return client;
     }
 
+    // The hosts alone, for the C++ core's web remote (ServiceMain.cpp).
+    @SuppressWarnings("unused")
+    static String[] hosts() {
+        Context context = CmLog.context();
+        if (context == null)
+            return new String[0];
+        List<Address> found = find(context);
+        String[] result = new String[found.size()];
+        for (int i = 0; i < found.size(); ++i)
+            result[i] = found.get(i).host;
+        return result;
+    }
+
     private static boolean wifiLike(String name) {
         return name.startsWith("wlan") || name.startsWith("ap") || name.startsWith("swlan")
                 || name.startsWith("softap");

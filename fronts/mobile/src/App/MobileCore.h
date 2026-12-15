@@ -68,6 +68,7 @@ public:
     ViewModel::PulseScreen& pulseScreen() { return pulseScreen_; }
     ViewModel::UpdateScreen& updateScreen() { return updateScreen_; }
     ViewModel::SignInHelperDownload& signInHelper() { return signInHelper_; }
+    ViewModel::RemoteControl& remoteControl() { return core_.remoteControl(); }
     ViewModel::ViewSession& viewSession() { return viewSession_; }
 
     // The sign-in on screen (LibraryScreen::watchSignIn) waiting for its code

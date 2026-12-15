@@ -71,6 +71,8 @@ constexpr jlong kSystemPause = 1;
 
 jclass bridgeClass = nullptr;
 jclass storageClass = nullptr;
+jclass localAddressesClass = nullptr;
+jmethodID localHostsMethod = nullptr;
 jmethodID openContentMethod = nullptr;
 jmethodID publishMethod = nullptr;
 jmethodID remuxOpusMethod = nullptr;
@@ -92,6 +94,9 @@ jmethodID onBrowseResultMethod = nullptr;
 jmethodID onLibraryChangedMethod = nullptr;
 jmethodID onDownloadsMethod = nullptr;
 jmethodID onSignInMethod = nullptr;
+jmethodID onRemoteMethod = nullptr;
+jmethodID mediaVolumeMethod = nullptr;
+jmethodID setMediaVolumeMethod = nullptr;
 jmethodID deviceInfoMethod = nullptr;
 jmethodID crashedLastRunMethod = nullptr;
 jmethodID crashJavaMethod = nullptr;
@@ -419,6 +424,34 @@ bool isTrackSaved(const QString& subfolder, const QString& baseName)
     return !failed && saved;
 }
 
+QStringList localHosts()
+{
+    JNIEnv* env = Android::Jni::env();
+    const auto array = static_cast<jobjectArray>(env->CallStaticObjectMethod(localAddressesClass, localHostsMethod));
+    if (Android::Jni::checkException(env, "LocalAddresses.hosts") || array == nullptr)
+        return {};
+    QStringList hosts;
+    const jsize count = env->GetArrayLength(array);
+    hosts.reserve(count);
+    for (jsize i = 0; i < count; ++i) {
+        auto item = static_cast<jstring>(env->GetObjectArrayElement(array, i));
+        if (item != nullptr) {
+            hosts.append(toQString(env, item));
+            env->DeleteLocalRef(item);
+        }
+    }
+    env->DeleteLocalRef(array);
+    return hosts;
+}
+
+void reportRemote(App::MobileCore& core)
+{
+    const auto& remote = core.remoteControl();
+    JNIEnv* env = Android::Jni::env();
+    env->CallStaticVoidMethod(bridgeClass, onRemoteMethod, jboolean(remote.enabled()), jint(remote.clients()));
+    Android::Jni::checkException(env, "CoreBridge.onRemote");
+}
+
 // What the backends find around them. Their Python and data are the app's,
 // and these reach them through this process' environment.
 void setUpBackends(
@@ -517,6 +550,19 @@ void runCore(QString filesDir, QString cacheDir, QString libraryDir, QString nat
         core.core().playback().setAudioSession(audioSession);
     core.core().downloads().setPublisher(QStringLiteral("Music/CloudMus"), publishTrack, remuxOpus, isTrackSaved);
     core.core().playback().setContentOpener(openContent);
+    core.remoteControl().setAddressProvider(localHosts);
+    core.remoteControl().setVolumeControl({
+        []() -> int {
+            JNIEnv* env = Android::Jni::env();
+            const jint level = env->CallStaticIntMethod(bridgeClass, mediaVolumeMethod);
+            return Android::Jni::checkException(env, "CoreBridge.mediaVolume") ? -1 : int(level);
+        },
+        [](int level) {
+            JNIEnv* env = Android::Jni::env();
+            env->CallStaticVoidMethod(bridgeClass, setMediaVolumeMethod, jint(level));
+            Android::Jni::checkException(env, "CoreBridge.setMediaVolume");
+        },
+    });
     // Without it no stream or cover loads, and nothing else says why.
     qInfo() << "TLS:" << QSslSocket::activeBackend() << QSslSocket::supportsSsl()
             << QSslSocket::sslLibraryVersionString();
@@ -578,6 +624,9 @@ void runCore(QString filesDir, QString cacheDir, QString libraryDir, QString nat
             env->DeleteLocalRef(text);
     };
     QObject::connect(&core, &App::MobileCore::signInNoticeChanged, &core, signIn);
+    auto remote = [&core] { reportRemote(core); };
+    QObject::connect(&core.remoteControl(), &ViewModel::RemoteControl::enabledChanged, &core, remote);
+    QObject::connect(&core.remoteControl(), &ViewModel::RemoteControl::clientsChanged, &core, remote);
     core.settings().onAutoplayChanged = [](bool enabled) {
         JNIEnv* env = Android::Jni::env();
         env->CallStaticVoidMethod(bridgeClass, onAutoplayMethod, jboolean(enabled));
@@ -608,6 +657,7 @@ void runCore(QString filesDir, QString cacheDir, QString libraryDir, QString nat
     reportFeedback(core);
     reportPlayModes(core);
     reportState(core);
+    reportRemote(core);
     JNIEnv* env = Android::Jni::env();
     env->CallStaticVoidMethod(bridgeClass, onReadyMethod);
     Android::Jni::checkException(env, "CoreBridge.onCoreReady");
@@ -677,6 +727,14 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*)
     deleteMediaMethod = env->GetStaticMethodID(storageClass, "delete", "([Ljava/lang/String;)[Ljava/lang/String;");
     if (Android::Jni::checkException(env, "MusicStorage methods"))
         return JNI_ERR;
+    jclass addresses = env->FindClass("app/cloudmus/mobile/LocalAddresses");
+    if (Android::Jni::checkException(env, "FindClass LocalAddresses") || !addresses)
+        return JNI_ERR;
+    localAddressesClass = static_cast<jclass>(env->NewGlobalRef(addresses));
+    env->DeleteLocalRef(addresses);
+    localHostsMethod = env->GetStaticMethodID(localAddressesClass, "hosts", "()[Ljava/lang/String;");
+    if (Android::Jni::checkException(env, "LocalAddresses.hosts"))
+        return JNI_ERR;
     onReadyMethod = env->GetStaticMethodID(bridgeClass, "onCoreReady", "()V");
     onStoppedMethod = env->GetStaticMethodID(bridgeClass, "onStopped", "()V");
     onBrowseResultMethod = env->GetStaticMethodID(bridgeClass, "onBrowseResult", "(I[Ljava/lang/String;)V");
@@ -685,6 +743,9 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*)
         bridgeClass, "onDownloads", "(ZZZLjava/lang/String;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;)V");
     onSignInMethod = env->GetStaticMethodID(
         bridgeClass, "onSignIn", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V");
+    onRemoteMethod = env->GetStaticMethodID(bridgeClass, "onRemote", "(ZI)V");
+    mediaVolumeMethod = env->GetStaticMethodID(bridgeClass, "mediaVolume", "()I");
+    setMediaVolumeMethod = env->GetStaticMethodID(bridgeClass, "setMediaVolume", "(I)V");
     deviceInfoMethod = env->GetStaticMethodID(bridgeClass, "deviceInfo", "()Ljava/lang/String;");
     crashedLastRunMethod = env->GetStaticMethodID(bridgeClass, "crashedLastRun", "()Z");
     crashJavaMethod = env->GetStaticMethodID(bridgeClass, "crashJavaForTest", "()V");
@@ -900,6 +961,22 @@ extern "C" JNIEXPORT void JNICALL Java_app_cloudmus_mobile_CoreBridge_nativeView
     post([] {
         if (coreInstance)
             coreInstance->library().watchSignIn(QString());
+    });
+}
+
+extern "C" JNIEXPORT void JNICALL Java_app_cloudmus_mobile_CoreBridge_nativeRemoteNetworkChanged(JNIEnv*, jclass)
+{
+    post([] {
+        if (coreInstance)
+            coreInstance->remoteControl().refreshAddresses();
+    });
+}
+
+extern "C" JNIEXPORT void JNICALL Java_app_cloudmus_mobile_CoreBridge_nativeRemoteVolumeChanged(JNIEnv*, jclass)
+{
+    post([] {
+        if (coreInstance)
+            coreInstance->remoteControl().systemVolumeChanged();
     });
 }
 

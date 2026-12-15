@@ -78,6 +78,8 @@ class Backend : public QObject {
     Q_PROPERTY(QObject* updateScreen READ updateScreen NOTIFY readyChanged)
     // The download of CloudMus Sign-in (ViewModel::SignInHelperDownload).
     Q_PROPERTY(QObject* signInHelper READ signInHelper NOTIFY readyChanged)
+    // The web remote (ViewModel::RemoteControl).
+    Q_PROPERTY(QObject* remoteControl READ remoteControl NOTIFY readyChanged)
 
 public:
 #ifndef Q_OS_ANDROID
@@ -151,6 +153,7 @@ public:
     QObject* pulse() const { return ready_ ? pulse_.data() : nullptr; }
     QObject* updateScreen() const { return ready_ ? updateScreen_.data() : nullptr; }
     QObject* signInHelper() const { return ready_ ? signInHelper_.data() : nullptr; }
+    QObject* remoteControl() const { return ready_ ? remoteControl_.data() : nullptr; }
 
     // A view that shows the pulse holds it while shown, and lets it go: the
     // core analyzes the music only while any view holds it. Counted here, so
@@ -222,6 +225,7 @@ private:
     QPointer<QObject> pulse_;
     QPointer<QObject> updateScreen_;
     QPointer<QObject> signInHelper_;
+    QPointer<QObject> remoteControl_;
     QPointer<QObject> viewSession_;
     bool visible_ = true;
     bool catchingUp_ = false;

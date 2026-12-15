@@ -14,6 +14,7 @@ SettingsSubpage {
     signal savingRequested()
     signal cachingRequested()
     signal networkRequested()
+    signal remoteRequested()
     signal batteryRequested()
     signal privacyRequested()
     signal developerRequested()
@@ -63,6 +64,12 @@ SettingsSubpage {
             iconSource: "qrc:/icons/public.svg"
             text: qsTr("Network")
             onClicked: page.networkRequested()
+        }
+        SettingsRow {
+            objectName: "remoteSettingsRow"
+            iconSource: "qrc:/icons/smartphone.svg"
+            text: qsTr("Web remote")
+            onClicked: page.remoteRequested()
         }
         SettingsRow {
             objectName: "batterySettingsRow"

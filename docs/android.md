@@ -542,6 +542,31 @@ card:
   after an update that moves the numbers, the buttons may show other icons
   until the car connects again.
 
+## Web remote
+
+The web remote (`docs/web-remote.md`) runs in the `:playback` process, owned by
+`App::Core` (`ViewModel::RemoteControl`) and offered to the views over Qt Remote
+Objects (`RemoteSettingsPage.qml`, under Settings → Web remote).
+
+- **Addresses**: `ServiceMain.cpp` supplies `RemoteControl::setAddressProvider()`
+  from `LocalAddresses.hosts()`, so links use the same interface ranking as
+  phone sign-in. While the remote is enabled, `RemoteHost.java` registers a
+  `ConnectivityManager.NetworkCallback` that posts `refreshAddresses()` to the
+  core thread on network changes; the settings page also refreshes every 5 s
+  while open.
+- **Process and locks**: `CoreBridge.onRemote()` reports `enabled` and the open
+  client count to `PlaybackService`. While enabled, `PlaybackService` stays in
+  the foreground even when paused (`onUpdateNotification`) and doesn't stop on
+  `onTaskRemoved()`. While any client page is open (`clients > 0`), `RemoteHost`
+  holds a partial wake lock and a Wi-Fi lock (`WIFI_MODE_FULL_LOW_LATENCY` on
+  API 29+, `WIFI_MODE_FULL_HIGH_PERF` on API 26–28), releasing both when clients
+  drop to 0 or the remote is turned off.
+- **Volume**: `RemoteControl::setVolumeControl()` reads and sets Android's
+  `AudioManager.STREAM_MUSIC` scaled to 0–100 (returning -1 when
+  `isVolumeFixed()`), and `RemoteHost` listens for
+  `android.media.VOLUME_CHANGED_ACTION` for the music stream to post
+  `systemVolumeChanged()` back to the core thread.
+
 ## Open issue: a click on pause and track change
 
 On Android (phone and head unit alike) a pause, a seek or a track changed by

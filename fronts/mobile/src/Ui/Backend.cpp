@@ -42,6 +42,7 @@ Backend::Backend(App::MobileCore& core, QObject* parent)
     , pulse_(&core.pulseScreen())
     , updateScreen_(&core.updateScreen())
     , signInHelper_(&core.signInHelper())
+    , remoteControl_(&core.remoteControl())
     , viewSession_(&core.viewSession())
     , tracks_(&core.tracks())
     , sources_(&core.library().sourceRows())
@@ -116,6 +117,7 @@ Backend::Backend(const QString& socketPath, QObject* parent)
     acquire(pulse_, Remote::Names::pulse);
     acquire(updateScreen_, Remote::Names::updateScreen);
     acquire(signInHelper_, Remote::Names::signInHelper);
+    acquire(remoteControl_, Remote::Names::remoteControl);
     acquire(viewSession_, Remote::Names::viewSession);
     auto* session = qobject_cast<QRemoteObjectReplica*>(viewSession_.data());
     connect(session, &QRemoteObjectReplica::stateChanged, this, [this](QRemoteObjectReplica::State state) {
@@ -186,6 +188,7 @@ Backend::~Backend()
         delete pulse_.data();
         delete updateScreen_.data();
         delete signInHelper_.data();
+        delete remoteControl_.data();
         delete viewSession_.data();
     }
 }

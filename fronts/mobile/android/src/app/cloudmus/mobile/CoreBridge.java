@@ -82,9 +82,16 @@ public final class CoreBridge {
         }
     }
 
+    public interface RemoteListener {
+        void onRemote(boolean enabled, int clients);
+    }
+
     private static Listener listener;
     private static Runnable stopHandler;
-    private static boolean started;
+    private static RemoteListener remoteListener;
+    private static boolean remoteEnabled;
+    private static int remoteClients;
+    private static volatile boolean started;
 
     private CoreBridge() {
     }
@@ -136,6 +143,10 @@ public final class CoreBridge {
 
     // The views were swiped away: no page of theirs is on screen.
     static native void nativeViewsGone();
+
+    // Web remote: network interfaces or system media volume changed.
+    private static native void nativeRemoteNetworkChanged();
+    private static native void nativeRemoteVolumeChanged();
 
     // One entry of what a media browser lists (ViewModel::MediaTree).
     public static final class BrowseItem {
@@ -262,6 +273,59 @@ public final class CoreBridge {
     // What to do when a view asks the player to stop for good.
     public static synchronized void setStopHandler(Runnable handler) {
         stopHandler = handler;
+    }
+
+    // Web remote state (enabled, open client count) for PlaybackService.
+    public static synchronized void setRemoteListener(RemoteListener value) {
+        remoteListener = value;
+        if (value != null)
+            value.onRemote(remoteEnabled, remoteClients);
+    }
+
+    static void remoteNetworkChanged() {
+        if (started)
+            nativeRemoteNetworkChanged();
+    }
+
+    static void remoteVolumeChanged() {
+        if (started)
+            nativeRemoteVolumeChanged();
+    }
+
+    // 0..100 scaled from STREAM_MUSIC's max; -1 when volume is fixed or unavailable.
+    @SuppressWarnings("unused")
+    static int mediaVolume() {
+        Context context = CmLog.context();
+        if (context == null)
+            return -1;
+        AudioManager audio = context.getSystemService(AudioManager.class);
+        if (audio == null || audio.isVolumeFixed())
+            return -1;
+        int max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+        if (max <= 0)
+            return -1;
+        int current = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
+        return Math.max(0, Math.min(100, Math.round(current * 100.0f / max)));
+    }
+
+    @SuppressWarnings("unused")
+    static void setMediaVolume(int percent) {
+        Context context = CmLog.context();
+        if (context == null)
+            return;
+        AudioManager audio = context.getSystemService(AudioManager.class);
+        if (audio == null || audio.isVolumeFixed())
+            return;
+        int max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+        if (max <= 0)
+            return;
+        int clamped = Math.max(0, Math.min(100, percent));
+        int index = Math.round(clamped * max / 100.0f);
+        try {
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, index, 0);
+        } catch (SecurityException error) {
+            CmLog.w(TAG, "setStreamVolume: " + error.getMessage());
+        }
     }
 
     private static int audioSession;
@@ -495,6 +559,19 @@ public final class CoreBridge {
         Context context = CmLog.context();
         if (context != null)
             SignInService.update(context, title, text, channelName);
+    }
+
+    // From the core, on its thread: web remote enabled state and open client count.
+    @SuppressWarnings("unused")
+    static void onRemote(boolean enabled, int clients) {
+        RemoteListener current;
+        synchronized (CoreBridge.class) {
+            remoteEnabled = enabled;
+            remoteClients = clients;
+            current = remoteListener;
+        }
+        if (current != null)
+            current.onRemote(enabled, clients);
     }
 
     // From the core: a view stopped the player (NowPlaying::stop()).

@@ -47,6 +47,7 @@
 #include "Platform.h"
 #include "PowerSaver.h"
 #include "PulseScreen.h"
+#include "QmlErrors.h"
 #include "SourcePage.h"
 #include "QrImageProvider.h"
 #include "QrPicture.h"
@@ -6299,6 +6300,124 @@ private slots:
         pull(260);
         QTest::qWait(250);
         QCOMPARE(object->property("triggers").toInt(), 1);
+    }
+
+    void remoteSettingsPage_data()
+    {
+        QTest::addColumn<bool>("split");
+        QTest::newRow("local") << false;
+        QTest::newRow("split") << true;
+    }
+
+    void remoteSettingsPage()
+    {
+        QFETCH(bool, split);
+        QTemporaryDir dir;
+        App::MobileCore core({ dir.filePath("core.ini") });
+        const auto reset = qScopeGuard([&] { core.remoteControl().setEnabled(false); });
+        core.remoteControl().setEnabled(false);
+
+        QStringList hosts = { QStringLiteral("192.168.1.5"), QStringLiteral("10.0.0.2") };
+        core.remoteControl().setAddressProvider([&hosts] { return hosts; });
+
+        std::unique_ptr<Remote::Host> host;
+        std::unique_ptr<Ui::Backend> backend;
+        if (split) {
+            host = std::make_unique<Remote::Host>(core, dir.filePath("core.sock"));
+            QVERIFY(host->listening());
+            backend = std::make_unique<Ui::Backend>(dir.filePath("core.sock"));
+        } else {
+            backend = std::make_unique<Ui::Backend>(core);
+        }
+        QTRY_VERIFY(backend->ready());
+
+        Ui::Platform platform(dir.path());
+        QQmlApplicationEngine engine;
+        QStringList reportableErrors;
+        QObject::connect(&engine, &QQmlEngine::warnings, &engine, [&](const QList<QQmlError>& warnings) {
+            for (const QQmlError& warning : warnings) {
+                if (Ui::isReportableQmlError(warning))
+                    reportableErrors.append(warning.toString());
+            }
+        });
+        engine.addImageProvider(QStringLiteral("aura"), new Ui::AuraImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new Ui::CoverImageProvider);
+        engine.addImageProvider(QStringLiteral("qr"), new Ui::QrImageProvider);
+        engine.setInitialProperties({
+            { "backend", QVariant::fromValue<QObject*>(backend.get()) },
+            { "platform", QVariant::fromValue<QObject*>(&platform) },
+        });
+        engine.loadFromModule("Cloudmus.Mobile", "Main");
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(420, 860);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(startScreenGone(window));
+
+        // Open Settings -> Web remote.
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QQuickItem*>("playlist"), "settingsRequested"));
+        QTRY_VERIFY(window->findChild<QQuickItem*>("settings") != nullptr);
+        auto* settings = window->findChild<QQuickItem*>("settings");
+        auto* remoteRow = findItem(settings, QStringLiteral("remoteSettingsRow"));
+        QVERIFY(remoteRow);
+        QVERIFY(QMetaObject::invokeMethod(remoteRow, "clicked"));
+        QTRY_VERIFY(window->findChild<QQuickItem*>("remoteSettings") != nullptr);
+        auto* page = window->findChild<QQuickItem*>("remoteSettings");
+
+        auto* toggle = findItem(page, QStringLiteral("remoteEnabled"));
+        auto* codeCell = findItem(page, QStringLiteral("remoteCode"));
+        auto* noNetwork = findItem(page, QStringLiteral("remoteNoNetwork"));
+        auto* newCodeCell = findItem(page, QStringLiteral("remoteNewCodeCell"));
+        auto* qr = findItem(page, QStringLiteral("remoteQr"));
+        auto* linkText = findItem(page, QStringLiteral("remoteLink"));
+        auto* address = findItem(page, QStringLiteral("remoteAddress"));
+        auto* nextNetwork = findItem(page, QStringLiteral("remoteNextNetwork"));
+        auto* newCode = findItem(page, QStringLiteral("remoteNewCode"));
+        QVERIFY(toggle && codeCell && noNetwork && newCodeCell && qr && linkText && address && nextNetwork && newCode);
+
+        QTRY_COMPARE(toggle->property("checked").toBool(), false);
+        QTRY_VERIFY(!codeCell->isVisible());
+        QTRY_VERIFY(!noNetwork->isVisible());
+        QTRY_VERIFY(!newCodeCell->isVisible());
+
+        // Turn on: QR code, link, network switcher and New code appear.
+        QVERIFY(QMetaObject::invokeMethod(toggle, "toggled", Q_ARG(bool, true)));
+        QTRY_VERIFY(core.remoteControl().running());
+        QTRY_COMPARE(toggle->property("checked").toBool(), true);
+        QTRY_VERIFY(codeCell->isVisible());
+        QTRY_VERIFY(newCodeCell->isVisible());
+        QTRY_VERIFY(!noNetwork->isVisible());
+        const QString firstLink = core.remoteControl().shownLink();
+        QVERIFY(!firstLink.isEmpty());
+        QTRY_COMPARE(qr->property("text").toString(), firstLink);
+        QTRY_COMPARE(linkText->property("text").toString(), firstLink);
+        QTRY_VERIFY(address->property("text").toString().contains(QStringLiteral("192.168.1.5:")));
+        QVERIFY(nextNetwork->isVisible());
+
+        // Switch to the next network.
+        QVERIFY(QMetaObject::invokeMethod(nextNetwork, "clicked"));
+        QTRY_VERIFY(address->property("text").toString().contains(QStringLiteral("10.0.0.2:")));
+
+        // New code changes the key in the link.
+        const QString beforeNewCode = core.remoteControl().shownLink();
+        QVERIFY(QMetaObject::invokeMethod(newCode, "clicked"));
+        QTRY_VERIFY(core.remoteControl().shownLink() != beforeNewCode);
+        QTRY_COMPARE(linkText->property("text").toString(), core.remoteControl().shownLink());
+
+        // No addresses while running: shows the offline hint instead of the code.
+        hosts.clear();
+        core.remoteControl().refreshAddresses();
+        QTRY_VERIFY(!codeCell->isVisible());
+        QTRY_VERIFY(noNetwork->isVisible());
+
+        // Turn off: everything folds away.
+        QVERIFY(QMetaObject::invokeMethod(toggle, "toggled", Q_ARG(bool, false)));
+        QTRY_VERIFY(!core.remoteControl().enabled());
+        QTRY_VERIFY(!noNetwork->isVisible());
+        QTRY_VERIFY(!newCodeCell->isVisible());
+
+        QVERIFY2(reportableErrors.isEmpty(), qPrintable(reportableErrors.join(QLatin1Char('\n'))));
     }
 
 };

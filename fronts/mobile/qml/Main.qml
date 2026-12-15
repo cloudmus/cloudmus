@@ -818,6 +818,7 @@ ApplicationWindow {
             onSavingRequested: stack.open(savingSettingsPage)
             onCachingRequested: stack.open(cachingSettingsPage)
             onNetworkRequested: stack.open(networkSettingsPage)
+            onRemoteRequested: stack.open(remoteSettingsPage)
             onBatteryRequested: stack.open(batterySettingsPage)
             onPrivacyRequested: stack.open(privacySettingsPage)
             onDeveloperRequested: stack.open(developerPage)
@@ -864,6 +865,13 @@ ApplicationWindow {
             objectName: "networkSettings"
             onCloseRequested: stack.close()
             onProxyRequested: (proxy) => stack.open(proxyPage, proxy)
+        }
+    }
+    Component {
+        id: remoteSettingsPage
+        RemoteSettingsPage {
+            objectName: "remoteSettings"
+            onCloseRequested: stack.close()
         }
     }
     Component {

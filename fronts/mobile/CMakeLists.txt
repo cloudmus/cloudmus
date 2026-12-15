@@ -205,6 +205,7 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/NothingFound.qml
         qml/CapabilityTags.qml
         qml/QrCode.qml
+        qml/NetworkLink.qml
         qml/Panel.qml
         qml/PanelMotion.qml
         qml/SignInCard.qml
@@ -280,6 +281,7 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/CachingSettingsPage.qml
         qml/InterfaceSettingsPage.qml
         qml/NetworkSettingsPage.qml
+        qml/RemoteSettingsPage.qml
         qml/PlaybackSettingsPage.qml
         qml/PrivacySettingsPage.qml
         qml/SavingSettingsPage.qml
