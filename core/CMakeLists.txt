@@ -297,6 +297,7 @@ if(BUILD_TESTING AND NOT ANDROID)
             tests/PreloadTest.cpp
             tests/ProxyTunnelTest.cpp
             tests/QrPictureTest.cpp
+            tests/QueueEditingTest.cpp
             tests/RemotingTest.cpp
             tests/RpcClientTest.cpp
             tests/SavedItemsTest.cpp

@@ -37,6 +37,9 @@ struct QueueEntry {
     bool userQueued = false;
     QString localInput = { };
     bool persistentInput = false;
+    // Which entry of the queue this is, whatever its index becomes: unique for
+    // the run. PlaybackController sets it as the entry enters the queue.
+    quint64 uid = 0;
 };
 
 // Ties an Rpc::SourceManager (many backends) to one shared AudioPlayer
@@ -152,6 +155,25 @@ public:
     }
 #endif
     void enqueueAtEnd(const QString& sourceId, const Track& track);
+
+    // Editing the queue by hand, by QueueEntry::uid. Both leave what plays
+    // alone and return false, changing nothing, for an entry that isn't there
+    // or is the current or starting one.
+    //
+    // A playlist refreshed later (replaceQueue()) keeps to these edits: what
+    // was removed doesn't come back, the order stays, and the playlist's new
+    // tracks go to the end. loadQueue() and a radio's start forget them. In a
+    // radio a moved track counts as queued by the user, so the station doesn't
+    // replace it; a removed one isn't a skip, the station isn't told.
+    bool removeFromQueue(quint64 uid);
+    // To just before `beforeUid` in play order (0: to the end of it). With
+    // shuffle on only the play order changes, not queue().
+    bool moveInQueue(quint64 uid, quint64 beforeUid);
+    // Indices of queue() in the order they play: the shuffled one, or 0, 1, 2…
+    QVector<int> playOrder() const;
+    // A track being started (even while its source wakes up) takes over the
+    // play order before it becomes current in the player.
+    int playOrderHead() const;
 
     // Called by whoever wires up RpcClient::notifications for each source
     // (see Ui/MainWindow.cpp) — not signals themselves, since the caller
@@ -277,6 +299,9 @@ signals:
     // Emitted whenever queue() changes content — replaced, inserted into,
     // or extended by a radio's tracksAdded. The main track list mirrors it.
     void queueChanged();
+    // playOrder() changed with queue() as it was: shuffled anew, or an entry
+    // moved while shuffled.
+    void playOrderChanged();
     // Playback was paused or stopped on purpose (by the user, or at the
     // end of the queue) — not a track change, a failure or a lost source.
     void halted();
@@ -290,15 +315,19 @@ signals:
     void preloadWindowChanged(const QVector<QueueEntry>& entries);
 
 private:
+    QueueEntry newQueueEntry(QueueEntry entry);
+    void resetQueueEdits();
+    int queueIndexForUid(quint64 uid) const;
+    bool isPinned(int index) const;
     int insertNext(QueueEntry entry);
     void playIndex(int index, bool isRetry = false);
     // isRetry: re-resolving the track that just failed to start — it was
     // already announced (trackChanged), so history and notifications must
     // not see it again.
     Rpc::Task<void> playIndexAsync(int index, bool isRetry);
-    void stopForTransition();
+    void stopForTransition(int nextStartingIndex = -1);
     // `index` is what plays from now on: bookkeeping and announcements.
-    void becomeCurrent(int index, const QueueEntry& entry, bool isRetry);
+    void becomeCurrent(int index, QueueEntry entry, bool isRetry);
     // Hands the current track to mpv: its file if it's all there, else its
     // download as it comes, else the stream itself.
     void startCurrentAudio(const std::optional<StreamDescriptor>& stream);
@@ -315,7 +344,7 @@ private:
     void invalidatePrepared();
     // A radio's queue only grows; drops its oldest played tracks past
     // kMaxRadioQueue (never the current one, nor anything after it).
-    void trimRadioQueue();
+    bool trimRadioQueue();
     Rpc::Task<StreamDescriptor> resolveStreamAsync(QPointer<Rpc::RpcClient> client, int requestId, QString trackId);
     void promotePrepared(int nextIndex, bool manual);
     QString titleFor(const Track& track) const;
@@ -378,6 +407,9 @@ private:
     StreamRouteProvider streamRouteProvider_;
 
     QVector<QueueEntry> queue_;
+    bool queueEdited_ = false;
+    QHash<QString, QVector<quint64>> removedPlaylistEntries_;
+    QSet<QString> removedRadioTracks_;
     int index_ = -1;
     bool playing_ = false;
     FeedbackHold feedbackHold_;

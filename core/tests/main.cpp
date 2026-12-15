@@ -33,6 +33,7 @@ QObject* makePreloaderTest();
 QObject* makePreloadTest();
 QObject* makeProxyTunnelTest();
 QObject* makeQrPictureTest();
+QObject* makeQueueEditingTest();
 QObject* makeRemotingTest();
 QObject* makeRpcClientTest();
 QObject* makeSavedItemsTest();
@@ -88,6 +89,7 @@ int main(int argc, char** argv)
              Tests::makePreloadTest,
              Tests::makeProxyTunnelTest,
              Tests::makeQrPictureTest,
+             Tests::makeQueueEditingTest,
              Tests::makeRemotingTest,
              Tests::makeRpcClientTest,
              Tests::makeSavedItemsTest,

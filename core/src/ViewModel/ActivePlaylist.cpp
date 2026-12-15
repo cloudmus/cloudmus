@@ -73,19 +73,31 @@ ActivePlaylist::ActivePlaylist(Playback::PlaybackController& playback, Rpc::Sour
     connect(this, &ActivePlaylist::contextChanged, this, &ActivePlaylist::canRefreshChanged);
     connect(this, &ActivePlaylist::entriesChanged, this, &ActivePlaylist::countChanged);
     connect(&playback_, &Playback::PlaybackController::queueChanged, this, [this]() {
-        // A radio's track list grows through notifications, outside loadTracks().
+        // Queue edits can change the saved order and shift the current row
+        // without a track change. Keep the same filters as on restore.
         const bool hadInputs = !restoredInputs_.isEmpty();
+        const bool radio = playback_.isRadio();
         restoredInputs_.clear();
+        QVector<Playback::QueueEntry> playlistTracks;
         int position = 0;
         for (const auto& entry : playback_.queue()) {
             if (!entry.localInput.isEmpty()) {
                 if (entry.persistentInput)
                     restoredInputs_.append({ position, entry });
-            } else {
+            } else if (!entry.userQueued && (!radio || entry.sourceId == context_.sourceId)) {
+                if (!radio)
+                    playlistTracks.append(entry);
                 ++position;
             }
         }
-        if (hadInputs || !restoredInputs_.isEmpty() || (context_.isRadio() && playback_.isRadio()))
+        if (context_.isValid() && context_.isRadio() == radio) {
+            mirrorsQueue_ = true;
+            if (!radio)
+                tracks_ = std::move(playlistTracks);
+            if (playback_.hasCurrentTrack() && playback_.currentTrack().id == settings_.lastActiveTrackId())
+                settings_.setLastActiveTrack(playback_.currentTrack().id, playback_.currentIndex());
+        }
+        if (mirrorsQueue_ || hadInputs || !restoredInputs_.isEmpty())
             saveCachedTracks();
         emit entriesChanged();
     });
@@ -366,7 +378,7 @@ PlaylistContext ActivePlaylist::historyContext() const
 
 QVector<Playback::QueueEntry> ActivePlaylist::entries() const
 {
-    if (playback_.hasQueue())
+    if (mirrorsQueue_ || playback_.hasQueue())
         return playback_.queue();
     if (restoredInputs_.isEmpty())
         return tracks_;
@@ -421,6 +433,7 @@ void ActivePlaylist::setContext(const PlaylistContext& context)
     if (changed) {
         tracksStale_ = false;
         tracks_.clear();
+        mirrorsQueue_ = false;
         restoredInputs_.clear();
         lastLocalInputId_.clear();
     }
@@ -760,16 +773,18 @@ Rpc::Task<void> ActivePlaylist::loadTracks(PlaylistContext context, bool explici
         co_return;
     tracksStale_ = !loaded;
     if (loaded) {
-        tracks_ = entries;
         if (playlist)
             context_.playlist = *playlist;
-        saveCachedTracks();
         if (playlist)
             emit contextChanged();
-        if (explicitRefresh && playback_.hasQueue() && !playback_.isRadio())
+        if (explicitRefresh && mirrorsQueue_ && !playback_.isRadio()) {
             playback_.replaceQueue(entries);
-        else
+        } else {
+            if (!mirrorsQueue_)
+                tracks_ = std::move(entries);
+            saveCachedTracks();
             emit entriesChanged();
+        }
     }
     // History resumes once its song's source is up (see the constructor).
     if (!explicitRefresh && !context.isHistory)

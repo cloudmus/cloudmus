@@ -996,6 +996,43 @@ private slots:
         QCOMPARE(playback_->currentTrack().id, QStringLiteral("t1"));
     }
 
+    void activePlaylistMirrorsAndSavesManualQueueEdits()
+    {
+        start();
+        const QString fake = QStringLiteral("fake");
+        active_->activate({ fake, playlist(QStringLiteral("p1")) },
+            { { fake, track(QStringLiteral("t1")) }, { fake, track(QStringLiteral("t2")) },
+                { fake, track(QStringLiteral("t3")) } },
+            0);
+        QTRY_VERIFY(playback_->hasCurrentTrack());
+        QVERIFY(playback_->moveInQueue(playback_->queue()[2].uid, playback_->queue()[0].uid));
+        QVERIFY(playback_->removeFromQueue(playback_->queue()[2].uid));
+        QCOMPARE(settings_->lastActiveTrackIndex(), 1);
+        QCOMPARE(active_->entries().size(), 2);
+        QCOMPARE(active_->entries()[0].track.id, QStringLiteral("t3"));
+        QCOMPARE(active_->entries()[1].track.id, QStringLiteral("t1"));
+
+        QSignalSpy loading(active_.get(), &ViewModel::ActivePlaylist::loadingChanged);
+        active_->refresh();
+        QTRY_VERIFY(!active_->isLoading() && loading.count() >= 2);
+        QCOMPARE(active_->entries().size(), 1);
+        QCOMPARE(active_->entries()[0].track.id, QStringLiteral("t1"));
+        QCOMPARE(settings_->lastActiveTrackIndex(), 0);
+
+        playback_->stop();
+        QVERIFY(playback_->removeFromQueue(playback_->queue()[0].uid));
+        QVERIFY(active_->entries().isEmpty());
+        loading.clear();
+        active_->refresh();
+        QTRY_VERIFY(!active_->isLoading() && loading.count() >= 2);
+        QVERIFY(active_->entries().isEmpty());
+        QFile cache(temp_->filePath(QStringLiteral("active-playlist.json")));
+        QVERIFY(cache.open(QIODevice::ReadOnly));
+        const auto rows = QJsonDocument::fromJson(cache.readAll()).object().value(QStringLiteral("tracks"));
+        QVERIFY(rows.isArray());
+        QVERIFY(rows.toArray().isEmpty());
+    }
+
     void refreshingActivePlaylistKeepsUserQueuedTracks()
     {
         start();
