@@ -35,6 +35,15 @@ struct ProxyConfig {
     bool operator==(const ProxyConfig&) const = default;
 };
 
+struct BlockedRemoteGuest {
+    QString id;
+    QString clientId;
+    QString peerIp;
+    QString emoji;
+
+    bool operator==(const BlockedRemoteGuest&) const = default;
+};
+
 // QSettings-backed, cloudmus/fronts/qt/config.ini under Config::configHome().
 class Settings {
 public:
@@ -78,6 +87,10 @@ public:
     void setWebRemotePort(quint16 port);
     QString webRemoteHost() const;
     void setWebRemoteHost(const QString& host);
+    QList<BlockedRemoteGuest> webRemoteBlockedGuests() const;
+    void setWebRemoteBlockedGuests(const QList<BlockedRemoteGuest>& guests);
+    int webRemoteActivitySeconds() const;
+    void setWebRemoteActivitySeconds(int seconds);
 
     // Normal and quiet mode each keep their own level; `quiet` is which one
     // is in effect.

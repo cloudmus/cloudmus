@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QElapsedTimer>
+#include <QHash>
 #include <QJsonArray>
 #include <QList>
 #include <QObject>
@@ -13,6 +14,7 @@
 #include "Debounce.h"
 #include "Handles.h"
 #include "HttpServer.h"
+#include "Settings.h"
 #include "Throttle.h"
 
 namespace App {
@@ -25,6 +27,14 @@ namespace WebRemote {
 struct VolumeControl {
     std::function<int()> level; // 0..100; -1: can't be changed, and the page shows none
     std::function<void(int)> set;
+};
+
+struct GuestInfo {
+    QString id;
+    QString emoji;
+    QString peerIp;
+
+    bool operator==(const GuestInfo&) const = default;
 };
 
 // What the page asks for and does (docs/web-remote.md): the player, the queue,
@@ -46,18 +56,37 @@ public:
 
     // HttpServer's handler.
     void handle(Exchange* exchange);
-    // Pages open now (event streams).
+    // Connected guests (unique clients with open event streams).
     int clients() const;
+    QList<GuestInfo> connectedGuests() const;
+
+    const QList<Config::BlockedRemoteGuest>& blockedGuests() const { return blocked_; }
+    void setBlockedGuests(const QList<Config::BlockedRemoteGuest>& guests);
+    void disconnectGuest(const QString& clientId);
+    void blockGuest(const QString& clientId);
+    void unblockGuest(const QString& blockId);
 
 signals:
     void clientsChanged();
+    void guestsChanged();
+    void blockedGuestsChanged();
+    void guestActivity(const QString& clientId, const QString& emoji, const QString& text);
     // A client with the key came in by this address of ours.
     void reachedBy(const QString& host);
 
 private:
     struct SearchBatch;
+    struct GuestSession {
+        QString id;
+        QString emoji;
+        QString peerIp;
+        QList<QPointer<Exchange>> streams;
+    };
 
-    void openEvents(Exchange* exchange);
+    bool isBlocked(const QString& clientId, const QString& peerIp) const;
+    qsizetype findGuest(const QString& clientId) const;
+    void openEvents(Exchange* exchange, const QString& clientId, const QString& peerIp);
+    void removeStream(const QString& clientId, const QPointer<Exchange>& stream);
     void broadcast(const QByteArray& event, const QJsonObject& data);
     void sendPlayer();
     void queueChanged();
@@ -73,7 +102,7 @@ private:
     void addCover(QJsonObject& object, const QString& sourceId, const std::optional<QString>& url);
     QString sourceName(const QString& sourceId) const;
 
-    int action(const QString& path, const QJsonObject& body);
+    int action(const QString& path, const QJsonObject& body, QString& activityText);
     void search(Exchange* exchange);
     Rpc::Task<void> searchSource(std::shared_ptr<SearchBatch> batch, qsizetype index, QString query);
     Rpc::Task<void> openArtist(QPointer<Exchange> exchange, Handles::Item item);
@@ -86,6 +115,11 @@ private:
     VolumeControl volume_;
     Handles handles_;
     QList<QPointer<Exchange>> streams_;
+    QList<GuestSession> guests_;
+    QList<Config::BlockedRemoteGuest> blocked_;
+    QSet<QString> disconnectedIds_;
+    QHash<QString, QString> guestEmojis_;
+    quint64 nextAnonymousId_ = 1;
     QSet<QString> reachedHosts_;
     Timing::Throttle playerThrottle_;
     Timing::Debounce queueUpdate_;

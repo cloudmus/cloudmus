@@ -10,6 +10,12 @@ const RETRY_MS = [500, 1000, 2000, 4000];
 const SILENCE_MS = 40000;
 const PROBE_MS = 4000;
 const KEY_STORE = "cloudmus-key";
+const CLIENT_STORE = "cloudmus-client-id";
+const ANIMAL_STORE = "cloudmus-animal";
+let animals = [
+  "🦊", "🐱", "🐶", "🐻", "🐼", "🐨", "🐯", "🦁", "🐮", "🐷", "🐸", "🐵", "🐰", "🐹",
+  "🐭", "🐺", "🦝", "🦔", "🦉", "🐧", "🦆", "🐢", "🐙", "🐳", "🐝", "🦋", "🦄", "🦕",
+];
 
 const $ = (id) => document.getElementById(id);
 const view = $("view");
@@ -20,6 +26,30 @@ try {
   if (key) localStorage.setItem(KEY_STORE, key);
   else key = localStorage.getItem(KEY_STORE) || "";
 } catch { /* a private window: the link's own will do */ }
+
+function newClientId() {
+  const bytes = new Uint8Array(16);
+  if (globalThis.crypto?.getRandomValues) crypto.getRandomValues(bytes);
+  else for (let i = 0; i < bytes.length; ++i) bytes[i] = Math.floor(Math.random() * 256);
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+let clientId = "";
+let animal = "";
+try {
+  clientId = localStorage.getItem(CLIENT_STORE) || "";
+  if (!/^[A-Za-z0-9_-]{8,64}$/.test(clientId)) {
+    clientId = newClientId();
+    localStorage.setItem(CLIENT_STORE, clientId);
+  }
+  animal = localStorage.getItem(ANIMAL_STORE) || "";
+  if (!animals.includes(animal)) {
+    animal = animals[Math.floor(Math.random() * animals.length)];
+    localStorage.setItem(ANIMAL_STORE, animal);
+  }
+} catch {
+  if (!clientId) clientId = newClientId();
+  if (!animals.includes(animal)) animal = animals[Math.floor(Math.random() * animals.length)];
+}
 
 // --- texts, by the English one
 let texts = {};
@@ -75,9 +105,19 @@ class Refused extends Error {
 async function ask(path, options = {}) {
   const response = await fetch(path, {
     ...options,
-    headers: { Authorization: `Bearer ${key}`, ...(options.body ? { "Content-Type": "application/json" } : {}) },
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "X-CloudMus-Client": clientId,
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+    },
   });
   if (response.status === 401) expired();
+  if (response.status === 403) {
+    let reason = "";
+    try { reason = (await response.clone().json()).error || ""; } catch { /* ignore */ }
+    if (reason === "blocked") blocked();
+    else if (reason === "disconnected") disconnected();
+  }
   if (!response.ok) throw new Refused(response.status);
   return response;
 }
@@ -89,7 +129,7 @@ async function act(path, body = {}) {
     await ask(`/api/${path}`, { method: "POST", body: JSON.stringify(body) });
     return true;
   } catch (error) {
-    if (error.status === 401) return false;
+    if (error.status === 401 || error.status === 403) return false;
     if (error.status === 409) {
       queue.reload();
       toast(t("The queue has changed. Try again."));
@@ -187,7 +227,7 @@ function show(next, scroll) {
 }
 
 function fail(error, retry) {
-  if (error.name === "AbortError" || error.status === 401) return;
+  if (error.name === "AbortError" || error.status === 401 || error.status === 403) return;
   const gone = error.status === 410;
   view.replaceChildren(el(".empty", {}, icon(gone ? "history" : "cloud_off"),
     el("b", {}, gone ? t("This page is out of date") : t("Couldn't load this")),
@@ -476,6 +516,34 @@ function trackSheet(track, queued) {
 }
 $("sheet").addEventListener("click", (event) => { if (event.target === $("sheet")) $("sheet").close(); });
 
+function drawAnimalButton() {
+  const button = $("animal-button");
+  button.textContent = animal;
+  const label = t("Your icon");
+  button.title = label;
+  button.setAttribute("aria-label", label);
+}
+
+function animalSheet() {
+  const sheet = $("sheet");
+  const choices = animals.map((emoji) => el(`button.animal-choice${emoji === animal ? ".selected" : ""}`, {
+    type: "button",
+    "aria-pressed": String(emoji === animal),
+    onclick: () => {
+      animal = emoji;
+      try { localStorage.setItem(ANIMAL_STORE, animal); } catch { /* ignore */ }
+      drawAnimalButton();
+      sheet.close();
+      act("guest", { animal });
+    },
+  }, emoji));
+  sheet.replaceChildren(
+    el("h2.sheet-title", {}, t("Choose your animal")),
+    el(".animal-grid", {}, ...choices));
+  sheet.showModal();
+  sheet.focus();
+}
+
 function openPage(name, id) {
   // In place of the open player: Back goes to what was under it.
   const over = playerBox.classList.contains("open");
@@ -750,10 +818,13 @@ function onEvent(name, data) {
     drawPlayer();
   } else if (name === "queue") {
     queue.update(data);
+  } else if (name === "kicked") {
+    if (data.reason === "blocked") blocked();
+    else disconnected();
   }
 }
 
-async function listen() {
+async function listen(manual = false) {
   clearTimeout(retry);
   stream?.abort();
   if (over) return;
@@ -765,7 +836,8 @@ async function listen() {
   };
   heard();
   try {
-    const response = await ask("/api/events", { signal: abort.signal });
+    const query = `animal=${encodeURIComponent(animal)}${manual ? "&manual=1" : ""}`;
+    const response = await ask(`/api/events?${query}`, { signal: abort.signal });
     online();
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
     let buffer = "";
@@ -791,7 +863,7 @@ async function listen() {
   failures += 1;
   if (failures > 1) offline();
   if (failures > 1) findElsewhere();
-  retry = setTimeout(listen, RETRY_MS[Math.min(failures, RETRY_MS.length) - 1]);
+  retry = setTimeout(() => listen(false), RETRY_MS[Math.min(failures, RETRY_MS.length) - 1]);
 }
 
 function online() {
@@ -799,7 +871,17 @@ function online() {
   failures = 0;
   $("offline").hidden = true;
   if (was) queue.reload();
-  get("/api/hello").then((hello) => { hosts = hello.hosts; }, () => {});
+  get("/api/hello").then((hello) => {
+    hosts = hello.hosts || [];
+    if (Array.isArray(hello.animals) && hello.animals.length) {
+      animals = hello.animals;
+      if (!animals.includes(animal)) {
+        animal = animals[Math.floor(Math.random() * animals.length)];
+        try { localStorage.setItem(ANIMAL_STORE, animal); } catch { /* ignore */ }
+        drawAnimalButton();
+      }
+    }
+  }, () => {});
 }
 function offline() {
   $("offline").textContent = t("No connection to CloudMus. Looking for it… If it doesn't come back, check that this device is on the same network and scan the code again.");
@@ -816,7 +898,8 @@ async function findElsewhere() {
   try {
     const host = await Promise.any(others.map(async (candidate) => {
       const response = await fetch(`http://${candidate}/api/hello`, {
-        headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(PROBE_MS),
+        headers: { Authorization: `Bearer ${key}`, "X-CloudMus-Client": clientId },
+        signal: AbortSignal.timeout(PROBE_MS),
       });
       if (!response.ok) throw new Refused(response.status);
       return candidate;
@@ -827,8 +910,8 @@ async function findElsewhere() {
 }
 
 // A phone stops a page that's out of sight, and what it was told.
-document.addEventListener("visibilitychange", () => { if (!document.hidden) listen(); });
-addEventListener("online", listen);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) listen(false); });
+addEventListener("online", () => listen(false));
 // Another link opened in this tab.
 addEventListener("hashchange", () => { if (location.hash.slice(1) !== key) location.reload(); });
 
@@ -839,10 +922,33 @@ function expired() {
   try { localStorage.removeItem(KEY_STORE); } catch { /* none there */ }
   notice(t("This link doesn't work any more"), t("Scan the code in CloudMus again: Settings, Web remote."));
 }
-function notice(title, text) {
+function disconnected() {
+  over = true;
+  stream?.abort();
+  clearTimeout(retry);
+  notice(t("You were disconnected"), t("The owner disconnected this device."),
+    el("button.button", {
+      type: "button",
+      onclick: () => {
+        over = false;
+        failures = 0;
+        $("notice").hidden = true;
+        $("app").hidden = false;
+        listen(true);
+      },
+    }, t("Reconnect")));
+}
+function blocked() {
+  over = true;
+  stream?.abort();
+  clearTimeout(retry);
+  notice(t("Access blocked"), t("The owner blocked this device from controlling CloudMus."));
+}
+function notice(title, text, extra) {
   $("app").hidden = true;
   $("sheet").close();
-  $("notice").replaceChildren(el("img", { src: "/icons/logo.svg", alt: "" }), el("h1", {}, title), el("p", {}, text));
+  $("notice").replaceChildren(el("img", { src: "/icons/logo.svg", alt: "" }), el("h1", {}, title), el("p", {}, text),
+    ...(extra ? [extra] : []));
   $("notice").hidden = false;
 }
 
@@ -866,6 +972,8 @@ async function start() {
   }
   $("to-current").textContent = t("To the current track");
   $("to-current").addEventListener("click", () => queue.showCurrent());
+  drawAnimalButton();
+  $("animal-button").addEventListener("click", animalSheet);
   document.documentElement.style.setProperty("--player", `${playerHeight()}px`);
   wide.addEventListener("change", () => document.documentElement.style.setProperty("--player", `${playerHeight()}px`));
   buildPlayer();
@@ -877,6 +985,6 @@ async function start() {
   if (state?.player) history.replaceState({ ...state, player: undefined }, "");
   show(state?.page || { name: "queue" }, 0);
   setInterval(() => { if (!document.hidden) drawPosition(); }, 500);
-  listen();
+  listen(true);
 }
 start();

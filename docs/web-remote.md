@@ -9,15 +9,41 @@ is in `core/`, as `WebRemote::` (`core/src/WebRemote/`) with
 
 ## In the app
 
-- Desktop: Settings → Web remote (`Ui::Settings::RemotePage`), also "Web
-  remote…" in the app menu.
-- Mobile: Settings → Web remote (`RemoteSettingsPage.qml`); on Android the
-  service stays in the foreground while it's on, and holds a Wi-Fi lock while a
-  page is open (`docs/android.md`, "Web remote").
+- Desktop: Settings → Web remote (`Ui::Settings::RemotePage`), and connected
+  guests at the bottom-left of `HeroPanel` (`Ui::RemoteGuestsStrip`).
+- Mobile: Settings → Web remote (`RemoteSettingsPage.qml`), and connected
+  guests at the bottom-left of the player hero (`RemoteGuestsStrip.qml`); on
+  Android the service stays in the foreground while it's on, and holds a Wi-Fi
+  lock while a page is open (`docs/android.md`, "Web remote").
 
-Both show the switch, the QR code and link of the address shown
+Both settings pages show the switch, the QR code and link of the address shown
 (`RemoteControl::shownLink`, with a copy button), "Another network", how many
-pages are open, and "New code".
+guests are connected, "New code", and any blocked devices with an "Unblock"
+action.
+
+## Connected guests
+
+Each browser picks a random client id and a random animal emoji from the
+catalog (`WebRemote::animalEmojis()`) and keeps both in `localStorage`; the
+guest can change their animal from the page header at any time (`POST /api/guest`).
+Multiple tabs from the same browser share one guest entry.
+
+In the app's hero area:
+- up to 3 guests are shown in a horizontal row; clicking or tapping a guest
+  opens its menu directly (**Disconnect** / **Block**);
+- more than 3 guests collapse into a single group icon; tapping it opens an
+  overlay with all the guests, which folds back when dismissed;
+- whenever a guest performs an action, their animal pops upward to the
+  foreground with a bubble (`ValueBubble`) naming the action, for as long as
+  "Activity notifications" in the settings says (1 to 10 seconds, 2 by default).
+
+**Disconnect** kicks the guest's open streams (`event: kicked`,
+`reason: "disconnected"`), rejects automatic retries with `403 disconnected`,
+and lets them rejoin only on an explicit reconnect (`manual=1`). **Block**
+kicks the guest (`reason: "blocked"`), persists their `clientId` and normalized
+non-loopback IPv4 address in `Config::Settings` (surviving restarts and
+"New code"), and rejects future requests with `403 blocked` until unblocked in
+Settings → Web remote.
 
 ## What a guest can and can't do
 
@@ -66,7 +92,9 @@ is on isn't known. So, as with signing in with a phone (`docs/android.md`):
 ## API
 
 JSON both ways. Every `/api/` path but `texts` needs the key: 401
-`{"error": "key"}` without it. Other errors: 400 `request`, 404 `not_found`,
+`{"error": "key"}` without it, and `X-CloudMus-Client` identifies the guest.
+Blocked or disconnected guests get 403 `{"error": "blocked"}` /
+`{"error": "disconnected"}`. Other errors: 400 `request`, 404 `not_found`,
 405 `method`, 409 `conflict` (the queue has changed), 410 `gone` (a handle not
 known any more: after a restart, say; load anew), 502 `source` (the source
 failed or can't be reached). Actions answer 204. `null` fields are left out.
@@ -75,8 +103,9 @@ failed or can't be reached). Actions answer 204. `null` fields are left out.
 |---|---|
 | `GET /`, `/app.js`, `/style.css`, `/fonts/…`, `/icons/…` | the page; no key |
 | `GET /api/texts` | `{"language": "ru", "texts": {"Queue": "Очередь", …}}` by `Accept-Language`, keyed by the English text; no key |
-| `GET /api/hello` | `{"name": "CloudMus", "hosts": ["192.168.1.5:8787", …]}`. The only one another origin may read: CORS (and its `OPTIONS`) for this device's own addresses |
-| `GET /api/events` | `text/event-stream`: `player` and `queue` at once, then as they change |
+| `GET /api/hello` | `{"name": "CloudMus", "hosts": ["192.168.1.5:8787", …], "animals": ["🦊", …]}`. The only one another origin may read: CORS (and its `OPTIONS`) for this device's own addresses |
+| `GET /api/events?animal=…&manual=1` | `text/event-stream`: `player` and `queue` at once, then as they change; `kicked` on disconnect or block |
+| `POST /api/guest` | `{"animal": "🐼"}` — updates the guest's animal emoji |
 | `GET /api/queue?offset=0&limit=100` | `Queue`; `limit` up to 200 |
 | `POST /api/player/play`, `pause`, `next`, `previous` | |
 | `POST /api/player/seek` | `{"positionMs": 61000}` |

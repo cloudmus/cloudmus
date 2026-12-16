@@ -21,6 +21,7 @@
 #include "Core.h"
 #include "FakeBackend.h"
 #include "FakeUpstream.h"
+#include "Guests.h"
 #include "ProxyRouting.h"
 #include "TestSupport.h"
 #include "Texts.h"
@@ -594,6 +595,102 @@ private slots:
         }
         const auto catalog = WebRemote::pageTexts();
         QCOMPARE(used, QSet<QString>(catalog.cbegin(), catalog.cend()));
+    }
+
+    void guestsTrackAnimalsActivityDisconnectAndBlock()
+    {
+        start();
+        core_->playback().loadQueue({ { kSource, privateTrack(0) }, { kSource, privateTrack(1) } }, 0);
+
+        const QJsonObject hello = get("/api/hello").object();
+        QCOMPARE(hello.value("animals").toArray().size(), WebRemote::animalEmojis().size());
+
+        const QByteArray clientA = "clientA_12345678";
+        const QByteArray headerA = "X-CloudMus-Client: " + clientA + "\r\n";
+        const QByteArray fox = QUrl::toPercentEncoding(QStringLiteral("🦊"));
+        const QByteArray panda = QUrl::toPercentEncoding(QStringLiteral("🐼"));
+
+        // Two tabs with the same clientId merge into one guest.
+        Client tab1(remote().port(), "GET", "/api/events?animal=" + fox + "&manual=1", key(), headerA);
+        QTRY_COMPARE(remote().clients(), 1);
+        QCOMPARE(remote().connectedGuests().size(), 1);
+        QCOMPARE(remote().connectedGuests().first().toMap().value("id").toString(), QString::fromLatin1(clientA));
+        QCOMPARE(remote().connectedGuests().first().toMap().value("emoji").toString(), QStringLiteral("🦊"));
+
+        Client tab2(remote().port(), "GET", "/api/events?animal=" + fox, key(), headerA);
+        QTRY_VERIFY(tab2.reply.body().contains("event: player\n"));
+        QCOMPARE(remote().clients(), 1);
+
+        // Changing animal via POST /api/guest updates the guest immediately.
+        QCOMPARE(request("POST", "/api/guest", key(), "{\"animal\":\"🐼\"}", headerA).status(), 204);
+        QCOMPARE(remote().connectedGuests().first().toMap().value("emoji").toString(), QStringLiteral("🐼"));
+        QCOMPARE(request("POST", "/api/guest", key(), "{\"animal\":\"invalid\"}", headerA).status(), 400);
+
+        // Actions emit guestActivity with client id, current emoji, and description.
+        QString lastId;
+        QString lastEmoji;
+        QString lastText;
+        connect(&remote(), &ViewModel::RemoteControl::guestActivity, this,
+            [&](const QString& id, const QString& emoji, const QString& text) {
+                lastId = id;
+                lastEmoji = emoji;
+                lastText = text;
+            });
+        QCOMPARE(request("POST", "/api/player/volume", key(), "{\"volume\":55}", headerA).status(), 204);
+        QCOMPARE(lastId, QString::fromLatin1(clientA));
+        QCOMPARE(lastEmoji, QStringLiteral("🐼"));
+        QCOMPARE(lastText, QStringLiteral("Volume 55%"));
+
+        const quint64 secondUid = core_->playback().queue().at(1).uid;
+        QCOMPARE(request("POST", "/api/queue/remove", key(),
+                     encoded({ { "uid", qint64(secondUid) } }), headerA)
+                     .status(),
+            204);
+        QCOMPARE(lastText, QStringLiteral("Removed: Song 1"));
+
+        // Disconnect kicks both tabs, rejects automatic reconnect, allows manual=1.
+        remote().disconnectGuest(QString::fromLatin1(clientA));
+        QCOMPARE(remote().clients(), 0);
+        QTRY_VERIFY(tab1.closed() && tab2.closed());
+        QVERIFY(tab1.reply.body().contains("event: kicked\ndata: {\"reason\":\"disconnected\"}"));
+        const Reply autoRetry = request("GET", "/api/events?animal=" + panda, key(), { }, headerA);
+        QCOMPARE(autoRetry.status(), 403);
+        QCOMPARE(autoRetry.object().value("error").toString(), QStringLiteral("disconnected"));
+
+        Client rejoined(remote().port(), "GET", "/api/events?animal=" + panda + "&manual=1", key(), headerA);
+        QTRY_COMPARE(remote().clients(), 1);
+
+        // Block kicks client, persists across newCode() and restart, and rejects requests with 403 blocked.
+        remote().blockGuest(QString::fromLatin1(clientA));
+        QCOMPARE(remote().clients(), 0);
+        QCOMPARE(remote().blockedGuests().size(), 1);
+        const QString blockId = remote().blockedGuests().first().toMap().value("id").toString();
+        QCOMPARE(remote().blockedGuests().first().toMap().value("emoji").toString(), QStringLiteral("🐼"));
+        QTRY_VERIFY(rejoined.closed());
+        QVERIFY(rejoined.reply.body().contains("event: kicked\ndata: {\"reason\":\"blocked\"}"));
+
+        const Reply blockedManual = request("GET", "/api/events?animal=" + panda + "&manual=1", key(), { }, headerA);
+        QCOMPARE(blockedManual.status(), 403);
+        QCOMPARE(blockedManual.object().value("error").toString(), QStringLiteral("blocked"));
+
+        // New code keeps blocked clients blocked; another client on loopback still connects.
+        remote().newCode();
+        QCOMPARE(remote().blockedGuests().size(), 1);
+        QCOMPARE(request("GET", "/api/hello", key(), { }, headerA).status(), 403);
+        const QByteArray clientB = "clientB_87654321";
+        QCOMPARE(request("GET", "/api/hello", key(), { }, "X-CloudMus-Client: " + clientB + "\r\n").status(), 200);
+
+        // Persists across Core restart.
+        core_.reset();
+        core_ = std::make_unique<App::Core>();
+        QVERIFY(remote().running());
+        QCOMPARE(remote().blockedGuests().size(), 1);
+        QCOMPARE(request("GET", "/api/hello", key(), { }, headerA).status(), 403);
+
+        // Unblock restores access immediately.
+        remote().unblockGuest(blockId);
+        QVERIFY(remote().blockedGuests().isEmpty());
+        QCOMPARE(request("GET", "/api/hello", key(), { }, headerA).status(), 200);
     }
 
 private:

@@ -312,6 +312,19 @@ void Exchange::sendEvent(const QByteArray& name, const QByteArray& data)
     writeEvent("event: " + name + "\ndata: " + data + "\n\n");
 }
 
+void Exchange::closeGracefully()
+{
+    if (!socket_)
+        return;
+    streaming_ = false;
+    requestTimer_.stop();
+    keepAlive_.stop();
+    socket_->disconnectFromHost();
+    if (socket_ && socket_->state() != QAbstractSocket::UnconnectedState) {
+        QTimer::singleShot(1000, this, [this] { finish(); });
+    }
+}
+
 bool Exchange::writeEvent(const QByteArray& bytes)
 {
     if (!streaming_)

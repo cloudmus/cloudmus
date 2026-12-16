@@ -16,12 +16,14 @@ namespace {
 
 // Every t("…") of core/resources/web/app.js, for lupdate to find.
 constexpr const char* kTexts[] = {
+    QT_TRANSLATE_NOOP("WebRemote", "Access blocked"),
     QT_TRANSLATE_NOOP("WebRemote", "Add %1 to the queue"),
     QT_TRANSLATE_NOOP("WebRemote", "Add to the queue"),
     QT_TRANSLATE_NOOP("WebRemote", "Added to the queue: %1"),
     QT_TRANSLATE_NOOP("WebRemote", "Albums"),
     QT_TRANSLATE_NOOP("WebRemote", "Artists"),
     QT_TRANSLATE_NOOP("WebRemote", "Back"),
+    QT_TRANSLATE_NOOP("WebRemote", "Choose your animal"),
     QT_TRANSLATE_NOOP("WebRemote", "Clear"),
     QT_TRANSLATE_NOOP("WebRemote", "Close"),
     QT_TRANSLATE_NOOP("WebRemote", "CloudMus was restarted since. Find it again by searching."),
@@ -50,6 +52,7 @@ constexpr const char* kTexts[] = {
     QT_TRANSLATE_NOOP("WebRemote", "Previous"),
     QT_TRANSLATE_NOOP("WebRemote", "Queue"),
     QT_TRANSLATE_NOOP("WebRemote", "Read more"),
+    QT_TRANSLATE_NOOP("WebRemote", "Reconnect"),
     QT_TRANSLATE_NOOP("WebRemote", "Remove from the queue"),
     QT_TRANSLATE_NOOP("WebRemote", "Repeat"),
     QT_TRANSLATE_NOOP("WebRemote", "Repeat: list"),
@@ -61,6 +64,8 @@ constexpr const char* kTexts[] = {
     QT_TRANSLATE_NOOP("WebRemote", "Shuffle"),
     QT_TRANSLATE_NOOP("WebRemote", "Similar artists"),
     QT_TRANSLATE_NOOP("WebRemote", "The music service didn't answer."),
+    QT_TRANSLATE_NOOP("WebRemote", "The owner blocked this device from controlling CloudMus."),
+    QT_TRANSLATE_NOOP("WebRemote", "The owner disconnected this device."),
     QT_TRANSLATE_NOOP("WebRemote", "The queue has changed. Try again."),
     QT_TRANSLATE_NOOP("WebRemote", "The queue is empty"),
     QT_TRANSLATE_NOOP("WebRemote", "This link doesn't work any more"),
@@ -71,6 +76,8 @@ constexpr const char* kTexts[] = {
     QT_TRANSLATE_NOOP("WebRemote", "Tracks, artists, albums"),
     QT_TRANSLATE_NOOP("WebRemote", "Try again"),
     QT_TRANSLATE_NOOP("WebRemote", "Volume"),
+    QT_TRANSLATE_NOOP("WebRemote", "You were disconnected"),
+    QT_TRANSLATE_NOOP("WebRemote", "Your icon"),
 };
 
 // "ru-RU,ru;q=0.9,en;q=0.8" as a list, the most wanted first.

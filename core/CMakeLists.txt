@@ -163,6 +163,7 @@ add_library(cloudmus-core STATIC
 
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Addresses.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Api.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Guests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Handles.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/HttpServer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Key.cpp

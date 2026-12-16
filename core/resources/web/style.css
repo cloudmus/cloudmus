@@ -54,10 +54,16 @@ h2 { font-size: 17px; margin: 28px var(--side) 8px; }
 /* --- the frame */
 #app { max-width: 1280px; margin: 0 auto; }
 #top {
-  position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 4px;
+  position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px;
   padding: calc(8px + env(safe-area-inset-top)) var(--side) 8px; background: var(--window);
 }
 #back { margin-left: -12px; }
+.animal-button {
+  display: inline-grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 50%;
+  background: var(--surface); font-size: 24px; line-height: 1; transition: background .12s, transform .12s;
+}
+@media (hover: hover) { .animal-button:hover { background: var(--hover); } }
+.animal-button:active { background: var(--selected); transform: scale(.94); }
 #search-box {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 0 0 14px;
   border-radius: 24px; background: var(--surface); color: var(--ink3); cursor: text;
@@ -241,6 +247,18 @@ dialog .action .icon { color: var(--ink2); }
 dialog .action.danger, dialog .action.danger .icon { color: var(--danger); }
 @media (hover: hover) { dialog .action:hover { background: var(--hover); } }
 dialog .action:active { background: var(--selected); }
+dialog .sheet-title { margin: 12px 24px 8px; font-size: 17px; }
+.animal-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 8px;
+  padding: 8px 20px 12px;
+}
+.animal-choice {
+  display: grid; place-items: center; height: 52px; border-radius: 14px; font-size: 28px; line-height: 1;
+  transition: background .12s, transform .12s;
+}
+@media (hover: hover) { .animal-choice:hover { background: var(--hover); } }
+.animal-choice:active { background: var(--selected); transform: scale(.92); }
+.animal-choice.selected { background: var(--selected); box-shadow: inset 0 0 0 2px var(--accent); }
 
 #toasts {
   position: fixed; z-index: 20; left: 16px; right: 16px; bottom: calc(var(--player) + 16px); display: grid; justify-items: center; gap: 8px; pointer-events: none;

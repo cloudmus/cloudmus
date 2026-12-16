@@ -231,8 +231,16 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Acerca de CloudMus</translation>
     </message>
     <message>
+        <source>Access blocked</source>
+        <translation>Acceso bloqueado</translation>
+    </message>
+    <message>
         <source>Action</source>
         <translation>Acción</translation>
+    </message>
+    <message>
+        <source>Activity notifications</source>
+        <translation>Notificaciones de actividad</translation>
     </message>
     <message>
         <source>Add %1 to the queue</source>
@@ -267,8 +275,16 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Añadido a los que me gustan</translation>
     </message>
     <message>
+        <source>Added to queue</source>
+        <translation>Añadido a la cola</translation>
+    </message>
+    <message>
         <source>Added to the queue: %1</source>
         <translation>Añadido a la cola: %1</translation>
+    </message>
+    <message>
+        <source>Added: %1</source>
+        <translation>Añadido: %1</translation>
     </message>
     <message>
         <source>Address in the code: %1</source>
@@ -387,6 +403,14 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>El ahorro de batería está activado</translation>
     </message>
     <message>
+        <source>Block</source>
+        <translation>Bloquear</translation>
+    </message>
+    <message>
+        <source>Blocked devices</source>
+        <translation>Dispositivos bloqueados</translation>
+    </message>
+    <message>
         <source>Browse…</source>
         <translation>Examinar…</translation>
     </message>
@@ -469,6 +493,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
     <message>
         <source>Choose a source&apos;s proxy in that source&apos;s settings.</source>
         <translation>El proxy se elige en los ajustes de cada fuente.</translation>
+    </message>
+    <message>
+        <source>Choose your animal</source>
+        <translation>Elige tu animal</translation>
     </message>
     <message>
         <source>Clear</source>
@@ -714,6 +742,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
     <message>
         <source>Direct</source>
         <translation>Directa</translation>
+    </message>
+    <message>
+        <source>Disconnect</source>
+        <translation>Desconectar</translation>
     </message>
     <message>
         <source>Disk space for covers</source>
@@ -964,6 +996,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Host o IP</translation>
     </message>
     <message>
+        <source>How long a guest&apos;s action stays on screen.</source>
+        <translation>Cuánto tiempo se muestra en pantalla la acción de un invitado.</translation>
+    </message>
+    <message>
         <source>How long to wait for a track to start.</source>
         <translation>Cuánto esperar a que empiece una pista.</translation>
     </message>
@@ -1131,6 +1167,14 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
     <message>
         <source>More tracks</source>
         <translation>Más canciones</translation>
+    </message>
+    <message>
+        <source>Moved in queue</source>
+        <translation>Movido en la cola</translation>
+    </message>
+    <message>
+        <source>Moved: %1</source>
+        <translation>Movido: %1</translation>
     </message>
     <message>
         <source>Music picked for you that never runs out</source>
@@ -1466,6 +1510,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Reproducir a continuación</translation>
     </message>
     <message>
+        <source>Play next: %1</source>
+        <translation>A continuación: %1</translation>
+    </message>
+    <message>
         <source>Play the CloudMus sound</source>
         <translation>Reproducir el sonido de CloudMus</translation>
     </message>
@@ -1480,6 +1528,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Player</source>
         <translation>Reproductor</translation>
+    </message>
+    <message>
+        <source>Playing: %1</source>
+        <translation>Reproduciendo: %1</translation>
     </message>
     <message>
         <source>Playlist editing</source>
@@ -1578,6 +1630,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Las pistas recientes no suenan en la radio.</translation>
     </message>
     <message>
+        <source>Reconnect</source>
+        <translation>Volver a conectar</translation>
+    </message>
+    <message>
         <source>Reconnecting to the player…</source>
         <translation>Reconectando con el reproductor…</translation>
     </message>
@@ -1626,8 +1682,28 @@ Do you agree to use downloads only this way?</source>
         <translation>Quitado de los que me gustan</translation>
     </message>
     <message>
+        <source>Removed from queue</source>
+        <translation>Eliminado de la cola</translation>
+    </message>
+    <message>
+        <source>Removed: %1</source>
+        <translation>Eliminado: %1</translation>
+    </message>
+    <message>
         <source>Repeat</source>
         <translation>Repetir</translation>
+    </message>
+    <message>
+        <source>Repeat list</source>
+        <translation>Repetir lista</translation>
+    </message>
+    <message>
+        <source>Repeat off</source>
+        <translation>Repetir desactivado</translation>
+    </message>
+    <message>
+        <source>Repeat track</source>
+        <translation>Repetir pista</translation>
     </message>
     <message>
         <source>Repeat: list</source>
@@ -1775,6 +1851,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Buscando en %1</translation>
     </message>
     <message>
+        <source>Seeked to %1</source>
+        <translation>Avance a %1</translation>
+    </message>
+    <message>
         <source>Seeking</source>
         <translation>Avance y retroceso</translation>
     </message>
@@ -1853,6 +1933,14 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Shuffle</source>
         <translation>Aleatorio</translation>
+    </message>
+    <message>
+        <source>Shuffle off</source>
+        <translation>Aleatorio desactivado</translation>
+    </message>
+    <message>
+        <source>Shuffle on</source>
+        <translation>Aleatorio activado</translation>
     </message>
     <message>
         <source>Shuffle: off</source>
@@ -2063,6 +2151,14 @@ Do you agree to use downloads only this way?</source>
         <translation>Los backends de los servicios de música</translation>
     </message>
     <message>
+        <source>The owner blocked this device from controlling CloudMus.</source>
+        <translation>El propietario ha bloqueado este dispositivo para controlar CloudMus.</translation>
+    </message>
+    <message>
+        <source>The owner disconnected this device.</source>
+        <translation>El propietario ha desconectado este dispositivo.</translation>
+    </message>
+    <message>
         <source>The proxy was removed: using the system connection.</source>
         <translation>El proxy se eliminó: se usa la conexión del sistema.</translation>
     </message>
@@ -2255,6 +2351,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Tipo</translation>
     </message>
     <message>
+        <source>Unblock</source>
+        <translation>Desbloquear</translation>
+    </message>
+    <message>
         <source>Unexpected answer from GitHub</source>
         <translation>Respuesta inesperada de GitHub</translation>
     </message>
@@ -2315,6 +2415,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Volumen</translation>
     </message>
     <message>
+        <source>Volume %1%</source>
+        <translation>Volumen %1%</translation>
+    </message>
+    <message>
         <source>Volume down</source>
         <translation>Bajar el volumen</translation>
     </message>
@@ -2333,10 +2437,6 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Web remote</source>
         <translation>Mando web</translation>
-    </message>
-    <message>
-        <source>Web remote…</source>
-        <translation>Mando web…</translation>
     </message>
     <message>
         <source>Welcome to CloudMus</source>
@@ -2365,6 +2465,14 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>You can also install it yourself: the file %1 from the same release as this CloudMus, at %2.</source>
         <translation>También puedes instalarlo tú: el archivo %1 de la misma versión que este CloudMus, en %2.</translation>
+    </message>
+    <message>
+        <source>You were disconnected</source>
+        <translation>Te han desconectado</translation>
+    </message>
+    <message>
+        <source>Your icon</source>
+        <translation>Tu icono</translation>
     </message>
     <message>
         <source>“%1” is no longer in the sidebar</source>
