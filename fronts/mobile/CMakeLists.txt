@@ -161,6 +161,8 @@ qt_add_library(cloudmus-mobile-ui STATIC
     src/Ui/Backend.h
     src/Ui/CoverImageProvider.cpp
     src/Ui/CoverImageProvider.h
+    src/Ui/EmojiImageProvider.cpp
+    src/Ui/EmojiImageProvider.h
     src/Ui/IntroArt.cpp
     src/Ui/IntroArt.h
     src/Ui/IntroSlides.h
@@ -281,6 +283,7 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/CachingSettingsPage.qml
         qml/InterfaceSettingsPage.qml
         qml/NetworkSettingsPage.qml
+        qml/RemoteGuestsStrip.qml
         qml/RemoteSettingsPage.qml
         qml/PlaybackSettingsPage.qml
         qml/PrivacySettingsPage.qml
@@ -308,7 +311,7 @@ qt_add_shaders(cloudmus-mobile-ui "shaders"
     PREFIX "/"
     FILES shaders/ripple.frag shaders/rounded.frag shaders/picture.frag)
 
-set(_icons battery_saver smartphone folder album arrow_back check chevron_right close cloud_off content_copy delete expand_less expand_more favorite favorite_border file_download heart_off
+set(_icons battery_saver block group smartphone folder album arrow_back check chevron_right close cloud_off content_copy delete expand_less expand_more favorite favorite_border file_download heart_off
     heart_off_outline history more_horiz more_vert music_note open_in_new pause play_arrow playlist_add playlist_play
     cloudmus person radio refresh repeat repeat_one search shuffle skip_next skip_previous star star_border tune
     visibility visibility_off public warning logout volume_down volume_up upgrade info fullscreen videocam)

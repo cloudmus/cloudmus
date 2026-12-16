@@ -129,8 +129,11 @@ Item {
     // list's menu): the title has the room.
     readonly property bool _hasShuffle: _hasModes && nowPlaying.radio !== true
     readonly property real _miniModesWidth: _hasModes ? Theme.touch * (_hasShuffle ? 2 : 1) : 0
+    // Optional width reserved on the right of the mini player's title (for web-remote guests).
+    property real miniRightReserve: 0
     readonly property real _miniTitleWidth: Math.max(1, miniRect.x + miniRect.width - _miniPad - _miniTitleX
-                                                     - (_hasModes ? _miniModesWidth - Theme.dp(4) : 0))
+                                                     - (_hasModes ? _miniModesWidth - Theme.dp(4) : 0)
+                                                     - miniRightReserve)
     // The transport's row, under the cover and the title.
     readonly property real _miniRowCenter: (_miniTop + _miniCover + miniRect.y + miniRect.height) / 2
     // Fading out in the first part of folding, in in the last of unfolding.

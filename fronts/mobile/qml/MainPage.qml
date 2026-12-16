@@ -401,18 +401,21 @@ Page {
                     page.trackMenuRequested()
                 }
             }
+            property real _guestsFold: heroGuests.hasGuests ? 1 : 0
+            Behavior on _guestsFold { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
             SourceBar {
                 id: sourceBar
                 objectName: "sourceBar"
                 x: page._heroMargin
                 y: page._heroMargin
                 fullWidth: hero.width - page._heroMargin * 2 - page._awayButtons - Theme.dp(8)
-                folded: page._barFolded
+                folded: Math.max(page._barFolded, hero._guestsFold)
                 library: page.library
                 onClicked: page.libraryRequested()
             }
             // The list's menu, in the screen's left column when it's the track's.
             DownloadButton {
+                id: railMenuButton
                 objectName: "railMenu"
                 x: page._heroMargin + (sourceBar.height - width) / 2
                 y: parent.height - height - page._heroMargin + Theme.dp(16) * (1 - page._panelRisen)
@@ -426,6 +429,17 @@ Page {
                 onClicked: railMenu.open()
                 // At the bottom of the screen: opens over the button.
                 ListMenu { id: railMenu; objectName: "railDropMenu"; upwards: true }
+            }
+            RemoteGuestsStrip {
+                id: heroGuests
+                objectName: "heroRemoteGuests"
+                readonly property real _splitX: page._heroMargin + sourceBar.height + Theme.dp(4)
+                readonly property real _expandedX: hero.width - page._heroMargin - implicitWidth
+                x: _splitX + (_expandedX - _splitX) * page.screenProgress
+                y: page._heroMargin + (sourceBar.height - _badgeSize) / 2 - _headroom
+                hostVisible: page.wide && page.visible
+                remote: page.backend.remoteControl
+                bubbleParent: glassLayer
             }
         }
 

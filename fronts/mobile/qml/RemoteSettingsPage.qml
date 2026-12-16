@@ -14,6 +14,10 @@ SettingsSubpage {
     readonly property string shownLink: remote && remote.shownLink ? remote.shownLink : ""
     readonly property int shownIndex: remote && remote.shownIndex !== undefined ? remote.shownIndex : 0
     readonly property int clients: remote && remote.clients !== undefined ? remote.clients : 0
+    readonly property int activitySeconds: remote && remote.activityDisplaySeconds !== undefined ? remote.activityDisplaySeconds : 2
+    readonly property int activityMinSeconds: remote && remote.activityDisplayMinSeconds !== undefined ? remote.activityDisplayMinSeconds : 1
+    readonly property int activityMaxSeconds: remote && remote.activityDisplayMaxSeconds !== undefined ? remote.activityDisplayMaxSeconds : 10
+    readonly property var blockedGuests: remote && remote.blockedGuests ? remote.blockedGuests : []
     readonly property string errorText: remote && remote.error ? remote.error : ""
 
     function _refresh() {
@@ -121,6 +125,57 @@ SettingsSubpage {
                 text: qsTr("Links given out before stop working.")
                 color: Theme.inkSecondary
                 font.pixelSize: Theme.fontSmall
+            }
+        }
+        SettingStepper {
+            objectName: "remoteActivitySeconds"
+            shown: page.remoteEnabled
+            title: qsTr("Activity notifications")
+            description: qsTr("How long a guest's action stays on screen.")
+            value: page.activitySeconds
+            from: page.activityMinSeconds
+            to: page.activityMaxSeconds
+            //: Seconds, after a number: "2 s"
+            suffix: " " + qsTr("s")
+            onMoved: (value) => { if (page.remote) page.remote.setActivityDisplaySeconds(value) }
+        }
+        SettingsCell {
+            objectName: "remoteBlockedCell"
+            shown: page.blockedGuests.length > 0
+            spacing: Theme.dp(8)
+            BodyText {
+                text: qsTr("Blocked devices")
+                font.weight: Font.DemiBold
+            }
+            Repeater {
+                model: page.blockedGuests
+                delegate: RowLayout {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    spacing: Theme.dp(8)
+                    Image {
+                        Layout.preferredWidth: Theme.dp(24)
+                        Layout.preferredHeight: Theme.dp(24)
+                        source: modelData.emoji ? "image://emoji/" + encodeURIComponent(modelData.emoji) : ""
+                        sourceSize: Qt.size(Theme.dp(24), Theme.dp(24))
+                        asynchronous: true
+                        mipmap: true
+                        fillMode: Image.PreserveAspectFit
+                    }
+                    BodyText {
+                        Layout.fillWidth: true
+                        text: modelData.address ? modelData.address : ""
+                        font.family: Theme.monoFamily
+                        font.pixelSize: Theme.fontSmall
+                        color: Theme.inkSecondary
+                        elide: Text.ElideRight
+                    }
+                    TextButton {
+                        objectName: "remoteUnblockButton"
+                        text: qsTr("Unblock")
+                        onClicked: if (page.remote) page.remote.unblockGuest(modelData.id)
+                    }
+                }
             }
         }
     }

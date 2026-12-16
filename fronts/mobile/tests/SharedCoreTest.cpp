@@ -8,6 +8,8 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QGuiApplication>
+#include <QHostAddress>
+#include <QNetworkProxy>
 #include <QQmlApplicationEngine>
 #include <QQmlComponent>
 #include <QQmlEngine>
@@ -21,6 +23,7 @@
 #include <QStyleHints>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QTcpSocket>
 #include <QThread>
 #include <QScopeGuard>
 #include <QTest>
@@ -37,6 +40,7 @@
 #include "AuraImageProvider.h"
 #include "Backend.h"
 #include "CoverImageProvider.h"
+#include "EmojiImageProvider.h"
 #include "FakeBackend.h"
 #include "ImitatedMusic.h"
 #include "Host.h"
@@ -216,6 +220,17 @@ private slots:
             QString::fromLatin1(QUrl::toPercentEncoding(QStringLiteral("https://ya.ru/device"))), &size, QSize(240, 240));
         QCOMPARE(size, QSize(240, 240));
         QCOMPARE(image, Qr::picture(QStringLiteral("https://ya.ru/device"), 240));
+    }
+
+    void emojiProviderDrawsThePercentEncodedEmoji()
+    {
+        Ui::EmojiImageProvider provider;
+        QSize size;
+        const QImage image = provider.requestImage(
+            QString::fromLatin1(QUrl::toPercentEncoding(QStringLiteral("🦊"))), &size, QSize(48, 48));
+        QCOMPARE(size, QSize(48, 48));
+        QVERIFY(!image.isNull());
+        QCOMPARE(image.size(), QSize(48, 48));
     }
 
     // A panel opens and folds over a moment, taking its layout's spacing with it.
@@ -4720,6 +4735,7 @@ private slots:
         QVERIFY(album);
         QMetaObject::invokeMethod(album, "clicked");
         QTRY_VERIFY(currentName().startsWith(QStringLiteral("playlistScreen")));
+        QTRY_VERIFY(backend.openEntries()->rowCount() > 0);
         const auto clickItem = [window](QQuickItem* item) {
             const QPointF center(item->width() / 2, item->height() / 2);
             QTest::mouseClick(window, Qt::LeftButton, {}, item->mapToScene(center).toPoint());
@@ -6342,6 +6358,7 @@ private slots:
         });
         engine.addImageProvider(QStringLiteral("aura"), new Ui::AuraImageProvider);
         engine.addImageProvider(QStringLiteral("cover"), new Ui::CoverImageProvider);
+        engine.addImageProvider(QStringLiteral("emoji"), new Ui::EmojiImageProvider);
         engine.addImageProvider(QStringLiteral("qr"), new Ui::QrImageProvider);
         engine.setInitialProperties({
             { "backend", QVariant::fromValue<QObject*>(backend.get()) },
@@ -6416,6 +6433,152 @@ private slots:
         QTRY_VERIFY(!core.remoteControl().enabled());
         QTRY_VERIFY(!noNetwork->isVisible());
         QTRY_VERIFY(!newCodeCell->isVisible());
+
+        QVERIFY2(reportableErrors.isEmpty(), qPrintable(reportableErrors.join(QLatin1Char('\n'))));
+    }
+
+    void remoteGuestsStripAndBlocking_data()
+    {
+        QTest::addColumn<bool>("split");
+        QTest::newRow("local") << false;
+        QTest::newRow("split") << true;
+    }
+
+    void remoteGuestsStripAndBlocking()
+    {
+        QFETCH(bool, split);
+        QTemporaryDir dir;
+        Config::Settings().setWebRemoteBlockedGuests({ });
+        App::MobileCore core({ dir.filePath("core.ini") });
+        const auto reset = qScopeGuard([&] {
+            core.remoteControl().setEnabled(false);
+            Config::Settings().setWebRemoteBlockedGuests({ });
+        });
+        core.remoteControl().setAddressProvider([] { return QStringList { QStringLiteral("127.0.0.1") }; });
+        core.remoteControl().setEnabled(true);
+        QVERIFY(core.remoteControl().running());
+
+        std::unique_ptr<Remote::Host> host;
+        std::unique_ptr<Ui::Backend> backend;
+        if (split) {
+            host = std::make_unique<Remote::Host>(core, dir.filePath("core.sock"));
+            QVERIFY(host->listening());
+            backend = std::make_unique<Ui::Backend>(dir.filePath("core.sock"));
+        } else {
+            backend = std::make_unique<Ui::Backend>(core);
+        }
+        QTRY_VERIFY(backend->ready());
+
+        Ui::Platform platform(dir.path());
+        QQmlApplicationEngine engine;
+        QStringList reportableErrors;
+        QObject::connect(&engine, &QQmlEngine::warnings, &engine, [&](const QList<QQmlError>& warnings) {
+            for (const QQmlError& warning : warnings) {
+                if (Ui::isReportableQmlError(warning))
+                    reportableErrors.append(warning.toString());
+            }
+        });
+        engine.addImageProvider(QStringLiteral("emoji"), new Ui::EmojiImageProvider);
+        engine.addImageProvider(QStringLiteral("qr"), new Ui::QrImageProvider);
+        engine.setInitialProperties({
+            { QStringLiteral("backend"), QVariant::fromValue(backend.get()) },
+            { QStringLiteral("platform"), QVariant::fromValue(&platform) },
+        });
+        engine.loadData(
+            "import QtQuick\n"
+            "import QtQuick.Controls.Basic\n"
+            "import Cloudmus.Mobile\n"
+            "ApplicationWindow {\n"
+            "    id: hostWin\n"
+            "    required property QtObject backend\n"
+            "    required property QtObject platform\n"
+            "    width: 420; height: 720; visible: true\n"
+            "    Item { id: overlay; anchors.fill: parent }\n"
+            "    RemoteGuestsStrip {\n"
+            "        objectName: 'guestsStrip'\n"
+            "        x: 16; y: 600\n"
+            "        remote: hostWin.backend.remoteControl\n"
+            "        bubbleParent: overlay\n"
+            "    }\n"
+            "    RemoteSettingsPage {\n"
+            "        objectName: 'remoteSettings'\n"
+            "        visible: false\n"
+            "        backend: hostWin.backend\n"
+            "        platform: hostWin.platform\n"
+            "    }\n"
+            "}\n",
+            QUrl(QStringLiteral("qrc:/test/RemoteGuestsHost.qml")));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window != nullptr);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+
+        auto* strip = window->findChild<QQuickItem*>(QStringLiteral("guestsStrip"));
+        auto* settingsPage = window->findChild<QQuickItem*>(QStringLiteral("remoteSettings"));
+        QVERIFY(strip && settingsPage);
+        QTRY_COMPARE(strip->property("hasGuests").toBool(), false);
+
+        const int port = core.remoteControl().port();
+        const QByteArray key = core.core().settings().webRemoteKey().toLatin1();
+        auto connectGuest = [&](const QByteArray& id, const QString& emoji) {
+            auto sock = std::make_unique<QTcpSocket>();
+            sock->setProxy(QNetworkProxy::NoProxy);
+            const QByteArray req = "GET /api/events?animal=" + QUrl::toPercentEncoding(emoji)
+                + "&manual=1 HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer " + key
+                + "\r\nX-CloudMus-Client: " + id + "\r\n\r\n";
+            QObject::connect(sock.get(), &QTcpSocket::connected, sock.get(), [s = sock.get(), req]() { s->write(req); });
+            sock->connectToHost(QHostAddress::LocalHost, quint16(port));
+            return sock;
+        };
+
+        auto g1 = connectGuest("mobGuest_000001", QStringLiteral("🦊"));
+        auto g2 = connectGuest("mobGuest_000002", QStringLiteral("🐱"));
+        auto g3 = connectGuest("mobGuest_000003", QStringLiteral("🐼"));
+        QTRY_COMPARE(strip->property("guests").toList().size(), 3);
+        QCOMPARE(strip->property("stacked").toBool(), false);
+
+        // Activity signal propagates over local and QtRO split modes.
+        QTcpSocket actSock;
+        actSock.setProxy(QNetworkProxy::NoProxy);
+        const QByteArray body = "{\"volume\":70}";
+        const QByteArray post = "POST /api/player/volume HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer " + key
+            + "\r\nX-CloudMus-Client: mobGuest_000001\r\nContent-Type: application/json\r\nContent-Length: "
+            + QByteArray::number(body.size()) + "\r\n\r\n" + body;
+        QByteArray actReply;
+        QObject::connect(&actSock, &QTcpSocket::connected, &actSock, [&actSock, post]() { actSock.write(post); });
+        QObject::connect(
+            &actSock, &QTcpSocket::readyRead, &actSock, [&actSock, &actReply]() { actReply += actSock.readAll(); });
+        actSock.connectToHost(QHostAddress::LocalHost, quint16(port));
+        QVERIFY(QTest::qWaitFor(
+            [&]() { return actSock.state() == QAbstractSocket::UnconnectedState && !actReply.isEmpty(); }, 3000));
+        QVERIFY(actReply.startsWith("HTTP/1.1 204"));
+
+        QTRY_COMPARE(strip->property("activityShown").toBool(), true);
+        QCOMPARE(strip->property("activityText").toString(), QStringLiteral("Volume 70%"));
+        QTRY_COMPARE_WITH_TIMEOUT(strip->property("activityShown").toBool(), false, 2500);
+
+        // 4th guest switches to horizontal stack and enables morphing tray.
+        auto g4 = connectGuest("mobGuest_000004", QStringLiteral("🐸"));
+        QTRY_COMPARE(strip->property("guests").toList().size(), 4);
+        QCOMPARE(strip->property("stacked").toBool(), true);
+        strip->setProperty("trayOpen", true);
+        QCOMPARE(strip->property("trayOpen").toBool(), true);
+
+        // Disconnect via remote replica collapses back to row (3 guests).
+        QVERIFY(QMetaObject::invokeMethod(backend->remoteControl(), "disconnectGuest",
+            Q_ARG(QString, QStringLiteral("mobGuest_000004"))));
+        QTRY_COMPARE(strip->property("guests").toList().size(), 3);
+        QTRY_COMPARE(strip->property("stacked").toBool(), false);
+        QTRY_COMPARE(strip->property("trayOpen").toBool(), false);
+
+        // Block and unblock via remote replica and verify blockedGuests list updates.
+        QVERIFY(QMetaObject::invokeMethod(backend->remoteControl(), "blockGuest",
+            Q_ARG(QString, QStringLiteral("mobGuest_000001"))));
+        QTRY_COMPARE(settingsPage->property("blockedGuests").toList().size(), 1);
+        const QString blockId = settingsPage->property("blockedGuests").toList().first().toMap().value("id").toString();
+        QVERIFY(!blockId.isEmpty());
+        QVERIFY(QMetaObject::invokeMethod(backend->remoteControl(), "unblockGuest", Q_ARG(QString, blockId)));
+        QTRY_COMPARE(settingsPage->property("blockedGuests").toList().size(), 0);
 
         QVERIFY2(reportableErrors.isEmpty(), qPrintable(reportableErrors.join(QLatin1Char('\n'))));
     }
