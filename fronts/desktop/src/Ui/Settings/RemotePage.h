@@ -7,7 +7,9 @@
 class QCheckBox;
 class QLabel;
 class QPushButton;
+class QSpinBox;
 class QTimer;
+class QVBoxLayout;
 
 namespace ViewModel {
 class RemoteControl;
@@ -42,6 +44,7 @@ protected:
 
 private:
     void refresh();
+    void refreshBlocked();
 
     ViewModel::RemoteControl& remote_;
     QPointer<QWidget> widget_;
@@ -58,6 +61,10 @@ private:
     QPointer<QLabel> noNetworkLabel_;
     QPointer<QLabel> clientsLabel_;
     QPointer<QLabel> firewallHint_;
+    QPointer<QWidget> activitySection_;
+    QPointer<QSpinBox> activitySecondsSpin_;
+    QPointer<QWidget> blockedSection_;
+    QPointer<QVBoxLayout> blockedRows_;
 };
 
 } // namespace Ui::Settings

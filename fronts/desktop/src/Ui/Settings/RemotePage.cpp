@@ -7,6 +7,7 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QSignalBlocker>
+#include <QSpinBox>
 #include <QTimer>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -141,6 +142,47 @@ QWidget* RemotePage::createWidget(QWidget* parent)
     runningLayout->addLayout(newCodeRow);
     runningLayout->addWidget(firewallHint_);
 
+    // --- activity notification duration (shown while the remote is enabled)
+    activitySection_ = new QWidget(widget);
+    auto* activityLayout = new QVBoxLayout(activitySection_);
+    activityLayout->setContentsMargins(0, Theme::Spacing::space3, 0, 0);
+    activityLayout->setSpacing(Theme::Spacing::space1);
+    auto* activityRow = new QHBoxLayout;
+    activityRow->setContentsMargins(0, 0, 0, 0);
+    activityRow->setSpacing(Theme::Spacing::space3);
+    auto* activityLabel = new QLabel(tr("Activity notifications"), activitySection_);
+    activityLabel->setFont(Theme::font(Theme::TextStyle::Body));
+    activitySecondsSpin_ = new QSpinBox(activitySection_);
+    activitySecondsSpin_->setObjectName(QStringLiteral("remoteActivitySeconds"));
+    activitySecondsSpin_->setFont(Theme::font(Theme::TextStyle::Body));
+    activitySecondsSpin_->setRange(remote_.activityDisplayMinSeconds(), remote_.activityDisplayMaxSeconds());
+    //: Seconds, after a number: "2 s"
+    activitySecondsSpin_->setSuffix(QLatin1Char(' ') + tr("s"));
+    activitySecondsSpin_->setValue(remote_.activityDisplaySeconds());
+    connect(activitySecondsSpin_, &QSpinBox::valueChanged, this,
+        [this](int seconds) { remote_.setActivityDisplaySeconds(seconds); });
+    activityRow->addWidget(activityLabel);
+    activityRow->addWidget(activitySecondsSpin_);
+    activityRow->addStretch(1);
+    auto* activityHint = makeHint(activitySection_, tr("How long a guest's action stays on screen."));
+    activityHint->setWordWrap(true);
+    activityLayout->addLayout(activityRow);
+    activityLayout->addWidget(activityHint);
+
+    // --- blocked devices (shown even while the remote is off)
+    blockedSection_ = new QWidget(widget);
+    blockedSection_->setObjectName(QStringLiteral("remoteBlockedSection"));
+    auto* blockedLayout = new QVBoxLayout(blockedSection_);
+    blockedLayout->setContentsMargins(0, Theme::Spacing::space3, 0, 0);
+    blockedLayout->setSpacing(Theme::Spacing::space2);
+    auto* blockedTitle = new QLabel(tr("Blocked devices"), blockedSection_);
+    blockedTitle->setFont(Theme::font(Theme::TextStyle::Title));
+    blockedLayout->addWidget(blockedTitle);
+    blockedRows_ = new QVBoxLayout;
+    blockedRows_->setContentsMargins(0, 0, 0, 0);
+    blockedRows_->setSpacing(Theme::Spacing::space2);
+    blockedLayout->addLayout(blockedRows_);
+
     auto* layout = new QVBoxLayout(widget);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(Theme::Spacing::space2);
@@ -148,6 +190,8 @@ QWidget* RemotePage::createWidget(QWidget* parent)
     layout->addWidget(description);
     layout->addWidget(errorLabel_);
     layout->addWidget(runningSection_);
+    layout->addWidget(activitySection_);
+    layout->addWidget(blockedSection_);
 
     const auto onChange = [this]() { refresh(); };
     connect(&remote_, &ViewModel::RemoteControl::enabledChanged, widget, onChange);
@@ -157,9 +201,12 @@ QWidget* RemotePage::createWidget(QWidget* parent)
     connect(&remote_, &ViewModel::RemoteControl::shownIndexChanged, widget, onChange);
     connect(&remote_, &ViewModel::RemoteControl::portChanged, widget, onChange);
     connect(&remote_, &ViewModel::RemoteControl::clientsChanged, widget, onChange);
+    connect(&remote_, &ViewModel::RemoteControl::activityDisplaySecondsChanged, widget, onChange);
+    connect(&remote_, &ViewModel::RemoteControl::blockedGuestsChanged, widget, [this]() { refreshBlocked(); });
     connect(&remote_, &ViewModel::RemoteControl::errorChanged, widget, onChange);
 
     refresh();
+    refreshBlocked();
     return widget;
 }
 
@@ -186,6 +233,12 @@ void RemotePage::refresh()
     if (enabledCheck_->isChecked() != remote_.enabled()) {
         const QSignalBlocker block(enabledCheck_);
         enabledCheck_->setChecked(remote_.enabled());
+    }
+    if (activitySection_)
+        activitySection_->setVisible(remote_.enabled());
+    if (activitySecondsSpin_ && activitySecondsSpin_->value() != remote_.activityDisplaySeconds()) {
+        const QSignalBlocker block(activitySecondsSpin_);
+        activitySecondsSpin_->setValue(remote_.activityDisplaySeconds());
     }
 
     const QString error = remote_.error();
@@ -234,6 +287,53 @@ void RemotePage::refresh()
             "If the page doesn't open on the phone, allow incoming connections to port %1 in this computer's firewall.")
                 .arg(port));
     }
+}
+
+void RemotePage::refreshBlocked()
+{
+    if (!blockedSection_ || !blockedRows_)
+        return;
+    while (QLayoutItem* item = blockedRows_->takeAt(0)) {
+        if (QWidget* w = item->widget())
+            w->deleteLater();
+        delete item;
+    }
+    const QVariantList blocked = remote_.blockedGuests();
+    for (const QVariant& item : blocked) {
+        const QVariantMap map = item.toMap();
+        const QString id = map.value(QStringLiteral("id")).toString();
+        const QString emoji = map.value(QStringLiteral("emoji")).toString();
+        const QString address = map.value(QStringLiteral("address")).toString();
+
+        auto* row = new QWidget(blockedSection_);
+        auto* rowLayout = new QHBoxLayout(row);
+        rowLayout->setContentsMargins(0, 0, 0, 0);
+        rowLayout->setSpacing(Theme::Spacing::space2);
+
+        auto* emojiLabel = new QLabel(emoji, row);
+        QFont emojiF = Theme::font(Theme::TextStyle::Body);
+        emojiF.setPixelSize(18);
+        emojiLabel->setFont(emojiF);
+        emojiLabel->setTextFormat(Qt::PlainText);
+        rowLayout->addWidget(emojiLabel);
+
+        if (!address.isEmpty()) {
+            auto* addrLabel = makeHint(row, address);
+            addrLabel->setFont(QFont(QStringLiteral("monospace")));
+            addrLabel->setTextFormat(Qt::PlainText);
+            rowLayout->addWidget(addrLabel);
+        }
+        rowLayout->addStretch(1);
+
+        auto* unblockButton = makeSecondaryButton(tr("Unblock"), row);
+        connect(unblockButton, &QPushButton::clicked, this, [this, id]() { remote_.unblockGuest(id); });
+        rowLayout->addWidget(unblockButton);
+
+        blockedRows_->addWidget(row);
+        if (blockedSection_->isVisible())
+            row->show();
+    }
+    blockedSection_->setVisible(!blocked.isEmpty());
 }
 
 } // namespace Ui::Settings

@@ -21,6 +21,8 @@
 #include "Icons.h"
 #include "Metrics.h"
 #include "Radius.h"
+#include "RemoteControl.h"
+#include "RemoteGuestsStrip.h"
 #include "Spacing.h"
 #include "TextLayout.h"
 #include "ThemedToolTip.h"
@@ -286,6 +288,17 @@ void HeroPanel::setFillMode(bool fill)
     relayout();
 }
 
+void HeroPanel::setRemoteControl(ViewModel::RemoteControl* remote)
+{
+    delete remoteGuests_;
+    remoteGuests_ = nullptr;
+    if (remote != nullptr) {
+        remoteGuests_ = new RemoteGuestsStrip(*remote, this);
+        connect(remoteGuests_, &RemoteGuestsStrip::sizeHintChanged, this, &HeroPanel::relayout);
+    }
+    relayout();
+}
+
 QSize HeroPanel::sizeHint() const
 {
     const int w = width() > 0 ? width() : 400;
@@ -513,6 +526,16 @@ void HeroPanel::relayout()
         playButton_->show();
     } else {
         playButton_->hide();
+    }
+
+    if (remoteGuests_ != nullptr) {
+        const QSize guestsSize = remoteGuests_->sizeHint();
+        if (!guestsSize.isEmpty()) {
+            remoteGuests_->setGeometry(
+                kStandardMargin, height() - kStandardMargin - guestsSize.height(), guestsSize.width(),
+                guestsSize.height());
+            remoteGuests_->raise();
+        }
     }
 
     update();

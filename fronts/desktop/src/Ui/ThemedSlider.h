@@ -9,6 +9,8 @@ class QVariantAnimation;
 
 namespace Ui {
 
+class ValueBubble;
+
 // A horizontal QSlider that paints itself from Theme::palette() instead of
 // relying on QSS — QSS can't animate anything, and binding the handle's
 // visibility to the widget's own hover state needed a dynamic-property
@@ -85,7 +87,7 @@ private:
     BubbleFormatter bubbleFormat_;
     // A child of window(), not of this slider: it floats above the slider,
     // outside its own (handle-high) bounds. QPointer — the window owns it.
-    QPointer<QWidget> bubble_;
+    QPointer<ValueBubble> bubble_;
 };
 
 } // namespace Ui

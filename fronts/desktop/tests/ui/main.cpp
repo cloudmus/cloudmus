@@ -17,6 +17,7 @@ QObject* makeFocusTest();
 QObject* makeHotkeysPageTest();
 QObject* makeBatteryPageTest();
 QObject* makeRemotePageTest();
+QObject* makeRemoteGuestsStripTest();
 QObject* makeSourcePageTest();
 QObject* makePreloadUiTest();
 QObject* makeCachingUiTest();
@@ -48,7 +49,7 @@ int main(int argc, char** argv)
     QStandardPaths::setTestModeEnabled(true);
     int failures = 0;
     for (auto make : { Tests::makeWindowHostTest, Tests::makeFocusTest, Tests::makeHotkeysPageTest,
-             Tests::makeBatteryPageTest, Tests::makeRemotePageTest, Tests::makeSourcePageTest, Tests::makePreloadUiTest,
+             Tests::makeBatteryPageTest, Tests::makeRemotePageTest, Tests::makeRemoteGuestsStripTest, Tests::makeSourcePageTest, Tests::makePreloadUiTest,
              Tests::makeCachingUiTest, Tests::makeAboutDialogTest,
              Tests::makeCoverArtCacheTest, Tests::makeDisabledLookTest, Tests::makeAutostartTest,
              Tests::makeToastNotifierTest, Tests::makeThemedToolTipTest, Tests::makeQrCodeViewTest,
