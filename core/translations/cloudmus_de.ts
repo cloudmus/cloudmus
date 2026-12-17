@@ -243,10 +243,6 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Aktivitätsbenachrichtigungen</translation>
     </message>
     <message>
-        <source>Add %1 to the queue</source>
-        <translation>„%1“ zur Warteschlange hinzufügen</translation>
-    </message>
-    <message>
         <source>Add proxy</source>
         <translation>Proxy hinzufügen</translation>
     </message>
@@ -259,12 +255,8 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Zu Playlist hinzufügen</translation>
     </message>
     <message>
-        <source>Add to queue</source>
-        <translation>Zur Warteschlange hinzufügen</translation>
-    </message>
-    <message>
-        <source>Add to the queue</source>
-        <translation>Zur Warteschlange hinzufügen</translation>
+        <source>Add to the end</source>
+        <translation>Am Ende hinzufügen</translation>
     </message>
     <message>
         <source>Added to &quot;%1&quot;</source>
@@ -908,8 +900,8 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Wiedergabeliste filtern</translation>
     </message>
     <message>
-        <source>Find a track above and add it to the queue.</source>
-        <translation>Suchen Sie oben einen Titel und fügen Sie ihn zur Warteschlange hinzu.</translation>
+        <source>Find a track above and tap it to play it.</source>
+        <translation>Suchen Sie oben einen Titel und tippen Sie darauf, um ihn abzuspielen.</translation>
     </message>
     <message>
         <source>Finish signing in in the window that has opened.</source>
@@ -1658,6 +1650,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Aus Favoriten entfernen</translation>
     </message>
     <message>
+        <source>Remove from queue</source>
+        <translation>Aus der Warteschlange entfernen</translation>
+    </message>
+    <message>
         <source>Remove from the queue</source>
         <translation>Aus der Warteschlange entfernen</translation>
     </message>
@@ -1843,10 +1839,6 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Die Suche ist in allen gewählten Diensten fehlgeschlagen.</translation>
     </message>
     <message>
-        <source>Search: %1</source>
-        <translation>Suche: %1</translation>
-    </message>
-    <message>
         <source>Searching in %1</source>
         <translation>Sucht in %1</translation>
     </message>
@@ -1917,6 +1909,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>Show the current track</source>
         <translation>Aktuellen Titel anzeigen</translation>
+    </message>
+    <message>
+        <source>Show the picture</source>
+        <translation>Bild anzeigen</translation>
     </message>
     <message>
         <source>Show the playing track&apos;s cover on the Dock icon</source>
@@ -2405,6 +2401,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>Version &lt;b&gt;%1&lt;/b&gt; is out — you have &lt;b&gt;%2&lt;/b&gt;.</source>
         <translation>Version &lt;b&gt;%1&lt;/b&gt; ist erschienen – Sie haben &lt;b&gt;%2&lt;/b&gt;.</translation>
+    </message>
+    <message>
+        <source>Video</source>
+        <translation>Video</translation>
     </message>
     <message>
         <source>View image</source>

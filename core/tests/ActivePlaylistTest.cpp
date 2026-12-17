@@ -1276,6 +1276,7 @@ private slots:
         QTRY_VERIFY(playback_->hasCurrentTrack());
         const QPersistentModelIndex first(model.index(0));
         const QPersistentModelIndex second(model.index(1));
+        const QPersistentModelIndex tail(model.index(2));
         const quint64 firstUid = first.data(Model::UidRole).toULongLong();
         const quint64 secondUid = second.data(Model::UidRole).toULongLong();
         QVERIFY(firstUid != secondUid);
@@ -1314,6 +1315,9 @@ private slots:
         QSignalSpy moved(&model, &QAbstractItemModel::rowsMoved);
         QSignalSpy removed(&model, &QAbstractItemModel::rowsRemoved);
         QSignalSpy inserted(&model, &QAbstractItemModel::rowsInserted);
+        QVERIFY(!active_->canMoveToPlayNext(secondUid)); // it plays
+        QVERIFY(!active_->canMoveToPlayNext(tail.data(Model::UidRole).toULongLong())); // it's next already
+        QVERIFY(active_->canMoveToPlayNext(firstUid));
         QVERIFY(active_->moveInQueue(firstUid, 0));
         QCOMPARE(moved.size(), 1);
         QCOMPARE(first.row(), 2);

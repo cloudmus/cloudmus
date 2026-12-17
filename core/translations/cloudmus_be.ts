@@ -248,10 +248,6 @@ You can try again later or download the new version yourself.</source>
         <translation>Апавяшчэнні пра дзеянні</translation>
     </message>
     <message>
-        <source>Add %1 to the queue</source>
-        <translation>Дадаць «%1» у чаргу</translation>
-    </message>
-    <message>
         <source>Add proxy</source>
         <translation>Дадаць проксі</translation>
     </message>
@@ -264,12 +260,8 @@ You can try again later or download the new version yourself.</source>
         <translation>Дадаць у плэйліст</translation>
     </message>
     <message>
-        <source>Add to queue</source>
-        <translation>Дадаць у чаргу</translation>
-    </message>
-    <message>
-        <source>Add to the queue</source>
-        <translation>Дадаць у чаргу</translation>
+        <source>Add to the end</source>
+        <translation>Дадаць у канец</translation>
     </message>
     <message>
         <source>Added to &quot;%1&quot;</source>
@@ -916,8 +908,8 @@ You can try again later or download the new version yourself.</source>
         <translation>Фільтр па плэйлісце</translation>
     </message>
     <message>
-        <source>Find a track above and add it to the queue.</source>
-        <translation>Знайдзіце трэк у пошуку вышэй і дадайце яго ў чаргу.</translation>
+        <source>Find a track above and tap it to play it.</source>
+        <translation>Знайдзіце трэк вышэй і націсніце на яго, каб уключыць.</translation>
     </message>
     <message>
         <source>Finish signing in in the window that has opened.</source>
@@ -1666,6 +1658,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Прыбраць з абранага</translation>
     </message>
     <message>
+        <source>Remove from queue</source>
+        <translation>Прыбраць з чаргі</translation>
+    </message>
+    <message>
         <source>Remove from the queue</source>
         <translation>Прыбраць з чаргі</translation>
     </message>
@@ -1851,10 +1847,6 @@ Do you agree to use downloads only this way?</source>
         <translation>Пошук не ўдаўся ні ў адным з выбраных сэрвісаў.</translation>
     </message>
     <message>
-        <source>Search: %1</source>
-        <translation>Пошук: %1</translation>
-    </message>
-    <message>
         <source>Searching in %1</source>
         <translation>Пошук у %1 уключаны</translation>
     </message>
@@ -1925,6 +1917,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Show the current track</source>
         <translation>Паказаць бягучы трэк</translation>
+    </message>
+    <message>
+        <source>Show the picture</source>
+        <translation>Паказаць малюнак</translation>
     </message>
     <message>
         <source>Show the playing track&apos;s cover on the Dock icon</source>
@@ -2413,6 +2409,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Version &lt;b&gt;%1&lt;/b&gt; is out — you have &lt;b&gt;%2&lt;/b&gt;.</source>
         <translation>Выйшла версія &lt;b&gt;%1&lt;/b&gt;, у вас &lt;b&gt;%2&lt;/b&gt;.</translation>
+    </message>
+    <message>
+        <source>Video</source>
+        <translation>Відэа</translation>
     </message>
     <message>
         <source>View image</source>

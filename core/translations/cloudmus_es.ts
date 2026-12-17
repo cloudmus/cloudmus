@@ -243,10 +243,6 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Notificaciones de actividad</translation>
     </message>
     <message>
-        <source>Add %1 to the queue</source>
-        <translation>Añadir «%1» a la cola</translation>
-    </message>
-    <message>
         <source>Add proxy</source>
         <translation>Añadir proxy</translation>
     </message>
@@ -259,12 +255,8 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Añadir a una lista de reproducción</translation>
     </message>
     <message>
-        <source>Add to queue</source>
-        <translation>Añadir a la cola</translation>
-    </message>
-    <message>
-        <source>Add to the queue</source>
-        <translation>Añadir a la cola</translation>
+        <source>Add to the end</source>
+        <translation>Añadir al final</translation>
     </message>
     <message>
         <source>Added to &quot;%1&quot;</source>
@@ -908,8 +900,8 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Filtrar la lista</translation>
     </message>
     <message>
-        <source>Find a track above and add it to the queue.</source>
-        <translation>Busca una canción arriba y añádela a la cola.</translation>
+        <source>Find a track above and tap it to play it.</source>
+        <translation>Busca una canción arriba y tócala para reproducirla.</translation>
     </message>
     <message>
         <source>Finish signing in in the window that has opened.</source>
@@ -1658,6 +1650,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Quitar de favoritos</translation>
     </message>
     <message>
+        <source>Remove from queue</source>
+        <translation>Quitar de la cola</translation>
+    </message>
+    <message>
         <source>Remove from the queue</source>
         <translation>Quitar de la cola</translation>
     </message>
@@ -1843,10 +1839,6 @@ Do you agree to use downloads only this way?</source>
         <translation>La búsqueda ha fallado en todos los servicios elegidos.</translation>
     </message>
     <message>
-        <source>Search: %1</source>
-        <translation>Búsqueda: %1</translation>
-    </message>
-    <message>
         <source>Searching in %1</source>
         <translation>Buscando en %1</translation>
     </message>
@@ -1917,6 +1909,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Show the current track</source>
         <translation>Mostrar la pista actual</translation>
+    </message>
+    <message>
+        <source>Show the picture</source>
+        <translation>Mostrar la imagen</translation>
     </message>
     <message>
         <source>Show the playing track&apos;s cover on the Dock icon</source>
@@ -2405,6 +2401,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Version &lt;b&gt;%1&lt;/b&gt; is out — you have &lt;b&gt;%2&lt;/b&gt;.</source>
         <translation>Ha salido la versión &lt;b&gt;%1&lt;/b&gt;; tienes la &lt;b&gt;%2&lt;/b&gt;.</translation>
+    </message>
+    <message>
+        <source>Video</source>
+        <translation>Vídeo</translation>
     </message>
     <message>
         <source>View image</source>

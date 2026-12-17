@@ -1978,15 +1978,12 @@ MainWindow::MenuQueueActions MainWindow::queueRowActions(const QModelIndex& inde
         return actions;
     const QString sourceId = index.data(TrackListModel::SourceIdRole).toString();
     const Track track = index.data(TrackListModel::TrackRole).value<Track>();
-    const bool current = index.data(TrackListModel::IsCurrentRole).toBool();
     if (!index.data(ViewModel::ActiveTracks::EditableRole).toBool()) {
         // The one that plays or is starting stays where it is.
         actions.addToEnd = [this, sourceId, track]() { trackActions_.addToQueue(sourceId, track); };
         return actions;
     }
-    const int row = trackListRow(index);
-    const bool isNext = row > 0 && trackListModel_->index(row - 1).data(TrackListModel::IsCurrentRole).toBool();
-    if (!current && !isNext)
+    if (activePlaylist_.canMoveToPlayNext(uid))
         actions.playNext = [this, uid]() { activePlaylist_.moveToPlayNext(uid); };
     actions.addToEnd = [this, uid]() { activePlaylist_.moveInQueue(uid, 0); };
     actions.remove = [this, uid]() { trackListView_->removeEntries({ uid }); };

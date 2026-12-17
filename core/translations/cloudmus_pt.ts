@@ -243,10 +243,6 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Notificações de atividade</translation>
     </message>
     <message>
-        <source>Add %1 to the queue</source>
-        <translation>Adicionar «%1» à fila</translation>
-    </message>
-    <message>
         <source>Add proxy</source>
         <translation>Adicionar proxy</translation>
     </message>
@@ -259,12 +255,8 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Adicionar à playlist</translation>
     </message>
     <message>
-        <source>Add to queue</source>
-        <translation>Adicionar à fila</translation>
-    </message>
-    <message>
-        <source>Add to the queue</source>
-        <translation>Adicionar à fila</translation>
+        <source>Add to the end</source>
+        <translation>Adicionar ao fim</translation>
     </message>
     <message>
         <source>Added to &quot;%1&quot;</source>
@@ -908,8 +900,8 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Filtrar a playlist</translation>
     </message>
     <message>
-        <source>Find a track above and add it to the queue.</source>
-        <translation>Procure uma faixa acima e adicione-a à fila.</translation>
+        <source>Find a track above and tap it to play it.</source>
+        <translation>Procure uma faixa acima e toque nela para reproduzi-la.</translation>
     </message>
     <message>
         <source>Finish signing in in the window that has opened.</source>
@@ -1658,6 +1650,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
         <translation>Remover dos favoritos</translation>
     </message>
     <message>
+        <source>Remove from queue</source>
+        <translation>Remover da fila</translation>
+    </message>
+    <message>
         <source>Remove from the queue</source>
         <translation>Remover da fila</translation>
     </message>
@@ -1843,10 +1839,6 @@ Concorda em usar as transferências apenas desta forma?</translation>
         <translation>A pesquisa falhou em todos os serviços escolhidos.</translation>
     </message>
     <message>
-        <source>Search: %1</source>
-        <translation>Pesquisa: %1</translation>
-    </message>
-    <message>
         <source>Searching in %1</source>
         <translation>A pesquisar em %1</translation>
     </message>
@@ -1917,6 +1909,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>Show the current track</source>
         <translation>Mostrar a faixa atual</translation>
+    </message>
+    <message>
+        <source>Show the picture</source>
+        <translation>Mostrar a imagem</translation>
     </message>
     <message>
         <source>Show the playing track&apos;s cover on the Dock icon</source>
@@ -2405,6 +2401,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>Version &lt;b&gt;%1&lt;/b&gt; is out — you have &lt;b&gt;%2&lt;/b&gt;.</source>
         <translation>A versão &lt;b&gt;%1&lt;/b&gt; já saiu — tem a &lt;b&gt;%2&lt;/b&gt;.</translation>
+    </message>
+    <message>
+        <source>Video</source>
+        <translation>Vídeo</translation>
     </message>
     <message>
         <source>View image</source>

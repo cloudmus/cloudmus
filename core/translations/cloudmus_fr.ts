@@ -243,10 +243,6 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Notifications d&apos;activité</translation>
     </message>
     <message>
-        <source>Add %1 to the queue</source>
-        <translation>Ajouter « %1 » à la file d&apos;attente</translation>
-    </message>
-    <message>
         <source>Add proxy</source>
         <translation>Ajouter un proxy</translation>
     </message>
@@ -259,12 +255,8 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Ajouter à une liste de lecture</translation>
     </message>
     <message>
-        <source>Add to queue</source>
-        <translation>Ajouter à la file</translation>
-    </message>
-    <message>
-        <source>Add to the queue</source>
-        <translation>Ajouter à la file d&apos;attente</translation>
+        <source>Add to the end</source>
+        <translation>Ajouter à la fin</translation>
     </message>
     <message>
         <source>Added to &quot;%1&quot;</source>
@@ -908,8 +900,8 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Filtrer la liste de lecture</translation>
     </message>
     <message>
-        <source>Find a track above and add it to the queue.</source>
-        <translation>Cherchez un titre ci-dessus et ajoutez-le à la file d&apos;attente.</translation>
+        <source>Find a track above and tap it to play it.</source>
+        <translation>Cherchez un titre ci-dessus et touchez-le pour le lire.</translation>
     </message>
     <message>
         <source>Finish signing in in the window that has opened.</source>
@@ -1658,6 +1650,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
         <translation>Retirer des favoris</translation>
     </message>
     <message>
+        <source>Remove from queue</source>
+        <translation>Retirer de la file</translation>
+    </message>
+    <message>
         <source>Remove from the queue</source>
         <translation>Retirer de la file d&apos;attente</translation>
     </message>
@@ -1843,10 +1839,6 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
         <translation>La recherche a échoué dans tous les services choisis.</translation>
     </message>
     <message>
-        <source>Search: %1</source>
-        <translation>Recherche : %1</translation>
-    </message>
-    <message>
         <source>Searching in %1</source>
         <translation>Recherche dans %1</translation>
     </message>
@@ -1917,6 +1909,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
     <message>
         <source>Show the current track</source>
         <translation>Afficher le titre en cours</translation>
+    </message>
+    <message>
+        <source>Show the picture</source>
+        <translation>Afficher l’image</translation>
     </message>
     <message>
         <source>Show the playing track&apos;s cover on the Dock icon</source>
@@ -2405,6 +2401,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
     <message>
         <source>Version &lt;b&gt;%1&lt;/b&gt; is out — you have &lt;b&gt;%2&lt;/b&gt;.</source>
         <translation>La version &lt;b&gt;%1&lt;/b&gt; est sortie — vous avez la &lt;b&gt;%2&lt;/b&gt;.</translation>
+    </message>
+    <message>
+        <source>Video</source>
+        <translation>Vidéo</translation>
     </message>
     <message>
         <source>View image</source>
