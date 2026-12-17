@@ -63,7 +63,7 @@ signals:
 private:
     QVariant value(int row, const char* role) const;
     void check();
-    void rowsMoved(const QModelIndex& parent, int first, int last);
+    void rowsInserted(const QModelIndex& parent, int first, int last);
     void settle();
     void setState(State state);
 

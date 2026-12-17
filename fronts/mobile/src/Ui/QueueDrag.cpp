@@ -11,10 +11,8 @@ void QueueDrag::setModel(QAbstractItemModel* model)
         model_->disconnect(this);
     model_ = model;
     if (model_) {
-        connect(model_, &QAbstractItemModel::rowsInserted, this, &QueueDrag::check);
+        connect(model_, &QAbstractItemModel::rowsInserted, this, &QueueDrag::rowsInserted);
         connect(model_, &QAbstractItemModel::rowsRemoved, this, &QueueDrag::check);
-        connect(model_, &QAbstractItemModel::rowsMoved, this, &QueueDrag::rowsMoved);
-        connect(model_, &QAbstractItemModel::layoutChanged, this, &QueueDrag::check);
         connect(model_, &QAbstractItemModel::modelReset, this, &QueueDrag::check);
         connect(model_, &QAbstractItemModel::dataChanged, this, &QueueDrag::check);
     }
@@ -81,6 +79,10 @@ void QueueDrag::cancel()
 {
     if (state_ != Dragging && state_ != Waiting)
         return;
+    if (!index_.isValid()) {
+        setState(Idle);
+        return;
+    }
     setState(Returning);
     to_ = index_.row();
     emit rowsChanged();
@@ -103,20 +105,29 @@ QVariant QueueDrag::value(int row, const char* role) const
     return key < 0 || !index.isValid() ? QVariant() : model_->data(index, key);
 }
 
-void QueueDrag::rowsMoved(const QModelIndex&, int first, int last)
+void QueueDrag::rowsInserted(const QModelIndex&, int first, int last)
 {
-    if (state_ == Waiting && lastFrom_ >= first && lastFrom_ <= last && index_.isValid())
+    // The second half of the move asked for. What's in the row isn't known yet
+    // over a replica: its place is.
+    if (state_ == Waiting && !index_.isValid() && first == last && first == to_) {
+        index_ = model_->index(first, 0);
         settle();
-    else
+    } else {
         check();
+    }
 }
 
 void QueueDrag::check()
 {
     if (state_ == Idle)
         return;
-    // Removed, or the list made anew: nothing left to show.
     if (!index_.isValid()) {
+        // A move comes as the row gone and come again (rowsInserted()).
+        if (state_ == Waiting && model_->rowCount() > 0) {
+            emit rowsChanged();
+            return;
+        }
+        // Removed, or the list made anew: nothing left to show.
         setState(Idle);
         return;
     }

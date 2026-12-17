@@ -45,6 +45,14 @@ non-loopback IPv4 address in `Config::Settings` (surviving restarts and
 "New code"), and rejects future requests with `403 blocked` until unblocked in
 Settings → Web remote.
 
+## The page
+
+A track found by the search, or on an artist's or album's page, plays at a tap:
+it goes into the queue after the one that plays, and the queue stays. A track's
+menu, also in the player, has its details. The search's chips pick the services
+for that browser tab only. Covers open over the whole screen. An album the app
+has saved shows at once, the source's own list replacing it when it comes.
+
 ## What a guest can and can't do
 
 Whoever has the link controls all of it: the player, the volume, the queue

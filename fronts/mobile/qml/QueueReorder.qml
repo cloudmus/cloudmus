@@ -34,6 +34,9 @@ Item {
             return 0
         const from = drag.from
         const to = drag.to
+        // Out of the list for a moment, on its way: its place is kept open.
+        if (from < 0)
+            return index >= to ? rowStep : 0
         if (from < to && index > from && index <= to)
             return -rowStep
         if (to < from && index >= to && index < from)

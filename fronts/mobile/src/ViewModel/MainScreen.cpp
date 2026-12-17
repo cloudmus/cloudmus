@@ -16,14 +16,13 @@ MainScreen::MainScreen(App::Core& core, QObject* parent)
     : QObject(parent)
     , core_(core)
 {
+    filter_.setSplitMoves(true);
     filter_.setSourceModel(&core.activeTracks());
     // After the filter's own: a mark that moved, rows that came and went, a
     // filter typed.
     connect(&filter_, &QAbstractItemModel::rowsInserted, this, &MainScreen::readCurrentRow);
     connect(&filter_, &QAbstractItemModel::rowsRemoved, this, &MainScreen::readCurrentRow);
-    connect(&filter_, &QAbstractItemModel::rowsMoved, this, &MainScreen::readCurrentRow);
     connect(&filter_, &QAbstractItemModel::modelReset, this, &MainScreen::readCurrentRow);
-    connect(&filter_, &QAbstractItemModel::layoutChanged, this, &MainScreen::readCurrentRow);
     connect(&filter_, &QAbstractItemModel::dataChanged, this,
         [this](const QModelIndex&, const QModelIndex&, const QList<int>& roles) {
             if (roles.isEmpty() || roles.contains(TrackListModel::IsCurrentRole))

@@ -3640,6 +3640,20 @@ private slots:
         QCOMPARE(screen.list->property("contentY").toReal(), at);
         screen.release(middle);
         QTRY_VERIFY(screen.ids().indexOf(QStringLiteral("a1")) > 10);
+        // The replica's news of it come later: the list stays where it is.
+        QTRY_VERIFY(!screen.busy());
+        QTest::qWait(300);
+        QCOMPARE(screen.list->property("contentY").toReal(), at);
+        const int row = int(screen.ids().indexOf(QStringLiteral("a1")));
+        QVERIFY(screen.row(row));
+        QTRY_COMPARE(screen.row(row)->property("title").toString(), QStringLiteral("Added 1"));
+        QCOMPARE(screen.row(row)->opacity(), 1.0);
+        // Nor do the rows it passed show one another's.
+        for (int i = row - 3; i <= row + 3; ++i) {
+            if (screen.row(i))
+                QTRY_COMPARE(screen.row(i)->property("title").toString(),
+                    screen.core.core().activePlaylist().entries().at(i).track.title);
+        }
     }
 
     // What the view shows while it waits for the core, and what's done when no
