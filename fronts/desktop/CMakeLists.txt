@@ -304,6 +304,8 @@ add_library(cloudmus-ui STATIC
     src/Ui/PreloadCells.cpp
     src/Ui/TabOrder.cpp
     src/Ui/KeyActivation.cpp
+    src/Ui/QueueListView.cpp
+    src/Ui/CurrentTrackButton.cpp
     src/Ui/ThemeCrossfade.cpp
     src/Ui/Transition.cpp
     src/Ui/TrackHoverCard.cpp
@@ -644,6 +646,7 @@ add_executable(cloudmus-qt-ui-tests
     tests/ui/SettingsDialogTest.cpp
     tests/ui/IntroductionOverlayTest.cpp
     tests/ui/MenuPlacementTest.cpp
+    tests/ui/QueueEditingUiTest.cpp
     # Real glyphs, so a test can check what color an icon is tinted.
     resources/icons.qrc
     # The About dialog's license and contributors.

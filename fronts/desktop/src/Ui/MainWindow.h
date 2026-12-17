@@ -69,6 +69,8 @@ class ToastNotifier;
 class HeroPanel;
 class EmptyStatePlaceholder;
 class IntroductionOverlay;
+class CurrentTrackButton;
+class QueueListView;
 class PlaylistSheet;
 class PlaylistBar;
 
@@ -145,13 +147,24 @@ private:
     // refreshMainList(). A double-click plays that row.
     void onTrackDoubleClicked(const QModelIndex& index);
     void onTrackContextMenuRequested(const QPoint& pos);
+    // What a menu does with the queue for the track: none of those empty
+    // is offered.
+    struct MenuQueueActions {
+        std::function<void()> playNext;
+        std::function<void()> addToEnd;
+        std::function<void()> remove;
+    };
+    // Those of a row of the main list, which is an entry of the queue: it
+    // moves rather than being added again.
+    MenuQueueActions queueRowActions(const QModelIndex& index);
     // Shared track context menu for the main list and the sheet: Play
-    // (`play`, which differs between the two)/Play Next/Add to Queue always
-    // shown; Like/Dislike/Start Radio/Save to Downloads only when the
-    // source declares the matching capability; Open Track Page only when
-    // the track has a webUrl.
-    void showTrackMenu(
-        const QString& sourceId, const Track& track, const QPoint& globalPos, std::function<void()> play);
+    // (`play`, which differs between the two)/Play Next/Add to the end/Remove
+    // from queue (the main list's, `queue`; else the track is added);
+    // Like/Dislike/Start Radio/Save to Downloads only when the source
+    // declares the matching capability; Open Track Page only when the track
+    // has a webUrl.
+    void showTrackMenu(const QString& sourceId, const Track& track, const QPoint& globalPos, std::function<void()> play,
+        std::optional<MenuQueueActions> queue = std::nullopt);
     // What the hero shows of a track, the playing or the saved one; none for
     // a playlist.
     std::optional<Playback::QueueEntry> heroTrack() const;
@@ -191,7 +204,8 @@ private:
     // Hooks the main list, the hero's playlist mode and the busy states up
     // to activePlaylist_, and shows what it has right away.
     void bindActivePlaylist();
-    // The main list shows ActivePlaylist::entries().
+    // What goes around the main list's rows: whether there's a list at all,
+    // and the saved place in it.
     void refreshMainList();
     void restoreSavedTrackPosition();
     // Hero shows the playing track (trackChanged) or, with nothing
@@ -351,8 +365,13 @@ private:
     QTreeView* sidebarView_ = nullptr;
     NavItemDelegate* sidebarDelegate_ = nullptr;
     HeroPanel* heroPanel_ = nullptr;
+    // The core's ViewModel::ActiveTracks: the queue, or the active
+    // playlist's tracks until there is one.
     TrackListModel* trackListModel_ = nullptr;
-    QListView* trackListView_ = nullptr;
+    QueueListView* trackListView_ = nullptr;
+    CurrentTrackButton* currentTrackButton_ = nullptr;
+    // The main list's scroll, kept while its model is reset.
+    int trackListScroll_ = 0;
     SmoothScroller* trackListScroller_ = nullptr;
     // Glides the playing row to the middle of the main list when it's out
     // of view.

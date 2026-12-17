@@ -43,6 +43,21 @@ public:
     // is inset by this much, e.g. to line up with a header above the list
     // and keep the right-hand text clear of an overlay scrollbar.
     void setRowInsets(int left, int right);
+    // For the list that shows the queue (ViewModel::ActiveTracks): the row
+    // that plays is the one the model marks, as a track can be queued twice;
+    // what has played is dimmed; and there's room for the grip rows are moved
+    // by.
+    void setQueueList(bool queueList) { queueList_ = queueList; }
+    // Whether rows can be moved now: the grip shows on hover.
+    void setGripsEnabled(bool enabled) { gripsEnabled_ = enabled; }
+    // Where the pointer is over a row's grip.
+    QRect gripHitRect(const QRect& itemRect) const;
+    // A row being dragged: without the highlight of its place in the list,
+    // on the surface the view has lifted it onto.
+    void paintLifted(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const;
+    // The press on a row's play button came to nothing (it turned into a
+    // drag).
+    void cancelPress();
 
     // "Today, 16:34" / "Yesterday, 16:34" / "31.07.2026, 16:34" in the
     // viewer's local time zone (History::PlaybackHistory persists UTC —
@@ -67,6 +82,8 @@ private:
     // (hit-testing a click against it) so they can never disagree.
     QRect thumbRect(const QRect& rowRect) const;
     QRect insetRow(const QRect& itemRect) const { return itemRect.adjusted(insetLeft_, 0, -insetRight_, 0); }
+    QRect gripRect(const QRect& rowRect) const;
+    void paintRow(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index, bool lifted) const;
 
     // Cover fade-in: a cover that arrives while its row is showing the
     // placeholder fades in over it instead of popping. Keyed by cover URL;
@@ -120,6 +137,8 @@ private:
     qint64 playStartMs_ = -1;
 
     bool playing_ = false;
+    bool queueList_ = false;
+    bool gripsEnabled_ = false;
 
     Covers::CoverArtCache* coverCache_;
     QString currentSourceId_;

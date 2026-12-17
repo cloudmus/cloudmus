@@ -392,6 +392,11 @@ bool TrackHoverCard::eventFilter(QObject* watched, QEvent* event)
             return true;
         case QEvent::MouseMove: {
             const auto* move = static_cast<QMouseEvent*>(event);
+            // Something is being dragged: no card in its way.
+            if (move->buttons() != Qt::NoButton) {
+                hideCard();
+                break;
+            }
             const QModelIndex index = view_->indexAt(move->position().toPoint());
             if (shownIndex_.isValid() && index != shownIndex_)
                 hideCard();

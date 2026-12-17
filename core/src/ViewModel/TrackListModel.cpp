@@ -120,6 +120,7 @@ void TrackListModel::updateQueueTracks(const QList<MixedSourceEntry>& entries)
 
     if (queueUids_.isEmpty() && !tracks_.isEmpty())
         queueUids_.fill(0, tracks_.size());
+    adoptRows(entries);
 
     for (int last = int(queueUids_.size()) - 1; last >= 0;) {
         if (incoming.contains(queueUids_[last])) {
@@ -199,6 +200,31 @@ void TrackListModel::updateQueueTracks(const QList<MixedSourceEntry>& entries)
         first = end;
     }
     refreshMixedSourceTracks(entries);
+}
+
+void TrackListModel::adoptRows(const QList<MixedSourceEntry>& entries)
+{
+    // The tracks listed before there was a queue become its entries: those at
+    // the start and the end that are the same stay the rows they were, for a
+    // view not to lose its place as playback starts.
+    if (queueUids_.isEmpty()
+        || std::any_of(queueUids_.cbegin(), queueUids_.cend(), [](quint64 uid) { return uid != 0; }))
+        return;
+    const auto same = [this, &entries](int row, int entry) {
+        return tracks_[row].id == entries[entry].track.id && sourceIdAt(row) == entries[entry].sourceId;
+    };
+    const int rows = int(tracks_.size());
+    const int size = int(entries.size());
+    int head = 0;
+    for (; head < rows && head < size && same(head, head); ++head)
+        queueUids_[head] = entries[head].uid;
+    int tail = 0;
+    for (; tail < rows - head && tail < size - head && same(rows - 1 - tail, size - 1 - tail); ++tail)
+        queueUids_[rows - 1 - tail] = entries[size - 1 - tail].uid;
+    if (head > 0)
+        emit dataChanged(index(0), index(head - 1));
+    if (tail > 0)
+        emit dataChanged(index(rows - tail), index(rows - 1));
 }
 
 void TrackListModel::refreshMixedSourceTracks(const QList<MixedSourceEntry>& entries)

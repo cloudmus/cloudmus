@@ -44,10 +44,13 @@
 #include <optional>
 
 #include "AboutDialog.h"
+#include "ActiveTracks.h"
 #include "CircularLoader.h"
 #include "ConnectionStatus.h"
 #include "CoverArtCache.h"
+#include "CurrentTrackButton.h"
 #include "PictureOverlay.h"
+#include "QueueListView.h"
 #include "Radius.h"
 #include "Debounce.h"
 #include "DownloadPaths.h"
@@ -407,19 +410,16 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     heroPanel_->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(heroPanel_, &HeroPanel::customContextMenuRequested, this, &MainWindow::onHeroContextMenuRequested);
 
-    trackListModel_ = new TrackListModel(this);
-    trackListModel_->setTrackStates(trackStates_);
-    trackListModel_->setPreload(&preload_);
-    trackListModel_->setCaching(&caching_);
+    trackListModel_ = &core.activeTracks();
     trackListFilter_ = new ViewModel::TrackFilterModel(this);
     trackListFilter_->setSourceModel(trackListModel_);
     trackRowDelegate_ = new TrackRowDelegate(coverArtCache_, this);
+    trackRowDelegate_->setQueueList(true);
     connect(
         coverArtCache_, &Covers::CoverArtCache::pixmapReady, this, [this]() { trackListView_->viewport()->update(); });
-    trackListView_ = new QListView(this);
+    trackListView_ = new QueueListView(activePlaylist_, trackRowDelegate_, this);
     trackListView_->setObjectName(QStringLiteral("trackListView")); // see StyleSheet.cpp's trackListBlock()
     trackListView_->setModel(trackListFilter_);
-    trackListView_->setItemDelegate(trackRowDelegate_);
     // Needed for State_MouseOver to be set at all — see the delegate's
     // hover-only play button drawn over the cover thumbnail.
     trackListView_->setMouseTracking(true);
@@ -436,6 +436,14 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
         return Theme::over(layer, Theme::chromeGlass());
     });
     OverlayScrollBar::attach(trackListView_);
+    currentTrackButton_ = new CurrentTrackButton(trackListView_, trackListScroller_);
+    connect(trackListView_, &QueueListView::draggingChanged, currentTrackButton_, &CurrentTrackButton::setSuppressed);
+    // Another list in the old one's place (shuffle toggled, another
+    // playlist): the scroll stays where it was.
+    connect(trackListFilter_, &QAbstractItemModel::modelAboutToBeReset, this,
+        [this]() { trackListScroll_ = trackListView_->verticalScrollBar()->value(); });
+    connect(trackListFilter_, &QAbstractItemModel::modelReset, this,
+        [this]() { trackListView_->verticalScrollBar()->setValue(trackListScroll_); });
     connect(trackListView_, &QListView::doubleClicked, this, &MainWindow::onTrackDoubleClicked);
     activateCurrentOnKey(trackListView_, [this](const QModelIndex& index, Qt::Key) { onTrackDoubleClicked(index); });
     connect(trackRowDelegate_, &TrackRowDelegate::playRequested, this, &MainWindow::onTrackDoubleClicked);
@@ -470,6 +478,9 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     trackListFilterEdit_->setFont(Theme::font(Theme::TextStyle::Body));
     configureTrackFilterField(trackListFilterEdit_, [this](const QString& text) { openSearch(text); });
     connect(trackListFilterEdit_, &QLineEdit::textChanged, trackListFilter_, &ViewModel::TrackFilterModel::setNeedle);
+    // Filtered rows' neighbors aren't the queue's.
+    connect(trackListFilterEdit_, &QLineEdit::textChanged, this,
+        [this](const QString& text) { trackListView_->setMovingEnabled(text.isEmpty()); });
     // What was found starts at the top, not wherever the whole list was scrolled.
     connect(trackListFilterEdit_, &QLineEdit::textChanged, trackListView_, &QAbstractItemView::scrollToTop);
     // Escape empties the filter; an empty one it closes, going back to the list.
@@ -810,7 +821,8 @@ void MainWindow::bindNowPlaying()
         showTrack(true);
         if (playback_.hasCurrentTrack()) {
             const QModelIndex index = trackListIndex(activePlaylist_.currentRow());
-            if (index.isValid())
+            // Not from under a row being dragged.
+            if (index.isValid() && !trackListView_->isDragging())
                 glideTrackListTo(index);
         }
     });
@@ -1770,20 +1782,9 @@ void MainWindow::refreshMainList()
     emptyStatePlaceholder_->setVisible(!hasActive);
     contentSplitter_->setVisible(hasActive);
 
-    const QVector<Playback::QueueEntry> entries = activePlaylist_.entries();
-    QList<TrackListModel::MixedSourceEntry> rows;
-    rows.reserve(entries.size());
-    for (const Playback::QueueEntry& entry : entries)
-        rows.append({ entry.sourceId, entry.track, QDateTime() });
-    // A radio's tracksAdded refreshes this while the user may be scrolled
-    // down the list — keep their place across the model reset.
-    const int scroll = trackListView_->verticalScrollBar()->value();
-    trackListModel_->setMixedSourceTracks(rows);
-    trackListView_->verticalScrollBar()->setValue(scroll);
-
     // A radio station that hasn't started yet has nothing to list — the
     // hero (with its Play button) takes the whole width then.
-    const bool showList = !(rows.isEmpty() && active.isRadio());
+    const bool showList = !(trackListModel_->rowCount() == 0 && active.isRadio());
     if (showList != trackListPane_->isVisibleTo(contentSplitter_))
         setTrackListVisible(showList);
     if (restoreTrackPositionPending_ && isVisible())
@@ -1931,8 +1932,9 @@ void MainWindow::onTrackContextMenuRequested(const QPoint& pos)
         return;
     const int row = trackListRow(index);
     const QPoint globalPos = trackListView_->viewport()->mapToGlobal(pos);
-    // On one of several selected: what's for all of them — deleting the
-    // ones of the clicked row's source that can be.
+    // On one of several selected: what's for all of them — removing them
+    // from the queue, and deleting the ones of the clicked row's source that
+    // can be.
     const QModelIndexList selected = trackListView_->selectionModel()->selectedRows();
     if (selected.size() > 1 && trackListView_->selectionModel()->isSelected(index)) {
         const QString sourceId = trackListModel_->sourceIdAt(row);
@@ -1943,18 +1945,52 @@ void MainWindow::onTrackContextMenuRequested(const QPoint& pos)
             if (trackListModel_->sourceIdAt(otherRow) == sourceId && trackDeletion_.canDelete(sourceId, track))
                 tracks.append(track);
         }
-        if (tracks.isEmpty())
+        const QList<quint64> uids = trackListView_->removableSelection();
+        if (tracks.isEmpty() && uids.isEmpty())
             return;
         auto* menu = new QMenu(this);
         menu->setAttribute(Qt::WA_DeleteOnClose);
-        menu->addAction(Theme::icon(QStringLiteral("delete"), Theme::IconColor::Ink, 16),
-            tr("Delete from the device"), this,
-            [this, sourceId, tracks]() { confirmDeleteTracks(sourceId, tracks); });
+        if (!uids.isEmpty()) {
+            menu->addAction(Theme::icon(QStringLiteral("close"), Theme::IconColor::Ink, 16), tr("Remove from queue"),
+                this, [this, uids]() { trackListView_->removeEntries(uids); });
+        }
+        if (!tracks.isEmpty()) {
+            menu->addAction(Theme::icon(QStringLiteral("delete"), Theme::IconColor::Ink, 16),
+                tr("Delete from the device"), this,
+                [this, sourceId, tracks]() { confirmDeleteTracks(sourceId, tracks); });
+        }
         Theme::popupMenu(menu, globalPos);
         return;
     }
-    showTrackMenu(trackListModel_->sourceIdAt(row), trackListModel_->trackAt(row), globalPos,
-        [this, index]() { onTrackDoubleClicked(index); });
+    // The list may change while the menu is open.
+    showTrackMenu(
+        trackListModel_->sourceIdAt(row), trackListModel_->trackAt(row), globalPos,
+        [this, row = QPersistentModelIndex(index)]() { onTrackDoubleClicked(row); }, queueRowActions(index));
+}
+
+MainWindow::MenuQueueActions MainWindow::queueRowActions(const QModelIndex& index)
+{
+    MenuQueueActions actions;
+    const quint64 uid = index.data(ViewModel::ActiveTracks::UidRole).toULongLong();
+    // Before there's a queue there's nothing to move, and adding the track
+    // again would only double it.
+    if (uid == 0)
+        return actions;
+    const QString sourceId = index.data(TrackListModel::SourceIdRole).toString();
+    const Track track = index.data(TrackListModel::TrackRole).value<Track>();
+    const bool current = index.data(TrackListModel::IsCurrentRole).toBool();
+    if (!index.data(ViewModel::ActiveTracks::EditableRole).toBool()) {
+        // The one that plays or is starting stays where it is.
+        actions.addToEnd = [this, sourceId, track]() { trackActions_.addToQueue(sourceId, track); };
+        return actions;
+    }
+    const int row = trackListRow(index);
+    const bool isNext = row > 0 && trackListModel_->index(row - 1).data(TrackListModel::IsCurrentRole).toBool();
+    if (!current && !isNext)
+        actions.playNext = [this, uid]() { activePlaylist_.moveToPlayNext(uid); };
+    actions.addToEnd = [this, uid]() { activePlaylist_.moveInQueue(uid, 0); };
+    actions.remove = [this, uid]() { trackListView_->removeEntries({ uid }); };
+    return actions;
 }
 
 void MainWindow::confirmDeleteTracks(const QString& sourceId, const QList<Track>& tracks)
@@ -2085,8 +2121,8 @@ void MainWindow::addArtistActions(QMenu* menu, const QString& sourceId, const QL
     }
 }
 
-void MainWindow::showTrackMenu(
-    const QString& sourceId, const Track& track, const QPoint& globalPos, std::function<void()> play)
+void MainWindow::showTrackMenu(const QString& sourceId, const Track& track, const QPoint& globalPos,
+    std::function<void()> play, std::optional<MenuQueueActions> queue)
 {
     const ViewModel::TrackActions::Available available = trackActions_.available(sourceId);
     const bool likeSupported = available.like;
@@ -2111,10 +2147,22 @@ void MainWindow::showTrackMenu(
     // Integration::TrayIcon's menu already uses for its own QAction icons.
     menu->addAction(
         Theme::icon(QStringLiteral("play_arrow"), Theme::IconColor::Ink, 16), tr("Play"), this, std::move(play));
-    menu->addAction(Theme::icon(QStringLiteral("playlist_play"), Theme::IconColor::Ink, 16), tr("Play next"), this,
-        [this, sourceId, track]() { trackActions_.playNext(sourceId, track); });
-    menu->addAction(Theme::icon(QStringLiteral("playlist_add"), Theme::IconColor::Ink, 16), tr("Add to queue"), this,
-        [this, sourceId, track]() { trackActions_.addToQueue(sourceId, track); });
+    if (!queue) {
+        queue = MenuQueueActions { [this, sourceId, track]() { trackActions_.playNext(sourceId, track); },
+            [this, sourceId, track]() { trackActions_.addToQueue(sourceId, track); }, { } };
+    }
+    if (queue->playNext) {
+        menu->addAction(Theme::icon(QStringLiteral("playlist_play"), Theme::IconColor::Ink, 16), tr("Play next"), this,
+            queue->playNext);
+    }
+    if (queue->addToEnd) {
+        menu->addAction(Theme::icon(QStringLiteral("playlist_add"), Theme::IconColor::Ink, 16), tr("Add to the end"),
+            this, queue->addToEnd);
+    }
+    if (queue->remove) {
+        menu->addAction(Theme::icon(QStringLiteral("close"), Theme::IconColor::Ink, 16), tr("Remove from queue"), this,
+            queue->remove);
+    }
     if (available.playlists) {
         QMenu* playlists
             = menu->addMenu(Theme::icon(QStringLiteral("playlist_add"), Theme::IconColor::Ink, 16), tr("Playlists"));

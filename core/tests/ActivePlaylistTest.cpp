@@ -1140,6 +1140,7 @@ private slots:
         QVERIFY(!model.index(1).data(ViewModel::ActiveTracks::PlayedRole).toBool());
         QVERIFY(!model.index(1).data(ViewModel::ActiveTracks::EditableRole).toBool());
         QSignalSpy reset(&model, &QAbstractItemModel::modelReset);
+        QSignalSpy removed(&model, &QAbstractItemModel::rowsRemoved);
         if (action == 0)
             active_->playNow(fake, track(found));
         else if (action == 1)
@@ -1151,6 +1152,8 @@ private slots:
         QCOMPARE(playback_->isRadio(), radio);
         QCOMPARE(playback_->queue()[playback_->playOrderHead()].track.id, found);
         QCOMPARE(reset.size(), 0);
+        // The rows listed before are the queue's now, not new ones.
+        QCOMPARE(removed.size(), 0);
     }
 
     void playNowInRunningRadioKeepsTheStation()

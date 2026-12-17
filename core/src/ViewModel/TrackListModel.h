@@ -232,6 +232,8 @@ protected:
 
 private:
     void refreshMixedSourceTracks(const QList<MixedSourceEntry>& entries);
+    // For updateQueueTracks(): the queue's uids on the rows listed without them.
+    void adoptRows(const QList<MixedSourceEntry>& entries);
     void onStateChanged(const QString& sourceId, const QString& trackId);
     // The rows of a track, for a change to one track to touch only those.
     void emitForTrack(const QString& sourceId, const QString& trackId, const QList<int>& roles);
