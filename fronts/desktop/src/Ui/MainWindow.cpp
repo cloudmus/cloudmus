@@ -809,7 +809,7 @@ void MainWindow::bindNowPlaying()
     connect(&nowPlaying_, &NowPlaying::trackChanged, this, [this, showTrack]() {
         showTrack(true);
         if (playback_.hasCurrentTrack()) {
-            const QModelIndex index = trackListIndex(playback_.currentIndex());
+            const QModelIndex index = trackListIndex(activePlaylist_.currentRow());
             if (index.isValid())
                 glideTrackListTo(index);
         }
@@ -891,7 +891,7 @@ void MainWindow::bindActivePlaylist()
     refreshMainList();
     nowPlayingBar_->setPlaylistAvailable(!activePlaylist_.entries().isEmpty());
     if (playback_.hasCurrentTrack()) {
-        const QModelIndex index = trackListIndex(playback_.currentIndex());
+        const QModelIndex index = trackListIndex(activePlaylist_.currentRow());
         if (index.isValid())
             trackListView_->scrollTo(index, QAbstractItemView::EnsureVisible);
     }
@@ -1807,7 +1807,7 @@ void MainWindow::restoreSavedTrackPosition()
         restoreTrackPositionPending_ = false;
         return;
     }
-    const QModelIndex index = trackListIndex(activePlaylist_.resumeIndex());
+    const QModelIndex index = trackListIndex(activePlaylist_.savedRow());
     if (!index.isValid())
         return; // Cached tracks may still be loading from the source.
     trackListView_->scrollTo(index, QAbstractItemView::EnsureVisible);

@@ -173,6 +173,7 @@ public:
         QString sourceId;
         Track track;
         QDateTime playedAt;
+        quint64 uid = 0;
     };
 
     explicit TrackListModel(QObject* parent = nullptr);
@@ -225,7 +226,12 @@ public:
     QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
     QHash<int, QByteArray> roleNames() const override;
 
+protected:
+    void updateQueueTracks(const QList<MixedSourceEntry>& entries);
+    quint64 uidAt(int row) const { return queueUids_.isEmpty() ? 0 : queueUids_[row]; }
+
 private:
+    void refreshMixedSourceTracks(const QList<MixedSourceEntry>& entries);
     void onStateChanged(const QString& sourceId, const QString& trackId);
     // The rows of a track, for a change to one track to touch only those.
     void emitForTrack(const QString& sourceId, const QString& trackId, const QList<int>& roles);
@@ -245,6 +251,7 @@ private:
     QVector<Track> tracks_;
     QVector<QString> mixedSourceIds_; // parallel to tracks_, only populated when mixedSource_
     QVector<QDateTime> playedAt_; // parallel to tracks_, only populated when mixedSource_
+    QVector<quint64> queueUids_; // parallel to tracks_, only populated for a live queue
     bool mixedSource_ = false;
 };
 

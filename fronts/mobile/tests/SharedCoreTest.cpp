@@ -2840,10 +2840,14 @@ private slots:
         const auto role = [&](int row, const QByteArray& name) {
             return tracks->data(tracks->index(row, 0), roleOf(*tracks, name));
         };
+        QTRY_COMPARE(role(0, "trackId").toString(), QStringLiteral("t1"));
+        QTRY_COMPARE(role(1, "trackId").toString(), QStringLiteral("t2"));
+        // The restored playlist can carry feedback from an earlier test.
+        const auto firstState = core.core().trackStates().state(QStringLiteral("fake"), QStringLiteral("t1"));
         Tests::await(core.nowPlaying().setTrackLiked(
             QStringLiteral("fake"), QStringLiteral("t2"), true, /*announce=*/false));
         QTRY_COMPARE(role(1, "liked").toBool(), true);
-        QVERIFY(!role(0, "liked").toBool());
+        QTRY_COMPARE(role(0, "liked").toBool(), firstState.liked.value_or(false));
         Tests::await(core.nowPlaying().setTrackDisliked(
             QStringLiteral("fake"), QStringLiteral("t1"), true, /*announce=*/false));
         QTRY_COMPARE(role(0, "disliked").toBool(), true);
@@ -2962,10 +2966,23 @@ private slots:
         QCOMPARE(core.playlistScreens().artistAt(1).open().sourceId(), fast);
         QCOMPARE(core.playlistScreens().at(2).open().context().sourceId, fast);
 
+        const auto context = core.activePlaylist().context();
+        const int queueSize = core.activePlaylist().count();
+        QTRY_VERIFY(!role(*tracks, 0, "trackId").toString().isEmpty());
+        const QString chosen = role(*tracks, 0, "trackId").toString();
         QVERIFY(QMetaObject::invokeMethod(screen, "playRow", Q_ARG(int, 0)));
-        QTRY_COMPARE(core.activePlaylist().context().sourceId, fast);
-        QCOMPARE(core.activePlaylist().context().playlist.id, QStringLiteral("search:sea"));
-        QCOMPARE(core.core().playback().queue().size(), 3);
+        QTRY_VERIFY(core.core().playback().hasCurrentTrack());
+        QTRY_COMPARE(core.core().playback().currentTrack().id, chosen);
+        QCOMPARE(core.core().playback().currentSourceId(), fast);
+        QVERIFY(core.activePlaylist().context().sameAs(context));
+        auto* activeTracks = backend->tracks();
+        QVERIFY(activeTracks);
+        QTRY_COMPARE(activeTracks->rowCount(), queueSize + 1);
+        const int current = core.activePlaylist().currentRow();
+        const auto& playback = core.core().playback();
+        QTRY_COMPARE(role(*activeTracks, current, "uid").toULongLong(), playback.queue()[playback.currentIndex()].uid);
+        QTRY_COMPARE(role(*activeTracks, current, "editable"), QVariant(false));
+        QTRY_COMPARE(role(*activeTracks, current, "played"), QVariant(false));
 
         auto* track = backend->trackScreen();
         QVERIFY(QMetaObject::invokeMethod(track, "showSearchRow", Q_ARG(int, 4)));
@@ -2981,8 +2998,10 @@ private slots:
         QTRY_COMPARE(role(*albums, 0, "sourceIconUrl").toString(), QString());
         QTRY_COMPARE(role(*tracks, 0, "sourceIconPath").toString(), QString());
         QVERIFY(QMetaObject::invokeMethod(track, "play"));
-        QTRY_COMPARE(core.activePlaylist().context().sourceId, slow);
-        QCOMPARE(core.core().playback().queue().size(), 3);
+        QTRY_COMPARE(core.core().playback().currentSourceId(), slow);
+        QCOMPARE(core.core().playback().currentTrack().id, QStringLiteral("search-slow-sea-2"));
+        QVERIFY(core.activePlaylist().context().sameAs(context));
+        QCOMPARE(core.core().playback().queue().size(), queueSize + 2);
         QCOMPARE(queryChanged.size(), 1);
         QCOMPARE(trackCountChanged.size(), 3);
 
@@ -4783,8 +4802,12 @@ private slots:
         QVERIFY(row);
         QMetaObject::invokeMethod(row, "menuRequested");
         QTRY_VERIFY(!backend.trackScreen()->property("title").toString().isEmpty());
+        const auto context = core.activePlaylist().context();
+        const QString chosen = core.core().search().tracks().first().track.id;
         QMetaObject::invokeMethod(row, "clicked");
-        QTRY_COMPARE(core.activePlaylist().context().playlist.id, QStringLiteral("search:sea"));
+        QTRY_VERIFY(core.core().playback().hasCurrentTrack());
+        QCOMPARE(core.core().playback().currentTrack().id, chosen);
+        QVERIFY(core.activePlaylist().context().sameAs(context));
 
         auto* trackSheet = window->findChild<QObject*>(QStringLiteral("trackSheet"));
         QVERIFY(trackSheet);

@@ -179,11 +179,15 @@ private slots:
         view->scrollToTop();
         const auto row = view->model()->index(0, 0);
         const auto hit = view->visualRect(row).center();
+        const auto chosen = row.data(ViewModel::TrackListModel::TrackIdRole).toString();
+        const auto active = core.activePlaylist().context();
         QTest::mouseClick(view->viewport(), Qt::LeftButton, {}, hit);
         QTest::mouseDClick(view->viewport(), Qt::LeftButton, {}, hit);
         QTRY_COMPARE(core.browse().page(), Page::None);
-        QCOMPARE(core.activePlaylist().context().sourceId, kSecond);
-        QCOMPARE(core.activePlaylist().context().playlist.kind, QStringLiteral("search"));
+        QVERIFY(core.activePlaylist().context().sameAs(active));
+        QTRY_VERIFY(core.playback().hasCurrentTrack());
+        QCOMPARE(core.playback().currentSourceId(), kSecond);
+        QCOMPARE(core.playback().currentTrack().id, chosen);
         for (Rpc::RpcClient* client : core.sourceManager().clients())
             await(client->shutdown());
     }

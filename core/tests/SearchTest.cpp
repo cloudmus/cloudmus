@@ -248,38 +248,55 @@ private slots:
         QVERIFY(search().tracks().isEmpty());
     }
 
-    void playsAndRestoresTheSelectedSourcesQueue()
+    void playingAResultKeepsTheActivePlaylist()
     {
         install(20);
         start();
         QTRY_COMPARE(search().sources().size(), 2);
         submit(QStringLiteral(" sea "));
         QTRY_COMPARE(search().tracks().size(), 6);
-        const QString selected = search().tracks()[3].track.id;
-        search().playTrack(3);
-        const auto context = core_->activePlaylist().context();
-        QCOMPARE(context.sourceId, kSecond);
-        QCOMPARE(context.playlist.id, QStringLiteral("search:sea"));
-        QCOMPARE(context.playlist.kind, QStringLiteral("search"));
-        QCOMPARE(context.playlist.title, QStringLiteral("Search: sea"));
-        QCOMPARE(context.playlist.trackCount, 3);
-        QVERIFY(!ViewModel::playlistIsListed(context.playlist));
-        QVERIFY(!ViewModel::playlistHasSource(context.playlist));
-        QVERIFY(!core_->trackActions().canDownloadPlaylist(kSecond, context.playlist));
-        QCOMPARE(core_->activePlaylist().entries().size(), 3);
-        for (const auto& entry : core_->activePlaylist().entries())
-            QCOMPARE(entry.sourceId, kSecond);
+        const auto first = search().tracks()[0];
+        const auto selected = search().tracks()[3];
+        const ViewModel::PlaylistContext context { kFirst,
+            Playlist { QStringLiteral("p1"), QStringLiteral("My playlist"), std::nullopt, std::nullopt, 2,
+                QStringLiteral("playlist") } };
+        core_->activePlaylist().activate(context,
+            { { kFirst, first.track }, { kFirst, search().tracks()[2].track } }, 0);
         QTRY_VERIFY(core_->playback().hasCurrentTrack());
-        QCOMPARE(core_->playback().currentTrack().id, selected);
+        search().playTrack(3);
+        QCOMPARE(core_->activePlaylist().context().playlist.id, context.playlist.id);
+        QCOMPARE(core_->activePlaylist().title(), context.playlist.title);
+        const auto& queue = core_->playback().queue();
+        QCOMPARE(queue.size(), 3);
+        QCOMPARE(queue[0].track.id, first.track.id);
+        QCOMPARE(queue[1].sourceId, selected.sourceId);
+        QVERIFY(queue[1].userQueued);
+        QTRY_COMPARE(core_->playback().currentTrack().id, selected.track.id);
+    }
+
+    void restoresAPlaylistCreatedByOlderSearch()
+    {
+        install(20);
+        start();
+        QTRY_COMPARE(search().sources().size(), 2);
+        submit(QStringLiteral("sea"));
+        QTRY_COMPARE(search().tracks().size(), 6);
+        const auto selected = search().tracks()[3];
+        const ViewModel::PlaylistContext legacy { kSecond,
+            Playlist { QStringLiteral("search:sea"), QStringLiteral("Search: sea"), std::nullopt, std::nullopt, 1,
+                QStringLiteral("search") } };
+        core_->activePlaylist().activate(legacy, { { kSecond, selected.track } }, 0);
+        QTRY_VERIFY(core_->playback().hasCurrentTrack());
         core_->settings().setResumePlaybackAtStartup(true);
         core_->settings().setWasPlaying(true);
         stop();
 
         start();
-        QCOMPARE(core_->activePlaylist().context().playlist.id, context.playlist.id);
-        QCOMPARE(core_->activePlaylist().entries().size(), 3);
+        QCOMPARE(core_->activePlaylist().context().playlist.id, legacy.playlist.id);
+        QCOMPARE(core_->activePlaylist().title(), legacy.playlist.title);
+        QCOMPARE(core_->activePlaylist().entries().size(), 1);
         QTRY_VERIFY(core_->playback().hasCurrentTrack());
-        QCOMPARE(core_->playback().currentTrack().id, selected);
+        QCOMPARE(core_->playback().currentTrack().id, selected.track.id);
         for (const auto& value : calls(kSecond))
             QVERIFY(value.toObject().value(QStringLiteral("method")).toString() != QStringLiteral("catalog.listTracks"));
     }

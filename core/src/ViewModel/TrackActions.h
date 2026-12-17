@@ -9,9 +9,6 @@
 namespace App {
 class PlaylistEditing;
 }
-namespace Playback {
-class PlaybackController;
-}
 namespace Rpc {
 class SourceManager;
 }
@@ -35,9 +32,8 @@ public:
         bool playlists = false;
     };
 
-    TrackActions(Rpc::SourceManager& sourceManager, Playback::PlaybackController& playback,
-        ActivePlaylist& activePlaylist, Downloads& downloads, App::PlaylistEditing& playlistEditing,
-        QObject* parent = nullptr);
+    TrackActions(Rpc::SourceManager& sourceManager, ActivePlaylist& activePlaylist, Downloads& downloads,
+        App::PlaylistEditing& playlistEditing, QObject* parent = nullptr);
 
     QList<Artist> artists(const QString& sourceId, const Track& track) const;
     QList<PlaylistArtist> artists(const QString& sourceId, const Playlist& playlist) const;
@@ -47,6 +43,7 @@ public:
     // Whether a whole playlist can be saved: not a station, downloads on.
     bool canDownloadPlaylist(const QString& sourceId, const Playlist& playlist) const;
 
+    void playNow(const QString& sourceId, const Track& track);
     void playNext(const QString& sourceId, const Track& track);
     void addToQueue(const QString& sourceId, const Track& track);
     // A station from this track, shown as `title`. Not in the source's
@@ -56,7 +53,6 @@ public:
 
 private:
     Rpc::SourceManager& sourceManager_;
-    Playback::PlaybackController& playback_;
     ActivePlaylist& activePlaylist_;
     Downloads& downloads_;
     App::PlaylistEditing& playlistEditing_;

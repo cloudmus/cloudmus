@@ -22,13 +22,14 @@ MainScreen::MainScreen(App::Core& core, QObject* parent)
     connect(&core.caching(), &Caching::spaceWarningChanged, this, &MainScreen::spaceWarningChanged);
     connect(&core.preload(), &Preload::progressChanged, this, &MainScreen::preloadFractionsChanged);
     connect(&core.playback(), &Playback::PlaybackController::trackChanged, this, [this]() {
-        const int current = core_.playback().currentIndex();
+        const int current = core_.activePlaylist().currentRow();
         const QModelIndex source = core_.activeTracks().index(current);
         emit playingRowChanged(source.isValid() ? filter_.mapFromSource(source).row() : -1);
     });
     const auto refresh = [this]() { refreshNeighbors(); };
     connect(&core.playback(), &Playback::PlaybackController::trackChanged, this, refresh);
     connect(&core.playback(), &Playback::PlaybackController::queueChanged, this, refresh);
+    connect(&core.playback(), &Playback::PlaybackController::playOrderChanged, this, refresh);
     connect(&core.nowPlaying(), &NowPlaying::playModesChanged, this, refresh);
     connect(&core.coverArtCache(), &Covers::CoverArtCache::pixmapReady, this, refresh);
     // Downloads turned on or off, a source coming up, another playlist playing.

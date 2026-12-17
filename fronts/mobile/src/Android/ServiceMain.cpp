@@ -173,8 +173,9 @@ QueueReport queueReport(App::MobileCore& core)
     Playback::PlaybackController& playback = core.core().playback();
     if (!playback.hasCurrentTrack())
         return report;
+    const auto& playlist = core.core().activePlaylist();
     const auto& queue = playback.queue();
-    const int current = playback.currentIndex();
+    const int current = playlist.currentRow();
     report.first = std::max(0, current - kQueueBefore);
     const int end = std::min(int(queue.size()), current + kQueueAfter + 1);
     report.current = current;
@@ -183,7 +184,7 @@ QueueReport queueReport(App::MobileCore& core)
     report.hasNext = playback.neighborIndex(1) >= 0 || playback.isRadio();
     Covers::CoverArtCache& covers = core.core().coverArtCache();
     for (int i = report.first; i < end; ++i) {
-        const Playback::QueueEntry& entry = queue.at(i);
+        const Playback::QueueEntry& entry = queue.at(playlist.queueIndexForRow(i));
         const Track& track = entry.track;
         QStringList artists;
         for (const Artist& artist : track.artists)
@@ -582,7 +583,7 @@ void runCore(QString filesDir, QString cacheDir, QString libraryDir, QString nat
     queueLater.setInterval(200);
     QObject::connect(&queueLater, &QTimer::timeout, &core, queue);
     const auto queueSoon = [&queueLater] { queueLater.start(); };
-    QObject::connect(&core.core().playback(), &Playback::PlaybackController::queueChanged, &core, queueSoon);
+    QObject::connect(&core.core().activePlaylist(), &ViewModel::ActivePlaylist::entriesChanged, &core, queueSoon);
     QObject::connect(&now, &ViewModel::NowPlaying::playModesChanged, &core, queueSoon);
     QObject::connect(&core.core().coverArtCache(), &Covers::CoverArtCache::pixmapReady, &core, queueSoon);
     auto track = [&core] { reportTrack(core); };
@@ -926,7 +927,9 @@ extern "C" JNIEXPORT void JNICALL Java_app_cloudmus_mobile_CoreBridge_nativePlay
     post([index, id = toQString(env, id)] {
         if (!coreInstance)
             return;
-        const auto& queue = coreInstance->core().playback().queue();
+        if (!coreInstance->core().playback().hasQueue())
+            return;
+        const auto queue = coreInstance->activePlaylist().entries();
         const auto matches = [&](int at) {
             const Playback::QueueEntry& entry = queue.at(at);
             return entry.sourceId + QLatin1Char('/') + entry.track.id == id;

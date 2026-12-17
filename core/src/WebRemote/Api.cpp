@@ -503,7 +503,8 @@ QJsonObject Api::queueSummary() const
         { QStringLiteral("revision"), qint64(queueRevision_) },
         { QStringLiteral("total"), editable ? playback.queue().size() : core_.activePlaylist().count() },
         { QStringLiteral("current"),
-            editable ? playback.playOrder().indexOf(playback.playOrderHead()) : core_.activePlaylist().savedRow() },
+            editable ? core_.activePlaylist().rowForQueueIndex(playback.playOrderHead())
+                     : core_.activePlaylist().savedRow() },
     };
 }
 
@@ -797,7 +798,7 @@ int Api::action(const QString& path, const QJsonObject& body, QString& activityT
             const auto entry = std::find_if(queue.cbegin(), queue.cend(),
                 [uid](const Playback::QueueEntry& candidate) { return candidate.uid == quint64(*uid); });
             const QString title = entry != queue.cend() ? entry->track.title : QString();
-            if (!playback.removeFromQueue(*uid))
+            if (!core_.activePlaylist().removeFromQueue(*uid))
                 return 409;
             activityText = title.isEmpty() ? tr("Removed from queue") : tr("Removed: %1").arg(title);
             break;
@@ -811,7 +812,7 @@ int Api::action(const QString& path, const QJsonObject& body, QString& activityT
             const auto entry = std::find_if(queue.cbegin(), queue.cend(),
                 [uid](const Playback::QueueEntry& candidate) { return candidate.uid == quint64(*uid); });
             const QString title = entry != queue.cend() ? entry->track.title : QString();
-            if (!playback.moveInQueue(*uid, *before))
+            if (!core_.activePlaylist().moveInQueue(*uid, *before))
                 return 409;
             activityText = title.isEmpty() ? tr("Moved in queue") : tr("Moved: %1").arg(title);
             break;
