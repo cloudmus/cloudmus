@@ -58,28 +58,6 @@ struct CardData {
     QVariant streamQuality; // Library::StreamQuality, or invalid while unknown
 };
 
-// "Opus · 129 kbps"; empty when neither part is known. `kbpsFormat` is the
-// translated "%1 kbps".
-QString streamQualityText(const QVariant& value, const QString& kbpsFormat)
-{
-    if (!value.isValid())
-        return QString();
-    const auto quality = value.value<Library::StreamQuality>();
-    static const QHash<QString, QString> names {
-        { QStringLiteral("mp3"), QStringLiteral("MP3") },
-        { QStringLiteral("aac"), QStringLiteral("AAC") },
-        { QStringLiteral("opus"), QStringLiteral("Opus") },
-        { QStringLiteral("vorbis"), QStringLiteral("Vorbis") },
-        { QStringLiteral("flac"), QStringLiteral("FLAC") },
-    };
-    QStringList parts;
-    if (!quality.codec.isEmpty())
-        parts.append(names.value(quality.codec, quality.codec.toUpper()));
-    if (quality.bitrateKbps > 0)
-        parts.append(kbpsFormat.arg(quality.bitrateKbps));
-    return parts.join(QStringLiteral(" · "));
-}
-
 QString artistNames(const Track& track)
 {
     QStringList names;
@@ -282,7 +260,9 @@ private:
             rows_.append({ tr("Album"), data_.track.album->title });
         if (data_.track.durationMs > 0)
             rows_.append({ tr("Duration"), TrackRowDelegate::formatDuration(data_.track.durationMs) });
-        if (const QString quality = streamQualityText(data_.streamQuality, tr("%1 kbps")); !quality.isEmpty())
+        if (const QString quality = Library::streamQualityText(data_.streamQuality.value<Library::StreamQuality>(),
+                tr("%1 kbps"));
+            !quality.isEmpty())
             rows_.append({ tr("Quality"), quality });
         if (!data_.sourceName.isEmpty())
             rows_.append({ tr("Source"), data_.sourceName });

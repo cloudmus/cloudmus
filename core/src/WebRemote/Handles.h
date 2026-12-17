@@ -15,13 +15,13 @@ class WebRemoteAccessTest;
 namespace WebRemote {
 
 // What the page names things by: random strings handed out for the artists,
-// albums, tracks and covers it was shown. It can't ask for anything else, so
+// albums, tracks, covers and sources it was shown. It can't ask for anything else, so
 // not the owner's playlists, a file or a URL of its choosing. They last for the
 // run, the latest used kept.
 class Handles {
 public:
     struct Item {
-        enum class Kind { Track, Artist, Album, Cover };
+        enum class Kind { Track, Artist, Album, Cover, Source };
         Kind kind = Kind::Track;
         QString sourceId;
         Track track {}; // Kind::Track

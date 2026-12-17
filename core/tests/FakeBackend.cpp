@@ -180,7 +180,8 @@ QJsonObject artistDetails(const QString& artistId)
     };
     QJsonObject details { { QStringLiteral("id"), artistId },
         { QStringLiteral("name"), artistId == QStringLiteral("artist-1") ? QStringLiteral("The Artist") : artistId },
-        { QStringLiteral("webUrl"), QStringLiteral("file:///artist") },
+        { QStringLiteral("webUrl"), artistId == QStringLiteral("artist-2") ? QStringLiteral("https://example.invalid/page")
+                                                                          : QStringLiteral("file:///artist") },
         { QStringLiteral("genres"), QJsonArray { QStringLiteral("Electronic") } },
         { QStringLiteral("countries"), QJsonArray { QStringLiteral("Norway") } },
         { QStringLiteral("listeners"), QStringLiteral("100") },

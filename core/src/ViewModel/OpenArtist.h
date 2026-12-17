@@ -28,6 +28,7 @@ public:
     const ArtistDetails& details() const { return details_; }
     QString facts() const;
     static QString factsFor(const ArtistDetails& details);
+    static bool isWebLink(const QString& link);
     // What a filter's (trimmed) text finds.
     static bool matches(const Playlist& album, const QString& needle);
     static bool matches(const SimilarArtist& artist, const QString& needle);

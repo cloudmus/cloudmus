@@ -13,13 +13,11 @@
 
 namespace ViewModel {
 
-namespace {
-bool isWebLink(const QString& link)
+bool OpenArtist::isWebLink(const QString& link)
 {
     const QUrl url(link, QUrl::StrictMode);
     return url.isValid() && !url.host().isEmpty()
         && (url.scheme() == QStringLiteral("https") || url.scheme() == QStringLiteral("http"));
-}
 }
 
 OpenArtist::OpenArtist(Rpc::SourceManager& sources, Covers::CoverArtCache& covers, OpenPlaylist& popular,

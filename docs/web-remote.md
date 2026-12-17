@@ -51,10 +51,11 @@ Whoever has the link controls all of it: the player, the volume, the queue
 (jump, add, move, remove). "New code" in the settings makes a new key, which
 ends the old links and the pages open by them.
 
-Never served: the owner's playlists (not even the name of the one that plays),
-saved artists and albums, likes and dislikes, history, files' paths. There is
-no way to like, dislike or save anything. "Next" is the app's own: in a radio
-the station hears of the skip.
+The owner's playlists, their names, saved artist and album collections, likes,
+dislikes, history and file paths are private. Guests can load the app's saved
+tracks for an album they've already been shown. There is no way to like,
+dislike or save anything. When guests skip a track in a radio, the station
+hears of the skip.
 
 - Answers are put together from named fields, never from a protocol object's
   `toJson()`.
@@ -115,11 +116,14 @@ failed or can't be reached). Actions answer 204. `null` fields are left out.
 | `POST /api/queue/play` | `{"uid": 12}`, or `{"index": 3}` while the queue isn't `editable` |
 | `POST /api/queue/remove` | `{"uid": 12}` |
 | `POST /api/queue/move` | `{"uid": 12, "before": 15}`; `before` 0: to the end |
-| `POST /api/queue/add` | `{"track": <handle>, "where": "next" / "end"}` |
-| `GET /api/search?q=…` | `{"artists": [Artist], "albums": [Album], "tracks": [Track], "failed": ["YouTube Music"]}`: every source that can search, theirs in turns |
-| `GET /api/artist/<handle>` | `{"artist": Artist, "description", "facts", "albums": [Album], "similar": [Artist], "popular": [Track]}` |
+| `POST /api/queue/add` | `{"track": <handle>, "where": "now" / "next" / "end"}` |
+| `GET /api/search?q=…&source=<handle>&source=<handle>` | `{"artists": [Artist], "albums": [Album], "tracks": [Track], "failed": ["YouTube Music"], "sources": [Source]}`. Without `source`, searches every searchable source. The active list's source goes first, and results alternate by source. `sources` lists every searchable source even if `q` is empty. The guest's filter is independent of the owner's search chips. |
+| `GET /api/track/<handle>` | `Track` with optional `quality` (e.g. `"Opus · 160 kbps"`) and `webUrl` (HTTP(S)). If the app needs to probe a cached track, the reply waits up to about a second for quality. |
+| `GET /api/artist/<handle>` | `{"artist": Artist, "description", "facts", "albums": [Album], "similar": [Artist], "popular": [Track], "links": [{"title", "url", "kind"}], "webUrl"}`. URLs are HTTP(S) only. |
 | `GET /api/album/<handle>` | `{"album": Album, "description", "tracks": [Track], "more": true}`; `more`: there are further tracks than the first page |
+| `GET /api/album/<handle>?saved=1` | the album response with `"saved": true` and `"more": false`. Uses the app's saved track list without contacting the source. 404 `not_found` if the app has no tracks saved for this album. |
 | `GET /api/cover/<handle>?size=large` | the picture; 404 if there's none to be had |
+| `GET /api/source-icon/<handle>` | the source manifest's SVG or PNG icon; 404 if there is no supported icon |
 
 ```
 event: player
@@ -132,24 +136,28 @@ data: {"revision": 7, "total": 120, "current": 4}
 ```
 
 - `player`: without `track` nothing plays and nothing is there to go on with;
-  without `volume` it can't be changed. The position comes at most once every
-  few seconds and whenever it jumps; the page counts on by itself.
+  `volume` controls the system's music volume on Android when adjustable,
+  and the player's own volume otherwise. The position comes at most once
+  every few seconds and whenever it jumps; the page counts on by itself.
 - `queue`: the page loads the part it shows again when `revision` changes.
   `current` is a place in the queue, -1 for none.
 
 ```
 Track  {"id": handle, "title", "artists": [{"name", "id"?: handle}],
         "album"?: {"title", "id"?: handle}, "durationMs", "cover"?: handle,
-        "explicit"?: true, "video"?: true, "source": "Yandex Music"}
-Artist {"id": handle, "name", "cover"?: handle, "source"}
-Album  {"id": handle, "title", "artists": […], "year"?, "cover"?: handle, "source"}
+        "explicit"?: true, "video"?: true, "source": "Yandex Music", "sourceId": handle}
+Artist {"id": handle, "name", "cover"?: handle, "source", "sourceId": handle}
+Album  {"id": handle, "title", "artists": […], "year"?, "cover"?: handle, "source", "sourceId": handle}
+Source {"id": handle, "name", "hasIcon": true}
 Queue  {"revision", "total", "current", "offset", "editable": true,
         "entries": [{"uid": 12, "fixed"?: true, "unavailable"?: true, "track": Track}]}
 ```
 
 - An artist or album without an `id` has no page.
+- `sourceId` is the same handle as `Source.id`. Only handles work in source
+  filters and icon requests. Responses use `Cache-Control: no-store`.
 - The queue is in play order (`PlaybackController::playOrder()`): shuffled, if
-  shuffle is on, unlike the app's own list. `fixed`: the entry that plays or is
+  shuffle is on, like the app's own list. `fixed`: the entry that plays or is
   starting, which can't be moved or removed.
 - Nothing played yet in this run: the queue is what Play goes on with, not
   `editable`, its entries without `uid`.

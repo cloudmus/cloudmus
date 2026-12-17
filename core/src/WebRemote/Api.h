@@ -25,7 +25,7 @@ namespace WebRemote {
 
 // The system's volume where it isn't the player's own (Android).
 struct VolumeControl {
-    std::function<int()> level; // 0..100; -1: can't be changed, and the page shows none
+    std::function<int()> level; // 0..100; -1: use the player's own volume
     std::function<void(int)> set;
 };
 
@@ -101,10 +101,15 @@ private:
     QJsonArray tracks(const QString& sourceId, const QList<Track>& tracks);
     void addCover(QJsonObject& object, const QString& sourceId, const std::optional<QString>& url);
     QString sourceName(const QString& sourceId) const;
+    QString sourceHandle(const QString& sourceId);
+    int systemVolume() const;
 
     int action(const QString& path, const QJsonObject& body, QString& activityText);
     void search(Exchange* exchange);
     Rpc::Task<void> searchSource(std::shared_ptr<SearchBatch> batch, qsizetype index, QString query);
+    void openTrack(Exchange* exchange, const Handles::Item& item);
+    void savedAlbum(Exchange* exchange, const Handles::Item& item);
+    void sourceIcon(Exchange* exchange, const Handles::Item& item);
     Rpc::Task<void> openArtist(QPointer<Exchange> exchange, Handles::Item item);
     Rpc::Task<void> openAlbum(QPointer<Exchange> exchange, Handles::Item item);
     void cover(Exchange* exchange, const Handles::Item& item);

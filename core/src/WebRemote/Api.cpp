@@ -2,7 +2,9 @@
 
 #include <QCoreApplication>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonDocument>
+#include <QXmlStreamReader>
 
 #include <algorithm>
 #include <limits>
@@ -13,6 +15,7 @@
 #include "OpenArtist.h"
 #include "RpcMethods.h"
 #include "Texts.h"
+#include "TrackFetch.h"
 
 namespace WebRemote {
 namespace {
@@ -23,6 +26,7 @@ using Playback::RepeatMode;
 
 constexpr int kPositionIntervalMs = 5000;
 constexpr int kCoverTimeoutMs = 20000;
+constexpr int kQualityTimeoutMs = 1000;
 // UID values go through JavaScript numbers on the page.
 constexpr qint64 kMaxInteger = (qint64(1) << 53) - 1;
 
@@ -174,6 +178,33 @@ void sendCover(Exchange* exchange, const QString& path)
         }
     }
     error(exchange, 404, QStringLiteral("not_found"));
+}
+
+QByteArray sourceIconType(const QByteArray& bytes)
+{
+    if (imageType(bytes) == "image/png")
+        return "image/png";
+    QXmlStreamReader xml(bytes);
+    if (!xml.readNextStartElement() || xml.name() != u"svg" || xml.namespaceUri() != u"http://www.w3.org/2000/svg")
+        return { };
+    while (!xml.atEnd())
+        xml.readNext();
+    return xml.hasError() ? QByteArray() : QByteArray("image/svg+xml");
+}
+
+struct SourceIcon {
+    QByteArray bytes;
+    QByteArray type;
+};
+
+SourceIcon readSourceIcon(const QString& path)
+{
+    QFile file(path);
+    if (!QFileInfo(path).isFile() || !file.open(QIODevice::ReadOnly))
+        return { };
+    QByteArray bytes = file.readAll();
+    const QByteArray type = sourceIconType(bytes);
+    return { std::move(bytes), type };
 }
 
 QString formatSeekTime(qint64 ms)
@@ -475,6 +506,8 @@ void Api::checkQueueHead()
     }
 }
 
+int Api::systemVolume() const { return volume_.level && volume_.set ? volume_.level() : -1; }
+
 QJsonObject Api::player()
 {
     const auto& nowPlaying = core_.nowPlaying();
@@ -489,9 +522,8 @@ QJsonObject Api::player()
     };
     if (nowPlaying.hasTrack())
         object.insert(QStringLiteral("track"), track(nowPlaying.sourceId(), nowPlaying.track()));
-    const int volume = volume_.level ? (volume_.set ? volume_.level() : -1) : nowPlaying.volume();
-    if (volume >= 0)
-        object.insert(QStringLiteral("volume"), volume);
+    const int volume = systemVolume();
+    object.insert(QStringLiteral("volume"), volume >= 0 ? volume : nowPlaying.volume());
     return object;
 }
 
@@ -561,6 +593,11 @@ QString Api::sourceName(const QString& sourceId) const
     return { };
 }
 
+QString Api::sourceHandle(const QString& sourceId)
+{
+    return handles_.add({ .kind = Kind::Source, .sourceId = sourceId });
+}
+
 void Api::addCover(QJsonObject& object, const QString& sourceId, const std::optional<QString>& url)
 {
     if (!url || url->isEmpty())
@@ -589,6 +626,7 @@ QJsonObject Api::track(const QString& sourceId, const Track& value)
         { QStringLiteral("artists"), artists },
         { QStringLiteral("durationMs"), value.durationMs },
         { QStringLiteral("source"), sourceName(sourceId) },
+        { QStringLiteral("sourceId"), sourceHandle(sourceId) },
     };
     if (value.album) {
         QJsonObject item { { QStringLiteral("title"), value.album->title } };
@@ -609,7 +647,8 @@ QJsonObject Api::track(const QString& sourceId, const Track& value)
 QJsonObject Api::artist(
     const QString& sourceId, const QString& id, const QString& name, const std::optional<QString>& coverUrl)
 {
-    QJsonObject object { { QStringLiteral("name"), name }, { QStringLiteral("source"), sourceName(sourceId) } };
+    QJsonObject object { { QStringLiteral("name"), name }, { QStringLiteral("source"), sourceName(sourceId) },
+        { QStringLiteral("sourceId"), sourceHandle(sourceId) } };
     if (!id.isEmpty() && core_.trackActions().supportsBrowse(sourceId, QStringLiteral("artists")))
         object.insert(
             QStringLiteral("id"), handles_.add({ .kind = Kind::Artist, .sourceId = sourceId, .id = id, .name = name }));
@@ -637,6 +676,7 @@ QJsonObject Api::album(const QString& sourceId, const Playlist& value)
         { QStringLiteral("title"), value.title },
         { QStringLiteral("artists"), artists },
         { QStringLiteral("source"), sourceName(sourceId) },
+        { QStringLiteral("sourceId"), sourceHandle(sourceId) },
     };
     if (!value.id.isEmpty() && core_.trackActions().supportsBrowse(sourceId, QStringLiteral("albums")))
         object.insert(
@@ -730,12 +770,10 @@ int Api::action(const QString& path, const QJsonObject& body, QString& activityT
             const auto volume = number(body, QStringLiteral("volume"), 0, 100);
             if (body.size() != 1 || !volume)
                 return 400;
-            if (volume_.level || volume_.set) {
-                if (volume_.set && (!volume_.level || volume_.level() >= 0))
-                    volume_.set(int(*volume));
-            } else {
+            if (systemVolume() >= 0)
+                volume_.set(int(*volume));
+            else
                 nowPlaying.setVolume(int(*volume));
-            }
             activityText = tr("Volume %1%").arg(*volume);
             break;
         }
@@ -821,13 +859,17 @@ int Api::action(const QString& path, const QJsonObject& body, QString& activityT
             const auto handle = body.value(QStringLiteral("track"));
             const QString where = body.value(QStringLiteral("where")).toString();
             if (body.size() != 2 || !handle.isString()
-                || (where != QStringLiteral("next") && where != QStringLiteral("end")))
+                || (where != QStringLiteral("now") && where != QStringLiteral("next")
+                    && where != QStringLiteral("end")))
                 return 400;
             const auto item = handles_.find(handle.toString(), Kind::Track);
             if (!item)
                 return 410;
             const QString title = item->track.title;
-            if (where == QStringLiteral("next")) {
+            if (where == QStringLiteral("now")) {
+                core_.trackActions().playNow(item->sourceId, item->track);
+                activityText = title.isEmpty() ? tr("Play") : tr("Playing: %1").arg(title);
+            } else if (where == QStringLiteral("next")) {
                 core_.trackActions().playNext(item->sourceId, item->track);
                 activityText = title.isEmpty() ? tr("Play next") : tr("Play next: %1").arg(title);
             } else {
@@ -847,19 +889,33 @@ struct Api::SearchBatch {
     };
     QPointer<Exchange> exchange;
     QList<Answer> answers;
+    QJsonArray sources;
     qsizetype pending = 0;
 };
 
 void Api::search(Exchange* exchange)
 {
-    const QString query = exchange->request().query.queryItemValue(QStringLiteral("q"), QUrl::FullyDecoded).trimmed();
+    const auto& arguments = exchange->request().query;
+    const QString query = arguments.queryItemValue(QStringLiteral("q"), QUrl::FullyDecoded).trimmed();
+    QSet<QString> selected;
+    for (const QString& handle : arguments.allQueryItemValues(QStringLiteral("source"), QUrl::FullyDecoded)) {
+        const auto item = handles_.find(handle, Kind::Source);
+        if (!item) {
+            error(exchange, 410, QStringLiteral("gone"));
+            return;
+        }
+        selected.insert(item->sourceId);
+    }
     auto batch = std::make_shared<SearchBatch>();
     batch->exchange = exchange;
-    if (!query.isEmpty()) {
-        for (const auto& source : core_.search().sources()) {
-            if (source.enabled)
-                batch->answers.append({ source, std::nullopt });
-        }
+    for (const auto& source : core_.search().sources()) {
+        batch->sources.append(QJsonObject {
+            { QStringLiteral("id"), sourceHandle(source.id) },
+            { QStringLiteral("name"), source.name },
+            { QStringLiteral("hasIcon"), !readSourceIcon(source.iconPath).type.isEmpty() },
+        });
+        if (!query.isEmpty() && (selected.isEmpty() || selected.contains(source.id)))
+            batch->answers.append({ source, std::nullopt });
     }
     if (batch->answers.isEmpty()) {
         json(exchange,
@@ -868,6 +924,7 @@ void Api::search(Exchange* exchange)
                 { QStringLiteral("albums"), QJsonArray() },
                 { QStringLiteral("tracks"), QJsonArray() },
                 { QStringLiteral("failed"), QJsonArray() },
+                { QStringLiteral("sources"), batch->sources },
             });
         return;
     }
@@ -930,7 +987,58 @@ Rpc::Task<void> Api::searchSource(std::shared_ptr<SearchBatch> batch, qsizetype 
             { QStringLiteral("albums"), albums },
             { QStringLiteral("tracks"), tracks },
             { QStringLiteral("failed"), failed },
+            { QStringLiteral("sources"), batch->sources },
         });
+}
+
+void Api::openTrack(Exchange* exchange, const Handles::Item& item)
+{
+    auto& states = core_.trackStates();
+    const Library::StreamQuality metadata {
+        item.track.codec.value_or(QString()), item.track.bitrateKbps.value_or(0) };
+    const auto qualityText = [&states, sourceId = item.sourceId, trackId = item.track.id, metadata] {
+        const auto quality = states.state(sourceId, trackId).streamQuality.value_or(metadata);
+        return Library::streamQualityText(quality, tr("%1 kbps"));
+    };
+    QJsonObject object = track(item.sourceId, item.track);
+    if (item.track.webUrl && ViewModel::OpenArtist::isWebLink(*item.track.webUrl))
+        object.insert(QStringLiteral("webUrl"), *item.track.webUrl);
+
+    const auto send = [exchange, object = std::move(object)](const QString& quality) {
+        if (!exchange->isOpen())
+            return;
+        auto details = object;
+        if (!quality.isEmpty())
+            details.insert(QStringLiteral("quality"), quality);
+        json(exchange, details);
+    };
+    if (const QString quality = qualityText(); !quality.isEmpty()) {
+        send(quality);
+        return;
+    }
+
+    // A cached audio file can supply quality, but opening its details must
+    // stay responsive when no probe can answer.
+    auto* timeout = new QTimer(exchange);
+    timeout->setSingleShot(true);
+    connect(exchange, &Exchange::closed, timeout, &QObject::deleteLater);
+    connect(timeout, &QTimer::timeout, this, [send] { send(QString()); });
+    const auto qualityReady = [timeout, qualityText, send] {
+        if (!timeout->isActive())
+            return;
+        if (const QString quality = qualityText(); !quality.isEmpty()) {
+            timeout->stop();
+            send(quality);
+        }
+    };
+    connect(&states, &Library::TrackStates::changed, timeout,
+        [qualityReady, sourceId = item.sourceId, trackId = item.track.id](const QString& source, const QString& id) {
+            if (source == sourceId && id == trackId)
+                qualityReady();
+        });
+    connect(&states, &Library::TrackStates::bulkChanged, timeout, qualityReady);
+    timeout->start(kQualityTimeoutMs);
+    states.requestStreamQuality(item.sourceId, item.track.id);
 }
 
 Rpc::Task<void> Api::openArtist(QPointer<Exchange> exchange, Handles::Item item)
@@ -974,6 +1082,16 @@ Rpc::Task<void> Api::openArtist(QPointer<Exchange> exchange, Handles::Item item)
             { QStringLiteral("similar"), similar },
             { QStringLiteral("popular"), tracks(item.sourceId, popular) },
         };
+        QJsonArray links;
+        for (const ArtistLink& link : details.links) {
+            if (ViewModel::OpenArtist::isWebLink(link.url)) {
+                links.append(QJsonObject { { QStringLiteral("title"), link.title }, { QStringLiteral("url"), link.url },
+                    { QStringLiteral("kind"), link.kind } });
+            }
+        }
+        object.insert(QStringLiteral("links"), links);
+        if (details.webUrl && ViewModel::OpenArtist::isWebLink(*details.webUrl))
+            object.insert(QStringLiteral("webUrl"), *details.webUrl);
         if (details.description)
             object.insert(QStringLiteral("description"), *details.description);
         json(exchange, object);
@@ -1012,6 +1130,44 @@ Rpc::Task<void> Api::openAlbum(QPointer<Exchange> exchange, Handles::Item item)
         if (self && alive(exchange))
             error(exchange, 502, QStringLiteral("source"));
     }
+}
+
+void Api::savedAlbum(Exchange* exchange, const Handles::Item& item)
+{
+    const QPointer<Api> self(this);
+    const QPointer<Exchange> pending(exchange);
+    const auto entries = App::cachedTracks(
+        core_.playlistTracks(), core_.trackStates(), core_.coverArtCache(), item.sourceId, item.album);
+    if (!self || !alive(pending))
+        return;
+    if (!entries) {
+        error(exchange, 404, QStringLiteral("not_found"));
+        return;
+    }
+    QJsonArray rows;
+    for (const auto& entry : *entries)
+        rows.append(track(entry.sourceId, entry.track));
+    QJsonObject object {
+        { QStringLiteral("album"), album(item.sourceId, item.album) },
+        { QStringLiteral("tracks"), rows },
+        { QStringLiteral("more"), false },
+        { QStringLiteral("saved"), true },
+    };
+    if (item.album.description)
+        object.insert(QStringLiteral("description"), *item.album.description);
+    json(exchange, object);
+}
+
+void Api::sourceIcon(Exchange* exchange, const Handles::Item& item)
+{
+    const auto icon = readSourceIcon(core_.sources().iconPath(item.sourceId));
+    if (icon.type.isEmpty()) {
+        error(exchange, 404, QStringLiteral("not_found"));
+        return;
+    }
+    // The SVG is a source's file and should only be usable as an image.
+    exchange->respond({ 200, icon.type, icon.bytes,
+        { { "Cache-Control", "no-store" }, { "Content-Security-Policy", "sandbox; default-src 'none'" } } });
 }
 
 void Api::cover(Exchange* exchange, const Handles::Item& item)
@@ -1152,16 +1308,19 @@ void Api::handle(Exchange* exchange)
         return;
     }
 
-    const QString artistPath = QStringLiteral("/api/artist/");
-    const QString albumPath = QStringLiteral("/api/album/");
-    const QString coverPath = QStringLiteral("/api/cover/");
-    const bool artist = path.startsWith(artistPath);
-    const bool album = path.startsWith(albumPath);
-    const bool cover = path.startsWith(coverPath);
+    static const QHash<QString, Kind> itemPaths {
+        { QStringLiteral("/api/artist/"), Kind::Artist },
+        { QStringLiteral("/api/album/"), Kind::Album },
+        { QStringLiteral("/api/cover/"), Kind::Cover },
+        { QStringLiteral("/api/track/"), Kind::Track },
+        { QStringLiteral("/api/source-icon/"), Kind::Source },
+    };
+    const QString prefix = path.left(path.lastIndexOf(QLatin1Char('/')) + 1);
+    const auto kind = itemPaths.constFind(prefix);
     const bool events = path == QStringLiteral("/api/events");
     const bool queue = path == QStringLiteral("/api/queue");
     const bool search = path == QStringLiteral("/api/search");
-    if (!(texts || hello || events || queue || search || artist || album || cover)) {
+    if (!(texts || hello || events || queue || search || kind != itemPaths.cend())) {
         error(exchange, 404, QStringLiteral("not_found"));
     } else if (request.method != "GET" || exchange->isHeadRequest()) {
         error(exchange, 405, QStringLiteral("method"), cors);
@@ -1188,18 +1347,30 @@ void Api::handle(Exchange* exchange)
     } else if (search) {
         this->search(exchange);
     } else {
-        const auto kind = artist ? Kind::Artist : (album ? Kind::Album : Kind::Cover);
-        const QString prefix = artist ? artistPath : (album ? albumPath : coverPath);
         const QString handle = path.mid(prefix.size());
-        if (handle.isEmpty() || handle.contains(QLatin1Char('/'))) {
+        if (handle.isEmpty()) {
             error(exchange, 404, QStringLiteral("not_found"));
-        } else if (const auto item = handles_.find(handle, kind)) {
-            if (artist)
-                openArtist(exchange, *item).detach();
-            else if (album)
-                openAlbum(exchange, *item).detach();
-            else
-                this->cover(exchange, *item);
+        } else if (const auto item = handles_.find(handle, *kind)) {
+            switch (*kind) {
+                case Kind::Artist:
+                    openArtist(exchange, *item).detach();
+                    break;
+                case Kind::Album:
+                    if (request.query.queryItemValue(QStringLiteral("saved")) == QStringLiteral("1"))
+                        savedAlbum(exchange, *item);
+                    else
+                        openAlbum(exchange, *item).detach();
+                    break;
+                case Kind::Cover:
+                    cover(exchange, *item);
+                    break;
+                case Kind::Track:
+                    openTrack(exchange, *item);
+                    break;
+                case Kind::Source:
+                    sourceIcon(exchange, *item);
+                    break;
+            }
         } else {
             error(exchange, 410, QStringLiteral("gone"));
         }

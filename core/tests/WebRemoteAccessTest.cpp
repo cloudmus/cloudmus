@@ -116,6 +116,20 @@ private slots:
         QCOMPARE(handles.find(albumHandle, Kind::Album)->album.title, QString("Latest"));
     }
 
+    void sourceHandlesAreOpaqueAndTyped()
+    {
+        using Kind = Handles::Item::Kind;
+        Handles handles;
+        const Handles::Item source { .kind = Kind::Source, .sourceId = "private-source" };
+        const QString handle = handles.add(source);
+        QVERIFY(handle != source.sourceId);
+        QCOMPARE(handles.add(source), handle);
+        QCOMPARE(handles.find(handle, Kind::Source)->sourceId, source.sourceId);
+        QVERIFY(!handles.find(handle, Kind::Track));
+        QVERIFY(!handles.find(source.sourceId, Kind::Source));
+        QVERIFY(handles.add({ .kind = Kind::Source, .sourceId = "another-source" }) != handle);
+    }
+
     void reverseIndexStaysBounded()
     {
         using Kind = Handles::Item::Kind;

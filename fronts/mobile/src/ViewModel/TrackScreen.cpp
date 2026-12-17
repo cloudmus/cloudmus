@@ -77,14 +77,7 @@ QString TrackScreen::sourceName() const { return core_.sources().model().sourceN
 QString TrackScreen::quality() const
 {
     const auto quality = core_.trackStates().state(sourceId_, track_.id).streamQuality;
-    if (!quality)
-        return { };
-    QStringList parts;
-    if (!quality->codec.isEmpty())
-        parts.append(quality->codec);
-    if (quality->bitrateKbps > 0)
-        parts.append(tr("%1 kbps").arg(quality->bitrateKbps));
-    return parts.join(QStringLiteral(" · "));
+    return quality ? Library::streamQualityText(*quality, tr("%1 kbps")) : QString();
 }
 
 QDateTime TrackScreen::lastPlayedAt() const { return core_.trackStates().state(sourceId_, track_.id).lastPlayedAt; }
