@@ -14,6 +14,7 @@
 #include "Outbox.h"
 #include "PlaybackController.h"
 #include "PlaybackHistory.h"
+#include "Preloader.h"
 #include "RpcClient.h"
 #include "RpcMethods.h"
 #include "Settings.h"
@@ -560,6 +561,8 @@ void NowPlaying::applyLiked(const QString& sourceId, const QString& trackId, boo
     emit feedbackSent(sourceId, liked ? QStringLiteral("like") : QStringLiteral("unlike"));
     // Cross-clears the dislike too (docs/protocol.md §7.4).
     trackStates_.setLiked(sourceId, trackId, liked);
+    if (liked)
+        playback_.preloader().keep(sourceId, trackId);
     history_.markTrackLiked(sourceId, trackId, liked); // keeps the saved snapshot fresh
     if (announce)
         messages_.info(liked ? tr("Added to Liked") : tr("Removed from Liked"));
@@ -570,8 +573,12 @@ void NowPlaying::applyDisliked(const QString& sourceId, const QString& trackId, 
     emit feedbackSent(sourceId, disliked ? QStringLiteral("dislike") : QStringLiteral("undislike"));
     // Cross-clears the like too (docs/protocol.md §7.4).
     trackStates_.setDisliked(sourceId, trackId, disliked);
-    if (disliked)
+    if (disliked) {
         history_.markTrackLiked(sourceId, trackId, false);
+        playback_.preloader().evict(sourceId, trackId);
+    } else {
+        playback_.preloader().keep(sourceId, trackId);
+    }
     if (announce)
         messages_.info(disliked ? tr("Disliked") : tr("Removed dislike"));
 }

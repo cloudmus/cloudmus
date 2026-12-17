@@ -75,6 +75,7 @@ void Preloader::setWindow(const QVector<Item>& items)
     }
     order_ = order;
     pinWanted();
+    removeEvicted();
     schedule();
     emit progressChanged();
 }
@@ -95,6 +96,30 @@ void Preloader::restart(const QString& key)
     QFile::remove(cache_.partPath(key));
     entry.freshUrls = 0;
     setState(key, State::Waiting);
+}
+
+void Preloader::evict(const QString& sourceId, const QString& trackId)
+{
+    evicted_.insert(TrackCache::keyFor(sourceId, trackId));
+    removeEvicted();
+}
+
+void Preloader::keep(const QString& sourceId, const QString& trackId)
+{
+    evicted_.remove(TrackCache::keyFor(sourceId, trackId));
+}
+
+void Preloader::removeEvicted()
+{
+    for (const QString& key : evicted_.values()) {
+        if (order_.contains(key) || demanded_.contains(key))
+            continue;
+        cache_.remove(key);
+        // Still there: Windows won't delete a file the player has open. The
+        // next change of the window tries again.
+        if (!cache_.contains(key))
+            evicted_.remove(key);
+    }
 }
 
 void Preloader::block(const QString& sourceId, const QString& message)
@@ -176,6 +201,7 @@ void Preloader::release(const QString& sourceId, const QString& trackId)
     if (!order_.contains(key)) {
         cache_.remove(key);
         dropEntry(key);
+        removeEvicted();
     }
     schedule();
     emit progressChanged();

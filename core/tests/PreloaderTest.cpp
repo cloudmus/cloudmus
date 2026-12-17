@@ -399,6 +399,26 @@ private slots:
         QVERIFY(preloader_->isCached(QStringLiteral("src"), QStringLiteral("a")));
     }
 
+    void anEvictedTrackLeavesTheCacheOnceItLeavesTheWindow()
+    {
+        preloader_->setWindow({ playing(QStringLiteral("a")), upcoming(QStringLiteral("b")) });
+        QTRY_COMPARE(stateOf(QStringLiteral("b")), State::Ready);
+        const QString src = QStringLiteral("src");
+
+        preloader_->evict(src, QStringLiteral("a"));
+        QVERIFY(preloader_->isCached(src, QStringLiteral("a")));
+        preloader_->setWindow({ upcoming(QStringLiteral("b")) });
+        QVERIFY(!preloader_->isCached(src, QStringLiteral("a")));
+
+        preloader_->evict(src, QStringLiteral("b"));
+        preloader_->keep(src, QStringLiteral("b"));
+        preloader_->setWindow({ });
+        QVERIFY(preloader_->isCached(src, QStringLiteral("b")));
+
+        preloader_->evict(src, QStringLiteral("b"));
+        QVERIFY(!preloader_->isCached(src, QStringLiteral("b")));
+    }
+
     void aDemandCanBeCancelledWhileItDownloads()
     {
         upstream_->stallAfter.insert(QStringLiteral("/b"), 100 * 1024);
