@@ -16,19 +16,32 @@ MainScreen::MainScreen(App::Core& core, QObject* parent)
     : QObject(parent)
     , core_(core)
 {
+    filter_.setSplitMoves(true);
     filter_.setSourceModel(&core.activeTracks());
+    // After the filter's own: a mark that moved, rows that came and went, a
+    // filter typed.
+    connect(&filter_, &QAbstractItemModel::rowsInserted, this, &MainScreen::readCurrentRow);
+    connect(&filter_, &QAbstractItemModel::rowsRemoved, this, &MainScreen::readCurrentRow);
+    connect(&filter_, &QAbstractItemModel::modelReset, this, &MainScreen::readCurrentRow);
+    connect(&filter_, &QAbstractItemModel::dataChanged, this,
+        [this](const QModelIndex&, const QModelIndex&, const QList<int>& roles) {
+            if (roles.isEmpty() || roles.contains(TrackListModel::IsCurrentRole))
+                readCurrentRow();
+        });
+    readCurrentRow();
     connect(&core.connectionStatus(), &ConnectionStatus::changed, this, &MainScreen::offlineChanged);
     connect(&core.connectionStatus(), &ConnectionStatus::checkingChanged, this, &MainScreen::checkingConnectionChanged);
     connect(&core.caching(), &Caching::spaceWarningChanged, this, &MainScreen::spaceWarningChanged);
     connect(&core.preload(), &Preload::progressChanged, this, &MainScreen::preloadFractionsChanged);
     connect(&core.playback(), &Playback::PlaybackController::trackChanged, this, [this]() {
-        const int current = core_.playback().currentIndex();
+        const int current = core_.activePlaylist().currentRow();
         const QModelIndex source = core_.activeTracks().index(current);
         emit playingRowChanged(source.isValid() ? filter_.mapFromSource(source).row() : -1);
     });
     const auto refresh = [this]() { refreshNeighbors(); };
     connect(&core.playback(), &Playback::PlaybackController::trackChanged, this, refresh);
     connect(&core.playback(), &Playback::PlaybackController::queueChanged, this, refresh);
+    connect(&core.playback(), &Playback::PlaybackController::playOrderChanged, this, refresh);
     connect(&core.nowPlaying(), &NowPlaying::playModesChanged, this, refresh);
     connect(&core.coverArtCache(), &Covers::CoverArtCache::pixmapReady, this, refresh);
     // Downloads turned on or off, a source coming up, another playlist playing.
@@ -147,6 +160,24 @@ void MainScreen::refreshNeighbors()
 }
 
 void MainScreen::setFilter(const QString& text) { filter_.setNeedle(text); }
+
+void MainScreen::readCurrentRow()
+{
+    const ActivePlaylist& playlist = core_.activePlaylist();
+    const int playing = playlist.currentRow();
+    const QModelIndex source = core_.activeTracks().index(playing >= 0 ? playing : playlist.savedRow());
+    const int row = source.isValid() ? filter_.mapFromSource(source).row() : -1;
+    if (row != currentRow_) {
+        currentRow_ = row;
+        emit currentRowChanged();
+    }
+}
+
+void MainScreen::moveEntry(quint64 uid, quint64 beforeUid)
+{
+    if (!core_.activePlaylist().moveInQueue(uid, beforeUid))
+        emit moveRefused(uid);
+}
 
 void MainScreen::playRow(int row)
 {

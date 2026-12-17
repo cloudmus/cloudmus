@@ -23,9 +23,14 @@ namespace Covers {
 class CoverArtCache;
 }
 
+namespace ViewModel {
+class RemoteControl;
+}
+
 namespace Ui {
 
 class CircularLoader;
+class RemoteGuestsStrip;
 
 // The central "hero" panel: a tall left-hand pane (in MainWindow, beside
 // the track list) that also doubles as a short banner (in SourcePanel).
@@ -77,6 +82,8 @@ public:
     // old Playlist.kind=="radioStation" inference; this widget no longer
     // looks at kind at all.
     void setFillMode(bool fill);
+    // Connected web-remote guests shown at the bottom-left of the panel.
+    void setRemoteControl(ViewModel::RemoteControl* remote);
     // Where the cover is, in the panel; empty if there's none.
     QRect coverRectInPanel() const { return coverRect_; }
 
@@ -184,6 +191,7 @@ private:
     CircularLoader* playLoader_ = nullptr;
     // Nothing to see: lies over a title that's cut off, for its tooltip.
     QWidget* titleHint_ = nullptr;
+    RemoteGuestsStrip* remoteGuests_ = nullptr;
 
     Timing::Debounce* regenerate_ = nullptr;
     // Resized while hidden: the sized layers are redrawn when it shows.

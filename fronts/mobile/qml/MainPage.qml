@@ -157,7 +157,12 @@ Page {
     }
 
     // The track's screen has no room for it.
-    onScreenProgressChanged: if (screenProgress > 0) filterOpen = false
+    onScreenProgressChanged: {
+        if (screenProgress > 0) {
+            filterOpen = false
+            reorder.cancel()
+        }
+    }
 
     function _part(from, to) { return Math.max(0, Math.min(1, (screenProgress - from) / (to - from))) }
     // The bar folds first and the panel rises into the room it leaves.
@@ -181,12 +186,33 @@ Page {
     property bool filterOpen: false
     onFilterOpenChanged: {
         if (filterOpen) {
+            reorder.cancel()
             filterField.forceActiveFocus()
         } else {
             filterField.text = ""
             filterField.focus = false
         }
     }
+    // A row under the finger by its grip (QueueReorder).
+    readonly property bool reordering: reorder.dragging
+    // Back or Escape puts it back where it was (Main.qml).
+    function backInside() {
+        if (!reorder.dragging)
+            return false
+        reorder.cancel()
+        return true
+    }
+
+    // The playing track's row or, with nothing loaded, the saved one's; -1
+    // with none in the list.
+    readonly property int currentRow: backend.mainScreen && backend.mainScreen.currentRow !== undefined
+                                      ? backend.mainScreen.currentRow : -1
+    // Where it is in the list's view, and whether most of it is out of sight.
+    readonly property real _currentTop: list.originY + currentRow * reorder.rowStep - list.contentY
+    readonly property real _viewBottom: list.height - (_miniShown ? 0 : Theme.insetBottom)
+    readonly property bool _currentAway: currentRow >= 0 && currentRow < list.count && _viewBottom > 0
+        && Math.min(_currentTop + reorder.rowStep, _viewBottom) - Math.max(_currentTop, 0) < reorder.rowStep / 2
+
     // Playback goes on to another track: the list goes to it, unless a finger
     // has it, and then a finger may take it anywhere until the next one.
     property int _followRow: -1
@@ -204,13 +230,17 @@ Page {
         const atOnce = _followAtOnce
         _followAtOnce = false
         _followRow = -1
-        if (list.moving)
+        if (list.moving || reorder.dragging)
             return
         const item = list.itemAtIndex(row)
         // Clear of the edges, where rows dissolve.
         const margin = Math.min(Theme.rowHeight / 2, list.height / 4)
         if (item && item.y >= list.contentY + margin && item.y + item.height <= list.contentY + list.height - margin)
             return
+        _scrollToRow(row, atOnce)
+    }
+    // The row brought to the middle.
+    function _scrollToRow(row, atOnce) {
         following.stop()
         const from = list.contentY
         list.positionViewAtIndex(row, ListView.Center)
@@ -239,6 +269,7 @@ Page {
             page._followRow = row
             Qt.callLater(page._follow)
         }
+        function onMoveRefused(uid) { reorder.refuse(uid) }
     }
 
     // Another playlist has its own rows.
@@ -401,18 +432,21 @@ Page {
                     page.trackMenuRequested()
                 }
             }
+            property real _guestsFold: heroGuests.hasGuests ? 1 : 0
+            Behavior on _guestsFold { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
             SourceBar {
                 id: sourceBar
                 objectName: "sourceBar"
                 x: page._heroMargin
                 y: page._heroMargin
                 fullWidth: hero.width - page._heroMargin * 2 - page._awayButtons - Theme.dp(8)
-                folded: page._barFolded
+                folded: Math.max(page._barFolded, hero._guestsFold)
                 library: page.library
                 onClicked: page.libraryRequested()
             }
             // The list's menu, in the screen's left column when it's the track's.
             DownloadButton {
+                id: railMenuButton
                 objectName: "railMenu"
                 x: page._heroMargin + (sourceBar.height - width) / 2
                 y: parent.height - height - page._heroMargin + Theme.dp(16) * (1 - page._panelRisen)
@@ -426,6 +460,17 @@ Page {
                 onClicked: railMenu.open()
                 // At the bottom of the screen: opens over the button.
                 ListMenu { id: railMenu; objectName: "railDropMenu"; upwards: true }
+            }
+            RemoteGuestsStrip {
+                id: heroGuests
+                objectName: "heroRemoteGuests"
+                readonly property real _splitX: page._heroMargin + sourceBar.height + Theme.dp(4)
+                readonly property real _expandedX: hero.width - page._heroMargin - implicitWidth
+                x: _splitX + (_expandedX - _splitX) * page.screenProgress
+                y: page._heroMargin + (sourceBar.height - _badgeSize) / 2 - _headroom
+                hostVisible: page.wide && page.visible
+                remote: page.backend.remoteControl
+                bubbleParent: glassLayer
             }
         }
 
@@ -614,9 +659,29 @@ Page {
                     width: page.wide ? page._listFullWidth : parent.width
                     height: parent.height
                     // With the mini player below, it's that keeps clear of the bar.
-                    bottomMargin: page._miniShown ? 0 : Theme.insetBottom
+                    // And a long list goes on past the round button, for it not
+                    // to cover the last row for good.
+                    bottomMargin: (page._miniShown ? 0 : Theme.insetBottom)
+                        + (page.currentRow >= 0 && contentHeight > height
+                           ? currentTrackButton.height + Theme.dp(24) : 0)
                     model: page.backend.tracks
                     delegate: TrackRow {
+                        id: trackRow
+                        required property var uid
+                        required property var played
+                        required property var editable
+                        dimmed: played === true
+                        gripSpace: uid > 0 && filterField.text === ""
+                        // Not on the list narrowed to its covers.
+                        grip: gripSpace && editable === true && page.screenProgress === 0
+                        opacity: reorder.hides(index) ? 0 : 1
+                        transform: Translate {
+                            y: reorder.shiftOf(trackRow.index)
+                            Behavior on y {
+                                enabled: reorder.animating
+                                NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+                            }
+                        }
                         playing: page.nowPlaying && page.nowPlaying.playing === true
                         showMenu: page.backend.trackScreen !== null
                         layoutWidth: page.wide ? page._listFullWidth : 0
@@ -650,6 +715,31 @@ Page {
                         anchors.fill: parent
                         shown: list.count === 0 && filterField.text.trim() !== ""
                                && !!page.playlist && page.playlist.count > 0
+                    }
+                }
+                QueueReorder {
+                    id: reorder
+                    objectName: "queueReorder"
+                    list: list
+                    width: list.width
+                    height: list.height
+                    bottomInset: page._miniShown ? 0 : Theme.insetBottom
+                    onMoveRequested: (uid, beforeUid) => page.backend.mainScreen.moveEntry(uid, beforeUid)
+                }
+                // Over the list's bottom right corner; over the covers, in their
+                // middle, when that's all there is of it.
+                CurrentTrackButton {
+                    id: currentTrackButton
+                    objectName: "currentTrackButton"
+                    width: Math.min(Theme.dp(48), page._coversWidth - Theme.dp(8))
+                    x: parent.width - width - Theme.dp(16) * (1 - page.screenProgress)
+                       - (page._coversWidth - width) / 2 * page.screenProgress
+                    y: parent.height - height - Theme.dp(16) - (page._miniShown ? 0 : Theme.insetBottom)
+                    shown: page._currentAway && !reorder.dragging
+                    up: page._currentTop + reorder.rowStep / 2 < page._viewBottom / 2
+                    onClicked: {
+                        list.cancelFlick()
+                        page._scrollToRow(page.currentRow, false)
                     }
                 }
             }

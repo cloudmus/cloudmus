@@ -236,12 +236,16 @@ You can try again later or download the new version yourself.</source>
         <translation>Пра CloudMus</translation>
     </message>
     <message>
+        <source>Access blocked</source>
+        <translation>Доступ забаронены</translation>
+    </message>
+    <message>
         <source>Action</source>
         <translation>Дзеянне</translation>
     </message>
     <message>
-        <source>Add %1 to the queue</source>
-        <translation>Дадаць «%1» у чаргу</translation>
+        <source>Activity notifications</source>
+        <translation>Апавяшчэнні пра дзеянні</translation>
     </message>
     <message>
         <source>Add proxy</source>
@@ -256,12 +260,8 @@ You can try again later or download the new version yourself.</source>
         <translation>Дадаць у плэйліст</translation>
     </message>
     <message>
-        <source>Add to queue</source>
-        <translation>Дадаць у чаргу</translation>
-    </message>
-    <message>
-        <source>Add to the queue</source>
-        <translation>Дадаць у чаргу</translation>
+        <source>Add to the end</source>
+        <translation>Дадаць у канец</translation>
     </message>
     <message>
         <source>Added to &quot;%1&quot;</source>
@@ -272,8 +272,16 @@ You can try again later or download the new version yourself.</source>
         <translation>Дададзена ў падабаныя</translation>
     </message>
     <message>
+        <source>Added to queue</source>
+        <translation>Дададзена ў чаргу</translation>
+    </message>
+    <message>
         <source>Added to the queue: %1</source>
         <translation>Дададзена ў чаргу: %1</translation>
+    </message>
+    <message>
+        <source>Added: %1</source>
+        <translation>Дададзена: %1</translation>
     </message>
     <message>
         <source>Address in the code: %1</source>
@@ -392,6 +400,14 @@ You can try again later or download the new version yourself.</source>
         <translation>Эканомія зараду ўключана</translation>
     </message>
     <message>
+        <source>Block</source>
+        <translation>Забараніць падключэнне</translation>
+    </message>
+    <message>
+        <source>Blocked devices</source>
+        <translation>Заблакіраваныя прылады</translation>
+    </message>
+    <message>
         <source>Browse…</source>
         <translation>Агляд…</translation>
     </message>
@@ -474,6 +490,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Choose a source&apos;s proxy in that source&apos;s settings.</source>
         <translation>Проксі для крыніцы выбіраецца ў яе наладах.</translation>
+    </message>
+    <message>
+        <source>Choose your animal</source>
+        <translation>Выберыце жывёлу</translation>
     </message>
     <message>
         <source>Clear</source>
@@ -724,6 +744,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Наўпрост</translation>
     </message>
     <message>
+        <source>Disconnect</source>
+        <translation>Адключыць</translation>
+    </message>
+    <message>
         <source>Disk space for covers</source>
         <translation>Месца на дыску для вокладак</translation>
     </message>
@@ -884,8 +908,8 @@ You can try again later or download the new version yourself.</source>
         <translation>Фільтр па плэйлісце</translation>
     </message>
     <message>
-        <source>Find a track above and add it to the queue.</source>
-        <translation>Знайдзіце трэк у пошуку вышэй і дадайце яго ў чаргу.</translation>
+        <source>Find a track above and tap it to play it.</source>
+        <translation>Знайдзіце трэк вышэй і націсніце на яго, каб уключыць.</translation>
     </message>
     <message>
         <source>Finish signing in in the window that has opened.</source>
@@ -970,6 +994,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Host or IP</source>
         <translation>Хост або IP</translation>
+    </message>
+    <message>
+        <source>How long a guest&apos;s action stays on screen.</source>
+        <translation>Як доўга дзеянне госця паказваецца на экране.</translation>
     </message>
     <message>
         <source>How long to wait for a track to start.</source>
@@ -1139,6 +1167,14 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>More tracks</source>
         <translation>Яшчэ трэкі</translation>
+    </message>
+    <message>
+        <source>Moved in queue</source>
+        <translation>Перамешчана ў чарзе</translation>
+    </message>
+    <message>
+        <source>Moved: %1</source>
+        <translation>Перамешчана: %1</translation>
     </message>
     <message>
         <source>Music picked for you that never runs out</source>
@@ -1474,6 +1510,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Іграць наступным</translation>
     </message>
     <message>
+        <source>Play next: %1</source>
+        <translation>Наступным: %1</translation>
+    </message>
+    <message>
         <source>Play the CloudMus sound</source>
         <translation>Прайграць гук CloudMus</translation>
     </message>
@@ -1488,6 +1528,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Player</source>
         <translation>Плэер</translation>
+    </message>
+    <message>
+        <source>Playing: %1</source>
+        <translation>Запуск: %1</translation>
     </message>
     <message>
         <source>Playlist editing</source>
@@ -1586,6 +1630,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Нядаўна праслуханыя трэкі не трапляюць у радыё.</translation>
     </message>
     <message>
+        <source>Reconnect</source>
+        <translation>Падключыцца зноў</translation>
+    </message>
+    <message>
         <source>Reconnecting to the player…</source>
         <translation>Падключэнне да прайгравальніка…</translation>
     </message>
@@ -1608,6 +1656,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Remove from favorites</source>
         <translation>Прыбраць з абранага</translation>
+    </message>
+    <message>
+        <source>Remove from queue</source>
+        <translation>Прыбраць з чаргі</translation>
     </message>
     <message>
         <source>Remove from the queue</source>
@@ -1634,8 +1686,28 @@ Do you agree to use downloads only this way?</source>
         <translation>Выдалена з падабаных</translation>
     </message>
     <message>
+        <source>Removed from queue</source>
+        <translation>Выдалена з чаргі</translation>
+    </message>
+    <message>
+        <source>Removed: %1</source>
+        <translation>Выдалена: %1</translation>
+    </message>
+    <message>
         <source>Repeat</source>
         <translation>Паўтор</translation>
+    </message>
+    <message>
+        <source>Repeat list</source>
+        <translation>Паўтор спіса</translation>
+    </message>
+    <message>
+        <source>Repeat off</source>
+        <translation>Паўтор выкл.</translation>
+    </message>
+    <message>
+        <source>Repeat track</source>
+        <translation>Паўтор трэка</translation>
     </message>
     <message>
         <source>Repeat: list</source>
@@ -1775,12 +1847,12 @@ Do you agree to use downloads only this way?</source>
         <translation>Пошук не ўдаўся ні ў адным з выбраных сэрвісаў.</translation>
     </message>
     <message>
-        <source>Search: %1</source>
-        <translation>Пошук: %1</translation>
-    </message>
-    <message>
         <source>Searching in %1</source>
         <translation>Пошук у %1 уключаны</translation>
+    </message>
+    <message>
+        <source>Seeked to %1</source>
+        <translation>Перамотка на %1</translation>
     </message>
     <message>
         <source>Seeking</source>
@@ -1847,6 +1919,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Паказаць бягучы трэк</translation>
     </message>
     <message>
+        <source>Show the picture</source>
+        <translation>Паказаць малюнак</translation>
+    </message>
+    <message>
         <source>Show the playing track&apos;s cover on the Dock icon</source>
         <translation>Паказваць вокладку трэка, які грае, на значку ў Dock</translation>
     </message>
@@ -1861,6 +1937,14 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Shuffle</source>
         <translation>Перамяшаць</translation>
+    </message>
+    <message>
+        <source>Shuffle off</source>
+        <translation>Перамешванне выкл.</translation>
+    </message>
+    <message>
+        <source>Shuffle on</source>
+        <translation>Перамешванне ўкл.</translation>
     </message>
     <message>
         <source>Shuffle: off</source>
@@ -2071,6 +2155,14 @@ Do you agree to use downloads only this way?</source>
         <translation>Бэкенды музычных сэрвісаў</translation>
     </message>
     <message>
+        <source>The owner blocked this device from controlling CloudMus.</source>
+        <translation>Уладальнік забараніў гэтай прыладзе кіраваць CloudMus.</translation>
+    </message>
+    <message>
+        <source>The owner disconnected this device.</source>
+        <translation>Уладальнік адключыў гэтую прыладу.</translation>
+    </message>
+    <message>
         <source>The proxy was removed: using the system connection.</source>
         <translation>Проксі выдалены, выкарыстоўваецца сістэмнае падключэнне.</translation>
     </message>
@@ -2263,6 +2355,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Тып</translation>
     </message>
     <message>
+        <source>Unblock</source>
+        <translation>Разблакіраваць</translation>
+    </message>
+    <message>
         <source>Unexpected answer from GitHub</source>
         <translation>Нечаканы адказ ад GitHub</translation>
     </message>
@@ -2315,12 +2411,20 @@ Do you agree to use downloads only this way?</source>
         <translation>Выйшла версія &lt;b&gt;%1&lt;/b&gt;, у вас &lt;b&gt;%2&lt;/b&gt;.</translation>
     </message>
     <message>
+        <source>Video</source>
+        <translation>Відэа</translation>
+    </message>
+    <message>
         <source>View image</source>
         <translation>Паглядзець малюнак</translation>
     </message>
     <message>
         <source>Volume</source>
         <translation>Гучнасць</translation>
+    </message>
+    <message>
+        <source>Volume %1%</source>
+        <translation>Гучнасць %1%</translation>
     </message>
     <message>
         <source>Volume down</source>
@@ -2341,10 +2445,6 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Web remote</source>
         <translation>Вэб-пульт</translation>
-    </message>
-    <message>
-        <source>Web remote…</source>
-        <translation>Вэб-пульт…</translation>
     </message>
     <message>
         <source>Welcome to CloudMus</source>
@@ -2373,6 +2473,14 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>You can also install it yourself: the file %1 from the same release as this CloudMus, at %2.</source>
         <translation>Можна ўсталяваць і самастойна: файл %1 з таго ж рэлізу, што і гэты CloudMus, на %2.</translation>
+    </message>
+    <message>
+        <source>You were disconnected</source>
+        <translation>Вы адключаны</translation>
+    </message>
+    <message>
+        <source>Your icon</source>
+        <translation>Ваш значок</translation>
     </message>
     <message>
         <source>“%1” is no longer in the sidebar</source>

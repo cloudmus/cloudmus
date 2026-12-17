@@ -599,14 +599,25 @@ Popup {
                         onClicked: sheet.track.play()
                     }
                     Action {
+                        objectName: "playNext"
+                        visible: sheet.track && sheet.track.canPlayNext === true
                         iconName: "playlist_play"
                         text: qsTr("Play next")
                         onClicked: sheet.track.playNext()
                     }
                     Action {
+                        objectName: "addToEnd"
+                        visible: sheet.track && sheet.track.canAddToEnd === true
                         iconName: "playlist_add"
-                        text: qsTr("Add to queue")
+                        text: qsTr("Add to the end")
                         onClicked: sheet.track.addToQueue()
+                    }
+                    Action {
+                        objectName: "removeFromQueue"
+                        visible: sheet.track && sheet.track.canRemoveFromQueue === true
+                        iconName: "close"
+                        text: qsTr("Remove from queue")
+                        onClicked: sheet.track.removeFromQueue()
                     }
                     Action {
                         visible: sheet.track && sheet.track.canEditPlaylists === true

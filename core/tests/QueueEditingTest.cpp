@@ -119,9 +119,9 @@ private slots:
         expectNewUid(0, seen);
         expectNewUid(1, seen);
         QTRY_VERIFY(playback_->hasCurrentTrack());
-        playback_->enqueueNext(kSource, track("b"));
+        playback_->insertQueueEntry({ kSource, track("b"), true }, playback_->playOrderHead());
         expectNewUid(1, seen);
-        playback_->enqueueAtEnd(kSource, track("c"));
+        playback_->insertQueueEntry({ kSource, track("c"), true }, -1);
         expectNewUid(3, seen);
 
         QVector<Playback::QueueEntry> updated = entries({ "a", "a", "d" });
@@ -146,7 +146,7 @@ private slots:
         expectNewUid(1, seen);
         auto input = entries({ "local" }).first();
         input.localInput = QStringLiteral("file:///queue-editing-test.wav");
-        playback_->playLocalInput(input);
+        playback_->insertQueueEntry(input, playback_->playOrderHead(), /*playImmediately=*/true);
         expectNewUid(1, seen);
     }
 
@@ -301,7 +301,7 @@ private slots:
         const quint64 survivingCopy = uid(2);
         QVERIFY(playback_->removeFromQueue(uid(1)));
         QVERIFY(playback_->moveInQueue(uid(2), uid(0)));
-        playback_->enqueueAtEnd(kSource, track("extra"));
+        playback_->insertQueueEntry({ kSource, track("extra"), true }, -1);
 
         auto refreshed = entries({ "new", "copy", "copy", "b", "a" });
         refreshed[1].track.title = QStringLiteral("first copy");
@@ -318,6 +318,37 @@ private slots:
         playback_->loadQueue(refreshed, 4);
         playback_->replaceQueue(entries({ "a", "copy", "copy", "b", "new" }));
         QCOMPARE(ids(), (QStringList { "a", "copy", "copy", "b", "new" }));
+    }
+
+    void moveToPlayNextWorksOnBothSidesOfTheHead_data()
+    {
+        QTest::addColumn<bool>("shuffle");
+        QTest::newRow("in-order") << false;
+        QTest::newRow("shuffled") << true;
+    }
+
+    void moveToPlayNextWorksOnBothSidesOfTheHead()
+    {
+        QFETCH(bool, shuffle);
+        playback_->setShuffle(shuffle);
+        playback_->loadQueue(entries({ "a", "b", "c", "d", "e" }), 2);
+        QTRY_VERIFY(playback_->hasCurrentTrack());
+        // Establish the head away from both ends even in a shuffled queue.
+        playback_->playAt(playback_->playOrder()[2]);
+        QTRY_COMPARE(playback_->currentIndex(), playback_->playOrder()[2]);
+
+        const quint64 head = uid(playback_->currentIndex());
+        const quint64 first = uid(playback_->playOrder().first());
+        const quint64 last = uid(playback_->playOrder().last());
+        const QStringList storage = ids();
+        QVERIFY(!playback_->moveToPlayNext(head));
+        QVERIFY(playback_->moveToPlayNext(first));
+        QCOMPARE(uid(playback_->neighborIndex(1)), first);
+        QVERIFY(playback_->moveToPlayNext(last));
+        QCOMPARE(uid(playback_->neighborIndex(1)), last);
+        QCOMPARE(uid(playback_->currentIndex()), head);
+        if (shuffle)
+            QCOMPARE(ids(), storage);
     }
 
     void radioMoveIsPhysicalAndStationCannotRestoreARemovedTrack()

@@ -3,11 +3,13 @@
 #include <QElapsedTimer>
 #include <QObject>
 #include <QStringList>
+#include <QVariantList>
 
 #include <functional>
 
 #include "Addresses.h"
 #include "Api.h"
+#include "Guests.h"
 #include "HttpServer.h"
 
 namespace App {
@@ -16,8 +18,8 @@ class Core;
 
 namespace ViewModel {
 
-// The web remote (docs/web-remote.md) as a view sets it up: on or off, and the
-// links to open it by, for a QR code and for copying.
+// The web remote (docs/web-remote.md) as a view sets it up: on or off, the
+// links to open it by, and the connected/blocked guests.
 //
 // Plain types, slots and a notify signal per property: on mobile this is
 // reached through a Qt Remote Objects replica.
@@ -35,8 +37,17 @@ class RemoteControl : public QObject {
     Q_PROPERTY(QString shownLink READ shownLink NOTIFY shownLinkChanged)
     Q_PROPERTY(int shownIndex READ shownIndex NOTIFY shownIndexChanged)
     Q_PROPERTY(int port READ port NOTIFY portChanged)
-    // Pages open now.
+    // Connected guests now.
     Q_PROPERTY(int clients READ clients NOTIFY clientsChanged)
+    // Connected guests: list of {id, emoji, address} maps.
+    Q_PROPERTY(QVariantList connectedGuests READ connectedGuests NOTIFY connectedGuestsChanged)
+    // Persisted blocked guests: list of {id, emoji, address} maps.
+    Q_PROPERTY(QVariantList blockedGuests READ blockedGuests NOTIFY blockedGuestsChanged)
+    Q_PROPERTY(int inlineGuestLimit READ inlineGuestLimit NOTIFY inlineGuestLimitChanged)
+    Q_PROPERTY(int activityDisplaySeconds READ activityDisplaySeconds NOTIFY activityDisplaySecondsChanged)
+    Q_PROPERTY(int activityDisplayMinSeconds READ activityDisplayMinSeconds NOTIFY activityDisplayMinSecondsChanged)
+    Q_PROPERTY(int activityDisplayMaxSeconds READ activityDisplayMaxSeconds NOTIFY activityDisplayMaxSecondsChanged)
+    Q_PROPERTY(int activityDisplayMs READ activityDisplayMs NOTIFY activityDisplayMsChanged)
     // Why it isn't running though enabled; empty otherwise.
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
 
@@ -53,6 +64,13 @@ public:
     int shownIndex() const { return shownIndex_; }
     int port() const;
     int clients() const;
+    QVariantList connectedGuests() const;
+    QVariantList blockedGuests() const;
+    int inlineGuestLimit() const { return WebRemote::kInlineGuestLimit; }
+    int activityDisplaySeconds() const;
+    int activityDisplayMinSeconds() const { return WebRemote::kActivityDisplayMinSeconds; }
+    int activityDisplayMaxSeconds() const { return WebRemote::kActivityDisplayMaxSeconds; }
+    int activityDisplayMs() const { return activityDisplaySeconds() * 1000; }
     const QString& error() const { return error_; }
 
     // This device's addresses, the likeliest first, where the platform knows
@@ -69,6 +87,10 @@ public slots:
     // The addresses anew. A view calls it every few seconds while it shows
     // the links: a hotspot coming up isn't told of everywhere.
     void refreshAddresses();
+    void disconnectGuest(const QString& clientId);
+    void blockGuest(const QString& clientId);
+    void unblockGuest(const QString& blockId);
+    void setActivityDisplaySeconds(int seconds);
 
 signals:
     void enabledChanged();
@@ -78,6 +100,14 @@ signals:
     void shownIndexChanged();
     void portChanged();
     void clientsChanged();
+    void connectedGuestsChanged();
+    void blockedGuestsChanged();
+    void guestActivity(const QString& clientId, const QString& emoji, const QString& text);
+    void inlineGuestLimitChanged();
+    void activityDisplaySecondsChanged();
+    void activityDisplayMinSecondsChanged();
+    void activityDisplayMaxSecondsChanged();
+    void activityDisplayMsChanged();
     void errorChanged();
 
 private:

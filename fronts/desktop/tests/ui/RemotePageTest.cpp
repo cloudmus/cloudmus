@@ -5,10 +5,13 @@
 #include <QDir>
 #include <QFile>
 #include <QGuiApplication>
+#include <QHostAddress>
 #include <QLabel>
+#include <QNetworkProxy>
 #include <QPushButton>
 #include <QScopeGuard>
 #include <QStyleFactory>
+#include <QTcpSocket>
 #include <QTest>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -146,6 +149,41 @@ private slots:
         QVERIFY(after != before);
         QCOMPARE(qrCode()->content(), after);
         QVERIFY(await(page_->apply()));
+    }
+
+    void showsBlockedDevicesAndUnblocksThem()
+    {
+        setAddresses({ QStringLiteral("192.168.1.5") });
+        openPage();
+        enabledCheck()->setChecked(true);
+
+        auto* blockedSection = host_->findChild<QWidget*>(QStringLiteral("remoteBlockedSection"));
+        QVERIFY(blockedSection != nullptr);
+        QVERIFY(!blockedSection->isVisible());
+
+        QTcpSocket socket;
+        socket.setProxy(QNetworkProxy::NoProxy);
+        const QByteArray key = core_->settings().webRemoteKey().toLatin1();
+        const QByteArray fox = QUrl::toPercentEncoding(QStringLiteral("🦊"));
+        connect(&socket, &QTcpSocket::connected, this, [&socket, key, fox]() {
+            socket.write("GET /api/events?animal=" + fox + "&manual=1 HTTP/1.1\r\n"
+                "Host: localhost\r\n"
+                "Authorization: Bearer " + key + "\r\n"
+                "X-CloudMus-Client: blockedClient_01\r\n\r\n");
+        });
+        socket.connectToHost(QHostAddress::LocalHost, quint16(remote().port()));
+        QTRY_COMPARE(remote().clients(), 1);
+
+        remote().blockGuest(QStringLiteral("blockedClient_01"));
+        QTRY_COMPARE(remote().blockedGuests().size(), 1);
+        QVERIFY(blockedSection->isVisible());
+        QVERIFY(showsText(QStringLiteral("🦊")));
+
+        QPushButton* unblockButton = buttonTexted(QStringLiteral("Unblock"));
+        QVERIFY(unblockButton != nullptr && unblockButton->isVisible());
+        unblockButton->click();
+        QVERIFY(remote().blockedGuests().isEmpty());
+        QVERIFY(!blockedSection->isVisible());
     }
 
 private:

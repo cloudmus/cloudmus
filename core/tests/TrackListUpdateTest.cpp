@@ -1,7 +1,11 @@
+#include <QAbstractItemModelTester>
+#include <QPersistentModelIndex>
+#include <QRandomGenerator>
 #include <QSignalSpy>
 #include <QTest>
 
 #include "Models.h"
+#include "TrackFilterModel.h"
 #include "TrackListModel.h"
 
 namespace Tests {
@@ -31,6 +35,12 @@ QStringList ids(const ViewModel::TrackListModel& model)
     return result;
 }
 
+// The queue's rows, edited by hand.
+class QueueRows : public ViewModel::TrackListModel {
+public:
+    using TrackListModel::updateQueueTracks;
+};
+
 } // namespace
 
 // What a view showing the list keeps: its scroll position and what's drawn, as
@@ -51,6 +61,84 @@ private slots:
         QSignalSpy changed(&model_, &QAbstractItemModel::dataChanged);
         model_.updateMixedSourceTracks(rows(QStringList { "a", "b", "c", "d" }));
         QCOMPARE(reset.size() + removed.size() + inserted.size() + changed.size(), 0);
+    }
+
+    void theFilterFollowsTheList_data()
+    {
+        QTest::addColumn<bool>("split");
+        QTest::addColumn<QString>("needle");
+        QTest::newRow("all") << false << QString();
+        QTest::newRow("filtered") << false << QStringLiteral("odd");
+        QTest::newRow("all-split") << true << QString();
+        QTest::newRow("filtered-split") << true << QStringLiteral("odd");
+    }
+
+    // Whatever is done to the list, the filter shows what matches, in order, and
+    // neither resets nor tells of a new layout: a view keeps its place.
+    void theFilterFollowsTheList()
+    {
+        QFETCH(bool, split);
+        QFETCH(QString, needle);
+        quint64 uid = 0;
+        const auto fresh = [&uid]() {
+            Track track;
+            ++uid;
+            track.id = QString::number(uid);
+            track.title = track.id + (uid % 2 ? QStringLiteral(" odd") : QStringLiteral(" even"));
+            return Entry { QStringLiteral("src"), track, QDateTime(), uid };
+        };
+        QList<Entry> entries;
+        for (int i = 0; i < 12; ++i)
+            entries.append(fresh());
+        QueueRows source;
+        source.updateQueueTracks(entries);
+        ViewModel::TrackFilterModel filter;
+        filter.setSplitMoves(split);
+        filter.setSourceModel(&source);
+        filter.setNeedle(needle);
+        const QAbstractItemModelTester tester(&filter, QAbstractItemModelTester::FailureReportingMode::QtTest);
+        QSignalSpy reset(&filter, &QAbstractItemModel::modelReset);
+        QSignalSpy layout(&filter, &QAbstractItemModel::layoutChanged);
+        QSignalSpy moved(&filter, &QAbstractItemModel::rowsMoved);
+        QRandomGenerator random(7);
+        for (int step = 0; step < 400; ++step) {
+            const int at = random.bounded(int(entries.size()));
+            switch (random.bounded(4)) {
+                case 0:
+                    if (entries.size() > 3)
+                        entries.removeAt(at);
+                    break;
+                case 1:
+                    entries.insert(at, fresh());
+                    break;
+                default:
+                    entries.move(at, random.bounded(int(entries.size())));
+                    break;
+            }
+            source.updateQueueTracks(entries);
+            QStringList wanted;
+            for (const Entry& entry : std::as_const(entries)) {
+                if (entry.track.title.contains(needle))
+                    wanted.append(entry.track.title);
+            }
+            QStringList shown;
+            for (int row = 0; row < filter.rowCount(); ++row) {
+                const QModelIndex index = filter.index(row, 0);
+                shown.append(index.data(ViewModel::TrackListModel::TitleRole).toString());
+                QCOMPARE(filter.mapFromSource(filter.mapToSource(index)), index);
+            }
+            QCOMPARE(shown, wanted);
+        }
+        QCOMPARE(reset.size(), 0);
+        QCOMPARE(layout.size(), 0);
+        QCOMPARE(moved.isEmpty(), split);
+
+        filter.setNeedle(QStringLiteral("even"));
+        for (int row = 0; row < filter.rowCount(); ++row)
+            QVERIFY(filter.index(row, 0).data(ViewModel::TrackListModel::TitleRole).toString().contains("even"));
+        filter.setNeedle({});
+        QCOMPARE(filter.rowCount(), int(entries.size()));
+        QCOMPARE(reset.size(), 0);
     }
 
     // The track that plays changing touches its row and the one before, not

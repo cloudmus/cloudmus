@@ -6,7 +6,10 @@
 #include <QJsonDocument>
 #include <QNetworkProxy>
 #include <QRegularExpression>
+#include <QScopeGuard>
 #include <QSettings>
+#include <QSignalSpy>
+#include <QStandardPaths>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
@@ -21,9 +24,12 @@
 #include "Core.h"
 #include "FakeBackend.h"
 #include "FakeUpstream.h"
+#include "Guests.h"
+#include "Paths.h"
 #include "ProxyRouting.h"
 #include "TestSupport.h"
 #include "Texts.h"
+#include "TrackCache.h"
 
 namespace Tests {
 namespace {
@@ -146,6 +152,8 @@ private slots:
             "/api/artist/unknown",
             "/api/album/unknown",
             "/api/cover/unknown",
+            "/api/track/unknown",
+            "/api/source-icon/unknown",
             "/api/player/play",
             "/api/player/pause",
             "/api/player/next",
@@ -244,7 +252,18 @@ private slots:
         QCOMPARE(post("/api/player/volume", "{\"volume\":33}").status(), 204);
         QCOMPARE(level, 33);
         QTRY_VERIFY(events.reply.body().contains("\"volume\":33"));
-        const qsizetype sent = events.reply.body().size();
+        level = -1;
+        auto sent = events.reply.body().size();
+        remote().systemVolumeChanged();
+        QTRY_VERIFY(events.reply.body().mid(sent).contains("event: player\ndata: "));
+        QVERIFY(events.reply.body().mid(sent).contains("\"volume\":40"));
+        sent = events.reply.body().size();
+        QCOMPARE(post("/api/player/volume", "{\"volume\":73}").status(), 204);
+        QCOMPARE(level, -1);
+        QCOMPARE(core_->nowPlaying().volume(), 73);
+        QTRY_VERIFY(events.reply.body().mid(sent).contains("event: player\ndata: "));
+        QVERIFY(events.reply.body().mid(sent).contains("\"volume\":73"));
+        sent = events.reply.body().size();
         core_->playback().loadQueue({ { kSource, privateTrack(0) } }, 0);
         QTRY_VERIFY(events.reply.body().mid(sent).contains("event: queue\n"));
         QVERIFY(events.reply.body().mid(sent).contains("\"total\":1"));
@@ -352,6 +371,198 @@ private slots:
         QCOMPARE(post("/api/queue/play", "{\"index\":1}").status(), 409);
     }
 
+    void trackDetailsAndPlayNow()
+    {
+        const auto playing = privateTrack(0);
+        auto cached = privateTrack(1);
+        cached.id = QStringLiteral("private-track-id-remote-quality");
+        const QString cacheDir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation)
+            + QStringLiteral("/cloudmus/tracks");
+        const QString cacheKey = Playback::TrackCache::keyFor(kSource, cached.id);
+        QString filePath;
+        {
+            Playback::TrackCache cache(cacheDir);
+            QFile audio(cache.partPath(cacheKey));
+            QVERIFY(audio.open(QIODevice::WriteOnly));
+            const QByteArray wave = FakeUpstream::silence(30);
+            QCOMPARE(audio.write(wave), wave.size());
+            audio.close();
+            filePath = cache.commit(cacheKey);
+            QVERIFY(!filePath.isEmpty());
+        }
+        const auto clear = qScopeGuard([&] {
+            stop();
+            QFile::remove(filePath);
+        });
+        startSources();
+        auto unknown = privateTrack(2);
+        unknown.webUrl = QStringLiteral("file:///home/owner/another-private-file");
+        core_->playback().loadQueue(
+            { { kSource, playing, false, QUrl::fromLocalFile(filePath).toString() }, { kSource, cached },
+                { kSource, unknown } },
+            0);
+        const auto queue = get("/api/queue").object();
+        const QJsonObject row = trackAt(queue, 1);
+        const QByteArray handle = row.value("id").toString().toLatin1();
+        const QByteArray unknownHandle = trackAt(queue, 2).value("id").toString().toLatin1();
+        const QByteArray albumHandle = row.value("album").toObject().value("id").toString().toLatin1();
+        QVERIFY(!handle.isEmpty() && !unknownHandle.isEmpty() && !albumHandle.isEmpty());
+        QCOMPARE(get("/api/track/" + albumHandle).status(), 410);
+        QCOMPARE(get("/api/track/" + cached.id.toLatin1()).status(), 410);
+        QCOMPARE(request("POST", "/api/track/" + handle, key(), "{}").status(), 405);
+
+        auto& states = core_->trackStates();
+        states.setLastPlayed(kSource, cached.id, QDateTime::currentDateTimeUtc());
+        QSignalSpy wanted(&states, &Library::TrackStates::streamQualityWanted);
+        Client waiting(remote().port(), "GET", "/api/track/" + handle, key());
+        QTRY_VERIFY(!wanted.isEmpty());
+        QCOMPARE(wanted.last().at(1).toString(), cached.id);
+        QTRY_VERIFY(waiting.closed());
+        QCOMPARE(waiting.reply.status(), 200);
+        auto details = waiting.reply.object();
+        QCOMPARE(details.take("quality"), QJsonValue("PCM_S16LE · 128 kbps"));
+        QCOMPARE(details.take("webUrl"), QJsonValue(*cached.webUrl));
+        QCOMPARE(details, row);
+        QVERIFY(waiting.reply.head().contains("Cache-Control: no-store"));
+        for (const QByteArray secret : { "private-track-id", "private-artist-id", "private-album-id", "location",
+                 "recognizable-private", "liked", "disliked", "lastPlayed", "history" })
+            QVERIFY2(!waiting.reply.body().contains(secret), secret.constData());
+
+        const Reply noQuality = get("/api/track/" + unknownHandle);
+        QCOMPARE(noQuality.status(), 200);
+        QCOMPARE(noQuality.object(), trackAt(queue, 2));
+        QVERIFY(!noQuality.body().contains("another-private-file"));
+
+        const QByteArray clientHeader = "X-CloudMus-Client: guest_play_now\r\n";
+        Client guest(remote().port(), "GET", "/api/events", key(), clientHeader);
+        QTRY_COMPARE(remote().clients(), 1);
+        QSignalSpy activity(&remote(), &ViewModel::RemoteControl::guestActivity);
+        const auto add = [&](const QByteArray& trackHandle, const QString& where) {
+            return request("POST", "/api/queue/add", key(),
+                encoded({ { "track", QString::fromLatin1(trackHandle) }, { "where", where } }), clientHeader).status();
+        };
+        QCOMPARE(add(handle, QStringLiteral("later")), 400);
+        QCOMPARE(add(albumHandle, QStringLiteral("now")), 410);
+        QCOMPARE(add(handle, QStringLiteral("now")), 204);
+        QTRY_COMPARE(core_->playback().currentTrack().id, cached.id);
+        QCOMPARE(activity.size(), 1);
+        QCOMPARE(activity.first().last().toString(), QStringLiteral("Playing: Song 1"));
+    }
+
+    void sourceIconUsesManifestAndContent()
+    {
+        const QString other = QStringLiteral("source_without_icon");
+        installFakeBackendManifests({ { kSource, QStringLiteral("Fake") }, { other, QStringLiteral("Other") } });
+        QTemporaryDir files;
+        QVERIFY(files.isValid());
+        QFile icon(files.filePath(QStringLiteral("source.png")));
+        const QByteArray svg = "<?xml version='1.0'?><svg xmlns='http://www.w3.org/2000/svg' width='12' height='12'/>";
+        QVERIFY(icon.open(QIODevice::WriteOnly));
+        QCOMPARE(icon.write(svg), svg.size());
+        icon.close();
+
+        QFile manifest(Config::configHome() + QStringLiteral("/cloudmus/backends.d/fake.json"));
+        QVERIFY(manifest.open(QIODevice::ReadOnly));
+        QJsonObject contents = QJsonDocument::fromJson(manifest.readAll()).object();
+        manifest.close();
+        contents.insert("icon", icon.fileName());
+        QVERIFY(manifest.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        QVERIFY(manifest.write(encoded(contents)) > 0);
+        manifest.close();
+
+        startSources(2);
+        const Reply emptySearch = get("/api/search?q=");
+        QCOMPARE(emptySearch.status(), 200);
+        QVERIFY(emptySearch.object().value("tracks").toArray().isEmpty());
+        QVERIFY(!emptySearch.body().contains(other.toLatin1()));
+        QByteArray svgPath;
+        QByteArray missingPath;
+        for (const auto& entry : emptySearch.object().value("sources").toArray()) {
+            const auto source = entry.toObject();
+            const QByteArray path = "/api/source-icon/" + source.value("id").toString().toLatin1();
+            if (source.value("name").toString() == QStringLiteral("Fake")) {
+                QCOMPARE(source.value("hasIcon"), QJsonValue(true));
+                svgPath = path;
+            } else {
+                QCOMPARE(source.value("hasIcon"), QJsonValue(false));
+                missingPath = path;
+            }
+        }
+        QVERIFY(!svgPath.isEmpty() && !missingPath.isEmpty());
+        const Reply picture = get(svgPath);
+        QCOMPARE(picture.status(), 200);
+        QCOMPARE(picture.body(), svg);
+        QVERIFY(picture.head().contains("Content-Type: image/svg+xml"));
+        QVERIFY(picture.head().contains("Cache-Control: no-store"));
+        QCOMPARE(get(missingPath).status(), 404);
+        QCOMPARE(get("/api/source-icon/fake").status(), 410);
+        QCOMPARE(get("/api/track/" + svgPath.mid(QByteArray("/api/source-icon/").size())).status(), 410);
+
+        QImage image(12, 12, QImage::Format_RGB32);
+        image.fill(Qt::blue);
+        QByteArray bytes;
+        QBuffer buffer(&bytes);
+        QVERIFY(buffer.open(QIODevice::WriteOnly));
+        QVERIFY(image.save(&buffer, "PNG"));
+        QVERIFY(icon.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        QVERIFY(icon.write("<html>Private file</html>") > 0);
+        icon.close();
+        QCOMPARE(get(svgPath).status(), 404);
+        QVERIFY(icon.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        QCOMPARE(icon.write(bytes), bytes.size());
+        icon.close();
+        const Reply pngReply = get(svgPath);
+        QCOMPARE(pngReply.status(), 200);
+        QVERIFY(pngReply.head().contains("Content-Type: image/png"));
+        QCOMPARE(pngReply.body(), bytes);
+    }
+
+    void savedAlbumUsesExistingTrackCache()
+    {
+        const QString source = QStringLiteral("saved-remote");
+        installFakeBackendManifests({ { source, QStringLiteral("Saved source") } });
+        startSources();
+        const auto& cache = core_->playlistTracks();
+        cache.removeSource(source);
+        const auto clear = qScopeGuard([&] { cache.removeSource(source); });
+        const auto results = get("/api/search?q=album").object();
+        const auto found = results.value("albums").toArray().first().toObject();
+        const auto track = results.value("tracks").toArray().first().toObject();
+        const QByteArray path = "/api/album/" + found.value("id").toString().toLatin1();
+        QVERIFY(path != "/api/album/");
+        const Reply missing = get(path + "?saved=1");
+        QCOMPARE(missing.status(), 404);
+        QCOMPARE(missing.object().value("error"), QJsonValue("not_found"));
+        QCOMPARE(get("/api/album/" + track.value("id").toString().toLatin1() + "?saved=1").status(), 410);
+
+        const auto calls = [&] {
+            return await(core_->sourceManager().client(source)
+                             ->callRaw(QStringLiteral("fake.catalogRequests"), { }, 2000))
+                .value("calls").toArray();
+        };
+        const auto before = calls();
+        const auto stored = privateTrack(0);
+        cache.save(source, QStringLiteral("album-1"), { { source, stored } });
+        const Reply saved = get(path + "?saved=1");
+        QCOMPARE(saved.status(), 200);
+        QVERIFY(saved.head().contains("Cache-Control: no-store"));
+        QCOMPARE(saved.object().value("album"), QJsonValue(found));
+        QCOMPARE(saved.object().value("saved"), QJsonValue(true));
+        QCOMPARE(saved.object().value("more"), QJsonValue(false));
+        const auto rows = saved.object().value("tracks").toArray();
+        QCOMPARE(rows.size(), 1);
+        QCOMPARE(rows.first().toObject().value("title"), QJsonValue(stored.title));
+        QVERIFY(!saved.body().contains("recognizable-private"));
+        QVERIFY(!saved.body().contains("liked"));
+        QCOMPARE(calls(), before);
+
+        const Reply live = get(path);
+        QCOMPARE(live.status(), 200);
+        QVERIFY(!live.object().contains("saved"));
+        QCOMPARE(live.object().value("tracks").toArray().size(), 2);
+        QCOMPARE(calls().size(), before.size() + 1);
+    }
+
     void coversUseHandlesAndWaitForTheCache()
     {
         Net::bypassProxyForLoopback();
@@ -422,8 +633,17 @@ private slots:
         QCOMPARE(artist.status(), 200);
         QCOMPARE(artist.object().value("popular").toArray().size(), 2);
         QVERIFY(artist.object().value("facts").toString().contains(QStringLiteral("Norway")));
-        QVERIFY(!artist.body().contains("example.invalid"));
+        const auto links = artist.object().value("links").toArray();
+        const QJsonObject official { { "title", "https://example.invalid/artist" },
+            { "url", "https://example.invalid/artist" }, { "kind", "official" } };
+        QCOMPARE(links, QJsonArray { official });
+        QVERIFY(!artist.object().contains("webUrl"));
+        QVERIFY(!artist.body().contains("file:"));
+        QVERIFY(!artist.body().contains("javascript:"));
         QVERIFY(!artist.body().contains("artist-1"));
+        const QByteArray similarHandle = artist.object().value("similar").toArray().first()
+                                             .toObject().value("id").toString().toLatin1();
+        QCOMPARE(get("/api/artist/" + similarHandle).object().value("webUrl"), QJsonValue("https://example.invalid/page"));
         const auto albums = results.value("albums").toArray();
         QCOMPARE(albums.size(), 2);
         const QByteArray albumHandle = albums.at(0).toObject().value("id").toString().toLatin1();
@@ -435,8 +655,46 @@ private slots:
         QVERIFY(!album.body().contains("changed-by-source"));
         QCOMPARE(get("/api/artist/" + albumHandle).status(), 410);
 
+        const auto sourceRows = get("/api/search").object().value("sources").toArray();
+        QCOMPARE(sourceRows.size(), 3);
+        const QByteArray firstFilter = tracks.first().toObject().value("sourceId").toString().toLatin1();
+        QCOMPARE(results.value("sources").toArray(), sourceRows);
+        QCOMPARE(artists.first().toObject().value("sourceId").toString().toLatin1(), firstFilter);
+        QCOMPARE(albums.first().toObject().value("sourceId").toString().toLatin1(), firstFilter);
+
+        QByteArray secondFilter;
+        for (const auto& source : sourceRows) {
+            const auto row = source.toObject();
+            if (row.value("name").toString() == QStringLiteral("Second"))
+                secondFilter = row.value("id").toString().toLatin1();
+        }
+        QVERIFY(!secondFilter.isEmpty());
+        QVERIFY(secondFilter != second.toLatin1());
         core_->search().setSourceEnabled(second, false);
-        QCOMPARE(get("/api/search?q=rock").object().value("tracks").toArray().size(), 3);
+        const auto before = core_->search().sources();
+        QCOMPARE(core_->settings().disabledSearchSources(), QStringList { second });
+        QCOMPARE(get("/api/search?q=rock").object().value("tracks").toArray().size(), 6);
+        const auto filtered = get("/api/search?q=rock&source=" + secondFilter).object();
+        QCOMPARE(filtered.value("tracks").toArray().size(), 3);
+        for (const auto& row : filtered.value("tracks").toArray())
+            QCOMPARE(row.toObject().value("sourceId").toString().toLatin1(), secondFilter);
+        QCOMPARE(filtered.value("sources").toArray(), sourceRows);
+        QCOMPARE(get("/api/search?q=rock&source=" + firstFilter + "&source=" + secondFilter)
+                     .object().value("tracks").toArray().size(), 6);
+        QCOMPARE(get("/api/search?q=rock&source=" + secondFilter + "&source=" + secondFilter)
+                     .object().value("tracks").toArray().size(), 3);
+        QCOMPARE(get("/api/search?q=rock&source=" + second.toLatin1()).status(), 410);
+        QCOMPARE(get("/api/search?source=" + artistHandle).status(), 410);
+        QCOMPARE(core_->search().sources(), before);
+        QCOMPARE(core_->settings().disabledSearchSources(), QStringList { second });
+
+        Playlist preferred { };
+        preferred.id = QStringLiteral("preferred-list");
+        preferred.kind = QStringLiteral("playlist");
+        core_->activePlaylist().activate({ second, preferred }, { { second, privateTrack(0) } }, 0);
+        const auto preferredTracks = get("/api/search?q=rock").object().value("tracks").toArray();
+        QCOMPARE(preferredTracks.size(), 6);
+        QCOMPARE(preferredTracks.first().toObject().value("sourceId").toString().toLatin1(), secondFilter);
 
         auto entry = privateTrack(0);
         entry.artists = { { QStringLiteral("retry"), QStringLiteral("Retry") } };
@@ -594,6 +852,102 @@ private slots:
         }
         const auto catalog = WebRemote::pageTexts();
         QCOMPARE(used, QSet<QString>(catalog.cbegin(), catalog.cend()));
+    }
+
+    void guestsTrackAnimalsActivityDisconnectAndBlock()
+    {
+        start();
+        core_->playback().loadQueue({ { kSource, privateTrack(0) }, { kSource, privateTrack(1) } }, 0);
+
+        const QJsonObject hello = get("/api/hello").object();
+        QCOMPARE(hello.value("animals").toArray().size(), WebRemote::animalEmojis().size());
+
+        const QByteArray clientA = "clientA_12345678";
+        const QByteArray headerA = "X-CloudMus-Client: " + clientA + "\r\n";
+        const QByteArray fox = QUrl::toPercentEncoding(QStringLiteral("🦊"));
+        const QByteArray panda = QUrl::toPercentEncoding(QStringLiteral("🐼"));
+
+        // Two tabs with the same clientId merge into one guest.
+        Client tab1(remote().port(), "GET", "/api/events?animal=" + fox + "&manual=1", key(), headerA);
+        QTRY_COMPARE(remote().clients(), 1);
+        QCOMPARE(remote().connectedGuests().size(), 1);
+        QCOMPARE(remote().connectedGuests().first().toMap().value("id").toString(), QString::fromLatin1(clientA));
+        QCOMPARE(remote().connectedGuests().first().toMap().value("emoji").toString(), QStringLiteral("🦊"));
+
+        Client tab2(remote().port(), "GET", "/api/events?animal=" + fox, key(), headerA);
+        QTRY_VERIFY(tab2.reply.body().contains("event: player\n"));
+        QCOMPARE(remote().clients(), 1);
+
+        // Changing animal via POST /api/guest updates the guest immediately.
+        QCOMPARE(request("POST", "/api/guest", key(), "{\"animal\":\"🐼\"}", headerA).status(), 204);
+        QCOMPARE(remote().connectedGuests().first().toMap().value("emoji").toString(), QStringLiteral("🐼"));
+        QCOMPARE(request("POST", "/api/guest", key(), "{\"animal\":\"invalid\"}", headerA).status(), 400);
+
+        // Actions emit guestActivity with client id, current emoji, and description.
+        QString lastId;
+        QString lastEmoji;
+        QString lastText;
+        connect(&remote(), &ViewModel::RemoteControl::guestActivity, this,
+            [&](const QString& id, const QString& emoji, const QString& text) {
+                lastId = id;
+                lastEmoji = emoji;
+                lastText = text;
+            });
+        QCOMPARE(request("POST", "/api/player/volume", key(), "{\"volume\":55}", headerA).status(), 204);
+        QCOMPARE(lastId, QString::fromLatin1(clientA));
+        QCOMPARE(lastEmoji, QStringLiteral("🐼"));
+        QCOMPARE(lastText, QStringLiteral("Volume 55%"));
+
+        const quint64 secondUid = core_->playback().queue().at(1).uid;
+        QCOMPARE(request("POST", "/api/queue/remove", key(),
+                     encoded({ { "uid", qint64(secondUid) } }), headerA)
+                     .status(),
+            204);
+        QCOMPARE(lastText, QStringLiteral("Removed: Song 1"));
+
+        // Disconnect kicks both tabs, rejects automatic reconnect, allows manual=1.
+        remote().disconnectGuest(QString::fromLatin1(clientA));
+        QCOMPARE(remote().clients(), 0);
+        QTRY_VERIFY(tab1.closed() && tab2.closed());
+        QVERIFY(tab1.reply.body().contains("event: kicked\ndata: {\"reason\":\"disconnected\"}"));
+        const Reply autoRetry = request("GET", "/api/events?animal=" + panda, key(), { }, headerA);
+        QCOMPARE(autoRetry.status(), 403);
+        QCOMPARE(autoRetry.object().value("error").toString(), QStringLiteral("disconnected"));
+
+        Client rejoined(remote().port(), "GET", "/api/events?animal=" + panda + "&manual=1", key(), headerA);
+        QTRY_COMPARE(remote().clients(), 1);
+
+        // Block kicks client, persists across newCode() and restart, and rejects requests with 403 blocked.
+        remote().blockGuest(QString::fromLatin1(clientA));
+        QCOMPARE(remote().clients(), 0);
+        QCOMPARE(remote().blockedGuests().size(), 1);
+        const QString blockId = remote().blockedGuests().first().toMap().value("id").toString();
+        QCOMPARE(remote().blockedGuests().first().toMap().value("emoji").toString(), QStringLiteral("🐼"));
+        QTRY_VERIFY(rejoined.closed());
+        QVERIFY(rejoined.reply.body().contains("event: kicked\ndata: {\"reason\":\"blocked\"}"));
+
+        const Reply blockedManual = request("GET", "/api/events?animal=" + panda + "&manual=1", key(), { }, headerA);
+        QCOMPARE(blockedManual.status(), 403);
+        QCOMPARE(blockedManual.object().value("error").toString(), QStringLiteral("blocked"));
+
+        // New code keeps blocked clients blocked; another client on loopback still connects.
+        remote().newCode();
+        QCOMPARE(remote().blockedGuests().size(), 1);
+        QCOMPARE(request("GET", "/api/hello", key(), { }, headerA).status(), 403);
+        const QByteArray clientB = "clientB_87654321";
+        QCOMPARE(request("GET", "/api/hello", key(), { }, "X-CloudMus-Client: " + clientB + "\r\n").status(), 200);
+
+        // Persists across Core restart.
+        core_.reset();
+        core_ = std::make_unique<App::Core>();
+        QVERIFY(remote().running());
+        QCOMPARE(remote().blockedGuests().size(), 1);
+        QCOMPARE(request("GET", "/api/hello", key(), { }, headerA).status(), 403);
+
+        // Unblock restores access immediately.
+        remote().unblockGuest(blockId);
+        QVERIFY(remote().blockedGuests().isEmpty());
+        QCOMPARE(request("GET", "/api/hello", key(), { }, headerA).status(), 200);
     }
 
 private:

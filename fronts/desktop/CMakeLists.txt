@@ -279,6 +279,7 @@ add_library(cloudmus-ui STATIC
     src/Ui/TrackRowDelegate.cpp
     src/Ui/NowPlayingBar.cpp
     src/Ui/HeroPanel.cpp
+    src/Ui/RemoteGuestsStrip.cpp
     src/Ui/PlaylistBar.cpp
     src/Ui/EmptyStatePlaceholder.cpp
     src/Ui/GeneratedCoverArt.cpp
@@ -299,9 +300,12 @@ add_library(cloudmus-ui STATIC
     src/Ui/SmoothScroller.cpp
     src/Ui/OverlayScrollBar.cpp
     src/Ui/ThemedSlider.cpp
+    src/Ui/ValueBubble.cpp
     src/Ui/PreloadCells.cpp
     src/Ui/TabOrder.cpp
     src/Ui/KeyActivation.cpp
+    src/Ui/QueueListView.cpp
+    src/Ui/CurrentTrackButton.cpp
     src/Ui/ThemeCrossfade.cpp
     src/Ui/Transition.cpp
     src/Ui/TrackHoverCard.cpp
@@ -624,6 +628,7 @@ add_executable(cloudmus-qt-ui-tests
     tests/ui/HotkeysPageTest.cpp
     tests/ui/BatteryPageTest.cpp
     tests/ui/RemotePageTest.cpp
+    tests/ui/RemoteGuestsStripTest.cpp
     tests/ui/SourcePageTest.cpp
     tests/ui/AmbientTickerTest.cpp
     tests/ui/PreloadUiTest.cpp
@@ -641,6 +646,7 @@ add_executable(cloudmus-qt-ui-tests
     tests/ui/SettingsDialogTest.cpp
     tests/ui/IntroductionOverlayTest.cpp
     tests/ui/MenuPlacementTest.cpp
+    tests/ui/QueueEditingUiTest.cpp
     # Real glyphs, so a test can check what color an icon is tinted.
     resources/icons.qrc
     # The About dialog's license and contributors.

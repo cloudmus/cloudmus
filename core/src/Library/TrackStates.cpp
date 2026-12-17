@@ -1,6 +1,22 @@
 #include "TrackStates.h"
 
+#include <QStringList>
+
 namespace Library {
+
+QString streamQualityText(const StreamQuality& quality, const QString& kbpsFormat)
+{
+    static const QHash<QString, QString> names {
+        { QStringLiteral("opus"), QStringLiteral("Opus") },
+        { QStringLiteral("vorbis"), QStringLiteral("Vorbis") },
+    };
+    QStringList parts;
+    if (!quality.codec.isEmpty())
+        parts.append(names.value(quality.codec.toLower(), quality.codec.toUpper()));
+    if (quality.bitrateKbps > 0)
+        parts.append(kbpsFormat.arg(quality.bitrateKbps));
+    return parts.join(QStringLiteral(" · "));
+}
 
 TrackStates::TrackStates(QObject* parent)
     : QObject(parent)

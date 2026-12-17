@@ -3,10 +3,12 @@
 #include <algorithm>
 
 #include "FileUrl.h"
+#include "ActiveTracks.h"
 #include "ArtistRows.h"
 #include "Core.h"
 #include "ImageCaption.h"
 #include "MainScreen.h"
+#include "PlaybackController.h"
 #include "PlaylistScreens.h"
 #include "TrackListModel.h"
 
@@ -26,6 +28,11 @@ TrackScreen::TrackScreen(App::Core& core, MainScreen& mainScreen, PlaylistScreen
                 announceState();
         });
     connect(&core.trackStates(), &Library::TrackStates::bulkChanged, this, &TrackScreen::announceState);
+    Playback::PlaybackController& playback = core.playback();
+    connect(&playback, &Playback::PlaybackController::queueChanged, this, &TrackScreen::announceQueue);
+    connect(&playback, &Playback::PlaybackController::playOrderChanged, this, &TrackScreen::announceQueue);
+    connect(&playback, &Playback::PlaybackController::trackChanged, this, &TrackScreen::announceQueue);
+    connect(&playback, &Playback::PlaybackController::loadingChanged, this, &TrackScreen::announceQueue);
     connect(&core.coverArtCache(), &Covers::CoverArtCache::pixmapReady, this, [this](const QString& url) {
         if (largeCover_.ready(url))
             emit largeCoverUrlChanged();
@@ -77,14 +84,7 @@ QString TrackScreen::sourceName() const { return core_.sources().model().sourceN
 QString TrackScreen::quality() const
 {
     const auto quality = core_.trackStates().state(sourceId_, track_.id).streamQuality;
-    if (!quality)
-        return { };
-    QStringList parts;
-    if (!quality->codec.isEmpty())
-        parts.append(quality->codec);
-    if (quality->bitrateKbps > 0)
-        parts.append(tr("%1 kbps").arg(quality->bitrateKbps));
-    return parts.join(QStringLiteral(" · "));
+    return quality ? Library::streamQualityText(*quality, tr("%1 kbps")) : QString();
 }
 
 QDateTime TrackScreen::lastPlayedAt() const { return core_.trackStates().state(sourceId_, track_.id).lastPlayedAt; }
@@ -111,7 +111,8 @@ void TrackScreen::showActiveRow(int filteredRow)
     TrackListModel& tracks = core_.activeTracks();
     if (row < 0 || row >= tracks.rowCount())
         return;
-    show(tracks.sourceIdAt(row), tracks.trackAt(row), [this, row] { core_.activePlaylist().playRow(row); });
+    const quint64 uid = tracks.data(tracks.index(row), ActiveTracks::UidRole).toULongLong();
+    show(tracks.sourceIdAt(row), tracks.trackAt(row), [this, row] { core_.activePlaylist().playRow(row); }, uid);
 }
 
 void TrackScreen::showOpenRow(int filteredRow) { showOpenRowAt(0, filteredRow); }
@@ -174,8 +175,9 @@ void TrackScreen::showPlaying()
         show(now.sourceId(), now.track(), { });
 }
 
-void TrackScreen::show(const QString& sourceId, const Track& track, std::function<void()> play)
+void TrackScreen::show(const QString& sourceId, const Track& track, std::function<void()> play, quint64 uid)
 {
+    uid_ = uid;
     sourceId_ = sourceId;
     track_ = track;
     play_ = std::move(play);
@@ -188,15 +190,67 @@ void TrackScreen::show(const QString& sourceId, const Track& track, std::functio
     announce();
 }
 
-void TrackScreen::play()
+int TrackScreen::queueIndex() const
 {
-    if (play_)
-        play_();
+    const auto& queue = core_.playback().queue();
+    for (int index = 0; uid_ != 0 && index < queue.size(); ++index) {
+        if (queue[index].uid == uid_)
+            return index;
+    }
+    return -1;
 }
 
-void TrackScreen::playNext() { core_.trackActions().playNext(sourceId_, track_); }
+bool TrackScreen::canPlayNext() const { return queueIndex() < 0 || core_.activePlaylist().canMoveToPlayNext(uid_); }
 
-void TrackScreen::addToQueue() { core_.trackActions().addToQueue(sourceId_, track_); }
+bool TrackScreen::canAddToEnd() const
+{
+    const int index = queueIndex();
+    return index < 0 || core_.playback().canEditQueueIndex(index);
+}
+
+bool TrackScreen::canRemoveFromQueue() const { return core_.playback().canEditQueueIndex(queueIndex()); }
+
+void TrackScreen::play()
+{
+    // An entry may have moved since it was shown, or gone.
+    if (uid_ != 0) {
+        const auto entries = core_.activePlaylist().entries();
+        for (int row = 0; row < entries.size(); ++row) {
+            if (entries[row].uid == uid_) {
+                core_.activePlaylist().playRow(row);
+                return;
+            }
+        }
+        core_.trackActions().playNow(sourceId_, track_);
+    } else if (play_) {
+        play_();
+    }
+}
+
+void TrackScreen::playNext()
+{
+    if (queueIndex() >= 0)
+        core_.activePlaylist().moveToPlayNext(uid_);
+    else
+        core_.trackActions().playNext(sourceId_, track_);
+}
+
+void TrackScreen::addToQueue()
+{
+    if (queueIndex() >= 0)
+        core_.activePlaylist().moveInQueue(uid_, 0);
+    else
+        core_.trackActions().addToQueue(sourceId_, track_);
+}
+
+void TrackScreen::removeFromQueue() { core_.activePlaylist().removeFromQueue(uid_); }
+
+void TrackScreen::announceQueue()
+{
+    emit canPlayNextChanged();
+    emit canAddToEndChanged();
+    emit canRemoveFromQueueChanged();
+}
 
 void TrackScreen::toggleLiked()
 {
@@ -308,6 +362,7 @@ void TrackScreen::announce()
     emit webUrlChanged();
     emit locationChanged();
     emit canPlayChanged();
+    announceQueue();
     emit canLikeChanged();
     emit canDislikeChanged();
     emit canStartRadioChanged();

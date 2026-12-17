@@ -190,6 +190,11 @@ bool PlaybackController::isPinned(int index) const
     return index == index_ || index == startingIndex_ || index == awaitedIndex_;
 }
 
+bool PlaybackController::canEditQueueIndex(int index) const
+{
+    return index >= 0 && index < queue_.size() && !isPinned(index);
+}
+
 QVector<int> PlaybackController::playOrder() const
 {
     if (shuffleActive() && order_.size() == queue_.size())
@@ -202,7 +207,7 @@ QVector<int> PlaybackController::playOrder() const
 bool PlaybackController::removeFromQueue(quint64 uid)
 {
     const int removed = queueIndexForUid(uid);
-    if (removed < 0 || isPinned(removed))
+    if (!canEditQueueIndex(removed))
         return false;
 
     const QueueEntry& entry = std::as_const(queue_)[removed];
@@ -237,7 +242,7 @@ bool PlaybackController::moveInQueue(quint64 uid, quint64 beforeUid)
 {
     const int from = queueIndexForUid(uid);
     const int before = beforeUid == 0 ? int(queue_.size()) : queueIndexForUid(beforeUid);
-    if (from < 0 || before < 0 || isPinned(from))
+    if (!canEditQueueIndex(from) || before < 0)
         return false;
 
     const bool shuffled = shuffleActive() && order_.size() == queue_.size();
@@ -271,6 +276,14 @@ bool PlaybackController::moveInQueue(quint64 uid, quint64 beforeUid)
     }
     updatePreloadWindow();
     return true;
+}
+
+bool PlaybackController::moveToPlayNext(quint64 uid, int fallbackIndex)
+{
+    const auto order = playOrder();
+    const int head = playOrderHead();
+    const qsizetype next = order.indexOf(head >= 0 ? head : fallbackIndex) + 1;
+    return moveInQueue(uid, next < order.size() ? queue_[order[next]].uid : 0);
 }
 
 void PlaybackController::loadQueue(const QString& sourceId, const QList<Track>& tracks, int startIndex)
@@ -740,61 +753,38 @@ void PlaybackController::sourceCameUp(const QString& sourceId)
     updatePreloadWindow();
 }
 
-void PlaybackController::enqueueNext(const QString& sourceId, const Track& track)
-{
-    const int inserted = insertNext({ sourceId, track, true });
-    if (!hasCurrentTrack())
-        playIndex(inserted);
-    else
-        updatePreloadWindow();
-}
-
-void PlaybackController::playLocalInput(QueueEntry entry) { playAt(insertNext(std::move(entry))); }
-
-int PlaybackController::insertNext(QueueEntry entry)
+void PlaybackController::insertQueueEntry(QueueEntry entry, int afterIndex, bool playImmediately)
 {
     invalidatePrepared();
     const bool wasEmpty = !hasQueue();
-    const int current = hasCurrentTrack() ? index_ : -1;
-    const int insertPos = current + 1;
-    queue_.insert(insertPos, newQueueEntry(std::move(entry)));
-    if (startingIndex_ >= insertPos)
-        ++startingIndex_;
-    if (awaitedIndex_ >= insertPos)
-        ++awaitedIndex_;
+    const bool atEnd = afterIndex < 0;
+    const int insertPos = atEnd ? int(queue_.size()) : afterIndex + 1;
+    entry = newQueueEntry(std::move(entry));
+    const quint64 uid = entry.uid;
+    queue_.insert(insertPos, std::move(entry));
+    const auto remap = [insertPos](int i) { return i >= insertPos ? i + 1 : i; };
+    index_ = remap(index_);
+    startingIndex_ = remap(startingIndex_);
+    awaitedIndex_ = remap(awaitedIndex_);
     if (shuffleActive()) {
-        // "Play Next" means next in play order too.
-        for (int& i : order_) {
-            if (i >= insertPos)
-                ++i;
-        }
-        order_.insert(order_.indexOf(current) + 1, insertPos);
+        const qsizetype position = atEnd ? order_.size() : order_.indexOf(afterIndex) + 1;
+        for (int& i : order_)
+            i = remap(i);
+        order_.insert(position, insertPos);
     }
+    const int transition = transitionGeneration_;
     if (wasEmpty)
         emit queueAvailabilityChanged(true);
     emit queueChanged();
-    return insertPos;
-}
-
-void PlaybackController::enqueueAtEnd(const QString& sourceId, const Track& track)
-{
-    invalidatePrepared();
-    const bool wasEmpty = !hasQueue();
-    const bool shouldPlayImmediately = !hasCurrentTrack();
-    queue_.append(newQueueEntry({ sourceId, track, /*userQueued=*/true }));
-    if (shuffleActive())
-        order_.append(queue_.size() - 1);
-    if (wasEmpty)
-        emit queueAvailabilityChanged(true);
-    emit queueChanged();
-    // Play the entry just appended (queue_.size() - 1), not index 0 — stop()
-    // leaves hasCurrentTrack() false without clearing queue_, so index 0
-    // could be a stale leftover entry from before Stop was pressed rather
-    // than the track this call is actually about.
-    if (shouldPlayImmediately)
-        playIndex(queue_.size() - 1);
-    else
-        updatePreloadWindow();
+    // A slot may have picked another track while seeing the new queue.
+    if (playImmediately && transition == transitionGeneration_) {
+        const int index = queueIndexForUid(uid);
+        if (index >= 0) {
+            playAt(index);
+            return;
+        }
+    }
+    updatePreloadWindow();
 }
 
 void PlaybackController::handleTracksAdded(const QString& sourceId, const TracksAddedParams& params)
@@ -1046,6 +1036,8 @@ void PlaybackController::becomeCurrent(int index, QueueEntry entry, bool isRetry
     // trim waited for it (see trimRadioQueue()).
     const bool trimmed = trimRadioQueue();
     lastKnownPositionMs_ = 0;
+    if (trimmed)
+        emit queueChanged();
     if (!wasCurrentTrack)
         emit currentTrackAvailabilityChanged(true);
     if (waveMode_) {
@@ -1059,8 +1051,6 @@ void PlaybackController::becomeCurrent(int index, QueueEntry entry, bool isRetry
     }
     if (!isRetry)
         emit trackChanged(entry.track, entry.sourceId);
-    if (trimmed)
-        emit queueChanged();
     mpvBufferedMs_ = -1;
     updateBuffered(/*force=*/true);
 }
@@ -1465,6 +1455,12 @@ void PlaybackController::togglePause()
         prepareNext();
     else
         emit halted();
+}
+
+void PlaybackController::resumeCurrent()
+{
+    if (!playing_ && !isStarting() && !playTimeoutTimer_->isActive())
+        togglePause();
 }
 
 void PlaybackController::stop()

@@ -3,6 +3,9 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QStandardPaths>
@@ -12,6 +15,7 @@
 
 #include "CoverArtCache.h"
 #include "DiskSpace.h"
+#include "Guests.h"
 #include "Paths.h"
 
 namespace Config {
@@ -201,6 +205,65 @@ void Settings::setWebRemotePort(quint16 port) { settings_.setValue(QStringLitera
 QString Settings::webRemoteHost() const { return settings_.value(QStringLiteral("webRemote/host")).toString(); }
 
 void Settings::setWebRemoteHost(const QString& host) { settings_.setValue(QStringLiteral("webRemote/host"), host); }
+
+QList<BlockedRemoteGuest> Settings::webRemoteBlockedGuests() const
+{
+    const QByteArray raw = settings_.value(QStringLiteral("webRemote/blocked")).toString().toUtf8();
+    const QJsonDocument doc = QJsonDocument::fromJson(raw);
+    if (!doc.isArray())
+        return { };
+    QList<BlockedRemoteGuest> result;
+    for (const QJsonValue& value : doc.array()) {
+        const QJsonObject obj = value.toObject();
+        const QString id = obj.value(QStringLiteral("id")).toString();
+        const QString clientId = obj.value(QStringLiteral("clientId")).toString();
+        const QString peerIp = obj.value(QStringLiteral("peerIp")).toString();
+        const QString emoji = obj.value(QStringLiteral("emoji")).toString();
+        if (id.isEmpty() || (clientId.isEmpty() && peerIp.isEmpty()))
+            continue;
+        result.append({ id, clientId, peerIp, emoji });
+    }
+    return result;
+}
+
+void Settings::setWebRemoteBlockedGuests(const QList<BlockedRemoteGuest>& guests)
+{
+    if (guests.isEmpty()) {
+        settings_.remove(QStringLiteral("webRemote/blocked"));
+        return;
+    }
+    QJsonArray array;
+    for (const BlockedRemoteGuest& guest : guests) {
+        QJsonObject obj {
+            { QStringLiteral("id"), guest.id },
+            { QStringLiteral("emoji"), guest.emoji },
+        };
+        if (!guest.clientId.isEmpty())
+            obj.insert(QStringLiteral("clientId"), guest.clientId);
+        if (!guest.peerIp.isEmpty())
+            obj.insert(QStringLiteral("peerIp"), guest.peerIp);
+        array.append(obj);
+    }
+    settings_.setValue(
+        QStringLiteral("webRemote/blocked"), QString::fromUtf8(QJsonDocument(array).toJson(QJsonDocument::Compact)));
+}
+
+int Settings::webRemoteActivitySeconds() const
+{
+    return qBound(WebRemote::kActivityDisplayMinSeconds,
+        settings_.value(QStringLiteral("webRemote/activitySeconds"), WebRemote::kActivityDisplayDefaultSeconds).toInt(),
+        WebRemote::kActivityDisplayMaxSeconds);
+}
+
+void Settings::setWebRemoteActivitySeconds(int seconds)
+{
+    const QString key = QStringLiteral("webRemote/activitySeconds");
+    seconds = qBound(WebRemote::kActivityDisplayMinSeconds, seconds, WebRemote::kActivityDisplayMaxSeconds);
+    if (seconds == WebRemote::kActivityDisplayDefaultSeconds)
+        settings_.remove(key);
+    else
+        settings_.setValue(key, seconds);
+}
 
 int Settings::volume() const { return settings_.value(QStringLiteral("playback/volume"), 100).toInt(); }
 

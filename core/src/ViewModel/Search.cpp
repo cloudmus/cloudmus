@@ -516,22 +516,11 @@ void Search::playTrack(int row)
 {
     if (row < 0 || row >= tracks_.size())
         return;
-    const QString sourceId = tracks_[row].sourceId;
-    QVector<Playback::QueueEntry> queue;
-    int start = 0;
-    for (qsizetype i = 0; i < tracks_.size(); ++i) {
-        if (tracks_[i].sourceId != sourceId)
-            continue;
-        if (i == row)
-            start = int(queue.size());
-        queue.append({ sourceId, tracks_[i].track });
-    }
-    Playlist playlist {};
-    playlist.id = QStringLiteral("search:") + shownQuery_;
-    playlist.title = tr("Search: %1").arg(shownQuery_);
-    playlist.kind = QStringLiteral("search");
-    playlist.trackCount = int(queue.size());
-    activePlaylist_.activate({ sourceId, playlist }, queue, start);
+    const TrackRow& selected = tracks_[row];
+    activePlaylist_.playNow(selected.sourceId, selected.track);
+    // Not in playNow(): the web remote's guest plays a track too, and the
+    // owner's page stays as it is.
+    emit activePlaylist_.activated();
 }
 
 void Search::dropTracks(const QString& sourceId, const QStringList& trackIds)

@@ -8,6 +8,8 @@
     </qresource>
     <qresource prefix="/icons/symbols">
         <file alias="battery_saver.svg">../../../core/resources/icons/symbols/battery_saver.svg</file>
+        <file alias="block.svg">../../../core/resources/icons/symbols/block.svg</file>
+        <file alias="group.svg">../../../core/resources/icons/symbols/group.svg</file>
         <file alias="play_arrow.svg">../../../core/resources/icons/symbols/play_arrow.svg</file>
         <file alias="cloudmus.svg">../../../core/resources/icons/symbols/cloudmus.svg</file>
         <file alias="fullscreen.svg">../../../core/resources/icons/symbols/fullscreen.svg</file>
@@ -59,6 +61,8 @@
         <file alias="videocam.svg">../../../core/resources/icons/symbols/videocam.svg</file>
         <file alias="public.svg">../../../core/resources/icons/symbols/public.svg</file>
         <file alias="arrow_back.svg">../../../core/resources/icons/symbols/arrow_back.svg</file>
+        <file alias="arrow_downward.svg">../../../core/resources/icons/symbols/arrow_downward.svg</file>
+        <file alias="arrow_upward.svg">../../../core/resources/icons/symbols/arrow_upward.svg</file>
         <file alias="close.svg">../../../core/resources/icons/symbols/close.svg</file>
         <file alias="search.svg">../../../core/resources/icons/symbols/search.svg</file>
         <file alias="content_copy.svg">../../../core/resources/icons/symbols/content_copy.svg</file>

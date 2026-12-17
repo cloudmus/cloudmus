@@ -163,6 +163,7 @@ add_library(cloudmus-core STATIC
 
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Addresses.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Api.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Guests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Handles.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/HttpServer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Key.cpp
@@ -211,6 +212,8 @@ set(webRemoteFiles
     icons/logo.svg
     icons/symbols/album.svg
     icons/symbols/arrow_back.svg
+    icons/symbols/arrow_downward.svg
+    icons/symbols/arrow_upward.svg
     icons/symbols/close.svg
     icons/symbols/cloud_off.svg
     icons/symbols/delete.svg
@@ -218,17 +221,20 @@ set(webRemoteFiles
     icons/symbols/history.svg
     icons/symbols/more_vert.svg
     icons/symbols/music_note.svg
+    icons/symbols/open_in_new.svg
     icons/symbols/pause.svg
     icons/symbols/person.svg
     icons/symbols/play_arrow.svg
     icons/symbols/playlist_add.svg
     icons/symbols/playlist_play.svg
+    icons/symbols/public.svg
     icons/symbols/repeat.svg
     icons/symbols/repeat_one.svg
     icons/symbols/search.svg
     icons/symbols/shuffle.svg
     icons/symbols/skip_next.svg
     icons/symbols/skip_previous.svg
+    icons/symbols/videocam.svg
     icons/symbols/volume_down.svg
     icons/symbols/volume_up.svg
 )

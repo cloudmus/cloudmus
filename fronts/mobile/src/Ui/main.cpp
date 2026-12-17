@@ -12,6 +12,7 @@
 #include "AuraImageProvider.h"
 #include "Backend.h"
 #include "CoverImageProvider.h"
+#include "EmojiImageProvider.h"
 #include "QrImageProvider.h"
 #include "Localizer.h"
 #include "Log.h"
@@ -149,6 +150,7 @@ int main(int argc, char* argv[])
     Ui::Localizer localizer(*backend, engine);
     engine.addImageProvider(QStringLiteral("aura"), new Ui::AuraImageProvider);
     engine.addImageProvider(QStringLiteral("cover"), new Ui::CoverImageProvider);
+    engine.addImageProvider(QStringLiteral("emoji"), new Ui::EmojiImageProvider);
     engine.addImageProvider(QStringLiteral("qr"), new Ui::QrImageProvider);
     engine.setInitialProperties({
         { QStringLiteral("backend"), QVariant::fromValue<QObject*>(backend.get()) },

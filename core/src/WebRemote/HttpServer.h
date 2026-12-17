@@ -59,6 +59,8 @@ public:
     // `data`: one line (compact JSON). A client that doesn't read what it's
     // sent is dropped once kMaxQueuedBytes of it wait.
     void sendEvent(const QByteArray& name, const QByteArray& data);
+    // Stops the event stream and lets the buffered bytes flush before closing.
+    void closeGracefully();
     bool isStreaming() const { return streaming_; }
 
 signals:

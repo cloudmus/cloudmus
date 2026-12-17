@@ -72,6 +72,7 @@ ActivePlaylist::ActivePlaylist(Playback::PlaybackController& playback, Rpc::Sour
     connect(this, &ActivePlaylist::contextChanged, this, &ActivePlaylist::isRadioChanged);
     connect(this, &ActivePlaylist::contextChanged, this, &ActivePlaylist::canRefreshChanged);
     connect(this, &ActivePlaylist::entriesChanged, this, &ActivePlaylist::countChanged);
+    connect(&playback_, &Playback::PlaybackController::playOrderChanged, this, &ActivePlaylist::entriesChanged);
     connect(&playback_, &Playback::PlaybackController::queueChanged, this, [this]() {
         // Queue edits can change the saved order and shift the current row
         // without a track change. Keep the same filters as on restore.
@@ -81,10 +82,11 @@ ActivePlaylist::ActivePlaylist(Playback::PlaybackController& playback, Rpc::Sour
         QVector<Playback::QueueEntry> playlistTracks;
         int position = 0;
         for (const auto& entry : playback_.queue()) {
+            if (!persistsEntry(entry))
+                continue;
             if (!entry.localInput.isEmpty()) {
-                if (entry.persistentInput)
-                    restoredInputs_.append({ position, entry });
-            } else if (!entry.userQueued && (!radio || entry.sourceId == context_.sourceId)) {
+                restoredInputs_.append({ position, entry });
+            } else {
                 if (!radio)
                     playlistTracks.append(entry);
                 ++position;
@@ -94,8 +96,7 @@ ActivePlaylist::ActivePlaylist(Playback::PlaybackController& playback, Rpc::Sour
             mirrorsQueue_ = true;
             if (!radio)
                 tracks_ = std::move(playlistTracks);
-            if (playback_.hasCurrentTrack() && playback_.currentTrack().id == settings_.lastActiveTrackId())
-                settings_.setLastActiveTrack(playback_.currentTrack().id, playback_.currentIndex());
+            saveQueuePosition();
         }
         if (mirrorsQueue_ || hadInputs || !restoredInputs_.isEmpty())
             saveCachedTracks();
@@ -103,26 +104,18 @@ ActivePlaylist::ActivePlaylist(Playback::PlaybackController& playback, Rpc::Sour
     });
     connect(&playback_, &Playback::PlaybackController::trackChanged, this,
         [this](const Track& track, const QString& sourceId) {
-            if (!context_.isValid())
-                return;
             const auto& entry = playback_.queue()[playback_.currentIndex()];
-            if (!entry.localInput.isEmpty()) {
-                if (entry.persistentInput) {
-                    lastLocalInputId_ = track.id;
-                    settings_.setLastActiveTrack(track.id, playback_.currentIndex());
-                    saveCachedTracks();
-                }
+            savedQueueUid_ = entry.uid;
+            if (!context_.isValid() || !persistsEntry(entry)
+                || (entry.localInput.isEmpty() && !context_.isHistory && sourceId != context_.sourceId))
                 return;
-            }
-            if (!lastLocalInputId_.isEmpty()) {
-                lastLocalInputId_.clear();
+            persistedQueueUid_ = entry.uid;
+            saveQueuePosition();
+            const QString localId = entry.localInput.isEmpty() ? QString() : track.id;
+            if (lastLocalInputId_ != localId) {
+                lastLocalInputId_ = localId;
                 saveCachedTracks();
             }
-            if (!context_.isHistory && sourceId != context_.sourceId)
-                return;
-            if (context_.isRadio() && entry.userQueued)
-                return;
-            settings_.setLastActiveTrack(track.id, playback_.currentIndex());
         });
     connect(&playlistEditing, &App::PlaylistEditing::playlistEdited, this, &ActivePlaylist::applyPlaylistEdit);
     // What resumePlayback() goes by next run: on whenever a track starts,
@@ -204,7 +197,7 @@ void ActivePlaylist::resume()
     // Stopped, or the track couldn't be started: the queue is still there.
     if (playback_.hasQueue()) {
         resumePosition();
-        playback_.playAt(qMax(0, savedRow()));
+        playRow(qMax(0, savedRow()));
         return;
     }
     if (!context_.isValid() && pendingRestore_.playlistId.isEmpty())
@@ -248,8 +241,9 @@ void ActivePlaylist::step(int delta)
 {
     if (playback_.hasCurrentTrack() || playback_.isStarting())
         return;
-    const int row = savedRow() + delta;
-    if (savedRow() < 0 || row < 0 || row >= count()) {
+    const int saved = savedRow();
+    const int row = saved + delta;
+    if (saved < 0 || row < 0 || row >= count()) {
         resume();
         return;
     }
@@ -337,7 +331,7 @@ void ActivePlaylist::saveCachedTracks() const
     const QVector<Playback::QueueEntry>& entries
         = context_.isRadio() && playback_.isRadio() ? playback_.queue() : tracks_;
     for (const Playback::QueueEntry& entry : entries) {
-        if (context_.isRadio() && (entry.userQueued || entry.sourceId != context_.sourceId))
+        if (!entry.localInput.isEmpty() || !persistsEntry(entry))
             continue;
         Track track = entry.track;
         const Library::TrackState state = trackStates_.state(entry.sourceId, track.id);
@@ -378,6 +372,38 @@ PlaylistContext ActivePlaylist::historyContext() const
 
 QVector<Playback::QueueEntry> ActivePlaylist::entries() const
 {
+    if (!playback_.hasQueue())
+        return storageEntries();
+    if (!playback_.shuffleActive())
+        return playback_.queue();
+    QVector<Playback::QueueEntry> rows;
+    rows.reserve(playback_.queue().size());
+    for (const int index : playback_.playOrder())
+        rows.append(playback_.queue()[index]);
+    return rows;
+}
+
+int ActivePlaylist::currentRow() const
+{
+    return playback_.hasCurrentTrack() ? rowForQueueIndex(playback_.currentIndex()) : -1;
+}
+
+int ActivePlaylist::rowForQueueIndex(int index) const
+{
+    if (index < 0 || index >= playback_.queue().size())
+        return -1;
+    return playback_.shuffleActive() ? int(playback_.playOrder().indexOf(index)) : index;
+}
+
+int ActivePlaylist::queueIndexForRow(int row) const
+{
+    if (row < 0 || row >= playback_.queue().size())
+        return -1;
+    return playback_.shuffleActive() ? playback_.playOrder()[row] : row;
+}
+
+QVector<Playback::QueueEntry> ActivePlaylist::storageEntries() const
+{
     if (mirrorsQueue_ || playback_.hasQueue())
         return playback_.queue();
     if (restoredInputs_.isEmpty())
@@ -389,9 +415,18 @@ QVector<Playback::QueueEntry> ActivePlaylist::entries() const
 int ActivePlaylist::resumeIndex() const
 {
     const QString savedId = settings_.lastActiveTrackId();
-    const int savedIndex = settings_.lastActiveTrackIndex();
+    int savedIndex = settings_.lastActiveTrackIndex();
     if (savedId.isEmpty() || tracks_.isEmpty())
         return 0;
+    if (!restoredInputs_.isEmpty()) {
+        int unused = 0;
+        const auto rows = restoredQueue(unused);
+        if (savedIndex >= 0 && savedIndex < rows.size() && rows[savedIndex].track.id == savedId
+            && rows[savedIndex].localInput.isEmpty()) {
+            savedIndex -= int(std::count_if(rows.cbegin(), rows.cbegin() + savedIndex,
+                [](const Playback::QueueEntry& entry) { return !entry.localInput.isEmpty(); }));
+        }
+    }
     if (savedIndex >= 0 && savedIndex < tracks_.size() && tracks_[savedIndex].track.id == savedId)
         return savedIndex;
     for (int i = 0; i < tracks_.size(); ++i) {
@@ -403,10 +438,14 @@ int ActivePlaylist::resumeIndex() const
 
 int ActivePlaylist::savedRow() const
 {
+    return playback_.hasQueue() ? rowForQueueIndex(liveSavedIndex()) : savedIndex(storageEntries());
+}
+
+int ActivePlaylist::savedIndex(const QVector<Playback::QueueEntry>& rows) const
+{
     const QString savedId = settings_.lastActiveTrackId();
     if (savedId.isEmpty())
         return -1;
-    const QVector<Playback::QueueEntry> rows = entries();
     const int savedIndex = settings_.lastActiveTrackIndex();
     if (savedIndex >= 0 && savedIndex < rows.size() && rows[savedIndex].track.id == savedId)
         return savedIndex;
@@ -417,12 +456,48 @@ int ActivePlaylist::savedRow() const
     return -1;
 }
 
+int ActivePlaylist::liveSavedIndex() const
+{
+    const auto& queue = playback_.queue();
+    for (int index = 0; index < queue.size(); ++index) {
+        if (queue[index].uid == savedQueueUid_)
+            return index;
+    }
+    return savedIndex(queue);
+}
+
+bool ActivePlaylist::persistsEntry(const Playback::QueueEntry& entry) const
+{
+    if (!entry.localInput.isEmpty())
+        return entry.persistentInput;
+    return !entry.userQueued && (!context_.isRadio() || entry.sourceId == context_.sourceId);
+}
+
+void ActivePlaylist::saveQueuePosition()
+{
+    if (persistedQueueUid_ == 0)
+        return;
+    // Temporary inserts can shift the song in queue(), but they aren't in
+    // the snapshot that the saved index will be read against next run.
+    int index = 0;
+    for (const auto& entry : playback_.queue()) {
+        if (!persistsEntry(entry))
+            continue;
+        if (entry.uid == persistedQueueUid_) {
+            settings_.setLastActiveTrack(entry.track.id, index);
+            return;
+        }
+        ++index;
+    }
+}
+
 std::optional<Playback::QueueEntry> ActivePlaylist::savedEntry() const
 {
-    const int row = savedRow();
-    if (row < 0)
+    const auto rows = storageEntries();
+    const int index = playback_.hasQueue() ? liveSavedIndex() : savedIndex(rows);
+    if (index < 0)
         return std::nullopt;
-    return entries()[row];
+    return rows[index];
 }
 
 void ActivePlaylist::setContext(const PlaylistContext& context)
@@ -436,6 +511,8 @@ void ActivePlaylist::setContext(const PlaylistContext& context)
         mirrorsQueue_ = false;
         restoredInputs_.clear();
         lastLocalInputId_.clear();
+        savedQueueUid_ = 0;
+        persistedQueueUid_ = 0;
     }
     if (playlistHasSource(context.playlist))
         sources_.model().setActivePlaylist(context.isHistory ? QString() : context.sourceId,
@@ -623,6 +700,21 @@ void ActivePlaylist::reportLocalInputError()
     messages_.error(tr("Couldn't open the audio file. Check its permissions."));
 }
 
+void ActivePlaylist::playNow(const QString& sourceId, const Track& track)
+{
+    insert({ sourceId, track, true }, Insertion::PlayNow);
+}
+
+void ActivePlaylist::playNext(const QString& sourceId, const Track& track)
+{
+    insert({ sourceId, track, true }, Insertion::Next);
+}
+
+void ActivePlaylist::addToQueue(const QString& sourceId, const Track& track)
+{
+    insert({ sourceId, track, true }, Insertion::End);
+}
+
 void ActivePlaylist::playLocalInput(const Track& track, const QString& url, bool persistent)
 {
     Playback::QueueEntry input { QStringLiteral("local-file"), track, true, url, persistent };
@@ -631,16 +723,39 @@ void ActivePlaylist::playLocalInput(const Track& track, const QString& url, bool
             QStringLiteral("playlist") };
         setContext({ input.sourceId, opened });
     }
+    insert(std::move(input), Insertion::PlayNow);
+}
+
+void ActivePlaylist::insert(Playback::QueueEntry entry, Insertion where)
+{
+    const int head = playback_.playOrderHead();
+    const bool atEnd = where == Insertion::End;
     if (playback_.hasQueue()) {
-        playback_.playLocalInput(std::move(input));
+        const auto& queue = playback_.queue();
+        if (where == Insertion::PlayNow && head >= 0 && entry.localInput.isEmpty()) {
+            const auto matches = [&entry](const Playback::QueueEntry& existing) {
+                return existing.sourceId == entry.sourceId && existing.track.id == entry.track.id;
+            };
+            if (matches(queue[head])) {
+                playback_.resumeCurrent();
+                return;
+            }
+            if (playback_.hasCurrentTrack() && matches(queue[playback_.currentIndex()])) {
+                playback_.playAt(playback_.currentIndex());
+                return;
+            }
+        }
+        const int after = head >= 0 ? head : liveSavedIndex();
+        playback_.insertQueueEntry(std::move(entry), atEnd ? -1 : after, where == Insertion::PlayNow || head < 0);
         return;
     }
-    int index = tracks_.isEmpty() ? -1 : resumeIndex();
-    auto entries = restoredQueue(index);
-    // A cached playlist can be visible while its playback queue is still empty.
-    // Keep its tracks when the audio request arrives before the source starts.
-    const int position = index + 1;
-    entries.insert(position, std::move(input));
+
+    // A cached playlist can be visible before the playback queue exists.
+    // Start with its stored order so shuffle still has the original playlist.
+    auto entries = storageEntries();
+    const int saved = savedIndex(entries);
+    const int position = atEnd || saved < 0 ? int(entries.size()) : saved + 1;
+    entries.insert(position, std::move(entry));
     if (context_.isRadio()) {
         playback_.loadRadioQueue(context_.sourceId, QString(), std::move(entries), position);
         if (sourceAnswers(context_.sourceId))
@@ -673,7 +788,7 @@ void ActivePlaylist::play()
         const bool stopped = !playback_.hasCurrentTrack() && savedRow() >= 0;
         if (stopped)
             resumePosition();
-        playback_.playAt(stopped ? savedRow() : 0);
+        playRow(stopped ? savedRow() : 0);
     } else if (!restoredInputs_.isEmpty()) {
         resumePosition();
         int index = resumeIndex();
@@ -718,10 +833,10 @@ void ActivePlaylist::refresh()
 
 void ActivePlaylist::playRow(int row)
 {
-    // The main list mirrors the queue once there is one (see entries()),
-    // so its rows are queue indices.
     if (playback_.hasQueue()) {
-        playback_.playAt(row);
+        const int index = queueIndexForRow(row);
+        if (index >= 0)
+            playback_.playAt(index);
     } else if (!restoredInputs_.isEmpty()) {
         auto queue = entries();
         if (row < 0 || row >= queue.size())
@@ -739,6 +854,30 @@ void ActivePlaylist::playRow(int row)
         startRadio(context_.sourceId, context_.playlist.id, context_, tracks_[row].track).detach();
     else
         activate(context_, tracks_, row);
+}
+
+bool ActivePlaylist::removeFromQueue(quint64 uid) { return playback_.removeFromQueue(uid); }
+
+bool ActivePlaylist::moveInQueue(quint64 uid, quint64 beforeUid) { return playback_.moveInQueue(uid, beforeUid); }
+
+bool ActivePlaylist::moveToPlayNext(quint64 uid)
+{
+    return playback_.moveToPlayNext(uid, liveSavedIndex());
+}
+
+bool ActivePlaylist::canMoveToPlayNext(quint64 uid) const
+{
+    const auto& queue = playback_.queue();
+    const auto order = playback_.playOrder();
+    const int head = playback_.playOrderHead();
+    const int mark = head >= 0 ? head : liveSavedIndex();
+    for (int index = 0; index < queue.size(); ++index) {
+        if (queue[index].uid == uid) {
+            return index != mark && playback_.canEditQueueIndex(index)
+                && order.indexOf(index) != order.indexOf(mark) + 1;
+        }
+    }
+    return false;
 }
 
 Rpc::Task<void> ActivePlaylist::loadTracks(PlaylistContext context, bool explicitRefresh)
@@ -877,7 +1016,7 @@ void ActivePlaylist::savePosition()
 {
     // Only of the track that's saved as the one left off at (not one someone
     // queued into a radio).
-    if (playback_.hasCurrentTrack() && playback_.currentTrack().id == settings_.lastActiveTrackId())
+    if (playback_.hasCurrentTrack() && playback_.queue()[playback_.currentIndex()].uid == persistedQueueUid_)
         settings_.setLastActivePositionMs(playback_.positionMs());
 }
 

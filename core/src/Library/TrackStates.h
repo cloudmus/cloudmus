@@ -23,6 +23,10 @@ struct StreamQuality {
     bool operator==(const StreamQuality&) const = default;
 };
 
+// "Opus · 129 kbps"; empty when neither part is known. `kbpsFormat` is the
+// translated "%1 kbps".
+QString streamQualityText(const StreamQuality& quality, const QString& kbpsFormat);
+
 // What the app knows about a track beyond its metadata. liked/disliked
 // are unset while no source has said anything about them.
 struct TrackState {

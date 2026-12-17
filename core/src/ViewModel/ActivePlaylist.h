@@ -58,14 +58,16 @@ public:
 
     const PlaylistContext& context() const { return context_; }
     QString title() const { return context_.isHistory ? tr("History") : context_.playlist.title; }
-    int count() const { return int(entries().size()); }
+    int count() const { return int(storageEntries().size()); }
     // History, as a context.
     PlaylistContext historyContext() const;
-    // What the main list shows: the queue once there is one, else the
-    // active playlist's tracks.
+    // What the main list shows: the queue in play order once there is one,
+    // else the active playlist's tracks.
     QVector<Playback::QueueEntry> entries() const;
-    // The saved song's row in freshly fetched playlist tracks, or the first row.
-    int resumeIndex() const;
+    // The current track's row, or -1 before it becomes current.
+    int currentRow() const;
+    int rowForQueueIndex(int index) const;
+    int queueIndexForRow(int row) const;
     // The saved song's row in entries(), -1 if it isn't there.
     int savedRow() const;
     // The saved song, when it is still present in entries().
@@ -88,6 +90,9 @@ public:
     // Makes `context` active without touching playback.
     void setContext(const PlaylistContext& context);
     void refreshHeader(const PlaylistContext& context);
+    void playNow(const QString& sourceId, const Track& track);
+    void playNext(const QString& sourceId, const Track& track);
+    void addToQueue(const QString& sourceId, const Track& track);
     void playLocalInput(const Track& track, const QString& url, bool persistent);
     void reportLocalInputError();
     // Makes `context` active and plays `entries` from `startIndex` (History
@@ -111,6 +116,10 @@ public:
     // queue, which goes on as it is).
     void dropTracks(const QString& sourceId, const QStringList& trackIds);
 
+    // Whether moveToPlayNext() would move this entry: not the playing one, nor
+    // the one that's next already.
+    bool canMoveToPlayNext(quint64 uid) const;
+
 public slots:
     // The hero's Play: (re)starts the active playlist.
     void play();
@@ -122,6 +131,9 @@ public slots:
     void step(int delta);
     // A row of the main list played.
     void playRow(int row);
+    bool removeFromQueue(quint64 uid);
+    bool moveInQueue(quint64 uid, quint64 beforeUid);
+    bool moveToPlayNext(quint64 uid);
     // A radio's queue made anew: a new station, from the settings as they
     // are now, in place of what it has queued. Nothing for a playlist.
     void restartRadio();
@@ -142,6 +154,14 @@ signals:
     void activated();
 
 private:
+    enum class Insertion { PlayNow, Next, End };
+    void insert(Playback::QueueEntry entry, Insertion where);
+    int resumeIndex() const;
+    int savedIndex(const QVector<Playback::QueueEntry>& entries) const;
+    int liveSavedIndex() const;
+    bool persistsEntry(const Playback::QueueEntry& entry) const;
+    void saveQueuePosition();
+    QVector<Playback::QueueEntry> storageEntries() const;
     Rpc::Task<void> loadTracks(PlaylistContext context, bool explicitRefresh = false);
     Rpc::Task<void> refreshRadioLikes(QString sourceId, QString playlistId);
     void restoreFrom(const QString& sourceId, const QList<Playlist>& playlists);
@@ -196,6 +216,8 @@ private:
     bool mirrorsQueue_ = false;
     QVector<QPair<int, Playback::QueueEntry>> restoredInputs_;
     QString lastLocalInputId_;
+    quint64 savedQueueUid_ = 0;
+    quint64 persistedQueueUid_ = 0;
     bool loading_ = false;
     bool startingRadio_ = false;
     // The active playlist saved last run, until its source lists it.

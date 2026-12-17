@@ -3,6 +3,7 @@
 #include <QTest>
 
 #include "Addresses.h"
+#include "Guests.h"
 #include "Handles.h"
 #include "Key.h"
 
@@ -115,6 +116,20 @@ private slots:
         QCOMPARE(handles.find(albumHandle, Kind::Album)->album.title, QString("Latest"));
     }
 
+    void sourceHandlesAreOpaqueAndTyped()
+    {
+        using Kind = Handles::Item::Kind;
+        Handles handles;
+        const Handles::Item source { .kind = Kind::Source, .sourceId = "private-source" };
+        const QString handle = handles.add(source);
+        QVERIFY(handle != source.sourceId);
+        QCOMPARE(handles.add(source), handle);
+        QCOMPARE(handles.find(handle, Kind::Source)->sourceId, source.sourceId);
+        QVERIFY(!handles.find(handle, Kind::Track));
+        QVERIFY(!handles.find(source.sourceId, Kind::Source));
+        QVERIFY(handles.add({ .kind = Kind::Source, .sourceId = "another-source" }) != handle);
+    }
+
     void reverseIndexStaysBounded()
     {
         using Kind = Handles::Item::Kind;
@@ -137,6 +152,30 @@ private slots:
         Handles::Item artist { .kind = Kind::Artist, .id = "id" };
         QVERIFY(!disabled.find(disabled.add(artist), Kind::Artist));
         QVERIFY(disabled.byKey_.isEmpty());
+    }
+
+    void validatesGuestAnimalsClientIdsAndPeerIps()
+    {
+        const QStringList& animals = animalEmojis();
+        QVERIFY(animals.size() >= 20);
+        QCOMPARE(QSet<QString>(animals.cbegin(), animals.cend()).size(), animals.size());
+        QVERIFY(isAllowedAnimal(animals.first()));
+        QVERIFY(!isAllowedAnimal(QString()));
+        QVERIFY(!isAllowedAnimal(QStringLiteral("<script>")));
+        QVERIFY(isAllowedAnimal(fallbackAnimal(QStringLiteral("guest-1"))));
+        QCOMPARE(fallbackAnimal(QStringLiteral("guest-1")), fallbackAnimal(QStringLiteral("guest-1")));
+
+        QVERIFY(isValidClientId("abcdefgh"));
+        QVERIFY(isValidClientId("Guest_01-abcdef123456"));
+        QVERIFY(!isValidClientId("short"));
+        QVERIFY(!isValidClientId("bad space here"));
+        QVERIFY(!isValidClientId(QByteArray(65, 'a')));
+
+        QCOMPARE(normalizePeerIp(ip("192.168.1.42")), QStringLiteral("192.168.1.42"));
+        QCOMPARE(normalizePeerIp(ip("::ffff:192.168.1.42")), QStringLiteral("192.168.1.42"));
+        QVERIFY(normalizePeerIp(ip("127.0.0.1")).isEmpty());
+        QVERIFY(normalizePeerIp(ip("::1")).isEmpty());
+        QVERIFY(normalizePeerIp({ }).isEmpty());
     }
 };
 

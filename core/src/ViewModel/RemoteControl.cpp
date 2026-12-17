@@ -1,5 +1,7 @@
 #include "RemoteControl.h"
 
+#include <QVariantMap>
+
 #include "Core.h"
 #include "Key.h"
 
@@ -20,7 +22,14 @@ RemoteControl::RemoteControl(App::Core& core, QObject* parent)
             refreshInterfaces();
         return WebRemote::isLocalPeer(peer, interfaces_);
     });
+    api_.setBlockedGuests(core_.settings().webRemoteBlockedGuests());
     connect(&api_, &WebRemote::Api::clientsChanged, this, &RemoteControl::clientsChanged);
+    connect(&api_, &WebRemote::Api::guestsChanged, this, &RemoteControl::connectedGuestsChanged);
+    connect(&api_, &WebRemote::Api::blockedGuestsChanged, this, [this] {
+        core_.settings().setWebRemoteBlockedGuests(api_.blockedGuests());
+        emit blockedGuestsChanged();
+    });
+    connect(&api_, &WebRemote::Api::guestActivity, this, &RemoteControl::guestActivity);
     connect(&api_, &WebRemote::Api::reachedBy, this, [this](const QString& host) {
         core_.settings().setWebRemoteHost(QUrl(QStringLiteral("http://") + host).host());
         updateLinks();
@@ -39,6 +48,38 @@ bool RemoteControl::enabled() const { return core_.settings().webRemoteEnabled()
 bool RemoteControl::running() const { return server_.isListening(); }
 int RemoteControl::port() const { return server_.port(); }
 int RemoteControl::clients() const { return api_.clients(); }
+int RemoteControl::activityDisplaySeconds() const { return core_.settings().webRemoteActivitySeconds(); }
+
+QVariantList RemoteControl::connectedGuests() const
+{
+    QVariantList result;
+    const auto guests = api_.connectedGuests();
+    result.reserve(guests.size());
+    for (const WebRemote::GuestInfo& guest : guests) {
+        result.append(QVariantMap {
+            { QStringLiteral("id"), guest.id },
+            { QStringLiteral("emoji"), guest.emoji },
+            { QStringLiteral("address"), guest.peerIp },
+        });
+    }
+    return result;
+}
+
+QVariantList RemoteControl::blockedGuests() const
+{
+    QVariantList result;
+    const auto& blocked = api_.blockedGuests();
+    result.reserve(blocked.size());
+    for (const Config::BlockedRemoteGuest& guest : blocked) {
+        result.append(QVariantMap {
+            { QStringLiteral("id"), guest.id },
+            { QStringLiteral("emoji"), guest.emoji },
+            { QStringLiteral("address"), guest.peerIp },
+        });
+    }
+    return result;
+}
+
 QString RemoteControl::shownLink() const { return links_.value(shownIndex_); }
 
 void RemoteControl::setAddressProvider(std::function<QStringList()> provider)
@@ -62,6 +103,16 @@ void RemoteControl::setEnabled(bool on)
         stop();
     if (changed)
         emit enabledChanged();
+}
+
+void RemoteControl::setActivityDisplaySeconds(int seconds)
+{
+    const int clamped = qBound(WebRemote::kActivityDisplayMinSeconds, seconds, WebRemote::kActivityDisplayMaxSeconds);
+    if (clamped == activityDisplaySeconds())
+        return;
+    core_.settings().setWebRemoteActivitySeconds(clamped);
+    emit activityDisplaySecondsChanged();
+    emit activityDisplayMsChanged();
 }
 
 void RemoteControl::start()
@@ -126,6 +177,12 @@ void RemoteControl::refreshAddresses()
         refreshInterfaces();
     updateLinks();
 }
+
+void RemoteControl::disconnectGuest(const QString& clientId) { api_.disconnectGuest(clientId); }
+
+void RemoteControl::blockGuest(const QString& clientId) { api_.blockGuest(clientId); }
+
+void RemoteControl::unblockGuest(const QString& blockId) { api_.unblockGuest(blockId); }
 
 void RemoteControl::updateLinks()
 {

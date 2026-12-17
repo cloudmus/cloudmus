@@ -231,12 +231,16 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>À propos de CloudMus</translation>
     </message>
     <message>
+        <source>Access blocked</source>
+        <translation>Accès bloqué</translation>
+    </message>
+    <message>
         <source>Action</source>
         <translation>Action</translation>
     </message>
     <message>
-        <source>Add %1 to the queue</source>
-        <translation>Ajouter « %1 » à la file d&apos;attente</translation>
+        <source>Activity notifications</source>
+        <translation>Notifications d&apos;activité</translation>
     </message>
     <message>
         <source>Add proxy</source>
@@ -251,12 +255,8 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Ajouter à une liste de lecture</translation>
     </message>
     <message>
-        <source>Add to queue</source>
-        <translation>Ajouter à la file</translation>
-    </message>
-    <message>
-        <source>Add to the queue</source>
-        <translation>Ajouter à la file d&apos;attente</translation>
+        <source>Add to the end</source>
+        <translation>Ajouter à la fin</translation>
     </message>
     <message>
         <source>Added to &quot;%1&quot;</source>
@@ -267,8 +267,16 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Ajouté aux titres aimés</translation>
     </message>
     <message>
+        <source>Added to queue</source>
+        <translation>Ajouté à la file</translation>
+    </message>
+    <message>
         <source>Added to the queue: %1</source>
         <translation>Ajouté à la file d&apos;attente : %1</translation>
+    </message>
+    <message>
+        <source>Added: %1</source>
+        <translation>Ajouté : %1</translation>
     </message>
     <message>
         <source>Address in the code: %1</source>
@@ -387,6 +395,14 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>L’économie d’énergie est activée</translation>
     </message>
     <message>
+        <source>Block</source>
+        <translation>Bloquer</translation>
+    </message>
+    <message>
+        <source>Blocked devices</source>
+        <translation>Appareils bloqués</translation>
+    </message>
+    <message>
         <source>Browse…</source>
         <translation>Parcourir…</translation>
     </message>
@@ -469,6 +485,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
     <message>
         <source>Choose a source&apos;s proxy in that source&apos;s settings.</source>
         <translation>Le proxy se choisit dans les paramètres de chaque source.</translation>
+    </message>
+    <message>
+        <source>Choose your animal</source>
+        <translation>Choisissez votre animal</translation>
     </message>
     <message>
         <source>Clear</source>
@@ -716,6 +736,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Directe</translation>
     </message>
     <message>
+        <source>Disconnect</source>
+        <translation>Déconnecter</translation>
+    </message>
+    <message>
         <source>Disk space for covers</source>
         <translation>Espace disque pour les pochettes</translation>
     </message>
@@ -876,8 +900,8 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Filtrer la liste de lecture</translation>
     </message>
     <message>
-        <source>Find a track above and add it to the queue.</source>
-        <translation>Cherchez un titre ci-dessus et ajoutez-le à la file d&apos;attente.</translation>
+        <source>Find a track above and tap it to play it.</source>
+        <translation>Cherchez un titre ci-dessus et touchez-le pour le lire.</translation>
     </message>
     <message>
         <source>Finish signing in in the window that has opened.</source>
@@ -962,6 +986,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
     <message>
         <source>Host or IP</source>
         <translation>Hôte ou IP</translation>
+    </message>
+    <message>
+        <source>How long a guest&apos;s action stays on screen.</source>
+        <translation>Durée d&apos;affichage à l&apos;écran de l&apos;action d&apos;un invité.</translation>
     </message>
     <message>
         <source>How long to wait for a track to start.</source>
@@ -1131,6 +1159,14 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
     <message>
         <source>More tracks</source>
         <translation>Plus de titres</translation>
+    </message>
+    <message>
+        <source>Moved in queue</source>
+        <translation>Déplacé dans la file</translation>
+    </message>
+    <message>
+        <source>Moved: %1</source>
+        <translation>Déplacé : %1</translation>
     </message>
     <message>
         <source>Music picked for you that never runs out</source>
@@ -1466,6 +1502,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
         <translation>Lire ensuite</translation>
     </message>
     <message>
+        <source>Play next: %1</source>
+        <translation>À suivre : %1</translation>
+    </message>
+    <message>
         <source>Play the CloudMus sound</source>
         <translation>Jouer le son de CloudMus</translation>
     </message>
@@ -1480,6 +1520,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
     <message>
         <source>Player</source>
         <translation>Lecteur</translation>
+    </message>
+    <message>
+        <source>Playing: %1</source>
+        <translation>Lecture : %1</translation>
     </message>
     <message>
         <source>Playlist editing</source>
@@ -1578,6 +1622,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
         <translation>Les titres écoutés récemment ne passent pas à la radio.</translation>
     </message>
     <message>
+        <source>Reconnect</source>
+        <translation>Se reconnecter</translation>
+    </message>
+    <message>
         <source>Reconnecting to the player…</source>
         <translation>Reconnexion au lecteur…</translation>
     </message>
@@ -1600,6 +1648,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
     <message>
         <source>Remove from favorites</source>
         <translation>Retirer des favoris</translation>
+    </message>
+    <message>
+        <source>Remove from queue</source>
+        <translation>Retirer de la file</translation>
     </message>
     <message>
         <source>Remove from the queue</source>
@@ -1626,8 +1678,28 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
         <translation>Retiré des titres aimés</translation>
     </message>
     <message>
+        <source>Removed from queue</source>
+        <translation>Retiré de la file</translation>
+    </message>
+    <message>
+        <source>Removed: %1</source>
+        <translation>Retiré : %1</translation>
+    </message>
+    <message>
         <source>Repeat</source>
         <translation>Répéter</translation>
+    </message>
+    <message>
+        <source>Repeat list</source>
+        <translation>Répéter la liste</translation>
+    </message>
+    <message>
+        <source>Repeat off</source>
+        <translation>Répétition désactivée</translation>
+    </message>
+    <message>
+        <source>Repeat track</source>
+        <translation>Répéter le titre</translation>
     </message>
     <message>
         <source>Repeat: list</source>
@@ -1767,12 +1839,12 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
         <translation>La recherche a échoué dans tous les services choisis.</translation>
     </message>
     <message>
-        <source>Search: %1</source>
-        <translation>Recherche : %1</translation>
-    </message>
-    <message>
         <source>Searching in %1</source>
         <translation>Recherche dans %1</translation>
+    </message>
+    <message>
+        <source>Seeked to %1</source>
+        <translation>Avancé à %1</translation>
     </message>
     <message>
         <source>Seeking</source>
@@ -1839,6 +1911,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
         <translation>Afficher le titre en cours</translation>
     </message>
     <message>
+        <source>Show the picture</source>
+        <translation>Afficher l’image</translation>
+    </message>
+    <message>
         <source>Show the playing track&apos;s cover on the Dock icon</source>
         <translation>Afficher la pochette du titre en cours sur l’icône du Dock</translation>
     </message>
@@ -1853,6 +1929,14 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
     <message>
         <source>Shuffle</source>
         <translation>Aléatoire</translation>
+    </message>
+    <message>
+        <source>Shuffle off</source>
+        <translation>Lecture aléatoire désactivée</translation>
+    </message>
+    <message>
+        <source>Shuffle on</source>
+        <translation>Lecture aléatoire activée</translation>
     </message>
     <message>
         <source>Shuffle: off</source>
@@ -2063,6 +2147,14 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
         <translation>Les backends des services de musique</translation>
     </message>
     <message>
+        <source>The owner blocked this device from controlling CloudMus.</source>
+        <translation>Le propriétaire a empêché cet appareil de contrôler CloudMus.</translation>
+    </message>
+    <message>
+        <source>The owner disconnected this device.</source>
+        <translation>Le propriétaire a déconnecté cet appareil.</translation>
+    </message>
+    <message>
         <source>The proxy was removed: using the system connection.</source>
         <translation>Proxy supprimé : connexion du système utilisée.</translation>
     </message>
@@ -2255,6 +2347,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
         <translation>Type</translation>
     </message>
     <message>
+        <source>Unblock</source>
+        <translation>Débloquer</translation>
+    </message>
+    <message>
         <source>Unexpected answer from GitHub</source>
         <translation>Réponse inattendue de GitHub</translation>
     </message>
@@ -2307,12 +2403,20 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
         <translation>La version &lt;b&gt;%1&lt;/b&gt; est sortie — vous avez la &lt;b&gt;%2&lt;/b&gt;.</translation>
     </message>
     <message>
+        <source>Video</source>
+        <translation>Vidéo</translation>
+    </message>
+    <message>
         <source>View image</source>
         <translation>Voir l&apos;image</translation>
     </message>
     <message>
         <source>Volume</source>
         <translation>Volume</translation>
+    </message>
+    <message>
+        <source>Volume %1%</source>
+        <translation>Volume %1 %</translation>
     </message>
     <message>
         <source>Volume down</source>
@@ -2333,10 +2437,6 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
     <message>
         <source>Web remote</source>
         <translation>Télécommande web</translation>
-    </message>
-    <message>
-        <source>Web remote…</source>
-        <translation>Télécommande web…</translation>
     </message>
     <message>
         <source>Welcome to CloudMus</source>
@@ -2365,6 +2465,14 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
     <message>
         <source>You can also install it yourself: the file %1 from the same release as this CloudMus, at %2.</source>
         <translation>Vous pouvez aussi l’installer vous-même : le fichier %1 de la même version que ce CloudMus, sur %2.</translation>
+    </message>
+    <message>
+        <source>You were disconnected</source>
+        <translation>Vous avez été déconnecté</translation>
+    </message>
+    <message>
+        <source>Your icon</source>
+        <translation>Votre icône</translation>
     </message>
     <message>
         <source>“%1” is no longer in the sidebar</source>

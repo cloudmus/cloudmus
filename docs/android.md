@@ -563,7 +563,8 @@ Objects (`RemoteSettingsPage.qml`, under Settings → Web remote).
   drop to 0 or the remote is turned off.
 - **Volume**: `RemoteControl::setVolumeControl()` reads and sets Android's
   `AudioManager.STREAM_MUSIC` scaled to 0–100 (returning -1 when
-  `isVolumeFixed()`), and `RemoteHost` listens for
+  `isVolumeFixed()`). When Android returns -1, the web remote reads and sets
+  the player's own volume through `NowPlaying`. `RemoteHost` listens for
   `android.media.VOLUME_CHANGED_ACTION` for the music stream to post
   `systemVolumeChanged()` back to the core thread.
 

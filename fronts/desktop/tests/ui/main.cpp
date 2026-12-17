@@ -17,6 +17,7 @@ QObject* makeFocusTest();
 QObject* makeHotkeysPageTest();
 QObject* makeBatteryPageTest();
 QObject* makeRemotePageTest();
+QObject* makeRemoteGuestsStripTest();
 QObject* makeSourcePageTest();
 QObject* makePreloadUiTest();
 QObject* makeCachingUiTest();
@@ -31,6 +32,7 @@ QObject* makeQrCodeViewTest();
 QObject* makeSettingsDialogTest();
 QObject* makeIntroductionOverlayTest();
 QObject* makeMenuPlacementTest();
+QObject* makeQueueEditingUiTest();
 }
 
 // The window's tests: a QApplication, run offscreen (see CMakeLists.txt's
@@ -48,12 +50,13 @@ int main(int argc, char** argv)
     QStandardPaths::setTestModeEnabled(true);
     int failures = 0;
     for (auto make : { Tests::makeWindowHostTest, Tests::makeFocusTest, Tests::makeHotkeysPageTest,
-             Tests::makeBatteryPageTest, Tests::makeRemotePageTest, Tests::makeSourcePageTest, Tests::makePreloadUiTest,
+             Tests::makeBatteryPageTest, Tests::makeRemotePageTest, Tests::makeRemoteGuestsStripTest, Tests::makeSourcePageTest, Tests::makePreloadUiTest,
              Tests::makeCachingUiTest, Tests::makeAboutDialogTest,
              Tests::makeCoverArtCacheTest, Tests::makeDisabledLookTest, Tests::makeAutostartTest,
              Tests::makeToastNotifierTest, Tests::makeThemedToolTipTest, Tests::makeQrCodeViewTest,
              Tests::makeAmbientTickerTest, Tests::makeSettingsDialogTest, Tests::makeHoldToQuitTest,
-             Tests::makeIntroductionOverlayTest, Tests::makeAuthCardTest, Tests::makeMenuPlacementTest, Tests::makeSearchPageTest, Tests::makeHeroPanelTest }) {
+             Tests::makeIntroductionOverlayTest, Tests::makeAuthCardTest, Tests::makeMenuPlacementTest, Tests::makeSearchPageTest, Tests::makeHeroPanelTest,
+             Tests::makeQueueEditingUiTest }) {
         std::unique_ptr<QObject> test(make());
         failures += QTest::qExec(test.get(), argc, argv);
     }

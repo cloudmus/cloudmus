@@ -138,23 +138,15 @@ public:
     // still starting gets another try.
     void sourceCameUp(const QString& sourceId);
 
-    // Insert a single track without disturbing the rest of the queue
-    // (unlike loadQueue/startRadio, which replace it wholesale) — for the
-    // track list's context menu. Each QueueEntry already carries its own
-    // sourceId, so a track from a different source than what's currently
-    // playing queues just fine. If nothing is playing when either is
-    // called, the queue was effectively empty for the user's purposes, so
-    // "queue it" just means "play it now" — same fallback loadQueue/
-    // startRadio already have via playIndex().
-    void enqueueNext(const QString& sourceId, const Track& track);
-    void playLocalInput(QueueEntry entry);
+    // Inserts after a storage index (-1: at the end), in play order too.
+    void insertQueueEntry(QueueEntry entry, int afterIndex, bool playImmediately = false);
+
 #ifdef Q_OS_ANDROID
     void setContentOpener(std::function<int(const QString&)> opener)
     {
         audioPlayer_->setContentOpener(std::move(opener));
     }
 #endif
-    void enqueueAtEnd(const QString& sourceId, const Track& track);
 
     // Editing the queue by hand, by QueueEntry::uid. Both leave what plays
     // alone and return false, changing nothing, for an entry that isn't there
@@ -169,6 +161,8 @@ public:
     // To just before `beforeUid` in play order (0: to the end of it). With
     // shuffle on only the play order changes, not queue().
     bool moveInQueue(quint64 uid, quint64 beforeUid);
+    bool moveToPlayNext(quint64 uid, int fallbackIndex = -1);
+    bool canEditQueueIndex(int index) const;
     // Indices of queue() in the order they play: the shuffled one, or 0, 1, 2…
     QVector<int> playOrder() const;
     // A track being started (even while its source wakes up) takes over the
@@ -191,6 +185,7 @@ public:
     bool handleTrackError(const QString& sourceId, const QJsonObject& data, const QString& message = { });
 
     void togglePause();
+    void resumeCurrent();
     void stop();
     // Stops like stop(), but not by choice: the current track's source went
     // away. No halted() — playback was still wanted.
@@ -212,8 +207,7 @@ public:
     // Play modes, kept as the user set them; a radio overrides what it
     // can't do (its queue grows as it plays, so there's no whole list to
     // shuffle or start over) — see shuffleActive()/effectiveRepeatMode().
-    // Shuffle picks a random play order over the queue without reordering
-    // it, so the track list keeps its order.
+    // Shuffle changes the play order without changing the stored queue.
     void setShuffle(bool on);
     void setRepeatMode(RepeatMode mode);
     bool shuffle() const { return shuffle_; }
@@ -319,7 +313,6 @@ private:
     void resetQueueEdits();
     int queueIndexForUid(quint64 uid) const;
     bool isPinned(int index) const;
-    int insertNext(QueueEntry entry);
     void playIndex(int index, bool isRetry = false);
     // isRetry: re-resolving the track that just failed to start — it was
     // already announced (trackChanged), so history and notifications must

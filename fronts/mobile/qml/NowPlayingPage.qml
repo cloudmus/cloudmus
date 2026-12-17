@@ -250,6 +250,7 @@ Item {
                 nowPlaying: page.nowPlaying
                 playlist: page.backend.playlist
                 collapse: 1 - page.progress
+                miniRightReserve: nowPlayingGuests.hasGuests ? nowPlayingGuests.implicitWidth + Theme.dp(8) : 0
                 // The bar, in the panel's coordinates: the page's width at its bottom.
                 miniRect: Qt.rect(-trackPanel.x, page.height - Theme.miniPlayerHeight - trackPanel.y, page.width, Theme.miniPlayerContent)
                 // The picture stays as large as it gets: scaled, not decoded anew
@@ -274,6 +275,24 @@ Item {
                 // Larger than on a head unit: the title and the artist have the width.
                 titleSizeAbove: Theme.dp(24)
                 artistSizeAbove: Theme.dp(18)
+            }
+
+            RemoteGuestsStrip {
+                id: nowPlayingGuests
+                objectName: "nowPlayingRemoteGuests"
+                readonly property real _modesLeft: page.width - Theme.padding
+                    - (trackPanel._hasModes ? trackPanel._miniModesWidth - Theme.dp(4) : 0)
+                readonly property real _miniX: _modesLeft - implicitWidth - Theme.dp(4)
+                readonly property real _miniY: page.height - Theme.miniPlayerHeight + Theme.dp(14)
+                    + (Theme.dp(48) - _badgeSize) / 2 - _headroom
+                readonly property real _fullX: (page.width - implicitWidth) / 2
+                readonly property real _fullY: Theme.barHeight + Theme.dp(12) - _headroom
+                iconScale: 0.82 + 0.18 * page.progress
+                x: _miniX + (_fullX - _miniX) * page.progress
+                y: _miniY + (_fullY - _miniY) * page.progress
+                hostVisible: page.visible
+                remote: page.backend.remoteControl
+                bubbleParent: page
             }
         }
     }
