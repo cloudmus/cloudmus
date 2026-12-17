@@ -116,6 +116,10 @@ public:
     // queue, which goes on as it is).
     void dropTracks(const QString& sourceId, const QStringList& trackIds);
 
+    // Whether moveToPlayNext() would move this entry: not the playing one, nor
+    // the one that's next already.
+    bool canMoveToPlayNext(quint64 uid) const;
+
 public slots:
     // The hero's Play: (re)starts the active playlist.
     void play();

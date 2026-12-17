@@ -28,6 +28,10 @@ class MainScreen : public QObject {
     // How far each track downloaded ahead has got, 0 to 1, in play order.
     Q_PROPERTY(QVariantList preloadFractions READ preloadFractions NOTIFY preloadFractionsChanged)
 
+    // The row, of the filtered ones, of the track that plays or, with nothing
+    // loaded, of the saved one; -1 if there's none or the filter hides it.
+    Q_PROPERTY(int currentRow READ currentRow NOTIFY currentRowChanged)
+
     // Where swiping the track panel would go, and what to show coming in. Without
     // a next one a station can still go on: its next one is fetched on going there.
     // The playing track's artists that have a page to go to: {id, name}.
@@ -62,6 +66,7 @@ public:
     bool canGoPrevious() const { return previous_.exists; }
     QString previousCoverUrl() const { return previous_.coverUrl; }
     QString previousSeed() const { return previous_.seed; }
+    int currentRow() const { return currentRow_; }
     bool canDownloadPlaylist() const { return canDownload_; }
     bool playlistDownloading() const { return downloading_; }
     double playlistDownloadProgress() const { return downloadProgress_; }
@@ -70,6 +75,9 @@ public slots:
     void setFilter(const QString& text);
     // `row`: of the filtered rows.
     void playRow(int row);
+    // ActivePlaylist::moveInQueue() for a view in another process, which can't
+    // have its answer: moveRefused() if it wasn't done.
+    void moveEntry(quint64 uid, quint64 beforeUid);
     // The badge tapped: every service checked now, and what's known told.
     void checkConnection();
     // The app came to the foreground or left it (the UI process says so: the
@@ -88,6 +96,8 @@ signals:
     // not among them). Only then, for a view to go to it: a row that merely
     // moved isn't news.
     void playingRowChanged(int row);
+    void currentRowChanged();
+    void moveRefused(quint64 uid);
     void canGoNextChanged();
     void nextCoverUrlChanged();
     void nextSeedChanged();
@@ -109,11 +119,13 @@ private:
     bool radioGoesOn() const;
     void refreshNeighbors();
     void readDownload();
+    void readCurrentRow();
 
     App::Core& core_;
     Neighbor next_;
     Neighbor previous_;
     TrackFilterModel filter_;
+    int currentRow_ = -1;
     bool canDownload_ = false;
     bool downloading_ = false;
     double downloadProgress_ = -1;

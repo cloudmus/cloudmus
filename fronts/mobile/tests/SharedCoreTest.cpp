@@ -18,6 +18,7 @@
 #include <QSGRendererInterface>
 #include <QDateTime>
 #include <QSettings>
+#include <QStandardItemModel>
 #include <QPointingDevice>
 #include <QSignalSpy>
 #include <QStyleHints>
@@ -55,6 +56,7 @@
 #include "SourcePage.h"
 #include "QrImageProvider.h"
 #include "QrPicture.h"
+#include "QueueDrag.h"
 #include "TestSupport.h"
 
 #include <QtQml/QQmlExtensionPlugin>
@@ -177,6 +179,109 @@ void forEachItem(QQuickItem* root, const std::function<void(QQuickItem*)>& visit
     for (QQuickItem* child : root->childItems())
         forEachItem(child, visit);
 }
+
+// The main screen over replicas, as on Android, with a queue of the fake
+// playlist's two tracks and `extra` more (a1, a2…) after them.
+struct QueueScreen {
+    QTemporaryDir dir;
+    App::MobileCore core { App::MobileCore::Paths { dir.filePath("core.ini") } };
+    Remote::Host host { core, dir.filePath("core.sock") };
+    Ui::Backend backend { dir.filePath("core.sock") };
+    Ui::Platform platform { dir.path() };
+    QQmlApplicationEngine engine;
+    QQuickWindow* window = nullptr;
+    QQuickItem* list = nullptr;
+    std::unique_ptr<QPointingDevice> finger { QTest::createTouchDevice() };
+
+    void open(int extra, QSize size = QSize(420, 860))
+    {
+        QTRY_VERIFY_WITH_TIMEOUT(backend.ready(), 5000);
+        playFake(core);
+        for (int i = 1; i <= extra; ++i) {
+            Track track;
+            track.id = QStringLiteral("a%1").arg(i);
+            track.title = QStringLiteral("Added %1").arg(i);
+            track.durationMs = 180000;
+            core.core().activePlaylist().addToQueue(QStringLiteral("fake"), track);
+        }
+        engine.addImageProvider(QStringLiteral("aura"), new Ui::AuraImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new Ui::CoverImageProvider);
+        engine.addImageProvider(QStringLiteral("qr"), new Ui::QrImageProvider);
+        engine.setInitialProperties({
+            { "backend", QVariant::fromValue<QObject*>(&backend) },
+            { "platform", QVariant::fromValue<QObject*>(&platform) },
+        });
+        engine.loadFromModule("Cloudmus.Mobile", "Main");
+        window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(size);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(startScreenGone(window));
+        list = findItem(window->contentItem(), QStringLiteral("mainList"));
+        QVERIFY(list);
+        QTRY_COMPARE(list->property("count").toInt(), extra + 2);
+        QTRY_VERIFY(row(1) && row(1)->property("editable").toBool());
+    }
+
+    // The queue's tracks, in the order they play.
+    QStringList ids()
+    {
+        QStringList ids;
+        for (const auto& entry : core.core().activePlaylist().entries())
+            ids.append(entry.track.id);
+        return ids;
+    }
+    quint64 uid(int at) { return core.core().activePlaylist().entries().at(at).uid; }
+
+    QQuickItem* row(int at) const
+    {
+        QQuickItem* item = nullptr;
+        QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, item), Q_ARG(int, at));
+        return item;
+    }
+    // The middle of the row's grip, in the window.
+    QPoint grip(int at) const { return row(at)->mapToScene(QPointF(row(at)->width() - 20, row(at)->height() / 2)).toPoint(); }
+
+    void press(QPoint at) { QTest::touchEvent(window, finger.get()).press(0, at, window); }
+    void move(QPoint from, QPoint to)
+    {
+        for (int i = 1; i <= 10; ++i) {
+            QTest::qWait(16);
+            QTest::touchEvent(window, finger.get()).move(0, from + (to - from) * i / 10, window);
+        }
+        QTest::qWait(32);
+    }
+    void release(QPoint at) { QTest::touchEvent(window, finger.get()).release(0, at, window); }
+    void drag(QPoint from, QPoint to)
+    {
+        press(from);
+        move(from, to);
+        release(to);
+    }
+    // Dragged by its grip, by so many rows, once the last drag is over: the
+    // replica's rows come late.
+    void dragRow(int at, int rows)
+    {
+        QTRY_VERIFY(!busy());
+        const QPoint from = grip(at);
+        drag(from, from + QPoint(0, rows * int(row(at)->height())));
+    }
+    bool dragging() const
+    {
+        return findItem(window->contentItem(), QStringLiteral("queueReorder"))->property("dragging").toBool();
+    }
+    bool busy() const { return findItem(window->contentItem(), QStringLiteral("queueReorder"))->property("busy").toBool(); }
+    QQuickItem* button() const { return findItem(window->contentItem(), QStringLiteral("currentTrackButton")); }
+    void shot(const char* name) const
+    {
+        const QString shots = qEnvironmentVariable("CLOUDMUS_MOBILE_SHOTS");
+        if (shots.isEmpty())
+            return;
+        QDir().mkpath(shots);
+        QTest::qWait(400);
+        window->grabWindow().save(shots + QLatin1Char('/') + QLatin1String(name) + QStringLiteral(".png"));
+    }
+};
 
 } // namespace
 
@@ -3391,6 +3496,407 @@ private slots:
         if (!shots.isEmpty()) {
             QDir().mkpath(shots);
             window->grabWindow().save(shots + QStringLiteral("/track-row.png"));
+        }
+    }
+
+    // A row taken by its grip goes where it's let go: up, down and across the
+    // playing one. The list stays put, and no long press opens anything.
+    void queueRowsAreDraggedByTheirGrips()
+    {
+        QueueScreen screen;
+        screen.open(5);
+        if (QTest::currentTestFailed())
+            return;
+        const QString current = screen.core.nowPlaying().track().id;
+        QCOMPARE(screen.ids(), QStringList({ "t1", "t2", "a1", "a2", "a3", "a4", "a5" }));
+        // The playing row has none: it can't be moved.
+        QCOMPARE(screen.row(0)->property("grip").toBool(), false);
+        QCOMPARE(screen.row(1)->property("grip").toBool(), true);
+
+        // Up, held for longer than a long press on the way.
+        QPoint from = screen.grip(4);
+        const int step = int(screen.row(4)->height());
+        screen.press(from);
+        QTest::qWait(1000);
+        QVERIFY(screen.dragging());
+        screen.move(from, from - QPoint(0, 3 * step));
+        QCOMPARE(screen.list->property("contentY").toReal(), 0.0);
+        QVERIFY(!screen.window->findChild<QObject*>("trackSheet")->property("visible").toBool());
+        auto* lifted = findItem(screen.window->contentItem(), QStringLiteral("draggedRow"));
+        QVERIFY(lifted);
+        // The others have parted for it.
+        QTRY_COMPARE(screen.row(1)->mapToScene(QPointF()).y(), screen.row(0)->mapToScene(QPointF()).y() + 2 * step);
+        screen.shot("queue-phone-dragging-dark");
+        screen.release(from - QPoint(0, 3 * step));
+        QTRY_COMPARE(screen.ids(), QStringList({ "t1", "a3", "t2", "a1", "a2", "a4", "a5" }));
+        QTRY_VERIFY(!findItem(screen.window->contentItem(), QStringLiteral("draggedRow")));
+        QTRY_COMPARE(screen.row(1)->property("title").toString(), QStringLiteral("Added 3"));
+        QCOMPARE(screen.row(1)->opacity(), 1.0);
+
+        // Down.
+        screen.dragRow(1, 4);
+        QTRY_COMPARE(screen.ids(), QStringList({ "t1", "t2", "a1", "a2", "a4", "a3", "a5" }));
+        // To the very end, past the last row.
+        QTRY_VERIFY(!screen.busy());
+        screen.dragRow(2, 8);
+        QTRY_COMPARE(screen.ids(), QStringList({ "t1", "t2", "a2", "a4", "a3", "a5", "a1" }));
+
+        // Across the playing row: it has played then, and is faded.
+        QTRY_VERIFY(!screen.busy());
+        QCOMPARE(screen.row(3)->property("title").toString(), QStringLiteral("Added 4"));
+        screen.dragRow(3, -3);
+        QTRY_COMPARE(screen.ids(), QStringList({ "a4", "t1", "t2", "a2", "a3", "a5", "a1" }));
+        QTRY_COMPARE(screen.row(0)->property("dimmed").toBool(), true);
+        QCOMPARE(findItem(screen.row(0), QStringLiteral("rowTexts"))->opacity(), 0.5);
+        QCOMPARE(findItem(screen.row(0), QStringLiteral("rowGrip"))->opacity(), 1.0);
+        QCOMPARE(screen.row(1)->property("dimmed").toBool(), false);
+        QCOMPARE(screen.core.nowPlaying().track().id, current);
+
+        // The playing row's place at the right end is the row itself.
+        const QPoint playing = screen.grip(1);
+        screen.drag(playing, playing + QPoint(0, 2 * step));
+        QTest::qWait(300);
+        QCOMPARE(screen.ids().at(1), QStringLiteral("t1"));
+        QVERIFY(!screen.dragging());
+    }
+
+    // Escape, and a list that changes under the finger.
+    void aDragIsCancelledOrOutlivesTheListChanging()
+    {
+        QueueScreen screen;
+        screen.open(5);
+        if (QTest::currentTestFailed())
+            return;
+        const QStringList before = screen.ids();
+        const int step = int(screen.row(1)->height());
+
+        QPoint from = screen.grip(4);
+        screen.press(from);
+        screen.move(from, from - QPoint(0, 2 * step));
+        QVERIFY(screen.dragging());
+        QTest::keyClick(screen.window, Qt::Key_Escape);
+        QVERIFY(!screen.dragging());
+        screen.release(from - QPoint(0, 2 * step));
+        QTRY_VERIFY(!findItem(screen.window->contentItem(), QStringLiteral("draggedRow")));
+        QCOMPARE(screen.ids(), before);
+        QCOMPARE(screen.row(4)->opacity(), 1.0);
+
+        // Tracks come and go above and below: the same one is still held.
+        from = screen.grip(4); // a3
+        screen.press(from);
+        screen.move(from, from + QPoint(0, step));
+        screen.core.core().activePlaylist().removeFromQueue(screen.uid(1)); // t2
+        Track late;
+        late.id = QStringLiteral("late");
+        late.title = QStringLiteral("Late");
+        screen.core.core().activePlaylist().addToQueue(QStringLiteral("fake"), late);
+        QTRY_COMPARE(screen.list->property("count").toInt(), 7);
+        QTest::qWait(300);
+        QVERIFY(screen.dragging());
+        screen.move(from + QPoint(0, step), from - QPoint(0, 3 * step));
+        screen.release(from - QPoint(0, 3 * step));
+        QTRY_COMPARE(screen.ids(), QStringList({ "t1", "a3", "a1", "a2", "a4", "a5", "late" }));
+        QTest::qWait(300);
+
+        // It's removed meanwhile: nothing left to hold.
+        from = screen.grip(3);
+        screen.press(from);
+        screen.move(from, from - QPoint(0, step));
+        screen.core.core().activePlaylist().removeFromQueue(screen.uid(3));
+        QTRY_VERIFY(!screen.dragging());
+        screen.release(from - QPoint(0, step));
+        QCOMPARE(screen.ids(), QStringList({ "t1", "a3", "a1", "a4", "a5", "late" }));
+        QTest::qWait(300);
+
+        // It starts playing: put back.
+        from = screen.grip(3); // a4
+        screen.press(from);
+        screen.move(from, from + QPoint(0, step));
+        screen.core.core().activePlaylist().playRow(3);
+        QTRY_VERIFY(!screen.dragging());
+        screen.release(from + QPoint(0, step));
+        QTest::qWait(300);
+        QCOMPARE(screen.ids(), QStringList({ "t1", "a3", "a1", "a4", "a5", "late" }));
+    }
+
+    // Near an edge the list scrolls by itself, the track playing meanwhile
+    // doesn't take it away, and the row goes where it's got to.
+    void aDragScrollsTheListAtItsEdges()
+    {
+        QueueScreen screen;
+        screen.open(30);
+        if (QTest::currentTestFailed())
+            return;
+        const QPoint from = screen.grip(2);
+        const QPoint edge(from.x(), int(screen.list->mapToScene(QPointF(0, screen.list->height())).y()) - 8);
+        screen.press(from);
+        screen.move(from, edge);
+        QTRY_VERIFY_WITH_TIMEOUT(screen.list->property("contentY").toReal() > 600, 5000);
+        const QPoint middle(from.x(), 430);
+        screen.move(edge, middle);
+        const qreal at = screen.list->property("contentY").toReal();
+        screen.core.core().activePlaylist().playRow(1);
+        QTest::qWait(700);
+        QCOMPARE(screen.list->property("contentY").toReal(), at);
+        screen.release(middle);
+        QTRY_VERIFY(screen.ids().indexOf(QStringLiteral("a1")) > 10);
+    }
+
+    // What the view shows while it waits for the core, and what's done when no
+    // answer comes, or a refusal.
+    void aMoveNotAnsweredGoesBack()
+    {
+        QStandardItemModel model;
+        model.setItemRoleNames({ { Qt::UserRole, "uid" }, { Qt::UserRole + 1, "editable" } });
+        for (int i = 1; i <= 4; ++i) {
+            auto* item = new QStandardItem;
+            item->setData(i, Qt::UserRole);
+            item->setData(i != 1, Qt::UserRole + 1);
+            model.appendRow(item);
+        }
+        Ui::QueueDrag drag;
+        drag.setModel(&model);
+        QSignalSpy asked(&drag, &Ui::QueueDrag::moveRequested);
+        QVERIFY(!drag.start(0)); // not to be moved
+        QVERIFY(drag.start(3));
+        drag.setTo(1);
+        drag.release();
+        QCOMPARE(asked.size(), 1);
+        QCOMPARE(asked.last().at(0).toULongLong(), 4ULL);
+        QCOMPARE(asked.last().at(1).toULongLong(), 2ULL);
+        QCOMPARE(drag.state(), Ui::QueueDrag::Waiting);
+        QCOMPARE(drag.to(), 1);
+        QElapsedTimer waited;
+        waited.start();
+        QTRY_COMPARE_WITH_TIMEOUT(drag.state(), Ui::QueueDrag::Returning, 2000);
+        QVERIFY(waited.elapsed() >= 900);
+        QCOMPARE(drag.to(), 3);
+        QTRY_COMPARE(drag.state(), Ui::QueueDrag::Idle);
+
+        // Past the last row is the end of the queue.
+        QVERIFY(drag.start(1));
+        drag.setTo(10);
+        drag.release();
+        QCOMPARE(asked.last().at(1).toULongLong(), 0ULL);
+        drag.refuse(2);
+        QCOMPARE(drag.state(), Ui::QueueDrag::Returning);
+        // Taken anew while it goes back.
+        QVERIFY(drag.start(1));
+        // Let go where it was: nothing asked.
+        drag.release();
+        QCOMPARE(asked.size(), 2);
+
+        // The list made anew under the finger.
+        QTRY_COMPARE(drag.state(), Ui::QueueDrag::Idle);
+        QVERIFY(drag.start(2));
+        model.clear();
+        QCOMPARE(drag.state(), Ui::QueueDrag::Idle);
+    }
+
+    // The track's sheet from the main list moves and removes the entry itself.
+    void theTrackSheetEditsTheQueue()
+    {
+        QueueScreen screen;
+        screen.open(3);
+        if (QTest::currentTestFailed())
+            return;
+        QObject* track = screen.backend.trackScreen();
+        const auto show = [&](int row, const char* title) {
+            QMetaObject::invokeMethod(track, "showActiveRow", Q_ARG(int, row));
+            QTRY_COMPARE(track->property("title").toString(), QString::fromLatin1(title));
+        };
+        const auto can = [&](const char* name) { return track->property(name).toBool(); };
+
+        // The playing one: it stays.
+        show(0, "Track t1");
+        QTRY_VERIFY(!can("canPlayNext") && !can("canAddToEnd") && !can("canRemoveFromQueue"));
+        // The next one already.
+        show(1, "Track t2");
+        QTRY_VERIFY(!can("canPlayNext") && can("canAddToEnd") && can("canRemoveFromQueue"));
+
+        // In the sheet itself.
+        auto* sheet = screen.window->findChild<QObject*>("trackSheet");
+        show(3, "Added 2");
+        QVERIFY(QMetaObject::invokeMethod(sheet, "open"));
+        QTRY_VERIFY(sheet->property("opened").toBool());
+        auto* next = sheet->findChild<QQuickItem*>("playNext");
+        auto* remove = sheet->findChild<QQuickItem*>("removeFromQueue");
+        auto* last = sheet->findChild<QQuickItem*>("addToEnd");
+        QVERIFY(next && remove && last);
+        QTRY_VERIFY(next->isVisible() && remove->isVisible() && last->isVisible());
+        QCOMPARE(last->property("text").toString(), QStringLiteral("Add to the end"));
+        screen.shot("queue-phone-sheet-dark");
+        QVERIFY(QMetaObject::invokeMethod(next, "clicked"));
+        // Moved, not added again.
+        QTRY_COMPARE(screen.ids(), QStringList({ "t1", "a2", "t2", "a1", "a3" }));
+        QTRY_VERIFY(!sheet->property("visible").toBool());
+
+        show(1, "Added 2");
+        QMetaObject::invokeMethod(track, "addToQueue");
+        QTRY_COMPARE(screen.ids(), QStringList({ "t1", "t2", "a1", "a3", "a2" }));
+        show(2, "Added 1");
+        QMetaObject::invokeMethod(track, "removeFromQueue");
+        QTRY_COMPARE(screen.ids(), QStringList({ "t1", "t2", "a3", "a2" }));
+
+        // Shown, and the list changes before it's asked: by the entry, not the row.
+        show(2, "Added 3");
+        screen.core.core().activePlaylist().moveInQueue(screen.uid(3), screen.uid(1));
+        QMetaObject::invokeMethod(track, "removeFromQueue");
+        QTRY_COMPARE(screen.ids(), QStringList({ "t1", "a2", "t2" }));
+        // Gone: nothing to remove, and it can be queued as any track.
+        QTRY_VERIFY(!can("canRemoveFromQueue") && can("canPlayNext") && can("canAddToEnd"));
+        QMetaObject::invokeMethod(track, "playNext");
+        QTRY_COMPARE(screen.ids(), QStringList({ "t1", "a3", "a2", "t2" }));
+    }
+
+    // Away from the playing row a button takes back to it; a filter takes the
+    // grips and, hiding the row, the button.
+    void theRoundButtonGoesToTheCurrentTrack()
+    {
+        QueueScreen screen;
+        screen.open(30);
+        if (QTest::currentTestFailed())
+            return;
+        auto* button = screen.button();
+        QVERIFY(button);
+        QVERIFY(!button->isVisible());
+        const qreal step = screen.row(0)->height();
+        const auto contentY = [&] { return screen.list->property("contentY").toReal(); };
+
+        // Half of the row is enough to be seen; less isn't.
+        screen.list->setProperty("contentY", step * 0.4);
+        QTest::qWait(250);
+        QVERIFY(!button->isVisible());
+        screen.list->setProperty("contentY", step * 8);
+        QTRY_COMPARE(button->opacity(), 1.0);
+        auto* arrow = findItem(button, QStringLiteral("arrow"));
+        QVERIFY(arrow);
+        QCOMPARE(arrow->property("name").toString(), QStringLiteral("arrow_upward"));
+        // In the corner, above the mini player.
+        const QRectF at = button->mapRectToScene(button->boundingRect());
+        const qreal bottom = screen.list->mapToScene(QPointF(0, screen.list->height())).y();
+        QCOMPARE(at.right(), 420.0 - 16);
+        QCOMPARE(at.bottom(), bottom - 16);
+        QVERIFY(bottom < 860 - 100);
+        screen.shot("queue-phone-button-dark");
+
+        // The list goes on past the button at its end.
+        // As far as a finger scrolls it.
+        screen.list->setProperty("contentY", screen.list->property("originY").toReal()
+                + screen.list->property("contentHeight").toReal() + screen.list->property("bottomMargin").toReal()
+                - screen.list->height());
+        QTRY_VERIFY(screen.row(31));
+        QTRY_VERIFY(screen.row(31)->mapRectToScene(screen.row(31)->boundingRect()).bottom() <= at.top() + 1);
+
+        // Pressed, by a finger: the row comes to the middle, and the button goes.
+        const QPoint middle = button->mapRectToScene(button->boundingRect()).center().toPoint();
+        screen.press(middle);
+        screen.release(middle);
+        QTRY_COMPARE(contentY(), 0.0);
+        QTRY_VERIFY(!button->isVisible());
+
+        // Below what's in view.
+        screen.core.core().activePlaylist().playRow(20);
+        QTRY_VERIFY(screen.row(20) && screen.row(20)->property("isCurrent").toBool());
+        QTest::qWait(700);
+        screen.list->setProperty("contentY", 0.0);
+        QTRY_COMPARE(button->opacity(), 1.0);
+        QCOMPARE(arrow->property("name").toString(), QStringLiteral("arrow_downward"));
+        screen.shot("queue-phone-played-dark");
+
+        // Not while a row is held.
+        const QPoint grip = screen.grip(2);
+        screen.press(grip);
+        screen.move(grip, grip + QPoint(0, 30));
+        QTRY_VERIFY(!button->isVisible());
+        QTest::keyClick(screen.window, Qt::Key_Escape);
+        screen.release(grip + QPoint(0, 30));
+        QTRY_VERIFY(button->isVisible());
+
+        // Filtered: no grips; the row not matching, no button either.
+        QMetaObject::invokeMethod(findItem(screen.window->contentItem(), QStringLiteral("filterButton")), "clicked");
+        auto* filter = screen.window->findChild<QQuickItem*>("mainFilter");
+        filter->setProperty("text", QStringLiteral("Added 2")); // the playing one is a19
+        QTRY_COMPARE(screen.list->property("count").toInt(), 11);
+        QTRY_VERIFY(screen.row(0) && !screen.row(0)->property("grip").toBool());
+        QVERIFY(!findItem(screen.row(0), QStringLiteral("rowGrip"))->isVisible());
+        QTRY_VERIFY(!button->isVisible());
+        filter->setProperty("text", QString());
+        QTRY_VERIFY(button->isVisible());
+    }
+
+    // A head unit: the button over the list's right side, and over the covers
+    // when the list is narrowed to them, where there are no grips.
+    void theHeadUnitsListIsEditedAndNarrowed()
+    {
+        QueueScreen screen;
+        QSettings().setValue(QStringLiteral("ui/screenExpanded"), false);
+        const auto restore = qScopeGuard([] { QSettings().remove(QStringLiteral("ui/screenExpanded")); });
+        screen.open(30, QSize(1280, 600));
+        if (QTest::currentTestFailed())
+            return;
+        screen.core.core().activePlaylist().playRow(3);
+        QTRY_VERIFY(screen.row(3) && screen.row(3)->property("isCurrent").toBool());
+        QTest::qWait(700);
+        QTRY_VERIFY(screen.row(5)->property("grip").toBool());
+        const qreal step = screen.row(0)->height();
+        screen.list->setProperty("contentY", step * 12);
+        auto* button = screen.button();
+        QTRY_COMPARE(button->opacity(), 1.0);
+        screen.shot("queue-headunit-button-dark");
+        const QPoint grip = screen.grip(14);
+        screen.press(grip);
+        screen.move(grip, grip + QPoint(0, int(step * 2)));
+        screen.shot("queue-headunit-dragging-dark");
+        screen.release(grip + QPoint(0, int(step * 2)));
+        QTRY_COMPARE(screen.ids().indexOf(QStringLiteral("a13")), 16);
+
+        QTest::qWait(300);
+        QMetaObject::invokeMethod(screen.window->findChild<QQuickItem*>("screenModeToggle"), "clicked");
+        auto* page = screen.window->findChild<QQuickItem*>("playlist");
+        QTRY_COMPARE(page->property("screenProgress").toReal(), 1.0);
+        // (Playback going on may have brought the list to its row meanwhile.)
+        screen.list->setProperty("contentY", step * 12);
+        QTest::qWait(300);
+        QTRY_VERIFY(screen.row(14) && !screen.row(14)->property("grip").toBool());
+        QTRY_VERIFY(button->isVisible());
+        // In the middle of the covers, within them.
+        auto* covers = screen.list->parentItem();
+        const QRectF column = covers->mapRectToScene(covers->boundingRect());
+        const QRectF at = button->mapRectToScene(button->boundingRect());
+        QVERIFY2(qAbs(at.center().x() - column.center().x()) <= 1,
+            qPrintable(QStringLiteral("%1 %2").arg(at.center().x()).arg(column.center().x())));
+        QVERIFY(at.left() >= column.left() && at.right() <= column.right());
+        screen.shot("queue-headunit-covers-dark");
+    }
+
+    // The same pages in the light theme, for a look (CLOUDMUS_MOBILE_SHOTS).
+    void queueEditingShotsInTheLightTheme()
+    {
+        if (qEnvironmentVariable("CLOUDMUS_MOBILE_SHOTS").isEmpty())
+            QSKIP("screenshots only");
+        for (const QSize size : { QSize(420, 860), QSize(1280, 600) }) {
+            QueueScreen screen;
+            QSettings().setValue(QStringLiteral("ui/colorScheme"), QStringLiteral("light"));
+            const auto restore = qScopeGuard([] { QSettings().remove(QStringLiteral("ui/colorScheme")); });
+            screen.open(30, size);
+            if (QTest::currentTestFailed())
+                return;
+            const bool phone = size.width() < size.height();
+            screen.core.core().activePlaylist().playRow(14);
+            QTRY_VERIFY(screen.row(14) && screen.row(14)->property("isCurrent").toBool());
+            QTest::qWait(900);
+            // Played rows in view, the playing one below them.
+            const qreal step = screen.row(14)->height();
+            screen.list->setProperty("contentY", step * 3);
+            QTRY_VERIFY(screen.row(5) && screen.row(5)->property("grip").toBool());
+            screen.shot(phone ? "queue-phone-button-light" : "queue-headunit-button-light");
+            const QPoint grip = screen.grip(4);
+            const QPoint to = grip + QPoint(0, int(step * 1.6));
+            screen.press(grip);
+            screen.move(grip, to);
+            screen.shot(phone ? "queue-phone-dragging-light" : "queue-headunit-dragging-light");
+            screen.release(to);
         }
     }
 

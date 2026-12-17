@@ -264,6 +264,7 @@ ApplicationWindow {
 
         function canGoBack() {
             return window.onboardingOpen || depth > 1 || nowPlayingSheet.shown || trackSheet.visible
+                || (currentItem !== null && currentItem.reordering === true)
         }
         function goBack() {
             if (onboarding.item)

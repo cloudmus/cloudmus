@@ -865,6 +865,21 @@ bool ActivePlaylist::moveToPlayNext(quint64 uid)
     return playback_.moveToPlayNext(uid, liveSavedIndex());
 }
 
+bool ActivePlaylist::canMoveToPlayNext(quint64 uid) const
+{
+    const auto& queue = playback_.queue();
+    const auto order = playback_.playOrder();
+    const int head = playback_.playOrderHead();
+    const int mark = head >= 0 ? head : liveSavedIndex();
+    for (int index = 0; index < queue.size(); ++index) {
+        if (queue[index].uid == uid) {
+            return index != mark && playback_.canEditQueueIndex(index)
+                && order.indexOf(index) != order.indexOf(mark) + 1;
+        }
+    }
+    return false;
+}
+
 Rpc::Task<void> ActivePlaylist::loadTracks(PlaylistContext context, bool explicitRefresh)
 {
     if (context.isRadio() || (!context.isHistory && !playlistHasSource(context.playlist)))

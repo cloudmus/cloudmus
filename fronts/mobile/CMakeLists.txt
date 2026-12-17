@@ -223,6 +223,7 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/CircularLoader.qml
         qml/Chip.qml
         qml/CopyButton.qml
+        qml/CurrentTrackButton.qml
         qml/Cover.qml
         qml/CrossfadeImage.qml
         qml/DeveloperPage.qml
@@ -246,6 +247,7 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/PlaylistPage.qml
         qml/PreloadCells.qml
         qml/PullToRefresh.qml
+        qml/QueueReorder.qml
         qml/PulsingLogo.qml
         qml/Ripple.qml
         qml/ProxyPage.qml
@@ -301,6 +303,8 @@ qt_add_qml_module(cloudmus-mobile-ui
     SOURCES
         src/Ui/LogModel.cpp
         src/Ui/LogModel.h
+        src/Ui/QueueDrag.cpp
+        src/Ui/QueueDrag.h
 )
 
 # Shaders of the views' own, built to .qsb for every graphics API, at
