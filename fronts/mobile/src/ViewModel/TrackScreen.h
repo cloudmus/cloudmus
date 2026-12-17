@@ -35,6 +35,8 @@ class TrackScreen : public QObject {
     Q_PROPERTY(QString album READ album NOTIFY albumChanged)
     Q_PROPERTY(qint64 durationMs READ durationMs NOTIFY durationMsChanged)
     Q_PROPERTY(QString coverUrl READ coverUrl NOTIFY coverUrlChanged)
+    // It has a picture, whether or not that's at hand yet.
+    Q_PROPERTY(bool hasCover READ hasCover NOTIFY coverUrlChanged)
     Q_PROPERTY(QString largeCoverUrl READ largeCoverUrl NOTIFY largeCoverUrlChanged)
     Q_PROPERTY(QString seed READ seed NOTIFY seedChanged)
     Q_PROPERTY(QString sourceName READ sourceName NOTIFY sourceNameChanged)
@@ -75,6 +77,7 @@ public:
     QString album() const { return track_.album ? track_.album->title : QString(); }
     qint64 durationMs() const { return track_.durationMs; }
     QString coverUrl() const;
+    bool hasCover() const { return !coverSource().isEmpty(); }
     QVariantList captionLines() const;
     QString largeCoverUrl() const { return largeCover_.url(); }
     QString seed() const;
@@ -189,6 +192,8 @@ private:
     void showPlaylists();
     // A cover as a file: URL for an Image, or empty while it downloads.
     QString localCoverUrl(const QString& cover) const;
+    // The track's, or its album's.
+    QString coverSource() const;
 };
 
 } // namespace ViewModel

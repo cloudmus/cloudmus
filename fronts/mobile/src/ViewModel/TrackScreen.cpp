@@ -52,8 +52,12 @@ QString TrackScreen::artist() const
 
 QString TrackScreen::coverUrl() const
 {
-    return localCoverUrl(
-        track_.coverUrl.value_or(track_.album ? track_.album->coverUrl.value_or(QString()) : QString()));
+    return localCoverUrl(coverSource());
+}
+
+QString TrackScreen::coverSource() const
+{
+    return track_.coverUrl.value_or(track_.album ? track_.album->coverUrl.value_or(QString()) : QString());
 }
 
 QString TrackScreen::localCoverUrl(const QString& cover) const
@@ -352,8 +356,7 @@ void TrackScreen::announce()
     emit artistChanged();
     emit albumChanged();
     emit durationMsChanged();
-    if (largeCover_.update(sourceId_, track_.id, QString(),
-            track_.coverUrl.value_or(track_.album ? track_.album->coverUrl.value_or(QString()) : QString())))
+    if (largeCover_.update(sourceId_, track_.id, QString(), coverSource()))
         emit largeCoverUrlChanged();
     emit coverUrlChanged();
     emit seedChanged();

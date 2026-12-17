@@ -190,6 +190,24 @@ Item {
                 coverPicture.open()
             }
         }
+        // The picture over the screen is of what plays: it changes with it.
+        Connections {
+            target: panel.nowPlaying
+            enabled: coverPicture.opened
+            function onTrackChanged() {
+                if (!panel.nowPlaying.hasTrack) {
+                    coverPicture.close()
+                    return
+                }
+                panel.trackScreen.showPlaying()
+                if (!panel.trackScreen.hasCover) {
+                    coverPicture.close()
+                    return
+                }
+                panel.trackScreen.requestLargeCover()
+                coverPicture.unzoom()
+            }
+        }
         FullScreenPicture {
             id: coverPicture
             objectName: "trackCoverViewer"

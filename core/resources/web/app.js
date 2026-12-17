@@ -805,11 +805,38 @@ const trackCaption = (track) => {
   ];
 };
 
+const pictureLines = (origin) => origin.caption().filter((line) => line.text);
+const captionButtons = (lines) => lines.map((line) => el("button", {
+  type: "button",
+  // Without a page of its own it only closes, as a tap anywhere does.
+  onclick: () => goBack(line.run),
+}, icon(line.icon), el("span", {}, line.text)));
+
+// The playing track's picture goes on with what plays: `origin` is its new place.
+function followPicture(origin) {
+  const shown = viewer.shown;
+  const lines = pictureLines(origin);
+  shown.origin = origin;
+  viewer.box.querySelector(".caption").replaceChildren(...captionButtons(lines));
+  viewer.box.setAttribute("aria-label", lines[0]?.text || t("Show the picture"));
+  // The one before stays till this one is here.
+  coverUrl(origin.dataset.cover, true).then(async (src) => {
+    const image = el("img", { src, alt: lines[0]?.text || "", draggable: false });
+    await image.decode();
+    if (viewer.shown !== shown || shown.origin !== origin) return;
+    shown.aspect = image.naturalWidth / image.naturalHeight;
+    shown.frame.replaceChildren(image);
+    zoomTo(1, { x: 0, y: 0 }, { x: 0, y: 0 });
+    put(shown.frame, screenRect(shown));
+    if (!origin.classList.contains("inset")) origin.style.visibility = "hidden";
+  }).catch(() => {});
+}
+
 function openPicture(origin) {
   const small = origin.querySelector("img:not(.under):not(.large)") || origin.querySelector("img.large");
   if (!small || viewer.shown || backing) return;
   const large = origin.querySelector("img.large");
-  const lines = origin.caption().filter((line) => line.text);
+  const lines = pictureLines(origin);
   const frame = el(".frame", {}, el("img", { src: small.src, alt: lines[0]?.text || "", draggable: false }));
   const zoomer = el(".zoomer", {}, frame);
   const shown = { origin, frame, zoomer, aspect: small.naturalWidth / small.naturalHeight };
@@ -820,11 +847,7 @@ function openPicture(origin) {
   if (large) sharper(large.src);
   else coverUrl(origin.dataset.cover, true).then(sharper, () => {});
   viewer.box.replaceChildren(el(".backdrop"), zoomer,
-    el(".caption", {}, lines.map((line) => el("button", {
-      type: "button",
-      // Without a page of its own it only closes, as a tap anywhere does.
-      onclick: () => goBack(line.run),
-    }, icon(line.icon), el("span", {}, line.text)))),
+    el(".caption", {}, captionButtons(lines)),
     el("button.sr", { type: "button", onclick: () => goBack() }, t("Close")));
   viewer.box.setAttribute("aria-label", lines[0]?.text || t("Show the picture"));
 
@@ -1426,7 +1449,12 @@ function drawPlayer() {
     parts.title.textContent = parts.barTitle.textContent;
     parts.artist.replaceChildren(...(track ? artistLinks(track.artists) : []));
     parts.barCover.replaceChildren(track ? trackCover(track) : cover("", "", {}));
+    const following = viewer.shown && parts.art.contains(viewer.shown.origin);
     parts.art.replaceChildren(track ? trackCover(track, { large: true, caption: () => trackCaption(track) }) : cover("", ""));
+    if (following) {
+      if (track?.cover) followPicture(parts.art.firstChild);
+      else goBack();
+    }
     parts.glow.replaceChildren();
     parts.glow.style.setProperty("--aura", aura(track?.album?.title || track?.title));
     if (track) loadCover(track.cover, false, parts.glow);

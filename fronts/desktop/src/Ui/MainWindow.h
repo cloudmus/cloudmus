@@ -59,6 +59,8 @@ class TrackListModel;
 
 namespace Ui {
 
+class PictureOverlay;
+
 class NavItemDelegate;
 using ViewModel::TrackListModel;
 class TrackRowDelegate;
@@ -240,7 +242,10 @@ private:
     std::optional<ImageSubject> heroSubject() const;
     // The picture grown out of `from` (in the window) over the window, with its
     // caption. A click on a line of that closes it and goes there.
-    void showImageViewer(const ImageSubject& subject, const QRect& from);
+    // `followPlaying`: the picture is the playing track's, and changes with it.
+    void showImageViewer(const ImageSubject& subject, const QRect& from, bool followPlaying = false);
+    // What `overlay` shows: the caption and, as far as it's at hand, the picture.
+    void setViewerSubject(PictureOverlay* overlay, const ImageSubject& subject, const QRect& origin);
     // `globalPos`: where a menu was asked; the picture grows from there.
     QRect imageViewerOrigin(const QPoint& globalPos) const;
     QRect heroCoverRect() const;

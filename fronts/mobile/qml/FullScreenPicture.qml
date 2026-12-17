@@ -158,6 +158,13 @@ Popup {
         gliding.stop()
     }
 
+    // Back to the whole of it, for a picture that's another one now.
+    function unzoom() {
+        _holdStill()
+        zoom = 1
+        pan = Qt.point(0, 0)
+    }
+
     // Into `at`, or back to the whole of it.
     function _toggleZoom(at) {
         const before = zoom

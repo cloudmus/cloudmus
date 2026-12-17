@@ -538,7 +538,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     });
     connect(heroPanel_, &HeroPanel::coverClicked, this, [this]() {
         if (const std::optional<ImageSubject> subject = heroSubject())
-            showImageViewer(*subject, heroCoverRect());
+            showImageViewer(*subject, heroCoverRect(), /*followPlaying=*/true);
     });
     connect(heroPanel_, &HeroPanel::linkClicked, this, [this](HeroPanel::Link link, const Artist& artist) {
         const std::optional<Playback::QueueEntry> entry = heroTrack();
@@ -1595,7 +1595,7 @@ void MainWindow::onHeroContextMenuRequested(const QPoint& pos)
     if (const std::optional<ImageSubject> subject = heroSubject()) {
         menu->addSeparator();
         menu->addAction(Theme::icon(QStringLiteral("fullscreen"), Theme::IconColor::Ink, 16), tr("View image"), this,
-            [this, subject = *subject]() { showImageViewer(subject, heroCoverRect()); });
+            [this, subject = *subject]() { showImageViewer(subject, heroCoverRect(), /*followPlaying=*/true); });
     }
     Theme::popupMenu(menu, heroPanel_->mapToGlobal(pos));
 }
@@ -1680,16 +1680,13 @@ QRect MainWindow::heroCoverRect() const
 
 QRect MainWindow::imageViewerOrigin(const QPoint& globalPos) const { return QRect(mapFromGlobal(globalPos), QSize()); }
 
-void MainWindow::showImageViewer(const ImageSubject& subject, const QRect& from)
+void MainWindow::showImageViewer(const ImageSubject& subject, const QRect& from, bool followPlaying)
 {
     const Covers::ImageCaption& caption = subject.caption;
-    const QString url = caption.bestUrl();
-    if (url.isEmpty())
+    if (caption.bestUrl().isEmpty())
         return;
-    coverArtCache_->assignSource(caption.sourceId, url);
     auto* overlay = new PictureOverlay(this, nullptr);
     overlay->setPhoto(true);
-    overlay->setCaption(caption);
     // The covers of an artist are cropped to their circle; the others show the picture whole.
     overlay->setFitsPlace(caption.kind != Covers::ImageCaption::Kind::Artist);
     QPointer<PictureOverlay> guard(overlay);
@@ -1705,6 +1702,44 @@ void MainWindow::showImageViewer(const ImageSubject& subject, const QRect& from)
         if (guard)
             guard->dismiss(origin);
     };
+    // Nothing to grow yet: a flat square, replaced by the picture as it arrives.
+    QPixmap blank(1, 1);
+    blank.fill(Qt::black);
+    overlay->present(origin, blank);
+    setViewerSubject(overlay, subject, origin);
+    connect(coverArtCache_, &Covers::CoverArtCache::pixmapReady, overlay, [this, guard](const QString& ready) {
+        if (!guard)
+            return;
+        const QString best = guard->property("bestUrl").toString();
+        // The smaller one meanwhile, never over the larger.
+        if (ready == best
+            || (ready == guard->property("coverUrl").toString() && coverArtCache_->source(best).isNull()))
+            guard->setPicture(QPixmap::fromImage(coverArtCache_->source(ready)));
+    });
+    if (!followPlaying)
+        return;
+    connect(&nowPlaying_, &ViewModel::NowPlaying::trackChanged, overlay, [this, guard, origin]() {
+        if (!guard || !guard->isOpen() || !playback_.hasCurrentTrack())
+            return;
+        const ImageSubject next = trackSubject(nowPlaying_.sourceId(), nowPlaying_.track());
+        if (next.caption.bestUrl().isEmpty()) {
+            guard->dismiss(origin);
+            return;
+        }
+        guard->unzoom();
+        setViewerSubject(guard, next, origin);
+    });
+}
+
+void MainWindow::setViewerSubject(PictureOverlay* overlay, const ImageSubject& subject, const QRect& origin)
+{
+    const Covers::ImageCaption& caption = subject.caption;
+    const QString url = caption.bestUrl();
+    overlay->setProperty("bestUrl", url);
+    overlay->setProperty("coverUrl", caption.coverUrl);
+    coverArtCache_->assignSource(caption.sourceId, url);
+    overlay->setCaption(caption);
+    QPointer<PictureOverlay> guard(overlay);
     overlay->onCaptionClicked
         = [this, guard, caption, album = subject.album, origin](Covers::ImageCaption::Target target) {
               if (guard)
@@ -1733,21 +1768,10 @@ void MainWindow::showImageViewer(const ImageSubject& subject, const QRect& from)
         picture = QPixmap::fromImage(coverArtCache_->source(caption.coverUrl));
     if (picture.isNull())
         picture = coverArtCache_->pixmap(caption.coverUrl, QSize(512, 512), Covers::CoverArtCache::Fit::Blurred);
-    if (picture.isNull()) {
-        // Nothing to grow yet: a flat square, replaced by the picture as it arrives.
-        picture = QPixmap(1, 1);
-        picture.fill(Qt::black);
-    }
-    overlay->present(origin, picture);
-    if (coverArtCache_->source(url).isNull()) {
+    // Null: what's shown stays till the picture arrives.
+    overlay->setPicture(picture);
+    if (coverArtCache_->source(url).isNull())
         coverArtCache_->request(url);
-        connect(coverArtCache_, &Covers::CoverArtCache::pixmapReady, overlay, [this, guard, url](const QString& ready) {
-            if (guard && ready == url)
-                guard->setPicture(QPixmap::fromImage(coverArtCache_->source(url)));
-        });
-    } else {
-        overlay->setPicture(QPixmap::fromImage(coverArtCache_->source(url)));
-    }
 }
 
 void MainWindow::toggleFavorite(const QString& sourceId, const QString& playlistId)
