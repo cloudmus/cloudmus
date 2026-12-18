@@ -95,6 +95,9 @@ h2 { font-size: 17px; margin: 28px var(--side) 8px; }
   padding: 0 4px 0 var(--side); text-align: left;
 }
 #queue .row { position: absolute; left: 0; right: 0; top: 0; }
+#queue .row { touch-action: pan-y; }
+#queue .row.swiping { user-select: none; }
+#queue .row.settling { transition: translate .16s ease-out, opacity .16s ease-out; }
 #queue.dragging .row:not(.dragged) { transition: transform .16s ease-out; }
 .row.dragged { z-index: 3; background: var(--raised); box-shadow: var(--shadow); border-radius: 12px; }
 .row .open { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 12px; text-align: left; }

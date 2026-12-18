@@ -479,6 +479,7 @@ const queue = {
         title: t("Drag to move"), "aria-hidden": "true",
         onpointerdown: (event) => this.startDrag(event, index, node),
       }));
+    if (this.editable && !entry.fixed) node.addEventListener("pointerdown", (event) => this.startSwipe(event, node, entry));
     node.classList.toggle("current", current);
     node.classList.toggle("played", index < this.current);
     node.classList.toggle("unavailable", entry.unavailable === true);
@@ -538,6 +539,60 @@ const queue = {
     this.box?.classList.remove("dragging");
     if (drop && drag.to !== drag.from) this.move(drag.from, drag.to);
     else this.place();
+  },
+  // A swipe across a row takes it out of the queue: it follows the finger, and
+  // let go past a third of its width, or thrown, it leaves; else it comes back.
+  // Up and down stays the page's (the rows are `touch-action: pan-y`).
+  startSwipe(down, node, entry) {
+    if (down.button || this.drag || down.target.closest(".grip")) return;
+    const stop = new AbortController();
+    let swiping = false;
+    let by = 0;
+    let speed = 0;
+    let last = down;
+    addEventListener("pointermove", (move) => {
+      if (move.pointerId !== down.pointerId) return;
+      const dx = move.clientX - down.clientX;
+      const dy = move.clientY - down.clientY;
+      if (!swiping) {
+        if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+          stop.abort(); // a scroll
+          return;
+        }
+        if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * 1.5 || this.drag) return;
+        swiping = true;
+        node.classList.add("swiping");
+      }
+      speed = (move.clientX - last.clientX) / Math.max(1, move.timeStamp - last.timeStamp);
+      last = move;
+      by = dx;
+      node.style.translate = `${dx}px 0`;
+      node.style.opacity = String(Math.max(.2, 1 - Math.abs(dx) / node.offsetWidth));
+    }, { signal: stop.signal });
+    const end = (up) => {
+      if (up.pointerId !== down.pointerId) return;
+      stop.abort();
+      if (!swiping) return;
+      swallowClick();
+      const thrown = Math.abs(speed) > .5 && speed * by > 0 && up.timeStamp - last.timeStamp < 100;
+      const leaves = up.type === "pointerup" && (Math.abs(by) > node.offsetWidth / 3 || thrown);
+      node.classList.add("settling");
+      const back = () => {
+        node.style.translate = "";
+        node.style.opacity = "";
+        settled(node).then(() => node.classList.remove("swiping", "settling"));
+      };
+      if (!leaves) {
+        back();
+        return;
+      }
+      node.style.translate = `${Math.sign(by) * node.offsetWidth}px 0`;
+      node.style.opacity = "0";
+      // The queue the app then sends is what counts; refused, the row is back.
+      settled(node).then(() => act("queue/remove", { uid: entry.uid })).then((done) => { if (!done) back(); });
+    };
+    addEventListener("pointerup", end, { signal: stop.signal });
+    addEventListener("pointercancel", end, { signal: stop.signal });
   },
   // Shown at once; the queue the app then sends is what counts.
   move(from, to) {
