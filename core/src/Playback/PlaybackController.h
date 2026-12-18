@@ -128,6 +128,11 @@ public:
     // beginning: what was playing when the app last ran. Not if little is left.
     void resumeAt(const QString& trackId, qint64 positionMs);
     void loadRadioQueue(const QString& sourceId, const QString& stationId, QVector<QueueEntry> entries, int startIndex);
+    // The queue of the last run, shown and editable before anything plays: as
+    // after stop(), no track is current and nothing is downloaded for it. A
+    // radio's (`radioSourceId` non-empty) awaitsStation(). Not over a queue
+    // that is there already.
+    void restoreQueue(QVector<QueueEntry> entries, const QString& radioSourceId = QString());
     // A radio playing without a station behind it yet.
     bool awaitsStation() const { return waveMode_ && waveStationId_.isEmpty(); }
     // Puts a started station behind the radio that awaitsStation(): what

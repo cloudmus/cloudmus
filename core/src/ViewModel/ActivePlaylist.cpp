@@ -152,7 +152,8 @@ ActivePlaylist::ActivePlaylist(Playback::PlaybackController& playback, Rpc::Sour
             && context_.sourceId == sourceId && pendingRestore_.playlistId.isEmpty()
             && !sources_.listingFailed(sourceId))
             loadTracks(context_).detach();
-        if (context_.isRadio() && context_.sourceId == sourceId && playback_.awaitsStation())
+        // Not for a restored queue that only waits: a station starts with the play.
+        if (context_.isRadio() && context_.sourceId == sourceId && playback_.awaitsStation() && playbackActive())
             attachStation(sourceId, context_.playlist.id).detach();
         // Asked to play with nothing saved of the radio and its source away.
         if (context_.isRadio() && context_.sourceId == sourceId && pendingRestore_.playlistId.isEmpty())
@@ -181,6 +182,9 @@ ActivePlaylist::ActivePlaylist(Playback::PlaybackController& playback, Rpc::Sour
         // whoever listens to playback is connected by then.
         QMetaObject::invokeMethod(this, &ActivePlaylist::resumeFromCache, Qt::QueuedConnection);
     }
+    // What's saved is the queue too, before anything plays: shown with its
+    // rows editable. After the resume above, which may play it from the disk.
+    QMetaObject::invokeMethod(this, &ActivePlaylist::restoreQueue, Qt::QueuedConnection);
     // History is back already, but a saved song that is not on disk can only
     // play once the source it came from is up.
     connect(&sources_, &Sources::playlistsLoaded, this, [this](const QString& sourceId, const QList<Playlist>&) {
@@ -681,6 +685,16 @@ Rpc::Task<void> ActivePlaylist::startRadio(
     emit startingRadioChanged(false);
 }
 
+bool ActivePlaylist::playbackActive() const { return playback_.hasCurrentTrack() || playback_.isStarting(); }
+
+void ActivePlaylist::restoreQueue()
+{
+    if (playback_.hasQueue() || !context_.isValid() || tracks_.isEmpty() || startingRadio_)
+        return;
+    int unused = 0;
+    playback_.restoreQueue(restoredQueue(unused), context_.isRadio() ? context_.sourceId : QString());
+}
+
 QVector<Playback::QueueEntry> ActivePlaylist::restoredQueue(int& baseIndex) const
 {
     QVector<Playback::QueueEntry> entries = tracks_;
@@ -770,7 +784,9 @@ void ActivePlaylist::play()
     if (!context_.isValid())
         return;
     if (context_.isRadio()) {
-        const std::optional<Track> resumeTrack = !playback_.hasQueue() && !tracks_.isEmpty()
+        // Nothing is playing and what's queued is only what was restored.
+        const bool restored = !playback_.hasQueue() || (playback_.awaitsStation() && !playbackActive());
+        const std::optional<Track> resumeTrack = restored && !tracks_.isEmpty()
             ? std::optional<Track>(tracks_[resumeIndex()].track)
             : std::nullopt;
         if (resumeTrack)
@@ -837,6 +853,9 @@ void ActivePlaylist::playRow(int row)
         const int index = queueIndexForRow(row);
         if (index >= 0)
             playback_.playAt(index);
+        // A restored radio: the station attaches behind what plays.
+        if (context_.isRadio() && playback_.awaitsStation() && sourceAnswers(context_.sourceId))
+            attachStation(context_.sourceId, context_.playlist.id).detach();
     } else if (!restoredInputs_.isEmpty()) {
         auto queue = entries();
         if (row < 0 || row >= queue.size())
@@ -916,7 +935,8 @@ Rpc::Task<void> ActivePlaylist::loadTracks(PlaylistContext context, bool explici
             context_.playlist = *playlist;
         if (playlist)
             emit contextChanged();
-        if (explicitRefresh && mirrorsQueue_ && !playback_.isRadio()) {
+        // A queue that only waits (restoreQueue()) takes the fresh tracks too.
+        if (mirrorsQueue_ && !playback_.isRadio() && (explicitRefresh || !playbackActive())) {
             playback_.replaceQueue(entries);
         } else {
             if (!mirrorsQueue_)
@@ -1031,7 +1051,7 @@ void ActivePlaylist::resumePlayback()
         return;
     resumePending_ = false;
     // The user got something playing first.
-    if (playback_.hasQueue())
+    if (playbackActive())
         return;
     if (!context_.isRadio() && tracks_.isEmpty())
         return;
@@ -1043,7 +1063,7 @@ void ActivePlaylist::resumePlayback()
 
 void ActivePlaylist::resumeFromCache()
 {
-    if (!resumePending_ || !context_.isValid() || playback_.hasQueue())
+    if (!resumePending_ || !context_.isValid() || playbackActive())
         return;
     if (!lastLocalInputId_.isEmpty() && !restoredInputs_.isEmpty()) {
         int index = resumeIndex();
@@ -1217,8 +1237,20 @@ Rpc::Task<void> ActivePlaylist::attachStation(QString sourceId, QString seed)
 
 void ActivePlaylist::dropTracks(const QString& sourceId, const QStringList& trackIds)
 {
-    if (context_.isHistory || context_.sourceId != sourceId || playback_.hasQueue())
+    if (context_.isHistory || context_.sourceId != sourceId || playbackActive())
         return;
+    if (playback_.hasQueue()) {
+        // Restored, not playing: the tracks go from the queue.
+        QList<quint64> uids;
+        for (const Playback::QueueEntry& entry : playback_.queue()) {
+            if (entry.sourceId == sourceId && trackIds.contains(entry.track.id))
+                uids.append(entry.uid);
+        }
+        for (const quint64 uid : uids)
+            playback_.removeFromQueue(uid);
+        if (!context_.isRadio())
+            return; // the queue's change brought them down
+    }
     const qsizetype removed
         = tracks_.removeIf([&](const Playback::QueueEntry& entry) { return trackIds.contains(entry.track.id); });
     if (removed == 0)
@@ -1234,9 +1266,23 @@ void ActivePlaylist::applyPlaylistEdit(
         || context_.playlist.id != playlistId)
         return;
     context_.playlist.trackCount = trackCount;
-    // Only the not-yet-queued tracks — a running queue stays as it is.
-    if (playback_.hasQueue())
+    // A running queue stays as it is.
+    if (playbackActive())
         return;
+    if (playback_.hasQueue()) {
+        // Restored, not playing: the queue takes the edit.
+        if (added) {
+            playback_.insertQueueEntry(Playback::QueueEntry { sourceId, track }, -1, false);
+        } else {
+            for (const Playback::QueueEntry& entry : playback_.queue()) {
+                if (entry.track.id == track.id && !entry.userQueued) {
+                    playback_.removeFromQueue(entry.uid);
+                    break;
+                }
+            }
+        }
+        return;
+    }
     if (added) {
         tracks_.append(Playback::QueueEntry { sourceId, track });
     } else {

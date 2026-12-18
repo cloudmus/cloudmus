@@ -446,7 +446,9 @@ void PlaybackController::replaceQueue(const QVector<QueueEntry>& entries)
 
     if (shuffleActive()) {
         const int head = hasCurrentTrack() ? index_ : (startingIndex_ >= 0 ? startingIndex_ : awaitedIndex_);
-        if (order_.size() != oldSize) {
+        if (head < 0 && order_.isEmpty()) {
+            // Idle and not shuffled yet (restoreQueue()): it stays so.
+        } else if (order_.size() != oldSize) {
             reshuffle(head);
         } else {
             QVector<int> newOrder;
@@ -668,6 +670,11 @@ void PlaybackController::playAt(int index)
     startRetries_ = 0;
     skipStreak_ = 0;
     awaitingRadioTracks_ = false;
+    // A queue restored unshuffled gets its order as it is first played.
+    if (shuffleActive() && order_.size() != queue_.size()) {
+        reshuffle(index);
+        emit playOrderChanged();
+    }
     // Picking another track of the queue is not a skip, whichever way it
     // goes: a skip tells a radio "not this", and the station answers by
     // replacing what's queued. Where the queue stands now the station
@@ -701,6 +708,23 @@ void PlaybackController::loadRadioQueue(
     emit queueAvailabilityChanged(hasQueue());
     emit queueChanged();
     playIndex(startIndex);
+}
+
+void PlaybackController::restoreQueue(QVector<QueueEntry> entries, const QString& radioSourceId)
+{
+    if (hasQueue() || entries.isEmpty())
+        return;
+    resetQueueEdits();
+    invalidatePrepared();
+    setWaveMode(!radioSourceId.isEmpty());
+    awaitingRadioTracks_ = false;
+    waveSourceId_ = radioSourceId;
+    waveStationId_.clear();
+    for (QueueEntry& entry : entries)
+        entry = newQueueEntry(std::move(entry));
+    queue_ = std::move(entries);
+    emit queueAvailabilityChanged(true);
+    emit queueChanged();
 }
 
 void PlaybackController::attachStation(const QString& sourceId, const QString& stationId, const QList<Track>& tracks)

@@ -196,6 +196,10 @@ private:
     void loadCachedTracks();
     void saveCachedTracks() const;
     QVector<Playback::QueueEntry> restoredQueue(int& baseIndex) const;
+    // A track plays or is on its way: not what merely waits in the queue.
+    bool playbackActive() const;
+    // The saved tracks queued, though nothing plays: for them to be edited.
+    void restoreQueue();
     // Makes `context` active and plays it from what was saved of its tracks;
     // false if nothing was.
     bool activateFromCache(const PlaylistContext& context);

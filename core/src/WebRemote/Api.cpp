@@ -498,7 +498,8 @@ void Api::checkQueueHead()
     const auto& playback = core_.playback();
     const int index = playback.playOrderHead();
     const quint64 uid = index >= 0 && index < playback.queue().size() ? playback.queue()[index].uid : 0;
-    const int row = playback.hasQueue() ? -1 : core_.activePlaylist().savedRow();
+    // Before anything plays, the saved row marks the place (a restored queue has no head yet).
+    const int row = index < 0 ? core_.activePlaylist().savedRow() : -1;
     if (headUid_ != uid || savedRow_ != row) {
         headUid_ = uid;
         savedRow_ = row;
@@ -535,8 +536,9 @@ QJsonObject Api::queueSummary() const
         { QStringLiteral("revision"), qint64(queueRevision_) },
         { QStringLiteral("total"), editable ? playback.queue().size() : core_.activePlaylist().count() },
         { QStringLiteral("current"),
-            editable ? core_.activePlaylist().rowForQueueIndex(playback.playOrderHead())
-                     : core_.activePlaylist().savedRow() },
+            editable && playback.playOrderHead() >= 0
+                ? core_.activePlaylist().rowForQueueIndex(playback.playOrderHead())
+                : core_.activePlaylist().savedRow() },
     };
 }
 
@@ -569,7 +571,7 @@ QJsonObject Api::queuePage(qsizetype offset, qsizetype limit)
     return {
         { QStringLiteral("revision"), qint64(queueRevision_) },
         { QStringLiteral("total"), total },
-        { QStringLiteral("current"), editable ? order.indexOf(head) : core_.activePlaylist().savedRow() },
+        { QStringLiteral("current"), editable && head >= 0 ? order.indexOf(head) : core_.activePlaylist().savedRow() },
         { QStringLiteral("offset"), offset },
         { QStringLiteral("editable"), editable },
         { QStringLiteral("entries"), rows },
