@@ -7,6 +7,7 @@
 #include <QPointer>
 #include <QPushButton>
 #include <QScrollBar>
+#include <QSignalSpy>
 #include <QTest>
 #include <QToolButton>
 #include <QTreeView>
@@ -294,6 +295,25 @@ private slots:
 
     // More tiles than fit in the first rows wait behind "Show all"; what was
     // shown and still is keeps its tile, so its picture doesn't blink.
+    void middleClickAsksForATilesPictureOnly()
+    {
+        Covers::CoverArtCache covers;
+        QWidget window;
+        Ui::PictureTile with(
+            &covers, QStringLiteral("A"), { }, QStringLiteral("file:///no/such/cover"), { }, false, &window);
+        Ui::PictureTile without(&covers, QStringLiteral("B"), { }, { }, { }, false, &window);
+        with.resize(with.sizeHint());
+        without.resize(without.sizeHint());
+        QSignalSpy clicked(&with, &QAbstractButton::clicked);
+        QSignalSpy wanted(&with, &Ui::PictureTile::imageRequested);
+        QSignalSpy none(&without, &Ui::PictureTile::imageRequested);
+        QTest::mouseClick(&with, Qt::MiddleButton);
+        QTest::mouseClick(&without, Qt::MiddleButton);
+        QCOMPARE(wanted.size(), 1);
+        QCOMPARE(none.size(), 0);
+        QCOMPARE(clicked.size(), 0);
+    }
+
     void manyResultsAreFoldedAndKeepTheirTiles()
     {
         Covers::CoverArtCache covers;

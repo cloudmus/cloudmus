@@ -102,6 +102,9 @@ public:
 signals:
     void playClicked();
     void linkClicked(Ui::HeroPanel::Link link, const Artist& artist);
+    // Middle click on a link: to look at the picture of what it names. `rect`
+    // is where the link is, in the panel.
+    void linkImageRequested(Ui::HeroPanel::Link link, const Artist& artist, const QRect& rect);
     // The cover (a real one, not the placeholder) was clicked; `rect` is where it is, in the panel.
     void coverClicked(const QRect& rect);
 
@@ -230,6 +233,7 @@ private:
     Target hoveredLink_;
     Target pressedLink_;
     bool coverPressed_ = false;
+    Qt::MouseButton pressedButton_ = Qt::NoButton;
     bool isTrack_ = false;
     QString currentCoverUrl_;
     QString currentBgSeed_;

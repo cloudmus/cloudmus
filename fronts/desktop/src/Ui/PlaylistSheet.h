@@ -122,6 +122,8 @@ signals:
     void downloadAllClicked();
     void starClicked();
     void subtitleLinkClicked(const QPoint& globalPos);
+    // Middle click on it.
+    void subtitleLinkImageRequested(const QPoint& globalPos);
     // The header's cover is clicked: to be looked at, from `rect` (in the window).
     void coverClicked(const QRect& rect);
     // present()'s animation is over.

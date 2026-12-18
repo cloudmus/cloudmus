@@ -540,6 +540,24 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
         if (const std::optional<ImageSubject> subject = heroSubject())
             showImageViewer(*subject, heroCoverRect(), /*followPlaying=*/true);
     });
+    connect(heroPanel_, &HeroPanel::linkImageRequested, this,
+        [this](HeroPanel::Link link, const Artist& artist, const QRect& rect) {
+            const std::optional<Playback::QueueEntry> entry = heroTrack();
+            if (!entry)
+                return;
+            const QRect from = rect.translated(heroPanel_->mapTo(this, QPoint()));
+            if (link == HeroPanel::Link::Artist) {
+                showArtistImage(entry->sourceId, artist.id, from).detach();
+                return;
+            }
+            std::optional<Playlist> album = trackActions_.album(entry->sourceId, entry->track);
+            if (!album)
+                return;
+            // The track's cover is the album's, where the source gives none of its own.
+            if (album->coverUrl.value_or(QString()).isEmpty())
+                album->coverUrl = entry->track.coverUrl;
+            showImageViewer(albumSubject(entry->sourceId, *album), from);
+        });
     connect(heroPanel_, &HeroPanel::linkClicked, this, [this](HeroPanel::Link link, const Artist& artist) {
         const std::optional<Playback::QueueEntry> entry = heroTrack();
         if (!entry)
@@ -1062,6 +1080,35 @@ PlaylistSheet* MainWindow::makeSheet(BrowseEntry* entry)
             artists.append(Artist { artist.id, artist.name });
         openArtistOf(context.sourceId, artists, globalPos);
     });
+    connect(sheet, &PlaylistSheet::subtitleLinkImageRequested, entry, [this, entry](const QPoint& globalPos) {
+        const ActiveContext& context = entry->context();
+        const QList<PlaylistArtist> artists = trackActions_.artists(context.sourceId, context.playlist);
+        const QRect from = imageViewerOrigin(globalPos);
+        if (artists.size() == 1) {
+            showArtistImage(context.sourceId, artists.first().id, from).detach();
+            return;
+        }
+        if (artists.isEmpty())
+            return;
+        auto* menu = new QMenu(this);
+        menu->setAttribute(Qt::WA_DeleteOnClose);
+        for (const PlaylistArtist& artist : artists) {
+            // An "&" in a name isn't a mnemonic.
+            menu->addAction(QString(artist.name).replace(QLatin1Char('&'), QStringLiteral("&&")), this,
+                [this, sourceId = context.sourceId, id = artist.id, from]() {
+                    showArtistImage(sourceId, id, from).detach();
+                });
+        }
+        Theme::popupMenu(menu, globalPos);
+    });
+    connect(sheet->artistPanel(), &ArtistPanel::albumImageRequested, entry,
+        [this, entry](const Playlist& album, const QRect& from) {
+            showImageViewer(albumSubject(entry->sourceId(), album), from);
+        });
+    connect(sheet->artistPanel(), &ArtistPanel::similarImageRequested, entry,
+        [this, entry](const SavedArtist& artist, const QRect& from) {
+            showImageViewer(artistSubject(entry->sourceId(), artist), from);
+        });
     connect(sheet, &PlaylistSheet::trackContextMenuRequested, entry,
         [this, entry, sheet](int row, const QPoint& globalPos) {
             TrackListModel* model = sheet->trackModel();
@@ -1106,6 +1153,14 @@ PlaylistSheet* MainWindow::makeSheet(BrowseEntry* entry)
         connect(panel, &SourcePanel::favoriteToggled, this, &MainWindow::toggleFavorite);
         connect(panel, &SourcePanel::artistActivated, &browse_, &ViewModel::Browse::openArtist);
         connect(panel, &SourcePanel::albumActivated, &browse_, &ViewModel::Browse::openAlbum);
+        connect(panel, &SourcePanel::artistImageRequested, this,
+            [this](const QString& sourceId, const SavedArtist& artist, const QRect& from) {
+                showImageViewer(artistSubject(sourceId, artist), from);
+            });
+        connect(panel, &SourcePanel::albumImageRequested, this,
+            [this](const QString& sourceId, const Playlist& album, const QRect& from) {
+                showImageViewer(albumSubject(sourceId, album), from);
+            });
         connect(panel, &SourcePanel::playlistMenuRequested, this, &MainWindow::showPlaylistMenu);
         connect(panel, &SourcePanel::albumMenuRequested, this,
             [this](const QString& sourceId, const Playlist& album, const QPoint& globalPos) {
@@ -1158,6 +1213,14 @@ void MainWindow::bindSearch(PlaylistSheet* sheet)
     });
     connect(panel, &SearchPanel::artistActivated, &browse_, &ViewModel::Browse::openArtist);
     connect(panel, &SearchPanel::albumActivated, &browse_, &ViewModel::Browse::openAlbum);
+    connect(panel, &SearchPanel::artistImageRequested, this,
+        [this](const QString& sourceId, const SavedArtist& artist, const QRect& from) {
+            showImageViewer(artistSubject(sourceId, artist), from);
+        });
+    connect(panel, &SearchPanel::albumImageRequested, this,
+        [this](const QString& sourceId, const Playlist& album, const QRect& from) {
+            showImageViewer(albumSubject(sourceId, album), from);
+        });
     connect(panel, &SearchPanel::artistMenuRequested, sheet,
         [this](const QString& id, const SavedArtist& artist, const QPoint& pos) { showArtistMenu(id, artist, pos); });
     connect(panel, &SearchPanel::albumMenuRequested, sheet,
@@ -1496,6 +1559,24 @@ void MainWindow::onSidebarDoubleClicked(const QModelIndex& index)
     activePlaylist_.activateAndPlay(sourceId, playlist).detach();
 }
 
+void MainWindow::showSidebarImage(const QModelIndex& index, const QPoint& globalPos)
+{
+    const auto kind = static_cast<ViewModel::SidebarModel::Kind>(index.data(ViewModel::SidebarModel::KindRole).toInt());
+    const QString sourceId = index.data(ViewModel::SidebarModel::SourceIdRole).toString();
+    const QRect from = imageViewerOrigin(globalPos);
+    if (kind == ViewModel::SidebarModel::Kind::SavedArtist) {
+        showImageViewer(artistSubject(sourceId,
+                            SavedArtist { index.data(ViewModel::SidebarModel::ArtistIdRole).toString(),
+                                index.data(Qt::DisplayRole).toString(),
+                                index.data(ViewModel::SidebarModel::CoverUrlRole).toString() }),
+            from);
+        return;
+    }
+    // Rows without a playlist give an empty one: no picture, nothing to show.
+    showImageViewer(
+        albumSubject(sourceId, index.data(ViewModel::SidebarModel::PlaylistDataRole).value<Playlist>()), from);
+}
+
 void MainWindow::onSidebarContextMenuRequested(const QPoint& pos)
 {
     const QModelIndex index = sidebarView_->indexAt(pos);
@@ -1729,6 +1810,28 @@ void MainWindow::showImageViewer(const ImageSubject& subject, const QRect& from,
         guard->unzoom();
         setViewerSubject(guard, next, origin);
     });
+}
+
+Rpc::Task<void> MainWindow::showArtistImage(QString sourceId, QString artistId, QRect from)
+{
+    Rpc::RpcClient* client = sourceManager_.client(sourceId);
+    if (client == nullptr || artistId.isEmpty())
+        co_return;
+    const QPointer<MainWindow> self(this);
+    const quint64 request = ++artistImageRequest_;
+    ArtistDetails details;
+    try {
+        details = co_await Rpc::catalogGetArtist(*client, GetArtistParams { artistId });
+    } catch (const std::exception& e) {
+        qWarning() << "artist picture:" << e.what();
+        co_return;
+    }
+    // Only the last one asked for: not a picture over another.
+    if (!self || request != artistImageRequest_)
+        co_return;
+    ImageSubject subject = artistSubject(sourceId, SavedArtist { artistId, details.name, details.coverUrl });
+    subject.caption.largeUrl = details.largeCoverUrl.value_or(QString());
+    showImageViewer(subject, from);
 }
 
 void MainWindow::setViewerSubject(PictureOverlay* overlay, const ImageSubject& subject, const QRect& origin)
@@ -2537,6 +2640,20 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
             updateSidebarHover(sidebarView_->indexAt(static_cast<QMouseEvent*>(event)->pos()));
         } else if (event->type() == QEvent::Leave) {
             updateSidebarHover(QModelIndex());
+        }
+        // The middle button looks at a row's picture, and does nothing else:
+        // kept from the view, which would select the row.
+        if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonRelease
+            || event->type() == QEvent::MouseButtonDblClick) {
+            auto* mouse = static_cast<QMouseEvent*>(event);
+            if (mouse->button() == Qt::MiddleButton) {
+                const QModelIndex index = sidebarView_->indexAt(mouse->position().toPoint());
+                if (event->type() != QEvent::MouseButtonRelease)
+                    sidebarPressed_ = index;
+                else if (index.isValid() && index == sidebarPressed_)
+                    showSidebarImage(index, mouse->globalPosition().toPoint());
+                return true;
+            }
         }
     }
     return QMainWindow::eventFilter(watched, event);

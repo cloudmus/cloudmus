@@ -186,6 +186,8 @@ void ArtistPanel::setArtist(const ArtistDetails& artist, bool loading, const QSt
         connect(tile, &PictureTile::clicked, this, [this, album]() { emit albumActivated(album); });
         connect(tile, &PictureTile::menuRequested, this,
             [this, album](const QPoint& globalPos) { emit albumMenuRequested(album, globalPos); });
+        connect(tile, &PictureTile::imageRequested, this,
+            [this, album](const QRect& from) { emit albumImageRequested(album, from); });
         albums_.flow->addWidget(tile);
     }
 
@@ -196,6 +198,9 @@ void ArtistPanel::setArtist(const ArtistDetails& artist, bool loading, const QSt
         connect(tile, &PictureTile::clicked, this, [this, other]() { emit similarActivated(other.id, other.name); });
         connect(tile, &PictureTile::menuRequested, this, [this, other](const QPoint& globalPos) {
             emit similarMenuRequested(SavedArtist { other.id, other.name, other.coverUrl }, globalPos);
+        });
+        connect(tile, &PictureTile::imageRequested, this, [this, other](const QRect& from) {
+            emit similarImageRequested(SavedArtist { other.id, other.name, other.coverUrl }, from);
         });
         similar_.flow->addWidget(tile);
     }

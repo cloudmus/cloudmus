@@ -33,10 +33,15 @@ public:
 
 signals:
     void menuRequested(const QPoint& globalPos);
+    // Middle click: to look at its picture, at `from` in the window. Not for a
+    // generated cover, there's nothing to look at.
+    void imageRequested(const QRect& from);
 
 protected:
     void paintEvent(QPaintEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
+    void mousePressEvent(QMouseEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
 
 private:
     Covers::CoverArtCache* coverCache_;
@@ -45,6 +50,7 @@ private:
     QString symbol_;
     QString badgeIconPath_;
     bool round_;
+    bool middlePressed_ = false;
     QPixmap generated_;
     // The cover as last shown: the cache can drop the pixmap it handed out
     // (an eviction), and the tile goes on showing it rather than falling

@@ -33,6 +33,8 @@ signals:
     void albumActivated(const QString& sourceId, const Playlist& album);
     void artistMenuRequested(const QString& sourceId, const SavedArtist& artist, const QPoint& globalPos);
     void albumMenuRequested(const QString& sourceId, const Playlist& album, const QPoint& globalPos);
+    void artistImageRequested(const QString& sourceId, const SavedArtist& artist, const QRect& from);
+    void albumImageRequested(const QString& sourceId, const Playlist& album, const QRect& from);
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;

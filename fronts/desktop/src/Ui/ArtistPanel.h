@@ -39,6 +39,8 @@ signals:
     void retryRequested();
     void albumMenuRequested(const Playlist& album, const QPoint& globalPos);
     void similarMenuRequested(const SavedArtist& artist, const QPoint& globalPos);
+    void albumImageRequested(const Playlist& album, const QRect& from);
+    void similarImageRequested(const SavedArtist& artist, const QRect& from);
 
 private:
     void showDescription();

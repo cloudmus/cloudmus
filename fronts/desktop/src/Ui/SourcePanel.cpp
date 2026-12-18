@@ -111,6 +111,8 @@ public:
     std::function<void(const Playlist&)> onActivated;
     std::function<void(const Playlist&)> onFavoriteToggled;
     std::function<void(const Playlist&, const QPoint& globalPos)> onMenuRequested;
+    // Middle click on a row with a cover; `from` is its thumbnail, in the window.
+    std::function<void(const Playlist&, const QRect& from)> onImageRequested;
 
 protected:
     void paintEvent(QPaintEvent*) override
@@ -131,8 +133,7 @@ protected:
                 painter.setBrush(Theme::hoverFill(pal.surface0));
                 painter.drawRoundedRect(row, Theme::Radius::md, Theme::Radius::md);
             }
-            const int pad = (kPlaylistRowHeight - kPlaylistThumb) / 2;
-            const QRect thumb(row.left() + pad, row.top() + pad, kPlaylistThumb, kPlaylistThumb);
+            const QRect thumb = thumbRect(row);
             painter.save();
             QPainterPath clip;
             clip.addRoundedRect(thumb, Theme::Radius::sm, Theme::Radius::sm);
@@ -206,6 +207,13 @@ protected:
     {
         const QPoint pos = event->position().toPoint();
         const int row = rowAt(pos);
+        if (event->button() == Qt::MiddleButton && row >= 0) {
+            if (!playlists_[row].coverUrl.value_or(QString()).isEmpty() && onImageRequested) {
+                const QRect thumb = thumbRect(rowRect(row));
+                onImageRequested(playlists_[row], QRect(mapTo(window(), thumb.topLeft()), thumb.size()));
+            }
+            return;
+        }
         if (event->button() != Qt::LeftButton || row < 0)
             return;
         if (starRect(rowRect(row)).contains(pos)) {
@@ -218,6 +226,12 @@ protected:
 
 private:
     QRect rowRect(int row) const { return QRect(0, row * kPlaylistRowHeight, width(), kPlaylistRowHeight); }
+
+    static QRect thumbRect(const QRect& row)
+    {
+        const int pad = (kPlaylistRowHeight - kPlaylistThumb) / 2;
+        return QRect(row.left() + pad, row.top() + pad, kPlaylistThumb, kPlaylistThumb);
+    }
 
     // A square hit area at the row's right edge, as tall as the thumbnail.
     static QRect starRect(const QRect& row)
@@ -305,6 +319,8 @@ SourcePanel::SourcePanel(Covers::CoverArtCache* coverCache, QWidget* parent)
     rows->onMenuRequested = [this](const Playlist& p, const QPoint& globalPos) {
         emit playlistMenuRequested(currentSourceId_, p, globalPos);
     };
+    rows->onImageRequested
+        = [this](const Playlist& p, const QRect& from) { emit albumImageRequested(currentSourceId_, p, from); };
     playlistRows_ = rows;
     playlistsHint_ = new HintLine(column);
 
@@ -429,6 +445,8 @@ void SourcePanel::refreshPlaylistsSection()
         connect(tile, &PictureTile::menuRequested, this, [this, playlist](const QPoint& globalPos) {
             emit playlistMenuRequested(currentSourceId_, playlist, globalPos);
         });
+        connect(tile, &PictureTile::imageRequested, this,
+            [this, playlist](const QRect& from) { emit albumImageRequested(currentSourceId_, playlist, from); });
         return tile;
     });
     fill(artistsGrid_, artists_, [this](const SavedArtist& artist, QWidget* parent) {
@@ -439,6 +457,8 @@ void SourcePanel::refreshPlaylistsSection()
         connect(tile, &PictureTile::menuRequested, this, [this, artist](const QPoint& globalPos) {
             emit artistMenuRequested(currentSourceId_, artist, globalPos);
         });
+        connect(tile, &PictureTile::imageRequested, this,
+            [this, artist](const QRect& from) { emit artistImageRequested(currentSourceId_, artist, from); });
         return tile;
     });
     fill(albumsGrid_, albums_, [this](const Playlist& album, QWidget* parent) {
@@ -448,6 +468,8 @@ void SourcePanel::refreshPlaylistsSection()
         connect(tile, &PictureTile::menuRequested, this, [this, album](const QPoint& globalPos) {
             emit albumMenuRequested(currentSourceId_, album, globalPos);
         });
+        connect(tile, &PictureTile::imageRequested, this,
+            [this, album](const QRect& from) { emit albumImageRequested(currentSourceId_, album, from); });
         return tile;
     });
 

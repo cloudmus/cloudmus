@@ -742,18 +742,27 @@ void HeroPanel::mouseMoveEvent(QMouseEvent* event)
 
 void HeroPanel::mousePressEvent(QMouseEvent* event)
 {
-    pressedLink_ = event->button() == Qt::LeftButton ? linkAt(event->position().toPoint()) : Target { };
-    coverPressed_ = event->button() == Qt::LeftButton && coverClickable(event->position().toPoint());
+    // The middle button looks at pictures: the cover's, as a left click does,
+    // and that of what a link names.
+    const bool used = event->button() == Qt::LeftButton || event->button() == Qt::MiddleButton;
+    pressedButton_ = event->button();
+    pressedLink_ = used ? linkAt(event->position().toPoint()) : Target { };
+    coverPressed_ = used && coverClickable(event->position().toPoint());
     QWidget::mousePressEvent(event);
 }
 
 void HeroPanel::mouseReleaseEvent(QMouseEvent* event)
 {
     const Target target = linkAt(event->position().toPoint());
-    if (event->button() == Qt::LeftButton && target.link != Link::None && target == pressedLink_)
-        emit linkClicked(target.link, artists_.value(target.artist));
+    const bool same = event->button() == pressedButton_;
+    if (same && target.link != Link::None && target == pressedLink_) {
+        if (event->button() == Qt::LeftButton)
+            emit linkClicked(target.link, artists_.value(target.artist));
+        else
+            emit linkImageRequested(target.link, artists_.value(target.artist), linkRects(target).value(0));
+    }
     pressedLink_ = { };
-    if (event->button() == Qt::LeftButton && coverPressed_ && coverClickable(event->position().toPoint()))
+    if (same && coverPressed_ && coverClickable(event->position().toPoint()))
         emit coverClicked(coverRect_);
     coverPressed_ = false;
     QWidget::mouseReleaseEvent(event);

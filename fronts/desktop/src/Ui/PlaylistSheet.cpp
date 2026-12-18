@@ -173,6 +173,7 @@ public:
         update();
     }
     std::function<void(const QPoint& globalPos)> onLinkClicked;
+    std::function<void(const QPoint& globalPos)> onLinkImageRequested;
     // The cover was clicked, which is at `rect` of the window.
     std::function<void(const QRect& rect)> onCoverClicked;
 
@@ -246,16 +247,23 @@ protected:
     }
     void mousePressEvent(QMouseEvent* event) override
     {
-        pressed_ = event->button() == Qt::LeftButton ? partAt(event->position().toPoint()) : Part::None;
+        // The middle button looks at pictures: the cover's, as a left click
+        // does, and that of whoever the link names.
+        const bool used = event->button() == Qt::LeftButton || event->button() == Qt::MiddleButton;
+        pressedButton_ = event->button();
+        pressed_ = used ? partAt(event->position().toPoint()) : Part::None;
     }
     void mouseReleaseEvent(QMouseEvent* event) override
     {
         const Part part = partAt(event->position().toPoint());
-        if (event->button() == Qt::LeftButton && part == pressed_) {
+        if (event->button() == pressedButton_ && part == pressed_) {
             if (part == Part::Cover)
                 enlarge();
-            else if (part == Part::Link && onLinkClicked)
-                onLinkClicked(event->globalPosition().toPoint());
+            else if (part == Part::Link) {
+                const auto& act = event->button() == Qt::LeftButton ? onLinkClicked : onLinkImageRequested;
+                if (act)
+                    act(event->globalPosition().toPoint());
+            }
         }
         pressed_ = Part::None;
     }
@@ -340,6 +348,7 @@ private:
     QRect linkRect_;
     Part hovered_ = Part::None;
     Part pressed_ = Part::None;
+    Qt::MouseButton pressedButton_ = Qt::NoButton;
 };
 
 PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
@@ -389,6 +398,7 @@ PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
     connect(sourceMenuButton_, &QToolButton::clicked, this, [this]() { emit sourceMenuRequested(sourceMenuButton_); });
 
     headerInfo_->onLinkClicked = [this](const QPoint& globalPos) { emit subtitleLinkClicked(globalPos); };
+    headerInfo_->onLinkImageRequested = [this](const QPoint& globalPos) { emit subtitleLinkImageRequested(globalPos); };
     headerInfo_->onCoverClicked = [this](const QRect& rect) { emit coverClicked(rect); };
 
     starButton_ = new QToolButton(this);

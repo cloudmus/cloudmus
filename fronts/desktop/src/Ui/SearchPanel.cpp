@@ -64,6 +64,8 @@ void SearchPanel::setResults(const QList<ViewModel::Search::ArtistRow>& artists,
             [this, row] { emit artistActivated(row.sourceId, row.artist.id, row.artist.name); });
         connect(tile, &PictureTile::menuRequested, this,
             [this, row](const QPoint& pos) { emit artistMenuRequested(row.sourceId, row.artist, pos); });
+        connect(tile, &PictureTile::imageRequested, this,
+            [this, row](const QRect& from) { emit artistImageRequested(row.sourceId, row.artist, from); });
         return tile;
     });
     keys.clear();
@@ -79,6 +81,8 @@ void SearchPanel::setResults(const QList<ViewModel::Search::ArtistRow>& artists,
         connect(tile, &PictureTile::clicked, this, [this, row] { emit albumActivated(row.sourceId, row.album); });
         connect(tile, &PictureTile::menuRequested, this,
             [this, row](const QPoint& pos) { emit albumMenuRequested(row.sourceId, row.album, pos); });
+        connect(tile, &PictureTile::imageRequested, this,
+            [this, row](const QRect& from) { emit albumImageRequested(row.sourceId, row.album, from); });
         return tile;
     });
     artists_.box->setVisible(!artists.isEmpty());

@@ -132,6 +132,9 @@ private:
     void onSourceChanged(const QString& sourceId);
     void onSidebarActivated(const QModelIndex& index);
     void onSidebarDoubleClicked(const QModelIndex& index);
+    // The middle click's: the row's cover or photo, if it has one.
+    void showSidebarImage(const QModelIndex& index, const QPoint& globalPos);
+    QPersistentModelIndex sidebarPressed_;
     // Right-click on sidebarView_. A source header offers "Force Refresh
     // Playlists" (ViewModel::Sources::refresh()); a Wave/Liked/Playlist row
     // offers "Play" (same as double-click — see onSidebarDoubleClicked).
@@ -244,6 +247,10 @@ private:
     // caption. A click on a line of that closes it and goes there.
     // `followPlaying`: the picture is the playing track's, and changes with it.
     void showImageViewer(const ImageSubject& subject, const QRect& from, bool followPlaying = false);
+    // As showImageViewer(), for an artist known only by id (a link): asks its
+    // source for the photo first. Nothing if it has none.
+    Rpc::Task<void> showArtistImage(QString sourceId, QString artistId, QRect from);
+    quint64 artistImageRequest_ = 0;
     // What `overlay` shows: the caption and, as far as it's at hand, the picture.
     void setViewerSubject(PictureOverlay* overlay, const ImageSubject& subject, const QRect& origin);
     // `globalPos`: where a menu was asked; the picture grows from there.
