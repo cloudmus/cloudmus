@@ -179,6 +179,11 @@ void MainScreen::moveEntry(quint64 uid, quint64 beforeUid)
         emit moveRefused(uid);
 }
 
+void MainScreen::removeEntry(quint64 uid)
+{
+    core_.activePlaylist().removeFromQueue(uid);
+}
+
 void MainScreen::playRow(int row)
 {
     const int source = filter_.sourceRow(row);

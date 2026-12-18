@@ -78,6 +78,8 @@ public slots:
     // ActivePlaylist::moveInQueue() for a view in another process, which can't
     // have its answer: moveRefused() if it wasn't done.
     void moveEntry(quint64 uid, quint64 beforeUid);
+    // ActivePlaylist::removeFromQueue() for the same view: a row swiped away.
+    void removeEntry(quint64 uid);
     // The badge tapped: every service checked now, and what's known told.
     void checkConnection();
     // The app came to the foreground or left it (the UI process says so: the

@@ -664,7 +664,41 @@ Page {
                     bottomMargin: (page._miniShown ? 0 : Theme.insetBottom)
                         + (page.currentRow >= 0 && contentHeight > height
                            ? currentTrackButton.height + Theme.dp(24) : 0)
+                    // Off under what's over the page: a swipe there is not the list's.
+                    interactive: page.gesturesEnabled
                     model: page.backend.tracks
+                    // On the list, not in its rows: a handler in a row keeps the
+                    // list from taking a touch for a scroll (a tap comes of it).
+                    AxisSwipe {
+                        id: rowSwipe
+                        objectName: "rowSwipe"
+                        property Item row: null
+                        function _rowAt(scenePress) {
+                            const p = list.mapFromItem(null, scenePress.x, scenePress.y)
+                            return list.itemAt(p.x + list.contentX, p.y + list.contentY)
+                        }
+                        allowed: page.gesturesEnabled && !reorder.busy
+                        view: list
+                        accepts: (way, scenePress) => {
+                            const item = _rowAt(scenePress)
+                            return !!item && item.grip === true && !item._leaving
+                        }
+                        onBegan: {
+                            row = _rowAt(scenePress)
+                            if (row)
+                                row.swipeBegan()
+                        }
+                        onMoved: (distance) => { if (row) row.swipeX = distance }
+                        onReleased: (velocity) => {
+                            if (row)
+                                row.swipeReleased(velocity)
+                            row = null
+                        }
+                    }
+                    // The rows below close up over a removed one.
+                    removeDisplaced: Transition {
+                        NumberAnimation { property: "y"; duration: 160; easing.type: Easing.OutCubic }
+                    }
                     delegate: TrackRow {
                         id: trackRow
                         required property var uid
@@ -675,11 +709,61 @@ Page {
                         // Not on the list narrowed to its covers.
                         grip: gripSpace && editable === true && page.screenProgress === 0
                         opacity: reorder.hides(index) ? 0 : 1
-                        transform: Translate {
-                            y: reorder.shiftOf(trackRow.index)
-                            Behavior on y {
-                                enabled: reorder.animating
-                                NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+                        // Swiped sideways, a row goes out of the queue: it
+                        // follows the finger, and past a third of the width
+                        // (or thrown) it leaves; else it comes back.
+                        property real swipeX: 0
+                        property bool _leaving: false
+                        transform: [
+                            Translate {
+                                y: reorder.shiftOf(trackRow.index)
+                                Behavior on y {
+                                    enabled: reorder.animating
+                                    NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+                                }
+                            },
+                            Translate { x: trackRow.swipeX }
+                        ]
+                        // Called by the list's swipe (rowSwipe), whose row it is.
+                        function swipeReleased(velocity) {
+                            const thrown = Math.abs(velocity) > Theme.dp(1200) && velocity * swipeX > 0
+                            if (Math.abs(swipeX) > width / 3 || thrown) {
+                                _leaving = true
+                                leaveAnimation.to = (swipeX < 0 ? -1 : 1) * width
+                                leaveAnimation.start()
+                            } else {
+                                backAnimation.start()
+                            }
+                        }
+                        function swipeBegan() { backAnimation.stop() }
+                        NumberAnimation {
+                            id: backAnimation
+                            target: trackRow
+                            property: "swipeX"
+                            to: 0
+                            duration: 160
+                            easing.type: Easing.OutCubic
+                        }
+                        NumberAnimation {
+                            id: leaveAnimation
+                            target: trackRow
+                            property: "swipeX"
+                            duration: 160
+                            easing.type: Easing.OutCubic
+                            onFinished: {
+                                if (page.backend.mainScreen)
+                                    page.backend.mainScreen.removeEntry(trackRow.uid)
+                                giveUp.restart()
+                            }
+                        }
+                        // The row is gone from the list by itself; if it's
+                        // still here, the queue kept it: it comes back.
+                        Timer {
+                            id: giveUp
+                            interval: 2000
+                            onTriggered: {
+                                trackRow._leaving = false
+                                backAnimation.start()
                             }
                         }
                         playing: page.nowPlaying && page.nowPlaying.playing === true
