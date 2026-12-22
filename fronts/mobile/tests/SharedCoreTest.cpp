@@ -3301,6 +3301,52 @@ private slots:
 
     // Messages reach the views, in plain types; the Downloads screen through a
     // replica: off until asked for, a job's row while it's under way, cancelling it.
+    // What's under a toast (the mini player's seek, the player's and the
+    // cover's swipes) is offered the same press: none of them gets the finger.
+    void aSwipeOnAToastStaysOnIt()
+    {
+        for (const bool full : { false, true }) {
+            QueueScreen screen;
+            screen.open(1);
+            auto* window = screen.window;
+            auto* page = findItem(window->contentItem(), QStringLiteral("nowPlaying"));
+            auto* panel = findItem(window->contentItem(), QStringLiteral("trackPanel"));
+            auto* sheet = window->findChild<QObject*>("nowPlayingSheet");
+            auto* seek = window->findChild<QObject*>("miniSeekSwipe");
+            auto* toasts = window->findChild<QQuickItem*>("appToast");
+            QVERIFY(page && panel && sheet && seek && toasts);
+            if (full) {
+                QMetaObject::invokeMethod(page, "openRequested");
+                QTRY_COMPARE(sheet->property("progress").toReal(), 1.0);
+            }
+            const qreal progress = sheet->property("progress").toReal();
+            for (const QPoint by : { QPoint(0, -200), QPoint(0, 80), QPoint(200, 0) }) {
+                // A new one each time: the last one's time runs on.
+                screen.core.core().messages().error(QStringLiteral("Swipe me away"));
+                QTRY_VERIFY(findItem(toasts, QStringLiteral("toastCard")) != nullptr);
+                QPointer<QQuickItem> card = findItem(toasts, QStringLiteral("toastCard"));
+                QTRY_COMPARE(card->parentItem()->opacity(), 1.0);
+                const QPoint from
+                    = card->mapToScene(QPointF(card->width() / 3, card->height() / 2)).toPoint();
+                screen.press(from);
+                // Step by step: a swipe beneath taking the finger over shows
+                // only while it has it.
+                for (int i = 1; i <= 5; ++i) {
+                    screen.move(from + by * (i - 1) / 5, from + by * i / 5);
+                    QCOMPARE(seek->property("axis").toInt(), 0);
+                    QCOMPARE(panel->property("_swipeX").toReal(), 0.0);
+                    QCOMPARE(sheet->property("progress").toReal(), progress);
+                }
+                // Still under the finger, however far it went.
+                QVERIFY(card);
+                screen.release(from + by);
+                if (by.x() != 0)
+                    QTRY_COMPARE(toasts->property("count").toInt(), 0);
+                else
+                    QTRY_COMPARE_WITH_TIMEOUT(toasts->property("count").toInt(), 0, 6000); // its time
+            }
+        }
+    }
     void messagesAndDownloads()
     {
         QTemporaryDir dir;

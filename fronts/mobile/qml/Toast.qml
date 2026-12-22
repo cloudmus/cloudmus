@@ -79,9 +79,18 @@ Rectangle {
     AxisSwipe {
         objectName: "toastSwipe"
         allowed: toast.swipeable
-        onBegan: countdown.pause()
-        onMoved: (distance) => toast.dragged(distance)
+        // Nothing under the toast gets the finger. Qt hands the press on to the
+        // pointer handlers beneath all the same (see Pictures), so this one
+        // takes a drag either way, up and down to do nothing with it, and
+        // gives it up to none of them.
+        vertical: true
+        accepts: (way) => way === Qt.Horizontal
+        grabPermissions: PointerHandler.CanTakeOverFromItems | PointerHandler.CanTakeOverFromHandlersOfDifferentType
+        onBegan: (way) => { if (way === Qt.Horizontal) countdown.pause() }
+        onMoved: (distance) => { if (axis === Qt.Horizontal) toast.dragged(distance) }
         onReleased: (velocity) => {
+            if (axis !== Qt.Horizontal)
+                return
             countdown.resume()
             toast.letGo(velocity)
         }
