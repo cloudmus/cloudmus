@@ -634,7 +634,11 @@ Page {
                 id: filterField
                 objectName: "mainFilter"
                 searchEverywhereEnabled: true
-                onSearchEverywhereRequested: (query) => page.searchEverywhereRequested(query)
+                // The words go on to the search; the list is whole again.
+                onSearchEverywhereRequested: (query) => {
+                    page.filterOpen = false
+                    page.searchEverywhereRequested(query)
+                }
                 parent: page.wide ? filterInBar : filterUnderBar
                 visible: page.filterOpen
                 anchors.left: parent.left

@@ -5374,7 +5374,10 @@ private slots:
         QTRY_VERIFY(!stack->property("busy").toBool());
         QMetaObject::invokeMethod(stack, "close");
         QTRY_COMPARE(currentName(), QStringLiteral("playlist"));
-        QCOMPARE(mainFilter->property("text").toString(), QStringLiteral("sea again"));
+        // The filter went with its words.
+        QCOMPARE(mainFilter->property("text").toString(), QString());
+        QTRY_VERIFY(!mainFilter->isVisible());
+        QTRY_COMPARE(core.mainScreen().rows().rowCount(), int(core.activePlaylist().entries().size()));
     }
 
     // A folder with hundreds of subfolders: they and its tracks are one lazy

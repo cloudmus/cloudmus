@@ -476,7 +476,11 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     trackListFilterEdit_->setProperty("variant", "filter"); // see StyleSheet.cpp's inputsBlock()
     trackListFilterEdit_->setPlaceholderText(tr("Filter by title, artist or album"));
     trackListFilterEdit_->setFont(Theme::font(Theme::TextStyle::Body));
-    configureTrackFilterField(trackListFilterEdit_, [this](const QString& text) { openSearch(text); });
+    configureTrackFilterField(trackListFilterEdit_, [this](const QString& text) {
+        // The words go on to the search; the list is whole again.
+        playlistBar_->closeFilter();
+        openSearch(text);
+    });
     connect(trackListFilterEdit_, &QLineEdit::textChanged, trackListFilter_, &ViewModel::TrackFilterModel::setNeedle);
     // Filtered rows' neighbors aren't the queue's.
     connect(trackListFilterEdit_, &QLineEdit::textChanged, this,

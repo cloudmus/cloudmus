@@ -425,7 +425,11 @@ PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
     filterEdit_->setPlaceholderText(tr("Filter by title, artist or album"));
     filterEdit_->setObjectName(QStringLiteral("sheetFilter"));
     filterEdit_->setFont(Theme::font(Theme::TextStyle::Body));
-    configureTrackFilterField(filterEdit_, [this](const QString& text) { emit searchEverywhereRequested(text); });
+    configureTrackFilterField(filterEdit_, [this](const QString& text) {
+        // The words go on to the search; the list is whole again.
+        filterEdit_->clear();
+        emit searchEverywhereRequested(text);
+    });
 
     Theme::followTheme(this, [this]() {
         setStar(!starButton_->isHidden(), starred_);

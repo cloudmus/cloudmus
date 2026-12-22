@@ -261,7 +261,7 @@ private slots:
         const QPointer<QLineEdit> leavingField(field);
         core.browse().back();
         QTRY_VERIFY(filter->isVisible());
-        QCOMPARE(filter->text(), QStringLiteral("sea"));
+        QCOMPARE(filter->text(), QString());
         QTRY_VERIFY(leavingField.isNull());
         core.browse().close();
         Playlist active;
@@ -285,7 +285,8 @@ private slots:
         QCOMPARE(core.browse().page(), Page::Search);
         QCOMPARE(core.search().query(), QStringLiteral("sea"));
         QCOMPARE(searchEdit(window)->text(), QStringLiteral("sea"));
-        QCOMPARE(activeFilter->text(), QStringLiteral("sea"));
+        QCOMPARE(activeFilter->text(), QString());
+        QTRY_VERIFY(!activeFilter->isVisible());
         auto* activeSearch = window.findChild<Ui::PlaylistSheet*>(QStringLiteral("searchSheet"));
         QVERIFY(activeSearch);
         QTRY_VERIFY(hasSource(activeSearch, kFirst) && hasSource(activeSearch, kSecond));
