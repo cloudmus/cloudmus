@@ -154,6 +154,14 @@ void Search::setQuery(const QString& text)
     notify();
 }
 
+void Search::searchFor(const QString& text)
+{
+    if (shownQuery_ != text.trimmed())
+        clearRows();
+    setQuery(text);
+    submit();
+}
+
 void Search::submit()
 {
     if (debounce_.isPending())

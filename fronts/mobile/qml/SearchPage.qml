@@ -22,7 +22,7 @@ Page {
     readonly property bool wide: width > height * 1.1
     readonly property string searchState: search.state
     readonly property bool hasResults: search.artistCount + search.albumCount + search.trackCount > 0
-    // Old results stay while the next are searched for.
+    // Old results stay while the next are searched for, as a query is typed.
     readonly property bool listShown: hasResults && (searchState === "results" || searchState === "searching")
     // Not every query's search names who failed: the last names stand while the
     // line folds away.
@@ -46,8 +46,7 @@ Page {
         dismissKeyboard()
         field.restore(query)
         results.toTop()
-        search.setQuery(query)
-        search.submit()
+        search.searchFor(query)
     }
 
     // What's opened from here leaves the field without focus, so the way back

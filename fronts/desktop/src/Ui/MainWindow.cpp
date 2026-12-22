@@ -1177,10 +1177,8 @@ PlaylistSheet* MainWindow::makeSheet(BrowseEntry* entry)
 
 void MainWindow::openSearch(QString query)
 {
-    if (!query.isEmpty()) {
-        search_.setQuery(query);
-        search_.submit();
-    }
+    if (!query.isEmpty())
+        search_.searchFor(query);
     browse_.openSearch(!query.isEmpty());
     settleSheets();
     if (!sheets_.isEmpty() && sheets_.last().first->page() == ViewModel::Browse::Page::Search) {

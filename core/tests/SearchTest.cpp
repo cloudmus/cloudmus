@@ -146,6 +146,31 @@ private slots:
         QVERIFY(search().albums().isEmpty());
     }
 
+    void aSearchOfItsOwnDropsAnotherQuerysRows()
+    {
+        install(20);
+        start();
+        QTRY_COMPARE(search().sources().size(), 2);
+        submit(QStringLiteral("old"));
+        QTRY_COMPARE(search().tracks().size(), 6);
+        QTRY_VERIFY(!search().searching());
+        search().searchFor(QStringLiteral(" new "));
+        QCOMPARE(search().state(), Search::State::Searching);
+        QVERIFY(search().tracks().isEmpty());
+        QVERIFY(search().artists().isEmpty());
+        QVERIFY(search().albums().isEmpty());
+        QTRY_COMPARE(search().tracks().size(), 6);
+        QTRY_VERIFY(!search().searching());
+        for (const auto& id : trackIds())
+            QVERIFY(id.contains(QStringLiteral("-new-")));
+
+        // The same query again: its rows are the answer already.
+        search().searchFor(QStringLiteral("new"));
+        QCOMPARE(search().tracks().size(), 6);
+        QVERIFY(!search().searching());
+        QCOMPARE(queries(kFirst).count(QStringLiteral("new")), 1);
+    }
+
     void retriesFailuresOnly()
     {
         install(40, true);
