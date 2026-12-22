@@ -193,6 +193,15 @@ Page {
             filterField.focus = false
         }
     }
+    // The core outlives the page (Android closes the app, the music plays on)
+    // and keeps the filter it was last given: it's told this page's each time
+    // it's there, not only as it's typed.
+    readonly property QtObject _filteredScreen: backend.mainScreen
+    on_FilteredScreenChanged: _sendFilter()
+    function _sendFilter() {
+        if (_filteredScreen)
+            _filteredScreen.setFilter(filterField.text)
+    }
     // A row under the finger by its grip (QueueReorder).
     readonly property bool reordering: reorder.dragging
     // Back or Escape puts it back where it was (Main.qml).
@@ -633,7 +642,7 @@ Page {
                 anchors.bottom: parent.bottom
                 anchors.margins: page.wide ? 0 : Theme.dp(8)
                 height: Theme.barHeight - Theme.dp(16)
-                onTextChanged: if (page.backend.mainScreen) page.backend.mainScreen.setFilter(text)
+                onTextChanged: page._sendFilter()
             }
 
             // Going down to its covers it's only cut off: the list keeps its

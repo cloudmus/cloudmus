@@ -3839,6 +3839,18 @@ private slots:
         QTRY_VERIFY(button->isVisible());
     }
 
+    // The app is closed with a filter typed, and the core plays on: the next
+    // window has no filter, so its list is whole.
+    void aNewWindowDropsTheLastOnesFilter()
+    {
+        QueueScreen screen;
+        screen.core.mainScreen().setFilter(QStringLiteral("Added 2"));
+        screen.open(10); // waits for all the rows
+        if (QTest::currentTestFailed())
+            return;
+        QVERIFY(!screen.window->findChild<QQuickItem*>("mainFilter")->isVisible());
+    }
+
     // A head unit: the button over the list's right side, and over the covers
     // when the list is narrowed to them, where there are no grips.
     void theHeadUnitsListIsEditedAndNarrowed()
