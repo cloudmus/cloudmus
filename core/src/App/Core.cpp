@@ -73,6 +73,8 @@ Core::Core(QObject* parent)
         if (playback_.hasCurrentTrack() && playback_.currentSourceId() == sourceId)
             playback_.dropCurrentTrack();
     });
+    // Nor is it something to be unreachable.
+    connect(&sourceManager_, &Rpc::SourceManager::sourceStopped, &connectivity_, &Connectivity::forget);
     // Every track that starts playing goes into History, and its "last
     // played" with it.
     // The music steps back while the logo's sound plays over it.

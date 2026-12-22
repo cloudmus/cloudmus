@@ -68,6 +68,30 @@ private slots:
         QCOMPARE(online.first().first().toString(), QStringLiteral("a"));
     }
 
+    void aSwitchedOffSourceIsForgotten()
+    {
+        FakeService service;
+        QStringList sources { QStringLiteral("a") };
+        auto connectivity = make(service);
+        connectivity->setSourcesProvider([&sources]() { return sources; });
+        QSignalSpy changed(connectivity.get(), &Connectivity::offlineChanged);
+        QSignalSpy state(connectivity.get(), &Connectivity::stateChanged);
+        QSignalSpy online(connectivity.get(), &Connectivity::sourceOnline);
+
+        service.online[QStringLiteral("a")] = false;
+        connectivity->reportOffline(QStringLiteral("a"));
+        sources.clear();
+        connectivity->forget(QStringLiteral("a"));
+        QVERIFY(!connectivity->offline());
+        QCOMPARE(changed.size(), 2);
+        QCOMPARE(state.size(), 2);
+        QCOMPARE(online.size(), 0);
+
+        // A check still under way for it says nothing any more.
+        QVERIFY(await(connectivity->checkSource(QStringLiteral("a"))));
+        QVERIFY(!connectivity->offline());
+    }
+
     void aQuietDropShowsUpAtTheNextCheck()
     {
         FakeService service;

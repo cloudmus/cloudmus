@@ -71,6 +71,9 @@ public:
     void reportOffline(const QString& sourceId, const QString& detail = QString());
     // The source answered.
     void reportReached(const QString& sourceId);
+    // The source was switched off: nothing is left to be offline, and it
+    // hasn't come back either.
+    void forget(const QString& sourceId);
 
     // Every source, now (the indicator's click).
     void checkNow();
