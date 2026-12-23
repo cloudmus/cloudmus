@@ -14,7 +14,9 @@ unit's volume is open work.
   with its own pages. Those pages don't know about storage. Android's own
   Settings app is still installed, and storage can be granted from there.
 - **No folder picker.** No app on the unit handles `OPEN_DOCUMENT_TREE`,
-  `OPEN_DOCUMENT` or `GET_CONTENT`.
+  `OPEN_DOCUMENT` or `GET_CONTENT`. CloudMus has a dialog of its own.
+- **USB drives** should be readable with the storage permission alone, going
+  by the firmware. Not checked on the unit.
 
 ## The unit
 
@@ -234,10 +236,16 @@ schema for `setVolume` are a separate, later step.
    `GRANT_RUNTIME_PERMISSIONS`, so an app can't open it directly.
 5. **No document picker.** There's no DocumentsUI. None of the 172 APKs in
    `system/app` and `system/priv-app` handles `OPEN_DOCUMENT_TREE`,
-   `OPEN_DOCUMENT` or `GET_CONTENT`. `PathPicker.pick()` ends in its "no
-   picker" branch.
+   `OPEN_DOCUMENT` or `GET_CONTENT`.
 6. **MediaStore needs the permission too.** The `media` provider's read
    permission is `READ_EXTERNAL_STORAGE`.
+7. **USB drives are mounted for apps.** `build.prop` has
+   `persist.sys.adoptable=force_on`, and `StorageManagerService` (its
+   `onVolumeCreatedLocked` is Android's own) makes a public volume visible to
+   apps only on an adoptable disk. So a drive should be at `/storage/<UUID>`,
+   readable with `READ_EXTERNAL_STORAGE`. GWM's own USB player asks for
+   nothing more than the storage permissions. `vold` knows vfat and exfat;
+   there's no trace of NTFS.
 
 ### Done
 
@@ -248,6 +256,10 @@ Android's own app page. If that page can't open, they open its list of apps,
 and only after that do they fall back to what other devices do. The log says
 which screen opened (`GwmAppSettings: opened …` or `can't open …`).
 
+A dialog of the app's own picks folders and files, and USB drives show up as
+playlists by themselves ("USB drives and cards" in
+[`../android.md`](../android.md)).
+
 ### Open
 
 - **Check it on the unit:** grant storage from Android's page, then save a
@@ -257,12 +269,9 @@ which screen opened (`GwmAppSettings: opened …` or `can't open …`).
   `REVOKE_AGREEMENT_RESULT`), and whether it revokes anything isn't known.
 - **The fallback isn't an error.** When saving ends up in the app's own
   folder, the message should say where the track went, not report a failure.
-- **No picker:** where nothing handles `OPEN_DOCUMENT_TREE`, offer the
-  folders the app can reach instead of a silent cancel. Those are its own
-  folder on internal storage and on each USB drive
-  (`getExternalFilesDirs()`), plus shared folders once storage is granted.
-  Whether the app's folder on a USB drive works on this unit hasn't been
-  checked: no drive showed up in the logs.
+- **USB drives:** grant storage, plug a drive in, open its playlist, pick a
+  folder on it in the source's settings, take it out while it plays. The log
+  has the volume's path, UUID and whether it can be read (`StorageVolumes`).
 - **For development only,** `adb shell pm grant app.cloudmus.mobile
   android.permission.READ_EXTERNAL_STORAGE` (and `WRITE_…`) should work if
   adb is on (the engineering menu) and the permission isn't system- or

@@ -365,19 +365,59 @@ the track's session in `adb shell dumpsys media.audio_flinger`.
 
 ## Local music and saving
 
-The Local Folder source shows tracks saved by CloudMus. In the source settings
-you can set a music folder by its absolute path, including a mounted USB
-path on a head unit. The app checks the path under its own Android permissions.
+The Local Folder source shows tracks saved by CloudMus and the music on USB
+drives and cards (below). In the source settings you can also set a music
+folder: type its absolute path, or pick it in the app's own dialog
+(`PathPicker.qml`, `FolderModel`). The dialog lists the device's storage and
+each mounted drive, under the app's own Android permissions; the system's
+picker isn't used, as a head unit may have none. Any source's `path` setting
+gets it, a folder or a file (`pathKind`, `fileExtensions`). **Open file** in
+the main page's menu picks a track with it, and plays it as **Open with
+CloudMus** does.
 The source's **Device music** setting adds the rest of the audio MediaStore
 indexes; switching it on asks for Android's audio or storage permission, and
-Settings → Music storage offers the question again until it's granted. None
-of these actions opens a system folder chooser.
+Settings → Music storage offers the question again until it's granted.
 
 The app hands MediaStore's index to the sources that ask for it
 (`hostMedia`, `docs/protocol.md` §7.10): `MusicStorage.java` writes it to
 `files/android-music.json` whenever MediaStore changes, and the core sends
 it with `media.setLibrary`. What a source wants (`media/wanted`) decides
 whether the index lists only what CloudMus saved or everything.
+
+### USB drives and cards
+
+A removable volume the app can read is in the same index (`volumes`), whatever
+the sources want. `StorageVolumes.java` finds them, in both processes: the
+player's for the index, the views' for the dialog. A source lists the volume's
+folders itself; Local Folder shows each one as a playlist with its folders
+inside.
+
+- **Which drive it is.** A volume's id is its file system's UUID, or a hash of
+  its name and size where it has none. Playlist ids start with it, so stars
+  and the last playlist belong to that drive: they go when it's taken out and
+  come back with it. Formatting the drive, or renaming a folder, makes a new id.
+- **Plugged in again,** it gets a new `mount`, and the source reads it anew.
+- **Taken out.** On `MEDIA_EJECT` the player lets go of its files at once and
+  the volume leaves the index: Android kills a process that still holds a file
+  there a few seconds later. The queue stays.
+- **Mounted after the app started,** as when a car starts: the last playlist
+  is restored, and plays if it was to, once the drive is listed.
+- **Can't be read.** Without the permission the app asks for it when the drive
+  is plugged in. Many phones mount USB drives for the system only; such a
+  drive is only seen as a USB device, and the app says it can't read it.
+
+To try it without a drive, on an emulator or a phone:
+
+```bash
+adb shell sm set-virtual-disk true
+adb shell sm list-disks                       # disk:7,…
+adb shell sm partition disk:7,… public
+adb shell sm list-volumes public              # public:7,…
+adb shell sm unmount public:7,…               # and `mount`
+adb shell sm set-virtual-disk false
+```
+
+### Saving
 
 CloudMus first saves to shared `Music/CloudMus`. Android 8–9 uses direct file
 access with the storage permission. Android 10 and later publishes tagged files
