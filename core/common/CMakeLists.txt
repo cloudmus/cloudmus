@@ -13,6 +13,7 @@ add_library(cloudmus-common STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Power/PlaybackSampler.cpp
 
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Loader/LoaderStyle.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Files/AudioFiles.h
 
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/I18n/Languages.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/I18n/Languages.h
@@ -36,6 +37,7 @@ add_library(cloudmus-common STATIC
 target_include_directories(cloudmus-common PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Power
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Loader
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Files
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/I18n
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Covers
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/About

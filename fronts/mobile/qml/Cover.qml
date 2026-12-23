@@ -23,7 +23,7 @@ Rectangle {
     property string fallbackIcon
     readonly property string _glyph: ({
         wave: "radio", saved: "file_download", device: "smartphone", folder: "folder", album: "album",
-        playlist: "playlist_play", liked: "favorite", history: "history", person: "person", search: "search"
+        removable: "usb_drive", playlist: "playlist_play", liked: "favorite", history: "history", person: "person", search: "search"
     })[icon] || fallbackIcon
     // A picture that isn't square fills it, cut at its edges, rather than lying
     // over a blurred copy of itself.

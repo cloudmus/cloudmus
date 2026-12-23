@@ -12,7 +12,7 @@ it, and neither's sources may be reached into from here.
   (`ViewModel`), the web remote's server and API (`WebRemote`,
   `docs/web-remote.md`), and the rest of what sits below the view.
 - `common/` — `cloudmus-common`: the little that needs Qt Core/Gui alone
-  (`I18n`, `Covers/CoverPicture`, `Covers/MeshAura`, `About/People.h`, `Intro`, `Qr`, `Power`),
+  (`I18n`, `Covers/CoverPicture`, `Covers/MeshAura`, `About/People.h`, `Intro`, `Qr`, `Power`, `Files`),
   which the mobile front's UI process links without the rest of the core.
 - `third_party/` — sources copied into the tree unchanged (`qrcodegen`); don't
   format or edit them.

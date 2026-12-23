@@ -53,6 +53,9 @@ properties:
               label: {type: string}
             additionalProperties: false
         pathKind: {type: string, enum: [directory, file]}  # path
+        # pathKind file: what to list, lower case with no dot ("mp3"); absent:
+        # any file. Optional (2.6+).
+        fileExtensions: {type: array, items: {type: string}}
         placeholder: {type: string}         # string/secret/path
         # The source only picks the new value up after a restart; the front
         # restarts it after a successful settings.update touching this key.

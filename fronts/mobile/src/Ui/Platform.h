@@ -58,6 +58,10 @@ class Platform : public QObject {
     // drawn as on a head unit's (ScreenFrame.java). Takes effect at the next
     // start; Android only.
     Q_PROPERTY(QString screenFrame READ screenFrame WRITE setScreenFrame NOTIFY screenFrameChanged)
+    // Where files are, for picking one (PathPicker.qml): the device's storage,
+    // then each USB drive and card plugged in. Each a map of `title`, `path`,
+    // `removable` and `readable` (false: not without the system's permission).
+    Q_PROPERTY(QVariantList storageVolumes READ storageVolumes NOTIFY storageVolumesChanged)
     // The system's music volume and its top, in the system's own steps. 0 and 0
     // where the app can't set it (a fixed volume, or not Android): the player's
     // own volume is what there is then.
@@ -135,6 +139,7 @@ public:
     // `theme` as for openUrl().
     Q_INVOKABLE void signInWithHelper(const QString& request, const QString& method, const QString& title,
         double scale, const QString& theme) const;
+    QVariantList storageVolumes() const;
     QString version() const;
     QString licenseText() const;
     QVariantList authors() const;
@@ -269,6 +274,8 @@ public:
     static void limitAccessibility();
 
 signals:
+    // Something was plugged in or out, or the permission changed.
+    void storageVolumesChanged();
     void crashReportsChanged();
     void insetsChanged();
     void screenFrameChanged();

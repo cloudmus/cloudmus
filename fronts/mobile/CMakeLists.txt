@@ -315,7 +315,7 @@ qt_add_shaders(cloudmus-mobile-ui "shaders"
     PREFIX "/"
     FILES shaders/ripple.frag shaders/rounded.frag shaders/picture.frag)
 
-set(_icons battery_saver block group smartphone folder album arrow_back arrow_downward arrow_upward check chevron_right close cloud_off content_copy delete expand_less expand_more favorite favorite_border file_download heart_off
+set(_icons battery_saver block group smartphone usb_drive folder album arrow_back arrow_downward arrow_upward check chevron_right close cloud_off content_copy delete expand_less expand_more favorite favorite_border file_download heart_off
     heart_off_outline history more_horiz more_vert music_note open_in_new pause play_arrow playlist_add playlist_play
     cloudmus person radio refresh repeat repeat_one search shuffle skip_next skip_previous star star_border tune
     visibility visibility_off public warning logout volume_down volume_up upgrade info fullscreen videocam)

@@ -5,6 +5,14 @@ Tracks changes to the CloudMus front/backend JSON-RPC protocol
 are additive/backward-compatible, MAJOR bumps change or remove existing
 meaning.
 
+## 2.6 — removable volumes
+
+- New optional `volumes` of the host's media library (§7.10): the USB drives
+  and cards plugged in, for a source to read as files. A volume's `id` stays
+  the same each time it's plugged in; its `mount` is new.
+- New optional `fileExtensions` of a `path` setting (§7.7): the files to offer.
+- New `coverIcon` name `removable` (§6).
+
 ## 2.5 — catalog search
 
 - New `catalog.search` (§7.1, capability `browse.search`): the first page of

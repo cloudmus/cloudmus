@@ -359,9 +359,9 @@ no picture of its own. A front that has no `coverUrl` to show generates a
 coloured cover from the title; with `coverIcon` it draws the named glyph over
 it. The names: `wave` (a station that learns), `saved` (what the app
 downloaded), `device` (the music kept on the device), `folder` (a folder
-with folders inside), `album` (a folder of tracks only). A front draws the glyph
-from its own set and ignores a name it doesn't know; `coverUrl`, when
-present, wins.
+with folders inside), `album` (a folder of tracks only), `removable` (2.6+, a
+USB drive or a card). A front draws the glyph from its own set and ignores a
+name it doesn't know; `coverUrl`, when present, wins.
 
 `offer` (1.26+) is for a playlist that only has something in it once the
 user has made a choice the source can't make for them — Local Folder's Device
@@ -777,7 +777,7 @@ every front shares them.
   | `string` | string | `placeholder` (optional) |
   | `secret` | string | `isSet`, `placeholder` (optional) |
   | `enum` | string, one of `options[].value` | `options` (required) |
-  | `path` | string, an absolute path or `""` | `pathKind`: `"directory"` or `"file"`; `placeholder` (optional) |
+  | `path` | string, an absolute path or `""` | `pathKind`: `"directory"` or `"file"`; `fileExtensions` (optional, 2.6+): the files to offer, `["m3u", "m3u8"]`; `placeholder` (optional) |
 
 - A `secret`'s `value` is always `""`: it never leaves the source.
   `isSet` says whether one is stored. A front sends a secret in
@@ -866,6 +866,17 @@ hands the index over. `path` names a JSON file in the shape of
   "modified"?, "own"?, "codec"?, "bitrateKbps"?, "coverUrl"?}`. An item's
   `id` stays the same while it exists. Its `uri` is what the source gives
   back as a `StreamDescriptor` `url`: the front knows how to open it.
+- `volumes` (2.6+, optional): the removable volumes plugged in now — a USB
+  drive, a memory card — `{"id", "title", "path", "mount", "writable"?}`,
+  which the source may read as ordinary files under `path`. Only ones the app
+  can read are there, whatever `scope` says. `id` is the volume's own (its
+  file system's UUID) and stays the same each time it's plugged in, on any
+  mount point: a source builds its playlist and track ids on it, so that what
+  the front keeps by id, the favorites among them, is there again with the
+  volume. `mount` is new each time it's plugged in: files may have changed
+  meanwhile, so the source reads the volume anew. A volume that is unplugged
+  leaves the list; the source then closes what it has open on it and lists it
+  no more. `writable`: files on it can be deleted; absent, they can't.
 
 The front writes the file anew and calls `media.setLibrary` with a higher
 `revision` each time the library changes: first between `initialize` and

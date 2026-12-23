@@ -2,6 +2,7 @@
 
 #include <QAccessible>
 #include <QClipboard>
+#include <QDir>
 #include <QDesktopServices>
 #include <QElapsedTimer>
 #include <QFile>
@@ -510,6 +511,12 @@ void Platform::requestMediaDelete(const QStringList& uris)
 #else
     Q_UNUSED(uris);
 #endif
+}
+
+QVariantList Platform::storageVolumes() const
+{
+    return { QVariantMap { { QStringLiteral("title"), tr("Device storage") }, { QStringLiteral("path"), QDir::homePath() },
+        { QStringLiteral("removable"), false }, { QStringLiteral("readable"), true } } };
 }
 
 void Platform::requestMusicPermission()

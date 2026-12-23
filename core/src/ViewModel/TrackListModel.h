@@ -101,6 +101,7 @@ inline QString coverIconSymbol(const QString& coverIcon)
         { QStringLiteral("wave"), QStringLiteral("radio") },
         { QStringLiteral("saved"), QStringLiteral("file_download") },
         { QStringLiteral("device"), QStringLiteral("smartphone") },
+        { QStringLiteral("removable"), QStringLiteral("usb_drive") },
         { QStringLiteral("folder"), QStringLiteral("folder") },
         { QStringLiteral("album"), QStringLiteral("album") },
         { QStringLiteral("person"), QStringLiteral("person") },

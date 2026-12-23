@@ -49,6 +49,7 @@
         <file alias="playlist_play.svg">../../../core/resources/icons/symbols/playlist_play.svg</file>
         <file alias="album.svg">../../../core/resources/icons/symbols/album.svg</file>
         <file alias="folder.svg">../../../core/resources/icons/symbols/folder.svg</file>
+        <file alias="usb_drive.svg">../../../core/resources/icons/symbols/usb_drive.svg</file>
         <file alias="smartphone.svg">../../../core/resources/icons/symbols/smartphone.svg</file>
         <file alias="computer.svg">../../../core/resources/icons/symbols/computer.svg</file>
         <file alias="info.svg">../../../core/resources/icons/symbols/info.svg</file>
