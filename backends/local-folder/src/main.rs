@@ -144,7 +144,9 @@ fn main() -> io::Result<()> {
     let translations = Arc::new(
         serde_json::from_str::<Value>(include_str!("locales.json")).expect("bundled locales"),
     );
-    let (sender, receiver) = mpsc::sync_channel::<(Value, &'static str)>(16);
+    // Keep reading media.setLibrary even when both workers are busy on the
+    // volume the host is asking us to release.
+    let (sender, receiver) = mpsc::channel::<(Value, &'static str)>();
     let receiver = Arc::new(Mutex::new(receiver));
     // A large catalog scan should not keep the front from resolving a track.
     for _ in 0..2 {
@@ -190,7 +192,7 @@ fn main() -> io::Result<()> {
             "initialize" => {
                 locale = select_locale(params["locale"].as_str());
                 Ok(json!({
-                    "protocolVersion": "2.5",
+                    "protocolVersion": "2.6",
                     "source": {"id": "local-folder", "name": "Local Folder", "version": "0.1.0",
                         "description": translations[locale][DESCRIPTION].as_str().unwrap_or(DESCRIPTION)},
                     "capabilities": {
@@ -217,7 +219,7 @@ fn main() -> io::Result<()> {
             "shutdown" => Ok(json!({})),
             "media.setLibrary" => match params["path"].as_str() {
                 Some(path) if !path.is_empty() => {
-                    config::set_host_library(path.into());
+                    catalog::set_host_library(path.into());
                     Ok(json!({}))
                 }
                 _ => Err(error(-32602, "path: expected text")),

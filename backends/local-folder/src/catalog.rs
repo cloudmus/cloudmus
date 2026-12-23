@@ -1,8 +1,9 @@
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
-use std::hash::{DefaultHasher, Hash, Hasher};
-use std::io::Write;
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, LazyLock, Mutex, RwLock};
+use std::time::Instant;
 
 use serde_json::{json, Value};
 use url::Url;
@@ -10,6 +11,7 @@ use url::Url;
 use crate::{config, metadata};
 
 const ROOT: &str = "__root__";
+const VOLUME_PREFIX: &str = "@volume/";
 // A double slash cannot occur in a folder id.
 const ALBUM_PREFIX: &str = "@album//";
 const ARTIST_PREFIX: &str = "@artist/";
@@ -27,8 +29,8 @@ struct Playlist {
     title: String,
     // The playlist it's listed under (Playlist.parentId); none at the top.
     parent: Option<String>,
-    // Where it's listed among the others: its group, then its path.
-    order: (u8, String),
+    // Where it's listed among the others: its group, volume, then its path.
+    order: (u8, String, String),
     // Its tracks can be deleted with it (catalog.deletePlaylist).
     deletable: bool,
     // A glyph for its generated cover (Playlist.coverIcon).
@@ -38,10 +40,191 @@ struct Playlist {
 
 #[derive(Clone)]
 pub(crate) enum Track {
-    // `root`: the folder it was found under, which deleting it never empties
-    // away. `size`: the file's, in bytes.
-    File { id: String, path: PathBuf, root: PathBuf, size: u64 },
-    Media(Value),
+    // The root is the folder deleting a file never empties away.
+    File {
+        id: String,
+        file: AudioFile,
+        root: PathBuf,
+        mount: Option<Arc<Mount>>,
+    },
+    Media(Value, Option<Arc<Mount>>),
+}
+
+#[derive(Clone)]
+pub(crate) struct AudioFile {
+    path: PathBuf,
+    canonical: PathBuf,
+    size: u64,
+}
+
+#[derive(Clone)]
+struct Volume {
+    id: String,
+    title: String,
+    mount: Arc<Mount>,
+}
+
+pub(crate) struct Mount {
+    path: PathBuf,
+    canonical: PathBuf,
+    token: String,
+    serial: u64,
+    mounted: AtomicBool,
+    writable: AtomicBool,
+    scan: Mutex<ScanCache>,
+}
+
+#[derive(Default)]
+struct ScanCache {
+    generation: u64,
+    files: Option<Arc<Vec<AudioFile>>>,
+}
+
+#[derive(Default)]
+struct Volumes {
+    active: BTreeMap<String, Volume>,
+    // EJECT can arrive while the path is still readable by musicDir or MediaStore.
+    detached: HashMap<PathBuf, Arc<Mount>>,
+    serial: u64,
+}
+
+static VOLUMES: LazyLock<RwLock<Volumes>> = LazyLock::new(RwLock::default);
+
+impl Volume {
+    fn files(&self, refresh: bool) -> Arc<Vec<AudioFile>> {
+        let mount = &self.mount;
+        if !mount.is_mounted() {
+            return Arc::default();
+        }
+        let generation = {
+            let mut cache = mount.scan.lock().unwrap();
+            if let Some(files) = cache.files.as_ref().filter(|_| !refresh) {
+                return Arc::clone(files);
+            }
+            cache.generation += 1;
+            cache.generation
+        };
+        let start = Instant::now();
+        let files = scan(&mount.path, || mount.is_mounted(), &[]);
+        eprintln!(
+            "local-folder: volume {:?}: {} tracks in {:.1} ms",
+            self.id,
+            files.len(),
+            start.elapsed().as_secs_f64() * 1000.0
+        );
+        let mut cache = mount.scan.lock().unwrap();
+        if !mount.is_mounted() {
+            return Arc::default();
+        }
+        let files = Arc::new(files);
+        if cache.generation == generation {
+            cache.files = Some(Arc::clone(&files));
+        }
+        files
+    }
+}
+
+impl Mount {
+    fn is_mounted(&self) -> bool {
+        self.mounted.load(Ordering::Acquire)
+    }
+
+    fn can_delete(&self) -> bool {
+        self.is_mounted() && self.writable.load(Ordering::Acquire)
+    }
+
+    fn invalidate(&self) {
+        let mut cache = self.scan.lock().unwrap();
+        cache.generation += 1;
+        cache.files = None;
+    }
+}
+
+// Escape the delimiter and the escape character so ids remain distinct.
+fn volume_id(id: &str) -> String {
+    id.replace('%', "%25").replace('/', "%2F")
+}
+
+fn read_host(index: &Path) -> Option<Value> {
+    let bytes = fs::read(index).ok()?;
+    serde_json::from_slice(&bytes)
+        .map_err(|error| eprintln!("local-folder: read the host's media library: {error}"))
+        .ok()
+}
+
+pub fn set_host_library(index: PathBuf) {
+    let data = read_host(&index);
+    let (mut previous, mut serial) = {
+        let volumes = VOLUMES.read().unwrap();
+        (volumes.active.clone(), volumes.serial)
+    };
+    let mut active = BTreeMap::new();
+    for entry in data
+        .as_ref()
+        .and_then(|data| data["volumes"].as_array())
+        .into_iter()
+        .flatten()
+    {
+        let (Some(id), Some(title), Some(path), Some(token)) = (
+            entry["id"].as_str(),
+            entry["title"].as_str(),
+            entry["path"].as_str(),
+            entry["mount"].as_str(),
+        ) else {
+            continue;
+        };
+        let path = PathBuf::from(path);
+        if !path.is_absolute() {
+            continue;
+        }
+        let id_segment = volume_id(id);
+        let writable = entry["writable"] == true;
+        let same_mount = previous
+            .get(&id_segment)
+            .is_some_and(|volume| volume.mount.path == path && volume.mount.token == token);
+        let mount = if same_mount {
+            previous.remove(&id_segment).expect("matching mount").mount
+        } else {
+            serial += 1;
+            Arc::new(Mount {
+                canonical: fs::canonicalize(&path).unwrap_or_else(|_| path.clone()),
+                path,
+                token: token.to_owned(),
+                serial,
+                mounted: AtomicBool::new(true),
+                writable: AtomicBool::new(writable),
+                scan: Mutex::default(),
+            })
+        };
+        mount.writable.store(writable, Ordering::Release);
+        active.insert(
+            id_segment,
+            Volume {
+                id: id.to_owned(),
+                title: title.to_owned(),
+                mount,
+            },
+        );
+    }
+    let mut volumes = VOLUMES.write().unwrap();
+    volumes.active = active;
+    volumes.serial = serial;
+    for volume in previous.into_values() {
+        volume.mount.mounted.store(false, Ordering::Release);
+        volume.mount.invalidate();
+        volumes
+            .detached
+            .insert(volume.mount.path.clone(), volume.mount);
+    }
+    let Volumes {
+        active, detached, ..
+    } = &mut *volumes;
+    detached.retain(|_, old| {
+        !active
+            .values()
+            .any(|volume| volume.mount.path == old.path || volume.mount.canonical == old.canonical)
+    });
+    config::set_host_library(index);
 }
 
 struct Library {
@@ -51,10 +234,22 @@ struct Library {
 
 // The groups of the top level, in the order they're listed.
 const MUSIC_FOLDER: u8 = 0;
-const SAVED: u8 = 1;
-const DEVICE: u8 = 2;
+const REMOVABLE: u8 = 1;
+const SAVED: u8 = 2;
+const DEVICE: u8 = 3;
 // The host's music besides the app's own (add_host).
 const HOST_DEVICE_ID: &str = "@android/device-media";
+
+fn mount_at<'a>(
+    path: &Path,
+    mounts: impl Iterator<Item = &'a Arc<Mount>>,
+) -> Option<&'a Arc<Mount>> {
+    mounts
+        .filter(|mount| path.starts_with(&mount.canonical) || path.starts_with(&mount.path))
+        .max_by_key(|mount| mount.canonical.as_os_str().len())
+}
+
+type VolumeTree = (Arc<Mount>, Arc<Vec<AudioFile>>);
 
 fn relative_id(path: &Path) -> Option<String> {
     path.components()
@@ -66,10 +261,11 @@ fn relative_id(path: &Path) -> Option<String> {
         .map(|parts| parts.join("/"))
 }
 
-fn entries(path: &Path) -> Vec<PathBuf> {
+fn entries(path: &Path, active: &impl Fn() -> bool) -> Vec<PathBuf> {
     match fs::read_dir(path) {
         Ok(entries) => {
             let mut paths: Vec<_> = entries
+                .take_while(|_| active())
                 .filter_map(Result::ok)
                 .map(|entry| entry.path())
                 .collect();
@@ -77,7 +273,7 @@ fn entries(path: &Path) -> Vec<PathBuf> {
             paths
         }
         Err(error) => {
-            if error.kind() != std::io::ErrorKind::NotFound {
+            if active() && error.kind() != std::io::ErrorKind::NotFound {
                 eprintln!("local-folder: read_dir {}: {error}", path.display());
             }
             Vec::new()
@@ -85,63 +281,169 @@ fn entries(path: &Path) -> Vec<PathBuf> {
     }
 }
 
+// Scan once for a removable volume. An overlapping configured or managed
+// folder uses those same entries, with paths and ids relative to its own root.
+fn scan(root: &Path, active: impl Fn() -> bool, trees: &[VolumeTree]) -> Vec<AudioFile> {
+    let tree_at = |path: &Path| {
+        mount_at(path, trees.iter().map(|(mount, _)| mount))
+            .and_then(|found| trees.iter().find(|(mount, _)| Arc::ptr_eq(mount, found)))
+    };
+    if !active() || tree_at(root).is_some_and(|(mount, _)| !mount.is_mounted()) {
+        return Vec::new();
+    }
+    let Ok(canonical) = fs::canonicalize(root) else {
+        return Vec::new();
+    };
+    let mut found = Vec::new();
+    let mut directories = vec![root.to_path_buf()];
+    while let Some(directory) = directories.pop() {
+        if !active() {
+            break;
+        }
+        let Ok(resolved) = fs::canonicalize(&directory) else {
+            continue;
+        };
+        if !resolved.starts_with(&canonical) {
+            continue;
+        }
+        if let Some((mount, files)) = tree_at(&resolved) {
+            if let Ok(relative) = resolved.strip_prefix(&mount.canonical) {
+                let base = mount.path.join(relative);
+                found.extend(
+                    files
+                        .iter()
+                        .take_while(|_| mount.is_mounted())
+                        .filter_map(|file| {
+                            let suffix = file.path.strip_prefix(&base).ok()?;
+                            file.canonical.starts_with(&canonical).then(|| AudioFile {
+                                path: directory.join(suffix),
+                                ..file.clone()
+                            })
+                        }),
+                );
+            }
+            continue;
+        }
+        for entry in entries(&directory, &active) {
+            if !active() {
+                break;
+            }
+            // A link to a folder isn't followed: it could lead out, or round.
+            if entry.symlink_metadata().is_ok_and(|stat| stat.is_dir()) {
+                if entry.file_name().and_then(|name| name.to_str()).is_some() {
+                    directories.push(entry);
+                }
+            } else if let Some(file) = audio_file(entry, &canonical, trees) {
+                found.push(file);
+            }
+        }
+    }
+    found
+}
+
+fn audio_file(path: PathBuf, root: &Path, trees: &[VolumeTree]) -> Option<AudioFile> {
+    metadata::mime(&metadata::extension(&path))?;
+    let canonical = fs::canonicalize(&path).ok()?;
+    if !canonical.starts_with(root)
+        || mount_at(&canonical, trees.iter().map(|(mount, _)| mount))
+            .is_some_and(|mount| !mount.is_mounted())
+    {
+        return None;
+    }
+    let size = fs::metadata(&canonical)
+        .ok()
+        .filter(fs::Metadata::is_file)?
+        .len();
+    Some(AudioFile {
+        path,
+        canonical,
+        size,
+    })
+}
+
 impl Library {
-    fn new(tr: impl Fn(&str) -> String) -> Self {
+    fn new(tr: impl Fn(&str) -> String, refresh: bool) -> Self {
         let mut library = Self {
             playlists: BTreeMap::new(),
             seen: HashSet::new(),
         };
-        let host = config::host_library().and_then(|index| match fs::read(&index) {
-            Ok(bytes) => serde_json::from_slice::<Value>(&bytes)
-                .map_err(|error| eprintln!("local-folder: read the host's media library: {error}"))
-                .ok(),
-            Err(_) => None,
-        });
+        let (volumes, detached, index) = {
+            let volumes = VOLUMES.read().unwrap();
+            (
+                volumes.active.clone(),
+                volumes.detached.clone(),
+                config::host_library(),
+            )
+        };
+        let host = index.as_deref().and_then(read_host);
+        let trees: Vec<VolumeTree> = volumes
+            .values()
+            .map(|volume| (Arc::clone(&volume.mount), volume.files(refresh)))
+            .chain(detached.into_values().map(|mount| (mount, Arc::default())))
+            .collect();
         if let Some(root) = config::music_root() {
-            let tracks = library.scan(&root, "");
+            let tracks = library.scan_folder(&root, "", index.is_some(), &trees);
             // With the device's own library beside it, it's one folder among
             // others: named as such.
             let title = match (&host, root.file_name().and_then(|name| name.to_str())) {
                 (Some(_), Some(name)) => name.to_owned(),
                 _ => tr("All music"),
             };
-            library.add_tree(MUSIC_FOLDER, ROOT, title, "", false, None, tracks);
+            library.add_tree(MUSIC_FOLDER, ROOT, title, "", (false, false), None, tracks);
+        }
+        for ((segment, volume), (mount, files)) in volumes.iter().zip(&trees) {
+            if !mount.is_mounted() {
+                continue;
+            }
+            let root_id = format!("{VOLUME_PREFIX}{segment}");
+            let prefix = format!("{root_id}/");
+            let tracks = files
+                .iter()
+                .take_while(|_| mount.is_mounted())
+                .filter_map(|file| {
+                    let track = file_track(file.clone(), &mount.path, &prefix, Some(mount))?;
+                    library.seen.insert(file.canonical.clone());
+                    Some(track)
+                })
+                .collect();
+            library.add_tree(
+                REMOVABLE,
+                &root_id,
+                volume.title.clone(),
+                &prefix,
+                (true, false),
+                Some("removable"),
+                tracks,
+            );
         }
         if let Some(data) = host {
-            library.add_host(&data, tr);
+            library.add_host(&data, &trees, tr);
         }
         library
     }
 
-    // Every audio file under `root`, with the folders it's in, below `root`.
-    fn scan(&mut self, root: &Path, prefix: &str) -> Vec<(Vec<String>, Track)> {
-        let Ok(canonical) = fs::canonicalize(root) else {
-            return Vec::new();
-        };
-        let mut found = Vec::new();
-        let mut directories = vec![(root.to_path_buf(), Vec::new())];
-        while let Some((directory, folders)) = directories.pop() {
-            if !fs::canonicalize(&directory).is_ok_and(|path| path.starts_with(&canonical)) {
-                continue;
-            }
-            for entry in entries(&directory) {
-                // A link to a folder isn't followed: it could lead out, or round.
-                if entry
-                    .symlink_metadata()
-                    .is_ok_and(|metadata| metadata.is_dir())
-                {
-                    let Some(name) = entry.file_name().and_then(|name| name.to_str()) else {
-                        continue;
-                    };
-                    let mut inner: Vec<String> = folders.clone();
-                    inner.push(name.to_owned());
-                    directories.push((entry, inner));
-                } else if let Some(track) = self.file(root, &canonical, prefix, entry) {
-                    found.push((folders.clone(), track));
+    fn scan_folder(
+        &mut self,
+        root: &Path,
+        prefix: &str,
+        deduplicate: bool,
+        trees: &[VolumeTree],
+    ) -> Vec<(Vec<String>, Track)> {
+        scan(root, || true, trees)
+            .into_iter()
+            .filter_map(|file| {
+                let mount = mount_at(&file.canonical, trees.iter().map(|(mount, _)| mount));
+                if mount.is_some_and(|mount| !mount.is_mounted()) {
+                    return None;
                 }
-            }
-        }
-        found
+                let canonical = file.canonical.clone();
+                let track = file_track(file, root, prefix, mount)?;
+                if deduplicate && !self.seen.insert(canonical) {
+                    return None;
+                }
+                Some(track)
+            })
+            .collect()
     }
 
     // A playlist `root_id` with all of `tracks`, and one for each folder
@@ -155,13 +457,14 @@ impl Library {
         root_id: &str,
         root_title: String,
         folder_prefix: &str,
-        nested: bool,
+        (nested, delete_root): (bool, bool),
         icon: Option<&'static str>,
         tracks: Vec<(Vec<String>, Track)>,
     ) {
         if tracks.is_empty() {
             return;
         }
+        let volume = if group == REMOVABLE { root_id } else { "" };
         let mut lists: BTreeMap<String, Playlist> = BTreeMap::new();
         for (folders, track) in tracks {
             for depth in 1..=folders.len() {
@@ -171,33 +474,31 @@ impl Library {
                 } else {
                     nested.then(|| root_id.to_owned())
                 };
-                lists
+                let list = lists
                     .entry(playlist_folder_id(format!("{folder_prefix}{path}")))
                     .or_insert_with(|| Playlist {
                         title: folders[depth - 1].clone(),
                         parent,
-                        order: (group, path),
+                        order: (group, volume.to_owned(), path),
                         deletable: true,
                         icon: None,
                         tracks: Vec::new(),
-                    })
-                    .tracks
-                    .push(track.clone());
+                    });
+                list.deletable &= track.deletable();
+                list.tracks.push(track.clone());
             }
-            lists
-                .entry(root_id.to_owned())
-                .or_insert_with(|| Playlist {
-                    title: root_title.clone(),
-                    parent: None,
-                    order: (group, String::new()),
-                    // The device's own groups can be emptied as a whole; the
-                    // music folder's root is the user's own folder, left alone.
-                    deletable: nested,
-                    icon,
-                    tracks: Vec::new(),
-                })
-                .tracks
-                .push(track);
+            let list = lists.entry(root_id.to_owned()).or_insert_with(|| Playlist {
+                title: root_title.clone(),
+                parent: None,
+                order: (group, volume.to_owned(), String::new()),
+                // The device's own groups can be emptied as a whole; the
+                // music folder's root is the user's own folder, left alone.
+                deletable: delete_root,
+                icon,
+                tracks: Vec::new(),
+            });
+            list.deletable &= track.deletable();
+            list.tracks.push(track);
         }
         for (id, mut list) in lists {
             list.tracks.sort_by(|left, right| left.id().cmp(right.id()));
@@ -214,7 +515,7 @@ impl Library {
     // app's own folders, read as files, and its items, played by their uri.
     // What the app saved goes under Saved tracks, by the folders the saving
     // made; the rest of the device's music under Device music, by its folders.
-    fn add_host(&mut self, data: &Value, tr: impl Fn(&str) -> String) {
+    fn add_host(&mut self, data: &Value, trees: &[VolumeTree], tr: impl Fn(&str) -> String) {
         const SAVED_ID: &str = "@android/saved-media";
         const DEVICE_ID: &str = HOST_DEVICE_ID;
         let mut saved = Vec::new();
@@ -223,7 +524,12 @@ impl Library {
                 let (Some(id), Some(path)) = (root["id"].as_str(), root["path"].as_str()) else {
                     continue;
                 };
-                saved.extend(self.scan(Path::new(path), &format!("@android/{id}/")));
+                saved.extend(self.scan_folder(
+                    Path::new(path),
+                    &format!("@android/{id}/"),
+                    true,
+                    trees,
+                ));
             }
         }
         let mut device = Vec::new();
@@ -245,11 +551,18 @@ impl Library {
                 {
                     continue;
                 }
-                if let Some(path) = record["path"]
-                    .as_str()
-                    .and_then(|text| fs::canonicalize(text).ok())
-                {
-                    if self.seen.contains(&path) {
+                let path = media_path(record);
+                let mounts = || trees.iter().map(|(mount, _)| mount);
+                let mut mount = path.and_then(|path| mount_at(path, mounts()));
+                if mount.is_some_and(|mount| !mount.is_mounted()) {
+                    continue;
+                }
+                if let Some(canonical) = path.and_then(|path| fs::canonicalize(path).ok()) {
+                    if self.seen.contains(&canonical) {
+                        continue;
+                    }
+                    mount = mount_at(&canonical, mounts()).or(mount);
+                    if mount.is_some_and(|mount| !mount.is_mounted()) {
                         continue;
                     }
                 }
@@ -264,7 +577,7 @@ impl Library {
                     .filter(|part| !part.is_empty())
                     .map(str::to_owned)
                     .collect();
-                let entry = (folders, Track::Media(record.clone()));
+                let entry = (folders, Track::Media(record.clone(), mount.cloned()));
                 if own {
                     saved.push(entry);
                 } else {
@@ -272,33 +585,24 @@ impl Library {
                 }
             }
         }
-        self.add_tree(SAVED, SAVED_ID, tr("Saved tracks"), &format!("{SAVED_ID}/"), true, Some("saved"), saved);
-        self.add_tree(DEVICE, DEVICE_ID, tr("Device music"), &format!("{DEVICE_ID}/"), true, Some("device"), device);
-    }
-
-    fn file(
-        &mut self,
-        root: &Path,
-        canonical: &Path,
-        prefix: &str,
-        entry: PathBuf,
-    ) -> Option<Track> {
-        metadata::mime(&metadata::extension(&entry))?;
-        let resolved = fs::canonicalize(&entry).ok()?;
-        if !resolved.starts_with(canonical) {
-            return None;
-        }
-        let size = fs::metadata(&resolved).ok().filter(fs::Metadata::is_file)?.len();
-        let id = relative_id(entry.strip_prefix(root).ok()?)?;
-        if config::host_library().is_some() && !self.seen.insert(resolved.clone()) {
-            return None;
-        }
-        Some(Track::File {
-            id: format!("{prefix}{id}"),
-            path: entry,
-            root: root.to_path_buf(),
-            size,
-        })
+        self.add_tree(
+            SAVED,
+            SAVED_ID,
+            tr("Saved tracks"),
+            &format!("{SAVED_ID}/"),
+            (true, true),
+            Some("saved"),
+            saved,
+        );
+        self.add_tree(
+            DEVICE,
+            DEVICE_ID,
+            tr("Device music"),
+            &format!("{DEVICE_ID}/"),
+            (true, true),
+            Some("device"),
+            device,
+        );
     }
 
     // In the order they're listed: each group's root, then its folders, a
@@ -310,26 +614,57 @@ impl Library {
     }
 }
 
+fn file_track(
+    file: AudioFile,
+    root: &Path,
+    prefix: &str,
+    mount: Option<&Arc<Mount>>,
+) -> Option<(Vec<String>, Track)> {
+    let relative = file.path.strip_prefix(root).ok()?;
+    let folders = relative
+        .parent()?
+        .iter()
+        .map(|part| part.to_str().map(str::to_owned))
+        .collect::<Option<Vec<_>>>()?;
+    let id = format!("{prefix}{}", relative_id(relative)?);
+    Some((
+        folders,
+        Track::File {
+            id,
+            file,
+            root: root.to_path_buf(),
+            mount: mount.cloned(),
+        },
+    ))
+}
+
+fn media_path(record: &Value) -> Option<&Path> {
+    record["path"]
+        .as_str()
+        .filter(|path| !path.is_empty())
+        .map(Path::new)
+}
+
 impl Track {
     pub(crate) fn id(&self) -> &str {
         match self {
             Self::File { id, .. } => id,
-            Self::Media(value) => value["id"].as_str().unwrap_or_default(),
+            Self::Media(value, _) => value["id"].as_str().unwrap_or_default(),
         }
     }
 
     // How much its file takes, in bytes; 0 when the host's item doesn't say.
     fn size(&self) -> u64 {
         match self {
-            Self::File { size, .. } => *size,
-            Self::Media(value) => value["size"].as_u64().unwrap_or_default(),
+            Self::File { file, .. } => file.size,
+            Self::Media(value, _) => value["size"].as_u64().unwrap_or_default(),
         }
     }
 
     fn path(&self) -> Option<&Path> {
         match self {
-            Self::File { path, .. } => Some(path),
-            Self::Media(record) => record["path"].as_str().filter(|path| !path.is_empty()).map(Path::new),
+            Self::File { file, .. } => Some(&file.path),
+            Self::Media(record, _) => media_path(record),
         }
     }
 
@@ -352,26 +687,73 @@ impl Track {
         Some(format!("{ALBUM_PREFIX}{}", json!([info.album, group])))
     }
 
-    fn browse_tags(&self) -> Option<metadata::Metadata> {
-        let info = self.path().and_then(metadata::read_cached);
+    fn mount(&self) -> Option<&Mount> {
         match self {
-            Self::File { .. } => info.map(clean_tags),
-            Self::Media(record) => Some(clean_tags(with_media_tags(record, info.unwrap_or_default()))),
+            Self::File { mount, .. } | Self::Media(_, mount) => mount.as_deref(),
         }
     }
 
-    pub(crate) fn track(&self) -> Value {
+    fn is_available(&self) -> bool {
+        self.mount().is_none_or(Mount::is_mounted)
+    }
+
+    fn deletable(&self) -> bool {
+        self.mount().is_none_or(Mount::can_delete)
+    }
+
+    fn cached_tags(&self, include_cover: bool) -> Option<(metadata::Metadata, Option<String>)> {
+        if !self.is_available() {
+            return None;
+        }
+        let path = match self {
+            // Use the same cache entry for the volume and its other ids.
+            Self::File {
+                file,
+                mount: Some(_),
+                ..
+            } => &file.canonical,
+            Self::File { file, .. } => &file.path,
+            Self::Media(record, _) => media_path(record)?,
+        };
+        metadata::read_cached(path, self.mount().map(|mount| mount.serial), include_cover)
+    }
+
+    fn browse_tags(&self) -> Option<metadata::Metadata> {
+        let info = self.cached_tags(false).map(|(info, _)| info);
+        if !self.is_available() {
+            return None;
+        }
+        match self {
+            Self::File { .. } => info.map(clean_tags),
+            Self::Media(record, _) => Some(clean_tags(with_media_tags(
+                record,
+                info.unwrap_or_default(),
+            ))),
+        }
+    }
+
+    pub(crate) fn track(&self) -> Option<Value> {
+        if !self.is_available() {
+            return None;
+        }
         let (mut info, cover) = match self {
-            Self::File { path, .. } => {
-                let mut info = metadata::read(path, true);
-                let cover = info.cover.take().and_then(|bytes| cover_url(path, &bytes));
+            Self::File { mount: Some(_), .. } => self.cached_tags(true).unwrap_or_default(),
+            Self::File { file, .. } => {
+                let mut info = metadata::read(&file.path, true);
+                let cover = info
+                    .cover
+                    .take()
+                    .and_then(|bytes| metadata::cover_url(&file.path, &bytes));
                 (info, cover)
             }
-            Self::Media(value) => {
+            Self::Media(value, _) => {
                 let (info, cover) = media_metadata(value, true);
                 (with_media_tags(value, info), cover)
             }
         };
+        if !self.is_available() {
+            return None;
+        }
         info.title = title_or_file_name(self, &info.title);
         let info = clean_tags(info);
         let artists = if info.artists.is_empty() {
@@ -381,7 +763,7 @@ impl Track {
         };
         let mut track = json!({
             "id": self.id(), "title": info.title, "artists": artists,
-            "durationMs": info.duration_ms, "deletable": true
+            "durationMs": info.duration_ms, "deletable": self.deletable()
         });
         if let Some(id) = self.album_id(&info) {
             track["album"] = json!({"id": id, "title": info.album});
@@ -398,18 +780,19 @@ impl Track {
         if let Some(location) = self.location() {
             track["location"] = json!(location);
         }
-        track
+        Some(track)
     }
 
     // The folders it's in, below where it was found: "Artist/Album".
     pub(crate) fn folder(&self) -> String {
         match self {
-            Self::File { path, root, .. } => path
+            Self::File { file, root, .. } => file
+                .path
                 .parent()
                 .and_then(|folder| folder.strip_prefix(root).ok())
                 .and_then(relative_id)
                 .unwrap_or_default(),
-            Self::Media(value) => value["relativePath"]
+            Self::Media(value, _) => value["relativePath"]
                 .as_str()
                 .unwrap_or_default()
                 .trim_matches('/')
@@ -418,27 +801,36 @@ impl Track {
     }
 
     // Its first artist, "" if it has none; read from the file's tags.
-    pub(crate) fn artist(&self) -> String {
-        match self {
-            Self::File { path, .. } => metadata::read(path, false)
-                .artists
-                .into_iter()
-                .next()
-                .unwrap_or_default(),
-            Self::Media(value) => value["artist"]
+    pub(crate) fn artist(&self) -> Option<String> {
+        if !self.is_available() {
+            return None;
+        }
+        let artist = match self {
+            Self::File { file, mount, .. } => {
+                let info = if mount.is_some() {
+                    self.cached_tags(false)
+                        .map(|(info, _)| info)
+                        .unwrap_or_default()
+                } else {
+                    metadata::read(&file.path, false)
+                };
+                info.artists.into_iter().next().unwrap_or_default()
+            }
+            Self::Media(value, _) => value["artist"]
                 .as_str()
                 .filter(|name| *name != "<unknown>")
                 .unwrap_or_default()
                 .to_owned(),
-        }
+        };
+        self.is_available().then_some(artist)
     }
 
     // Where it's kept, for the user to read (Track.location): the file's
     // path; for the host's item, its path, else the folder it's in.
     fn location(&self) -> Option<String> {
         match self {
-            Self::File { path, .. } => Some(path.display().to_string()),
-            Self::Media(value) => value["path"]
+            Self::File { file, .. } => Some(file.path.display().to_string()),
+            Self::Media(value, _) => value["path"]
                 .as_str()
                 .filter(|path| !path.is_empty())
                 .map(str::to_owned)
@@ -456,12 +848,13 @@ fn title_or_file_name(track: &Track, title: &str) -> String {
         return title.to_owned();
     }
     match track {
-        Track::File { path, .. } => path
+        Track::File { file, .. } => file
+            .path
             .file_stem()
             .unwrap_or_default()
             .to_string_lossy()
             .into_owned(),
-        Track::Media(_) => title.to_owned(),
+        Track::Media(..) => title.to_owned(),
     }
 }
 
@@ -514,63 +907,12 @@ fn media_metadata(record: &Value, include_cover: bool) -> (metadata::Metadata, O
     }
     let cover = if include_cover {
         path.zip(info.cover.take())
-            .and_then(|(path, bytes)| cover_url(path, &bytes))
+            .and_then(|(path, bytes)| metadata::cover_url(path, &bytes))
             .or_else(|| record["coverUrl"].as_str().map(str::to_owned))
     } else {
         None
     };
     (info, cover)
-}
-
-fn cover_url(path: &Path, bytes: &[u8]) -> Option<String> {
-    let extension = if bytes.starts_with(b"\x89PNG") {
-        "png"
-    } else if bytes.starts_with(b"\xff\xd8") {
-        "jpg"
-    } else if bytes.starts_with(b"GIF8") {
-        "gif"
-    } else if bytes.starts_with(b"BM") {
-        "bmp"
-    } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
-        "webp"
-    } else {
-        return None;
-    };
-    let resolved = fs::canonicalize(path).ok()?;
-    let info = fs::metadata(&resolved).ok()?;
-    let mut key = DefaultHasher::new();
-    resolved.hash(&mut key);
-    info.modified().ok().hash(&mut key);
-    info.len().hash(&mut key);
-    let dir = config::cover_dir();
-    let cover = dir.join(format!("{:016x}.{extension}", key.finish()));
-    if !cover.is_file() {
-        fs::create_dir_all(&dir).ok()?;
-        #[cfg(target_os = "android")]
-        if !cover_room(&dir, bytes.len() as u64) {
-            return None;
-        }
-        let mut temp = tempfile::NamedTempFile::new_in(dir).ok()?;
-        temp.write_all(bytes).ok()?;
-        temp.persist(&cover).ok()?;
-    }
-    Url::from_file_path(cover).ok().map(Into::into)
-}
-
-#[cfg(target_os = "android")]
-fn cover_room(dir: &Path, bytes: u64) -> bool {
-    use std::os::unix::ffi::OsStrExt;
-
-    let Ok(path) = std::ffi::CString::new(dir.as_os_str().as_bytes()) else {
-        return false;
-    };
-    let mut stats = std::mem::MaybeUninit::<libc::statvfs>::uninit();
-    // The struct is initialized when statvfs succeeds.
-    if unsafe { libc::statvfs(path.as_ptr(), stats.as_mut_ptr()) } != 0 {
-        return false;
-    }
-    let stats = unsafe { stats.assume_init() };
-    stats.f_bavail.saturating_mul(stats.f_frsize) >= (1 << 30) + bytes
 }
 
 // Device music, before the user has said whether they want it: the question
@@ -585,7 +927,7 @@ fn device_offer(tr: &impl Fn(&str) -> String) -> Value {
 }
 
 pub fn playlists(tr: impl Fn(&str) -> String) -> Value {
-    let library = Library::new(&tr);
+    let library = Library::new(&tr, true);
     let undecided = config::host_library().is_some() && config::device_music_choice().is_none();
     // The wave first, when there's music to make it of, or may be.
     let wave = (undecided || !library.playlists.is_empty()).then(|| {
@@ -612,9 +954,14 @@ pub fn playlists(tr: impl Fn(&str) -> String) -> Value {
     let lists: Vec<_> = wave
         .into_iter()
         .chain(device)
-        .chain(library.lists().map(|(id, list)| {
+        .chain(library.lists().filter_map(|(id, list)| {
+            let available = || list.tracks.iter().filter(|track| track.is_available());
+            let count = available().count();
+            if count == 0 {
+                return None;
+            }
             let mut playlist = json!({
-                "id": id, "title": list.title, "trackCount": list.tracks.len(), "kind": "playlist"
+                "id": id, "title": list.title, "trackCount": count, "kind": "playlist"
             });
             if let Some(parent) = &list.parent {
                 playlist["parentId"] = json!(parent);
@@ -630,25 +977,38 @@ pub fn playlists(tr: impl Fn(&str) -> String) -> Value {
             if id == HOST_DEVICE_ID {
                 playlist["featured"] = json!(true);
             }
-            let size: u64 = list.tracks.iter().map(Track::size).sum();
+            let size: u64 = available().map(Track::size).sum();
             if size > 0 {
                 playlist["sizeBytes"] = json!(size);
             }
-            playlist
+            Some(playlist)
         }))
         .collect();
     json!({"playlists": lists})
 }
 
-// The parent playlists repeat their children's tracks.
+// Parent playlists repeat their children's tracks. Removable files may also
+// have a configured-folder id, which keeps its place in the existing order.
 fn unique_tracks(library: &Library) -> impl Iterator<Item = &Track> {
-    let mut seen = HashSet::new();
+    let mut ids = HashSet::new();
+    let mut paths = HashSet::new();
     library.lists().flat_map(|(_, list)| &list.tracks)
-        .filter(move |track| seen.insert(track.id()))
+        .filter(move |track| {
+            track.is_available()
+                && ids.insert(track.id())
+                && match track {
+                    Track::File {
+                        file,
+                        mount: Some(_),
+                        ..
+                    } => paths.insert(&file.canonical),
+                    _ => true,
+                }
+        })
 }
 
 pub(crate) fn pool(tr: impl Fn(&str) -> String) -> Vec<Track> {
-    unique_tracks(&Library::new(tr)).cloned().collect()
+    unique_tracks(&Library::new(tr, false)).cloned().collect()
 }
 
 struct Album<'a> {
@@ -733,7 +1093,7 @@ pub fn artist(name: &str, tr: impl Fn(&str) -> String) -> Option<Value> {
     if !known_tag(name) {
         return None;
     }
-    let library = Library::new(&tr);
+    let library = Library::new(&tr, false);
     let tagged = browse_tracks(&library);
     let count = tagged.iter().filter(|(_, info)| credited(info, name)).count();
     let albums = albums(&tagged);
@@ -745,8 +1105,14 @@ pub fn artist(name: &str, tr: impl Fn(&str) -> String) -> Option<Value> {
         return None;
     }
     releases.sort_by_key(|(_, album)| std::cmp::Reverse(album.year()));
-    let releases: Vec<_> = releases.into_iter()
-        .map(|(id, album)| album.playlist(id, &album.tracks[0].0.track()["coverUrl"]))
+    let releases: Vec<_> = releases
+        .into_iter()
+        .map(|(id, album)| {
+            album.playlist(
+                id,
+                &album.tracks[0].0.track().unwrap_or_default()["coverUrl"],
+            )
+        })
         .collect();
     Some(json!({
         "id": name, "name": name, "albums": releases,
@@ -755,15 +1121,19 @@ pub fn artist(name: &str, tr: impl Fn(&str) -> String) -> Option<Value> {
 }
 
 pub fn tracks(id: &str, tr: impl Fn(&str) -> String) -> Option<Value> {
-    let library = Library::new(&tr);
+    let library = Library::new(&tr, false);
     if let Some(playlist) = library.playlists.get(id) {
-        return Some(json!({"tracks": playlist.tracks.iter().map(Track::track).collect::<Vec<_>>() }));
+        let tracks: Vec<_> = playlist.tracks.iter().filter_map(Track::track).collect();
+        return (!tracks.is_empty()).then(|| json!({"tracks": tracks}));
+    }
+    if id.starts_with(VOLUME_PREFIX) && config::host_library().is_some() {
+        return None;
     }
     let tagged = browse_tracks(&library);
     if let Some(name) = id.strip_prefix(ARTIST_PREFIX).filter(|name| known_tag(name)) {
         let tracks: Vec<_> = tagged.iter()
             .filter(|(_, info)| credited(info, name))
-            .map(|(track, _)| track.track())
+            .filter_map(|(track, _)| track.track())
             .collect();
         if !tracks.is_empty() || tagged.iter().any(|(_, info)| info.album_artist == name && !info.album.is_empty()) {
             return Some(json!({"playlist": popular(name, tracks.len()), "tracks": tracks}));
@@ -774,8 +1144,14 @@ pub fn tracks(id: &str, tr: impl Fn(&str) -> String) -> Option<Value> {
         // History from before album browsing used the title as its id.
         albums.iter().find(|(_, album)| album.tracks[0].1.album == id)
     })?;
-    let tracks: Vec<_> = album.tracks.iter().map(|(track, _)| track.track()).collect();
-    Some(json!({"playlist": album.playlist(album_id, &tracks[0]["coverUrl"]), "tracks": tracks}))
+    let tracks: Vec<_> = album
+        .tracks
+        .iter()
+        .filter_map(|(track, _)| track.track())
+        .collect();
+    Some(
+        json!({"playlist": album.playlist(album_id, &tracks.first().unwrap_or(&Value::Null)["coverUrl"]), "tracks": tracks}),
+    )
 }
 
 const SEARCH_TRACK_LIMIT: usize = 100;
@@ -823,7 +1199,7 @@ pub fn search(query: &str, tr: impl Fn(&str) -> String) -> Value {
         return json!({"artists": [], "albums": [], "tracks": []});
     }
     let folded_query = words.join(" ");
-    let library = Library::new(&tr);
+    let library = Library::new(&tr, false);
     let tagged = browse_tracks(&library);
 
     let mut track_hits: Vec<(u8, String, String, &Track)> = Vec::new();
@@ -847,7 +1223,7 @@ pub fn search(query: &str, tr: impl Fn(&str) -> String) -> Value {
     }
     let tracks: Vec<_> = take_ranked(track_hits, SEARCH_TRACK_LIMIT)
         .into_iter()
-        .map(Track::track)
+        .filter_map(Track::track)
         .collect();
 
     let album_map = albums(&tagged);
@@ -868,7 +1244,12 @@ pub fn search(query: &str, tr: impl Fn(&str) -> String) -> Value {
     }
     let album_values: Vec<_> = take_ranked(album_hits, SEARCH_ALBUM_LIMIT)
         .into_iter()
-        .map(|(id, album)| album.playlist(id, &album.tracks[0].0.track()["coverUrl"]))
+        .map(|(id, album)| {
+            album.playlist(
+                id,
+                &album.tracks[0].0.track().unwrap_or_default()["coverUrl"],
+            )
+        })
         .collect();
 
     let mut names = BTreeSet::new();
@@ -909,45 +1290,82 @@ fn delete(library: &Library, ids: &[&str], tr: &impl Fn(&str) -> String) -> Valu
     for &id in ids {
         match tracks.get(id) {
             None => failed.push(json!({"trackId": id, "message": tr("Track not found")})),
-            Some(Track::Media(record)) => match record["uri"].as_str() {
-                Some(uri) => host.push(json!({"trackId": id, "uri": uri})),
-                None => failed.push(json!({"trackId": id, "message": tr("Track not found")})),
-            },
-            Some(Track::File { path, root, .. }) => match fs::remove_file(path) {
-                Ok(()) => {
-                    deleted.push(json!(id));
-                    let mut folder = path.parent();
-                    while let Some(dir) = folder.filter(|dir| dir.starts_with(root) && *dir != root.as_path()) {
-                        // Only an empty one: fails otherwise, and that's the end.
-                        if fs::remove_dir(dir).is_err() {
-                            break;
-                        }
-                        folder = dir.parent();
+            Some(track) if !track.is_available() => {
+                failed.push(json!({"trackId": id, "message": tr("Track not found")}));
+            }
+            Some(track) if !track.deletable() => {
+                failed.push(json!({"trackId": id, "message": tr("Volume is read-only")}));
+            }
+            Some(Track::Media(record, mount)) => match record["uri"].as_str() {
+                Some(uri) => {
+                    host.push(json!({"trackId": id, "uri": uri}));
+                    if let Some(mount) = mount {
+                        mount.invalidate();
                     }
                 }
-                Err(error) => {
-                    eprintln!("local-folder: delete {}: {error}", path.display());
-                    failed.push(json!({"trackId": id, "message": format!("{}: {error}", path.display())}));
-                }
+                None => failed.push(json!({"trackId": id, "message": tr("Track not found")})),
             },
+            Some(Track::File {
+                file, root, mount, ..
+            }) => {
+                let path = &file.path;
+                if let Some(mount) = mount {
+                    // A cached entry may no longer name the file scanned, for
+                    // example if a parent directory was replaced with a link.
+                    if fs::canonicalize(path).ok().as_ref() != Some(&file.canonical)
+                        || !mount.can_delete()
+                    {
+                        failed.push(json!({"trackId": id, "message": tr("Track not found")}));
+                        continue;
+                    }
+                }
+                match fs::remove_file(path) {
+                    Ok(()) => {
+                        if let Some(mount) = mount {
+                            mount.invalidate();
+                        }
+                        deleted.push(json!(id));
+                        let mut folder = path.parent();
+                        while let Some(dir) =
+                            folder.filter(|dir| dir.starts_with(root) && *dir != root.as_path())
+                        {
+                            if mount.as_ref().is_some_and(|mount| {
+                                !mount.can_delete()
+                                    || fs::canonicalize(dir).ok().as_ref() == Some(&mount.canonical)
+                            }) {
+                                break;
+                            }
+                            // Only an empty one: fails otherwise, and that's the end.
+                            if fs::remove_dir(dir).is_err() {
+                                break;
+                            }
+                            folder = dir.parent();
+                        }
+                    }
+                    Err(error) => {
+                        eprintln!("local-folder: delete {}: {error}", path.display());
+                        failed.push(json!({"trackId": id, "message": format!("{}: {error}", path.display())}));
+                    }
+                }
+            }
         }
     }
     json!({"deleted": deleted, "host": host, "failed": failed})
 }
 
 pub fn delete_tracks(ids: &[&str], tr: impl Fn(&str) -> String) -> Value {
-    delete(&Library::new(&tr), ids, &tr)
+    delete(&Library::new(&tr, false), ids, &tr)
 }
 
 /// None if there's no such playlist, or it isn't one to delete.
 pub fn delete_playlist(id: &str, tr: impl Fn(&str) -> String) -> Option<Value> {
-    let library = Library::new(&tr);
+    let library = Library::new(&tr, false);
     let (_, list) = library.lists().find(|(key, list)| *key == id && list.deletable)?;
     let ids: Vec<&str> = list.tracks.iter().map(Track::id).collect();
     Some(delete(&library, &ids, &tr))
 }
 
-fn resolve_file(root: &Path, id: &str) -> Option<Value> {
+fn resolve_file(root: &Path, id: &str, mount: Option<&Mount>) -> Option<Value> {
     let path = Path::new(id);
     if !path
         .components()
@@ -955,13 +1373,24 @@ fn resolve_file(root: &Path, id: &str) -> Option<Value> {
     {
         return None;
     }
+    if mount.is_some_and(|mount| !mount.is_mounted()) {
+        return None;
+    }
     let root = fs::canonicalize(root).ok()?;
     let resolved = fs::canonicalize(root.join(path)).ok()?;
+    let other_mount = mount.is_none().then(|| path_mount(&resolved)).flatten();
+    let mount = mount.or(other_mount.as_deref());
+    if mount.is_some_and(|mount| !mount.is_mounted()) {
+        return None;
+    }
     if !resolved.starts_with(root) || !resolved.is_file() {
         return None;
     }
     let url = Url::from_file_path(&resolved).ok()?;
     let info = metadata::read(&resolved, false);
+    if mount.is_some_and(|mount| !mount.is_mounted()) {
+        return None;
+    }
     let mime =
         metadata::mime(&metadata::extension(&resolved)).unwrap_or("application/octet-stream");
     let mut stream = json!({"kind": "url", "url": url.as_str(), "mimeType": mime});
@@ -974,7 +1403,28 @@ fn resolve_file(root: &Path, id: &str) -> Option<Value> {
     Some(stream)
 }
 
+fn path_mount(path: &Path) -> Option<Arc<Mount>> {
+    let volumes = VOLUMES.read().unwrap();
+    mount_at(
+        path,
+        volumes
+            .active
+            .values()
+            .map(|volume| &volume.mount)
+            .chain(volumes.detached.values()),
+    )
+    .cloned()
+}
+
 pub fn resolve(id: &str) -> Option<Value> {
+    if let Some(suffix) = id
+        .strip_prefix(VOLUME_PREFIX)
+        .filter(|_| config::host_library().is_some())
+    {
+        let (segment, path) = suffix.split_once('/')?;
+        let mount = Arc::clone(&VOLUMES.read().unwrap().active.get(segment)?.mount);
+        return resolve_file(&mount.path, path, Some(&mount));
+    }
     if let (Some(index), Some(suffix)) = (config::host_library(), id.strip_prefix("@android/")) {
         let data: Value = serde_json::from_slice(&fs::read(index).ok()?).ok()?;
         let (kind, path) = suffix.split_once('/')?;
@@ -988,7 +1438,16 @@ pub fn resolve(id: &str) -> Option<Value> {
                 .as_str()
                 .filter(|value| !value.is_empty())
                 .unwrap_or("application/octet-stream");
+            let mount = media_path(record).and_then(|path| {
+                path_mount(path).or_else(|| path_mount(&fs::canonicalize(path).ok()?))
+            });
+            if mount.as_ref().is_some_and(|mount| !mount.is_mounted()) {
+                return None;
+            }
             let (info, _) = media_metadata(record, false);
+            if mount.as_ref().is_some_and(|mount| !mount.is_mounted()) {
+                return None;
+            }
             let mut stream =
                 json!({"kind": "url", "url": format!("content://media/{uri}"), "mimeType": mime});
             if let Some(codec) = info.codec {
@@ -1004,7 +1463,9 @@ pub fn resolve(id: &str) -> Option<Value> {
             .iter()
             .find(|root| root["id"] == kind)?["path"]
             .as_str()?;
-        return resolve_file(Path::new(root), path);
+        let root = Path::new(root);
+        return resolve_file(root, path, path_mount(&root.join(path)).as_deref());
     }
-    resolve_file(&config::music_root()?, id)
+    let root = config::music_root()?;
+    resolve_file(&root, id, path_mount(&root.join(id)).as_deref())
 }

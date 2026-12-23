@@ -794,3 +794,405 @@ fn search_album_and_artist_ids_work_and_empty_cases() {
     let err = backend.send("catalog.search", json!({}));
     assert_eq!(err["error"]["code"], -32602);
 }
+
+fn set_volumes(backend: &mut Backend, index: &Path, revision: u64, volumes: Value, items: Value) {
+    let data = json!({"scope": "all", "folders": [], "items": items, "volumes": volumes});
+    let mut file = tempfile::NamedTempFile::new_in(index.parent().unwrap()).unwrap();
+    serde_json::to_writer(&mut file, &data).unwrap();
+    file.persist(index).unwrap();
+    backend.call(
+        "media.setLibrary",
+        json!({"path": index, "revision": revision}),
+    );
+}
+
+fn volume_playlists(backend: &mut Backend) -> Vec<Value> {
+    backend.call("catalog.listPlaylists", json!({}))["playlists"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|list| list["id"].as_str().unwrap().starts_with("@volume/"))
+        .cloned()
+        .collect()
+}
+
+fn track_ids(result: &Value) -> Vec<&str> {
+    result
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|track| track["id"].as_str().unwrap())
+        .collect()
+}
+
+#[test]
+fn volumes_keep_their_ids_and_refresh_their_files_on_remount() {
+    let temp = tempfile::tempdir().unwrap();
+    let first = temp.path().join("mount1");
+    let second = temp.path().join("mount2");
+    let index = temp.path().join("library.json");
+    let mut backend = Backend::start(temp.path(), None, None);
+    set_volumes(&mut backend, &index, 1, json!([]), json!([]));
+    assert!(volume_playlists(&mut backend).is_empty());
+
+    let id = "@volume/usb%2Fa";
+    let folder = "@volume/usb%2Fa/Artist/Album";
+    let song = "@volume/usb%2Fa/Artist/Album/song.mp3";
+    let mount = |path: &Path, mount: &str| json!([{"id": "usb/a", "title": "My USB", "path": path, "mount": mount}]);
+    let first_song = write_file(&first, "Artist/Album/song.mp3", b"");
+    write_file(&first, "gone.mp3", b"");
+    set_volumes(&mut backend, &index, 2, mount(&first, "1"), json!([]));
+    let lists = volume_playlists(&mut backend);
+    assert_eq!(
+        track_ids(&json!(lists)),
+        [id, "@volume/usb%2Fa/Artist", folder]
+    );
+    assert_eq!(lists[0]["title"], "My USB");
+    assert_eq!(lists[0]["coverIcon"], "removable");
+    assert_eq!(lists[0]["trackCount"], 2);
+    assert_eq!(lists[1]["parentId"], id);
+    assert_eq!(lists[2]["parentId"], "@volume/usb%2Fa/Artist");
+    assert_eq!(lists[2]["trackCount"], 1);
+    assert_eq!(
+        backend.call("playback.resolveStream", json!({"trackId": song}))["stream"]["url"],
+        url::Url::from_file_path(first_song.canonicalize().unwrap())
+            .unwrap()
+            .as_str()
+    );
+
+    set_volumes(&mut backend, &index, 3, json!([]), json!([]));
+    // The old path is still readable, as it can be during Android's EJECT.
+    assert!(first_song.exists());
+    assert_eq!(
+        backend.send("playback.resolveStream", json!({"trackId": song}))["error"]["code"],
+        1300
+    );
+    assert_eq!(
+        backend.send("catalog.listTracks", json!({"playlistId": folder}))["error"]["code"],
+        1300
+    );
+    assert!(volume_playlists(&mut backend).is_empty());
+
+    let second_song = write_file(&second, "Artist/Album/song.mp3", b"");
+    write_file(&second, "new.mp3", b"");
+    set_volumes(&mut backend, &index, 4, mount(&second, "2"), json!([]));
+    // listTracks can populate a fresh mount before the next listPlaylists.
+    let result = backend.call("catalog.listTracks", json!({"playlistId": id}));
+    assert_eq!(
+        track_ids(&result["tracks"]),
+        [song, "@volume/usb%2Fa/new.mp3"]
+    );
+    assert_eq!(
+        backend.call("playback.resolveStream", json!({"trackId": song}))["stream"]["url"],
+        url::Url::from_file_path(second_song.canonicalize().unwrap())
+            .unwrap()
+            .as_str()
+    );
+
+    // A quick reconnect can use the same path with a different mount token.
+    fs::remove_file(second.join("new.mp3")).unwrap();
+    write_file(&second, "replaced.mp3", b"");
+    set_volumes(&mut backend, &index, 5, mount(&second, "3"), json!([]));
+    let result = backend.call("catalog.listTracks", json!({"playlistId": id}));
+    assert_eq!(
+        track_ids(&result["tracks"]),
+        [song, "@volume/usb%2Fa/replaced.mp3"]
+    );
+}
+
+#[test]
+fn volume_scan_is_cached_until_refresh_or_deletion() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("drive");
+    let index = temp.path().join("library.json");
+    let mut backend = Backend::start(temp.path(), None, None);
+    let volumes =
+        json!([{"id": "usb", "title": "USB", "path": root, "mount": "1", "writable": true}]);
+    let params = json!({"playlistId": "@volume/usb"});
+    write_file(&root, "first.mp3", b"");
+    set_volumes(&mut backend, &index, 1, volumes.clone(), json!([]));
+    assert_eq!(volume_playlists(&mut backend)[0]["trackCount"], 1);
+
+    write_file(&root, "new.mp3", b"");
+    set_volumes(&mut backend, &index, 2, volumes, json!([]));
+    let result = backend.call("catalog.listTracks", params.clone());
+    assert_eq!(track_ids(&result["tracks"]), ["@volume/usb/first.mp3"]);
+    assert_eq!(volume_playlists(&mut backend)[0]["trackCount"], 2);
+
+    write_file(&root, "another.mp3", b"");
+    let deleted = backend.call(
+        "catalog.deleteTracks",
+        json!({"trackIds": ["@volume/usb/first.mp3"]}),
+    );
+    assert_eq!(deleted["deleted"], json!(["@volume/usb/first.mp3"]));
+    let result = backend.call("catalog.listTracks", params);
+    assert_eq!(
+        track_ids(&result["tracks"]),
+        ["@volume/usb/another.mp3", "@volume/usb/new.mp3"]
+    );
+}
+
+#[test]
+fn volume_tracks_are_unique_in_search_albums_artists_and_radio() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("drive");
+    let music = root.join("Music");
+    let song = tagged_wav(
+        &music,
+        "track.wav",
+        &[
+            ("TIT2", "Unique Track"),
+            ("TPE1", "Unique Artist"),
+            ("TALB", "Unique Album"),
+        ],
+    );
+    write_file(&root, "Elsewhere/extra.mp3", b"");
+    fs::create_dir(temp.path().join("empty")).unwrap();
+    let index = temp.path().join("library.json");
+    let mut backend = Backend::start(temp.path(), Some(&music), None);
+    set_volumes(
+        &mut backend,
+        &index,
+        1,
+        json!([
+            {"id": "usb", "title": "USB", "path": root, "mount": "1"},
+            {"id": "empty", "title": "Empty", "path": temp.path().join("empty"), "mount": "1"}
+        ]),
+        json!([
+            {"id": "@android/media/42", "own": true, "title": "Unique Track",
+                "artist": "Unique Artist", "album": "Unique Album",
+                "path": song.parent().unwrap().join("../Music/track.wav"), "uri": "content://media/42"},
+            {"id": "@android/media/43", "own": true, "title": "Saved", "uri": "content://media/43"}
+        ]),
+    );
+
+    let playlists = backend.call("catalog.listPlaylists", json!({}));
+    assert_eq!(
+        &track_ids(&playlists["playlists"])[2..],
+        [
+            "__root__",
+            "@volume/usb",
+            "@volume/usb/Elsewhere",
+            "@volume/usb/Music",
+            "@android/saved-media",
+        ]
+    );
+    let result = backend.call("catalog.listTracks", json!({"playlistId": "@volume/usb"}));
+    assert_eq!(
+        track_ids(&result["tracks"]),
+        [
+            "@volume/usb/Elsewhere/extra.mp3",
+            "@volume/usb/Music/track.wav"
+        ]
+    );
+    let result = backend.call("catalog.listTracks", json!({"playlistId": "__root__"}));
+    assert_eq!(track_ids(&result["tracks"]), ["track.wav"]);
+    assert_eq!(result["tracks"][0]["deletable"], false);
+
+    let result = backend.call("catalog.search", json!({"query": "Unique"}));
+    assert_eq!(track_ids(&result["tracks"]), ["track.wav"]);
+    assert_eq!(result["albums"][0]["trackCount"], 1);
+    assert_eq!(result["albums"].as_array().unwrap().len(), 1);
+    assert_eq!(track_ids(&result["artists"]), ["Unique Artist"]);
+    let result = backend.call(
+        "catalog.listTracks",
+        json!({"playlistId": result["albums"][0]["id"]}),
+    );
+    assert_eq!(track_ids(&result["tracks"]), ["track.wav"]);
+    let result = backend.call("catalog.getArtist", json!({"artistId": "Unique Artist"}));
+    assert_eq!(result["popular"]["trackCount"], 1);
+    let result = backend.call(
+        "catalog.listTracks",
+        json!({"playlistId": result["popular"]["id"]}),
+    );
+    assert_eq!(track_ids(&result["tracks"]), ["track.wav"]);
+    let result = backend.call("catalog.startRadio", json!({"seed": "__wave__"}));
+    let ids: HashSet<_> = track_ids(&result["initialTracks"]).into_iter().collect();
+    assert_eq!(
+        ids,
+        HashSet::from([
+            "track.wav",
+            "@volume/usb/Elsewhere/extra.mp3",
+            "@android/media/43"
+        ])
+    );
+
+    let result = backend.call("catalog.deleteTracks", json!({"trackIds": ["track.wav"]}));
+    assert_eq!(result["failed"][0]["trackId"], "track.wav");
+    assert!(song.exists());
+
+    // A host update must also stop an overlapping musicDir from opening an ejected volume.
+    set_volumes(&mut backend, &index, 2, json!([]), json!([]));
+    assert_eq!(
+        backend.send("playback.resolveStream", json!({"trackId": "track.wav"}))["error"]["code"],
+        1300
+    );
+    assert_eq!(
+        backend.send("catalog.listTracks", json!({"playlistId": "__root__"}))["error"]["code"],
+        1300
+    );
+}
+
+#[test]
+fn only_writable_volume_folders_and_tracks_can_be_deleted() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("drive");
+    let song = write_file(&root, "Album/song.mp3", b"");
+    let index = temp.path().join("library.json");
+    let mut backend = Backend::start(temp.path(), None, None);
+    let mut volume = json!({"id": "usb", "title": "USB", "path": root, "mount": "1"});
+    let folder = "@volume/usb/Album";
+    let id = "@volume/usb/Album/song.mp3";
+    let folder_params = json!({"playlistId": folder});
+    let track_params = json!({"trackIds": [id]});
+
+    set_volumes(&mut backend, &index, 1, json!([volume]), json!([]));
+    let lists = volume_playlists(&mut backend);
+    assert_ne!(lists[0]["deletable"], true);
+    assert_ne!(lists[1]["deletable"], true);
+    assert_eq!(
+        backend.call("catalog.listTracks", folder_params.clone())["tracks"][0]["deletable"],
+        false
+    );
+    assert_eq!(
+        backend.call("catalog.deleteTracks", track_params.clone())["failed"][0]["trackId"],
+        id
+    );
+    assert_eq!(
+        backend.send("catalog.deletePlaylist", folder_params.clone())["error"]["code"],
+        1300
+    );
+    assert!(song.exists());
+
+    volume["writable"] = json!(true);
+    set_volumes(&mut backend, &index, 2, json!([volume]), json!([]));
+    assert_eq!(
+        backend.call("catalog.listTracks", folder_params.clone())["tracks"][0]["deletable"],
+        true
+    );
+    let lists = volume_playlists(&mut backend);
+    assert_ne!(lists[0]["deletable"], true);
+    assert_eq!(lists[1]["deletable"], true);
+    assert_eq!(
+        backend.send(
+            "catalog.deletePlaylist",
+            json!({"playlistId": "@volume/usb"})
+        )["error"]["code"],
+        1300
+    );
+    assert_eq!(
+        backend.call("catalog.deletePlaylist", folder_params)["deleted"],
+        json!([id])
+    );
+    assert!(!song.exists());
+    assert!(root.exists());
+    assert!(volume_playlists(&mut backend).is_empty());
+}
+
+#[cfg(unix)]
+#[test]
+fn volume_paths_cannot_leave_the_mount_or_follow_directory_links_in_a_scan() {
+    use std::os::unix::fs::symlink;
+
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("drive");
+    let outside = write_file(temp.path(), "outside/song.mp3", b"");
+    let inside = write_file(&root, "Album/song.mp3", b"");
+    symlink(&outside, root.join("outside.mp3")).unwrap();
+    symlink(outside.parent().unwrap(), root.join("outside-dir")).unwrap();
+    symlink(inside.parent().unwrap(), root.join("inside-dir")).unwrap();
+    symlink(&inside, root.join("inside.mp3")).unwrap();
+    let index = temp.path().join("library.json");
+    let mut backend = Backend::start(temp.path(), None, None);
+    set_volumes(
+        &mut backend,
+        &index,
+        1,
+        json!([
+            {"id": "usb/a", "title": "USB", "path": root, "mount": "1", "writable": true},
+            {"id": "usb%2Fa", "title": "Another", "path": outside.parent().unwrap(), "mount": "2"}
+        ]),
+        json!([]),
+    );
+
+    assert_eq!(
+        track_ids(&json!(volume_playlists(&mut backend))),
+        [
+            "@volume/usb%252Fa",
+            "@volume/usb%2Fa",
+            "@volume/usb%2Fa/Album"
+        ]
+    );
+    for path in [
+        "../outside/song.mp3",
+        "/etc/song.mp3",
+        "outside.mp3",
+        "outside-dir/song.mp3",
+    ] {
+        let id = format!("@volume/usb%2Fa/{path}");
+        assert_eq!(
+            backend.send("playback.resolveStream", json!({"trackId": id}))["error"]["code"],
+            1300,
+            "{path}"
+        );
+    }
+    assert_eq!(
+        backend.call(
+            "playback.resolveStream",
+            json!({"trackId": "@volume/usb%2Fa/inside.mp3"})
+        )["stream"]["url"],
+        url::Url::from_file_path(inside.canonicalize().unwrap())
+            .unwrap()
+            .as_str()
+    );
+
+    // Swapping a cached file for an outside symlink cannot delete through it.
+    fs::remove_file(root.join("inside.mp3")).unwrap();
+    symlink(&outside, root.join("inside.mp3")).unwrap();
+    let result = backend.call(
+        "catalog.deleteTracks",
+        json!({"trackIds": ["@volume/usb%2Fa/inside.mp3"]}),
+    );
+    assert_eq!(result["deleted"], json!([]));
+    assert!(outside.exists());
+}
+
+#[test]
+fn volume_track_covers_are_recreated_if_the_cached_file_disappears() {
+    use id3::frame::{Picture, PictureType};
+    use id3::TagLike;
+
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("drive");
+    let file = tagged_wav(&root, "song.wav", &[("TIT2", "With a cover")]);
+    let mut tag = id3::Tag::read_from_path(&file).unwrap();
+    tag.add_frame(Picture {
+        mime_type: "image/png".into(),
+        picture_type: PictureType::CoverFront,
+        description: String::new(),
+        data: b"\x89PNG\r\n\x1a\n".to_vec(),
+    });
+    tag.write_to_path(&file, id3::Version::Id3v24).unwrap();
+    let index = temp.path().join("library.json");
+    let mut backend = Backend::start(temp.path(), None, None);
+    set_volumes(
+        &mut backend,
+        &index,
+        1,
+        json!([
+            {"id": "usb", "title": "USB", "path": root, "mount": "1"}
+        ]),
+        json!([]),
+    );
+    backend.call("catalog.search", json!({"query": "With a cover"}));
+    let list = json!({"playlistId": "@volume/usb"});
+    let result = backend.call("catalog.listTracks", list.clone());
+    let cover_url = result["tracks"][0]["coverUrl"].as_str().unwrap();
+    let cover = url::Url::parse(cover_url).unwrap().to_file_path().unwrap();
+    assert!(cover.is_file());
+    fs::remove_file(&cover).unwrap();
+    let result = backend.call("catalog.listTracks", list);
+    assert_eq!(result["tracks"][0]["title"], "With a cover");
+    assert_eq!(result["tracks"][0]["coverUrl"], cover_url);
+    assert!(cover.is_file());
+}
