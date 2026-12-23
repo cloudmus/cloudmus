@@ -7,6 +7,8 @@
 #include <utility>
 
 #include <QByteArray>
+#include <QDir>
+#include <QFileInfo>
 #include <QLoggingCategory>
 #include <QMetaObject>
 #include <QNetworkProxy>
@@ -183,6 +185,8 @@ void AudioPlayer::handleEvent(const mpv_event& event)
             break;
 
         case MPV_EVENT_PLAYBACK_RESTART:
+            if (stopped_)
+                break;
             // It has taken: not for what's queued behind it.
             if (startPositionSet_) {
                 startPositionSet_ = false;
@@ -195,6 +199,8 @@ void AudioPlayer::handleEvent(const mpv_event& event)
             break;
 
         case MPV_EVENT_END_FILE: {
+            if (stopped_)
+                break;
             const auto* data = static_cast<mpv_event_end_file*>(event.data);
             if (data->reason == MPV_END_FILE_REASON_EOF) {
                 // Nothing heard until the next file (queued or not) restarts:
@@ -404,6 +410,7 @@ void AudioPlayer::prepare(const QString& file, const QString& title)
 {
     clearPrepared();
     preparedTitle_ = title;
+    preparedInput_ = file;
     command({ "loadfile", file.toUtf8(), "append" });
     preparedQueued_ = true;
     emit prepared();
@@ -423,6 +430,7 @@ void AudioPlayer::clearPrepared()
     preparedQueued_ = false;
     preparedPromoting_ = false;
     preparedTitle_.clear();
+    preparedInput_.clear();
 }
 
 void AudioPlayer::usePrepared(bool manual)
@@ -437,6 +445,7 @@ void AudioPlayer::usePrepared(bool manual)
         paused_ = false;
         setPaused(false);
     }
+    currentInput_ = std::exchange(preparedInput_, { });
     preparedQueued_ = false;
     preparedPromoting_ = true;
 }
@@ -444,6 +453,7 @@ void AudioPlayer::usePrepared(bool manual)
 void AudioPlayer::loadUrl(const QString& url)
 {
     qCDebug(lcAudioPlayer) << "loading URL:" << url;
+    currentInput_ = url;
     fadeOutFirst();
     levelFeed_.clear();
 
@@ -474,10 +484,51 @@ void AudioPlayer::resume()
         fadeTo(1.0);
 }
 
-void AudioPlayer::stop()
+bool AudioPlayer::usesFilesUnder(const QString& directory) const
 {
-    fadeOutFirst();
+    const auto canonical = [](const QString& path) {
+        const QFileInfo info(path);
+        const QString resolved = info.canonicalFilePath();
+        return resolved.isEmpty() ? QDir::cleanPath(info.absoluteFilePath()) : resolved;
+    };
+    QString root = canonical(directory);
+    if (!root.endsWith(u'/'))
+        root += u'/';
+    const auto matches = [&](const QString& input) {
+        const QUrl url(input);
+        const QString file = url.isLocalFile() ? url.toLocalFile() : input;
+        return QDir::isAbsolutePath(file) && canonical(file).startsWith(root);
+    };
+    if (matches(currentInput_) || matches(preparedInput_))
+        return true;
+    // During a fade the next load can be queued while mpv still has the
+    // previous file open. It can also have promoted the next file itself.
+    char* playing = mpv_get_property_string(mpv_, "path");
+    const bool found = playing != nullptr && matches(QString::fromUtf8(playing));
+    mpv_free(playing);
+    return found;
+}
+
+void AudioPlayer::stop(bool immediate)
+{
+    if (immediate) {
+        // The system is about to unmount this file. A queued load or a
+        // fade/settle must neither delay the stop nor open another file.
+        fadeTimer_->stop();
+        settleTimer_->stop();
+        deferring_ = false;
+        queued_.clear();
+        awaitingRestart_ = false;
+        if (startPositionSet_) {
+            startPositionSet_ = false;
+            mpv_set_property_string(mpv_, "start", "none");
+        }
+        mpv_wait_async_requests(mpv_);
+    } else {
+        fadeOutFirst();
+    }
     stopped_ = true;
+    currentInput_.clear();
     clearPrepared();
     command({ "stop" });
     levelFeed_.clear();

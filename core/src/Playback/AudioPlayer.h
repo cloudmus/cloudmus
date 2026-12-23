@@ -76,7 +76,8 @@ public:
     void usePrepared(bool manual);
     void pause();
     void resume();
-    void stop();
+    void stop(bool immediate = false);
+    bool usesFilesUnder(const QString& directory) const;
     void seek(qint64 positionMs);
     void setVolume(int volume0To100);
     // Turns the music down (under a sound of the app's own, the logo's) and
@@ -198,6 +199,8 @@ private:
 
     // Created on first use: a local file needs none.
     StreamRelay* relay_ = nullptr;
+    QString currentInput_;
+    QString preparedInput_;
     QString preparedTitle_;
     bool preparedQueued_ = false;
     bool preparedPromoting_ = false;

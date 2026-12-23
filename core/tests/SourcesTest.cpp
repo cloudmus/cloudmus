@@ -1,4 +1,7 @@
 #include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QDir>
 #include <QTemporaryDir>
@@ -232,6 +235,63 @@ private slots:
         sources_->refresh(QStringLiteral("fake"));
         QVERIFY(loaded.wait(10000));
         QCOMPARE(sidebarIds(sources_->model()), (QStringList { QStringLiteral("p2"), QStringLiteral("p1") }));
+    }
+
+    void removablePlaylistFavoritesSurviveAbsenceAndEdits()
+    {
+        const QString fake = QStringLiteral("fake");
+        const auto folder = [](const QString& id, std::optional<QString> parent = std::nullopt) {
+            Playlist playlist;
+            playlist.id = id;
+            playlist.title = id;
+            playlist.kind = QStringLiteral("playlist");
+            playlist.parentId = std::move(parent);
+            return playlist;
+        };
+        const Playlist first = folder(QStringLiteral("drive-a"));
+        const Playlist nested = folder(QStringLiteral("drive-a/mixes"), first.id);
+        const Playlist second = folder(QStringLiteral("drive-b"));
+        const QJsonArray both { first.toJson(), nested.toJson(), second.toJson() };
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString catalog = dir.filePath(QStringLiteral("extra-playlists.json"));
+        qputenv("CLOUDMUS_FAKE_PLAYLISTS_FILE", catalog.toUtf8());
+        const auto resetEnv = qScopeGuard([] { qunsetenv("CLOUDMUS_FAKE_PLAYLISTS_FILE"); });
+        const auto writeCatalog = [&](const QJsonArray& rows) {
+            QFile file(catalog);
+            const QByteArray data = QJsonDocument(rows).toJson();
+            return file.open(QIODevice::WriteOnly) && file.write(data) == data.size();
+        };
+        const auto isListed = [&](const QString& id) {
+            return sources_->model().indexForPlaylist(fake, id).isValid();
+        };
+        const auto favoriteIds = [&] {
+            QStringList ids;
+            for (const Playlist& playlist : sources_->favoritePlaylists(fake))
+                ids.append(playlist.id);
+            return ids;
+        };
+        QVERIFY(writeCatalog(both));
+        startAndLoad();
+        QVERIFY(isListed(nested.id));
+        sources_->toggleFavorite(fake, nested.id);
+        sources_->toggleFavorite(fake, second.id);
+        QCOMPARE(favoriteIds(), (QStringList { nested.id, second.id }));
+
+        QVERIFY(writeCatalog(QJsonArray { second.toJson() }));
+        sourceManager_->notifySettingsChanged(fake);
+        QTRY_VERIFY(!isListed(nested.id));
+        QCOMPARE(favoriteIds(), QStringList { second.id });
+        sources_->toggleFavorite(fake, second.id);
+        sources_->toggleFavorite(fake, QStringLiteral("p2"));
+        QCOMPARE(favoriteIds(), QStringList { QStringLiteral("p2") });
+
+        QVERIFY(writeCatalog(both));
+        sourceManager_->notifySettingsChanged(fake);
+        QTRY_VERIFY(isListed(nested.id));
+        QCOMPARE(favoriteIds(), (QStringList { nested.id, QStringLiteral("p2") }));
+        QCOMPARE(sources_->model().parentTitles(fake, nested.id), QStringList { first.title });
+        QVERIFY(isListed(second.id));
     }
 
     void signingOutEmptiesTheSourcesList()

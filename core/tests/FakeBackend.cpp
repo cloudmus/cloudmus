@@ -8,6 +8,7 @@
 #include <QJsonObject>
 #include <QThread>
 #include <QThreadPool>
+#include <QUrl>
 
 #include "Paths.h"
 
@@ -456,6 +457,12 @@ int runFakeBackend(int argc, char** argv)
                         { QStringLiteral("trackCount"), 2 }, { QStringLiteral("kind"), QStringLiteral("playlist") },
                         { QStringLiteral("parentId"), QStringLiteral("p1") } });
             }
+            // Tests can change what this source lists without restarting it.
+            QFile extra(qEnvironmentVariable("CLOUDMUS_FAKE_PLAYLISTS_FILE"));
+            if (!extra.fileName().isEmpty() && extra.open(QIODevice::ReadOnly)) {
+                for (const auto& playlist : QJsonDocument::fromJson(extra.readAll()).array())
+                    playlists.append(playlist);
+            }
             reply(id, { { QStringLiteral("playlists"), playlists } });
         } else if (method == QStringLiteral("catalog.search")) {
             const QString query
@@ -622,6 +629,9 @@ int runFakeBackend(int argc, char** argv)
             if (trackId == QStringLiteral("late"))
                 QThread::msleep(kPlayTimeoutMs + 500);
             reply(id, { { QStringLiteral("accepted"), true } });
+            const QUrl input(trackId);
+            const bool missingFile = qEnvironmentVariableIsSet("CLOUDMUS_FAKE_CHECK_FILES")
+                && input.isLocalFile() && !QFile::exists(input.toLocalFile());
             const QString url = trackId == QStringLiteral("refused") || trackId == QStringLiteral("late")
                 ? QStringLiteral("http://127.0.0.1:9/") + trackId
                 : trackId.startsWith(QStringLiteral("http://")) || trackId.startsWith(QStringLiteral("file://"))
@@ -629,7 +639,7 @@ int runFakeBackend(int argc, char** argv)
                 : QString();
             // "gone" and "offline": the source can't produce the stream, and
             // says why (docs/protocol.md §9.1).
-            if (trackId == QStringLiteral("gone") || trackId == QStringLiteral("offline")) {
+            if (missingFile || trackId == QStringLiteral("gone") || trackId == QStringLiteral("offline")) {
                 const bool offline = trackId == QStringLiteral("offline");
                 notify(QStringLiteral("error"),
                     { { QStringLiteral("code"), offline ? 1200 : 1300 }, { QStringLiteral("message"), trackId },
@@ -643,7 +653,7 @@ int runFakeBackend(int argc, char** argv)
                 notify(QStringLiteral("error"),
                     { { QStringLiteral("code"), 1201 }, { QStringLiteral("message"), kBlockedMessage },
                         { QStringLiteral("data"), blockedData(trackId) } });
-            if (!url.isEmpty())
+            if (!missingFile && !url.isEmpty())
                 notify(QStringLiteral("track/streamReady"),
                     { { QStringLiteral("requestId"), id }, { QStringLiteral("trackId"), trackId },
                         { QStringLiteral("stream"),

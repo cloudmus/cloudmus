@@ -26,6 +26,8 @@
 #include <memory>
 
 #ifdef Q_OS_ANDROID
+#include <QJsonArray>
+#include <QJsonDocument>
 #include <QJniEnvironment>
 #include <QJniObject>
 #endif
@@ -67,12 +69,16 @@ Platform::Platform(QString logDirectory, QObject* parent)
     readInsets();
     readVolume();
     readPowerSave();
+    QJniObject::callStaticMethod<void>(
+        "app/cloudmus/mobile/UiBridge", "watchStorageVolumes", QNativeInterface::QAndroidApplication::context());
     // After the window has loaded, to see it.
     QTimer::singleShot(0, this, &Platform::takeOpenRequests);
     refreshSignInHelper();
     connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
-        if (state == Qt::ApplicationActive)
+        if (state == Qt::ApplicationActive) {
             refreshSignInHelper();
+            emit storageVolumesChanged();
+        }
     });
 #endif
 }
@@ -515,8 +521,20 @@ void Platform::requestMediaDelete(const QStringList& uris)
 
 QVariantList Platform::storageVolumes() const
 {
-    return { QVariantMap { { QStringLiteral("title"), tr("Device storage") }, { QStringLiteral("path"), QDir::homePath() },
+#ifdef Q_OS_ANDROID
+    QVariantList volumes = QJsonDocument::fromJson(bridgeString("storageVolumes").toUtf8()).array().toVariantList();
+    if (!volumes.isEmpty()) {
+        QVariantMap first = volumes.front().toMap();
+        if (!first.value(QStringLiteral("removable")).toBool()) {
+            first.insert(QStringLiteral("title"), QCoreApplication::translate("PathPicker", "Device storage"));
+            volumes.front() = first;
+        }
+    }
+    return volumes;
+#else
+    return { QVariantMap { { QStringLiteral("title"), QCoreApplication::translate("PathPicker", "Device storage") }, { QStringLiteral("path"), QDir::homePath() },
         { QStringLiteral("removable"), false }, { QStringLiteral("readable"), true } } };
+#endif
 }
 
 void Platform::requestMusicPermission()
@@ -971,6 +989,12 @@ void Platform::startService()
 
 #ifdef Q_OS_ANDROID
 // From Android's main thread; the views' is another one.
+extern "C" JNIEXPORT void JNICALL Java_app_cloudmus_mobile_UiBridge_nativeStorageVolumesChanged(JNIEnv*, jclass)
+{
+    if (Ui::Platform* platform = Ui::instance.load())
+        QMetaObject::invokeMethod(platform, &Ui::Platform::storageVolumesChanged, Qt::QueuedConnection);
+}
+
 extern "C" JNIEXPORT void JNICALL Java_app_cloudmus_mobile_UiBridge_nativeInsetsChanged(JNIEnv*, jclass)
 {
     if (Ui::Platform* platform = Ui::instance.load())

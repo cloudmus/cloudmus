@@ -124,7 +124,10 @@ ActivePlaylist::ActivePlaylist(Playback::PlaybackController& playback, Rpc::Sour
         if (playing)
             settings_.setWasPlaying(true);
     });
-    connect(&playback_, &Playback::PlaybackController::halted, this, [this]() { settings_.setWasPlaying(false); });
+    connect(&playback_, &Playback::PlaybackController::halted, this, [this]() {
+        resumePending_ = false;
+        settings_.setWasPlaying(false);
+    });
 
     // Restore the last active playlist (without playing it). History is
     // local, so it's restored right away; a source's playlist has to wait
@@ -192,6 +195,21 @@ ActivePlaylist::ActivePlaylist(Playback::PlaybackController& playback, Rpc::Sour
             && !tracks_.isEmpty() && tracks_[resumeIndex()].sourceId == sourceId)
             resumePlayback();
     });
+}
+
+void ActivePlaylist::resumeAtStartup()
+{
+    if (playbackActive()) {
+        // The service can outlive the car's system pause.
+        playback_.resumeCurrent();
+        return;
+    }
+    if (pendingRestore_.playlistId.isEmpty()) {
+        resume();
+        return;
+    }
+    resumePending_ = true;
+    resumeFromCache();
 }
 
 void ActivePlaylist::resume()
@@ -742,6 +760,8 @@ void ActivePlaylist::playLocalInput(const Track& track, const QString& url, bool
 
 void ActivePlaylist::insert(Playback::QueueEntry entry, Insertion where)
 {
+    if (where == Insertion::PlayNow)
+        resumePending_ = false;
     const int head = playback_.playOrderHead();
     const bool atEnd = where == Insertion::End;
     if (playback_.hasQueue()) {
@@ -851,8 +871,11 @@ void ActivePlaylist::playRow(int row)
 {
     if (playback_.hasQueue()) {
         const int index = queueIndexForRow(row);
-        if (index >= 0)
+        if (index >= 0) {
+            if (row != savedRow())
+                resumePending_ = false;
             playback_.playAt(index);
+        }
         // A restored radio: the station attaches behind what plays.
         if (context_.isRadio() && playback_.awaitsStation() && sourceAnswers(context_.sourceId))
             attachStation(context_.sourceId, context_.playlist.id).detach();
@@ -1001,20 +1024,21 @@ void ActivePlaylist::restoreFrom(const QString& sourceId, const QList<Playlist>&
     if (pendingRestore_.sourceId != sourceId)
         return;
     const QString playlistId = pendingRestore_.playlistId;
-    pendingRestore_ = Config::Settings::ActivePlaylistRef();
-    disconnect(&sources_, &Sources::playlistsLoaded, this, &ActivePlaylist::restoreFrom);
     // Unless something else became active in the meantime.
     if (context_.isValid() && (context_.sourceId != sourceId || context_.playlist.id != playlistId))
         return;
-    const bool resume = resumePending_;
     const auto found = std::find_if(playlists.cbegin(), playlists.cend(),
         [&](const Playlist& playlist) { return playlist.id == playlistId; });
-    if (found != playlists.cend()) {
-        setContext(PlaylistContext { sourceId, *found });
-    } else if (!context_.isValid() || (playlistIsListed(context_.playlist) && !context_.isRadio())) {
-        resumePending_ = false; // the playlist is gone
+    // A listed playlist can come back in a later catalog (for example,
+    // storage mounted after the app started). Keep the resume request too.
+    if (found == playlists.cend() && (!context_.isValid()
+            || (playlistIsListed(context_.playlist) && !context_.isRadio())))
         return;
-    }
+    pendingRestore_ = Config::Settings::ActivePlaylistRef();
+    disconnect(&sources_, &Sources::playlistsLoaded, this, &ActivePlaylist::restoreFrom);
+    const bool resume = resumePending_;
+    if (found != playlists.cend())
+        setContext(PlaylistContext { sourceId, *found });
     // The restore itself isn't something else made active.
     resumePending_ = resume;
     if (context_.isRadio()) {

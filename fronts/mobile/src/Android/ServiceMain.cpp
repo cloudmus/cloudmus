@@ -332,6 +332,20 @@ public:
     }
 
     bool permissionNeeded() const override { return permissionNeeded_; }
+    std::optional<Rpc::BlockedVolume> blockedVolume() const override { return blockedVolume_; }
+
+    void updateBlockedVolume(QString title, int reason)
+    {
+        if (reason == 0) {
+            blockedVolume_.reset();
+        } else {
+            if (title.isEmpty())
+                title = QCoreApplication::translate("AndroidHostMedia", "USB storage");
+            blockedVolume_ = Rpc::BlockedVolume { std::move(title),
+                reason == 1 ? Rpc::BlockedVolume::Reason::Permission : Rpc::BlockedVolume::Reason::System };
+        }
+        emit blockedVolumeChanged();
+    }
 
     void remove(const QStringList& uris) override
     {
@@ -383,6 +397,7 @@ private:
     qint64 revision_ = 1;
     QSet<QString> wantingAll_;
     bool permissionNeeded_ = false;
+    std::optional<Rpc::BlockedVolume> blockedVolume_;
 };
 
 AndroidHostMedia* hostMediaInstance = nullptr; // only touched in the core thread
@@ -791,6 +806,24 @@ extern "C" JNIEXPORT void JNICALL Java_app_cloudmus_mobile_CoreBridge_nativeMusi
     });
 }
 
+extern "C" JNIEXPORT void JNICALL Java_app_cloudmus_mobile_CoreBridge_nativeVolumeLeaving(
+    JNIEnv* env, jclass, jstring path)
+{
+    post([path = toQString(env, path)] {
+        if (hostMediaInstance)
+            emit hostMediaInstance->volumeLeaving(path);
+    });
+}
+
+extern "C" JNIEXPORT void JNICALL Java_app_cloudmus_mobile_CoreBridge_nativeBlockedVolumeChanged(
+    JNIEnv* env, jclass, jstring title, jint reason)
+{
+    post([title = toQString(env, title), reason] {
+        if (hostMediaInstance)
+            hostMediaInstance->updateBlockedVolume(title, reason);
+    });
+}
+
 extern "C" JNIEXPORT void JNICALL Java_app_cloudmus_mobile_CoreBridge_nativeOpenAudio(
     JNIEnv* env, jclass, jstring uri, jstring title, jstring artist, jstring album, jstring cover, jlong duration,
     jboolean persistent)
@@ -873,7 +906,7 @@ extern "C" JNIEXPORT void JNICALL Java_app_cloudmus_mobile_CoreBridge_nativeComm
                 break;
             case Autoplay:
                 if (coreInstance->core().settings().wasPlaying())
-                    now.play();
+                    coreInstance->activePlaylist().resumeAtStartup();
                 else
                     qInfo() << "autoplay: paused when last left, staying paused";
                 break;

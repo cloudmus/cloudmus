@@ -127,6 +127,8 @@ public slots:
     // from the disk, else as soon as the source is up — or, with nothing
     // saved, as soon as the tracks are.
     void resume();
+    // A car can ask for autoplay before its storage or sources are ready.
+    void resumeAtStartup();
     // The track `delta` rows from the saved one, with nothing loaded yet.
     void step(int delta);
     // A row of the main list played.

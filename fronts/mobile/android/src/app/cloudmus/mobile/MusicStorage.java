@@ -1,14 +1,17 @@
 package app.cloudmus.mobile;
 
 import android.Manifest;
+import android.content.BroadcastReceiver;
 import android.content.ContentResolver;
 import android.content.ContentUris;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.database.ContentObserver;
 import android.database.Cursor;
+import android.hardware.usb.UsbManager;
 import android.media.MediaCodec;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
@@ -22,6 +25,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.os.StatFs;
+import android.os.SystemClock;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 import android.system.Os;
@@ -38,8 +42,10 @@ import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -57,7 +63,30 @@ final class MusicStorage {
     private static volatile Context app;
     private static final java.util.Set<String> externalInputs = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static ContentObserver observer;
-    private static String lastIndex;
+    // MediaStore queries and metadata reads can take seconds. Volume changes
+    // publish the existing library with an updated volume list independently.
+    private static final ScheduledExecutorService volumeWorker = Executors.newSingleThreadScheduledExecutor(
+        runnable -> new Thread(runnable, "music-volumes"));
+    private static final StorageVolumes storageVolumes = new StorageVolumes();
+    private static final Object publicationLock = new Object();
+    // Orders a completed external open against EJECT without waiting for
+    // the worker that reads its tags.
+    private static final Object externalInputLock = new Object();
+    private static final Set<String> leavingPaths = new HashSet<>();
+    private static JSONObject library; // guarded by publicationLock
+    private static JSONArray indexedVolumes = new JSONArray(); // guarded by publicationLock
+    private static String lastIndex; // guarded by publicationLock
+    private static BroadcastReceiver volumeReceiver;
+    private static BroadcastReceiver usbReceiver;
+    private static final String MOUNTS = "music-volume-mounts";
+    private static final long USB_GRACE_MS = 4000;
+    // Only the volume worker updates the connection state.
+    private static Set<String> usbDevices = new HashSet<>();
+    private static final Set<String> usbWithVolumes = new HashSet<>();
+    private static Set<String> lastMountedPaths = new HashSet<>();
+    private static long usbSince;
+    private static String blockedTitle = "";
+    private static int blockedReason; // 0: none, 1: permission, 2: system
     // The index is rebuilt soon after a change, then at most once per
     // INDEX_INTERVAL_MS: saving a playlist changes MediaStore every second or
     // so, and each rebuild has every source list its tracks again. Its own
@@ -73,8 +102,24 @@ final class MusicStorage {
 
     private MusicStorage() { }
 
-    static void start(Context context) {
+    static void prepare(Context context) {
         app = context.getApplicationContext();
+        // A source can ask for the previous index as soon as the core starts.
+        // Validate its volume list before the source has a chance to use it.
+        synchronized (publicationLock) {
+            try {
+                lastIndex = new String(indexFile().readFully(), StandardCharsets.UTF_8);
+                library = new JSONObject(lastIndex);
+            } catch (java.io.FileNotFoundException ignored) {
+                // The first full refresh will create the index.
+            } catch (Exception error) {
+                CmLog.e(TAG, "read previous music index", error);
+            }
+        }
+        updateVolumes(false, false);
+    }
+
+    static void start() {
         // Before the first index: what the sources asked for last time.
         wantAll = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(PREF_WANT_ALL, false);
         observer = new ContentObserver(new Handler(Looper.getMainLooper())) {
@@ -87,13 +132,180 @@ final class MusicStorage {
         } catch (RuntimeException error) {
             CmLog.e(TAG, "watch MediaStore changes", error);
         }
+        volumeReceiver = storageVolumes.watch(app, MusicStorage::volumeEvent);
+        usbReceiver = new BroadcastReceiver() {
+            @Override public void onReceive(Context context, Intent intent) {
+                CmLog.i(TAG, intent.getAction() + " mass-storage devices=" + StorageVolumes.usbStorage(context));
+                refreshVolumes();
+            }
+        };
+        IntentFilter usb = new IntentFilter(UsbManager.ACTION_USB_DEVICE_ATTACHED);
+        usb.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
+        StorageVolumes.register(app, usbReceiver, usb);
+        refreshVolumes();
         refresh();
     }
 
     static void stop() {
+        app.unregisterReceiver(volumeReceiver);
+        app.unregisterReceiver(usbReceiver);
         if (observer != null)
             app.getContentResolver().unregisterContentObserver(observer);
         observer = null;
+    }
+
+    static void refreshVolumes() {
+        volumeWorker.execute(() -> updateVolumes(true, false));
+    }
+
+    private static void volumeEvent(String action, String path, boolean removable) {
+        boolean mounted = Intent.ACTION_MEDIA_MOUNTED.equals(action);
+        if (!mounted && !path.isEmpty()) {
+            synchronized (externalInputLock) {
+                CoreBridge.nativeVolumeLeaving(path);
+            }
+        }
+        volumeWorker.execute(() -> {
+            if (removable && !path.isEmpty()) {
+                // A restart while the same volume is still inserted keeps
+                // its mount token. A mount broadcast always starts a new one.
+                app.getSharedPreferences(MOUNTS, Context.MODE_PRIVATE).edit().remove(path).apply();
+                synchronized (publicationLock) {
+                    if (mounted) {
+                        leavingPaths.remove(path);
+                    } else {
+                        leavingPaths.add(path);
+                        removeIndexedVolume(path);
+                    }
+                }
+            }
+            updateVolumes(true, removable && mounted);
+            refresh();
+        });
+    }
+
+    private static void removeIndexedVolume(String path) {
+        for (int i = indexedVolumes.length() - 1; i >= 0; --i) {
+            if (path.equals(indexedVolumes.optJSONObject(i).optString("path")))
+                indexedVolumes.remove(i);
+        }
+        // Do this before probing any other volume or querying MediaStore.
+        publishVolumes(true, leavingPaths);
+    }
+
+    private static void updateVolumes(boolean notify, boolean newMount) {
+        try {
+            JSONArray index = new JSONArray();
+            android.content.SharedPreferences mounts = app.getSharedPreferences(MOUNTS, Context.MODE_PRIVATE);
+            android.content.SharedPreferences.Editor edit = mounts.edit();
+            Set<String> mountedPaths = new HashSet<>();
+            String title = "";
+            int reason = 0;
+            boolean allowed = granted(app, readPermission());
+            for (StorageVolumes.Volume volume : storageVolumes.mounted(app, false)) {
+                volume.log("mounted");
+                if (leavingPaths.contains(volume.path))
+                    continue;
+                mountedPaths.add(volume.path);
+                if (!allowed || !volume.readable) {
+                    int blocked = allowed ? 2 : 1;
+                    if (reason == 0 || blocked < reason) {
+                        title = volume.title;
+                        reason = blocked;
+                    }
+                    continue;
+                }
+                String mount = mounts.getString(volume.path, "");
+                if (mount.isEmpty()) {
+                    mount = UUID.randomUUID().toString();
+                    edit.putString(volume.path, mount);
+                }
+                index.put(new JSONObject().put("id", volume.id).put("title", volume.title)
+                    .put("path", volume.path).put("mount", mount).put("writable", volume.writable));
+            }
+            // The index on disk can outlive a drive that went away while
+            // the service was off. Exclude its old items at startup too.
+            Set<String> stale = new HashSet<>(mounts.getAll().keySet());
+            stale.removeAll(mountedPaths);
+            for (String path : stale)
+                edit.remove(path);
+            edit.apply();
+
+            synchronized (publicationLock) {
+                indexedVolumes = index;
+                publishVolumes(notify, notify ? leavingPaths : stale);
+            }
+            if (notify)
+                updateBlockedVolume(title, reason, mountedPaths, newMount);
+        } catch (Exception error) {
+            CmLog.e(TAG, "update removable volumes", error);
+        }
+    }
+
+    private static void updateBlockedVolume(String title, int reason, Set<String> mountedPaths, boolean newMount) {
+        Set<String> devices = StorageVolumes.usbStorage(app);
+        boolean attached = !usbDevices.containsAll(devices);
+        usbDevices = devices;
+        usbWithVolumes.retainAll(devices);
+        // An older mounted drive says nothing about a device just plugged in.
+        if (newMount || !lastMountedPaths.containsAll(mountedPaths))
+            usbWithVolumes.addAll(devices);
+        lastMountedPaths = mountedPaths;
+        long now = SystemClock.elapsedRealtime();
+        if (attached) {
+            // The first scan also finds devices plugged in before the service started.
+            usbSince = now;
+            volumeWorker.schedule(() -> updateVolumes(true, false), USB_GRACE_MS, TimeUnit.MILLISECONDS);
+        }
+        if (mountedPaths.isEmpty() && !usbWithVolumes.containsAll(devices) && now - usbSince >= USB_GRACE_MS) {
+            // The UI translates the generic name for this status.
+            title = "";
+            reason = 2;
+        }
+        if (newMount || attached || reason != blockedReason || !title.equals(blockedTitle)) {
+            blockedTitle = title;
+            blockedReason = reason;
+            CoreBridge.nativeBlockedVolumeChanged(title, reason);
+        }
+    }
+
+    private static AtomicFile indexFile() {
+        return new AtomicFile(new File(app.getFilesDir(), INDEX));
+    }
+
+    // Caller holds publicationLock, and the MediaStore scan happens outside it.
+    private static void publishVolumes(boolean notify, Set<String> excludedPaths) {
+        try {
+            if (library == null) {
+                if (indexedVolumes.length() == 0)
+                    return;
+                // A drive can appear before the first MediaStore query has
+                // returned. Sources can use the volume list immediately.
+                library = new JSONObject().put("scope", "own")
+                    .put("folders", new JSONArray()).put("items", new JSONArray());
+            }
+            JSONArray items = library.optJSONArray("items");
+            if (items != null && !excludedPaths.isEmpty()) {
+                JSONArray remaining = new JSONArray();
+                for (int i = 0; i < items.length(); ++i) {
+                    JSONObject item = items.getJSONObject(i);
+                    String path = item.optString("path");
+                    if (excludedPaths.stream().noneMatch(root -> path.equals(root) || path.startsWith(root + "/")))
+                        remaining.put(item);
+                }
+                library.put("items", remaining);
+            }
+            library.put("volumes", indexedVolumes);
+            String index = library.toString();
+            if (!index.equals(lastIndex)) {
+                atomicWrite(indexFile(), index);
+                lastIndex = index;
+                if (notify)
+                    CoreBridge.nativeMusicChanged();
+            }
+        } catch (IOException | org.json.JSONException error) {
+            CmLog.e(TAG, "write local music index", error);
+        }
     }
 
     static void refresh() {
@@ -432,12 +644,11 @@ final class MusicStorage {
             }
             addScopedMetadata(records);
             // schema/media_library.yaml, for media.setLibrary.
-            String index = new JSONObject().put("scope", all ? "all" : "own").put("folders", roots)
-                .put("items", new JSONArray(records.values())).toString();
-            if (!index.equals(lastIndex)) {
-                atomicWrite(new AtomicFile(new File(app.getFilesDir(), INDEX)), index);
-                lastIndex = index;
-                CoreBridge.nativeMusicChanged();
+            JSONObject scanned = new JSONObject().put("scope", all ? "all" : "own").put("folders", roots)
+                .put("items", new JSONArray(records.values()));
+            synchronized (publicationLock) {
+                library = scanned;
+                publishVolumes(true, leavingPaths);
             }
         } catch (Exception error) {
             CmLog.e(TAG, "update local music index", error);
@@ -719,11 +930,9 @@ final class MusicStorage {
     static void probe() {
         worker.execute(() -> {
             Context context = app;
-            Intent choose = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
             probeMusicFolder(context);
             CmLog.i(TAG, "probe sdk=" + Build.VERSION.SDK_INT + " target=" + context.getApplicationInfo().targetSdkVersion
                 + " model=" + Build.MANUFACTURER + "/" + Build.MODEL
-                + " picker=" + (choose.resolveActivity(context.getPackageManager()) != null)
                 + " read=" + granted(context, readPermission())
                 + " write=" + granted(context, Manifest.permission.WRITE_EXTERNAL_STORAGE)
                 + " mediaProvider=" + (context.getPackageManager().resolveContentProvider("media", 0) != null));
@@ -826,7 +1035,7 @@ final class MusicStorage {
                     File file = new File(uri.getPath()).getCanonicalFile();
                     String path = file.getPath();
                     if (!(path.startsWith("/storage/") || path.startsWith("/mnt/media_rw/"))
-                        || !file.isFile() || !file.canRead())
+                        || storageVolumes.isLeaving(path) || !file.isFile() || !file.canRead())
                         throw new IOException("file is unreadable");
                     name = file.getName();
                     uri = Uri.fromFile(file);
@@ -868,7 +1077,11 @@ final class MusicStorage {
                 } catch (Exception ignored) { }
                 if (content)
                     externalInputs.add(uri.toString());
-                CoreBridge.nativeOpenAudio(uri.toString(), title, artist, album, cover, duration, persistent);
+                synchronized (externalInputLock) {
+                    if (!content && storageVolumes.isLeaving(uri.getPath()))
+                        return;
+                    CoreBridge.nativeOpenAudio(uri.toString(), title, artist, album, cover, duration, persistent);
+                }
             } catch (Exception error) {
                 CmLog.w(TAG, "open external audio scheme=" + uri.getScheme() + " authority=" + uri.getAuthority()
                     + " error=" + error.getClass().getSimpleName());

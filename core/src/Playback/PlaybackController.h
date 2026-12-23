@@ -194,7 +194,7 @@ public:
     void stop();
     // Stops like stop(), but not by choice: the current track's source went
     // away. No halted() — playback was still wanted.
-    void dropCurrentTrack();
+    void dropCurrentTrack(bool immediate = false);
     void next();
     void previous();
     void seek(qint64 positionMs);
@@ -323,7 +323,7 @@ private:
     // already announced (trackChanged), so history and notifications must
     // not see it again.
     Rpc::Task<void> playIndexAsync(int index, bool isRetry);
-    void stopForTransition(int nextStartingIndex = -1);
+    void stopForTransition(int nextStartingIndex = -1, bool immediate = false);
     // `index` is what plays from now on: bookkeeping and announcements.
     void becomeCurrent(int index, QueueEntry entry, bool isRetry);
     // Hands the current track to mpv: its file if it's all there, else its

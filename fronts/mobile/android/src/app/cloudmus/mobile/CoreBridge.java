@@ -119,6 +119,8 @@ public final class CoreBridge {
     }
 
     static native void nativeMusicChanged();
+    static native void nativeVolumeLeaving(String path);
+    static native void nativeBlockedVolumeChanged(String title, int reason);
     static native void nativeOpenAudio(String uri, String title, String artist, String album, String cover, long duration,
                                        boolean persistent);
 

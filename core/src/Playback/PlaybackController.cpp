@@ -111,6 +111,13 @@ PlaybackController::PlaybackController(Rpc::SourceManager& sourceManager, QObjec
         emit loadingChanged(false);
         reportError(sourceId, QStringLiteral("unavailable"), QStringLiteral("Source is unavailable"));
     });
+    connect(&sourceManager_, &Rpc::SourceManager::mediaVolumeLeaving, this, [this](const QString& path) {
+        if (!audioPlayer_->usesFilesUnder(path))
+            return;
+        qCInfo(lcPlayback) << "releasing playback on a volume being unmounted:" << path;
+        dropCurrentTrack(/*immediate=*/true);
+        emit halted();
+    });
     // The moment a source answers, not once it has listed its playlists.
     connect(&sourceManager_, &Rpc::SourceManager::sourceReady, this,
         [this](Rpc::RpcClient* client) { sourceCameUp(client->sourceId()); });
@@ -1493,10 +1500,10 @@ void PlaybackController::stop()
     emit halted();
 }
 
-void PlaybackController::dropCurrentTrack()
+void PlaybackController::dropCurrentTrack(bool immediate)
 {
     reportPlayed();
-    stopForTransition();
+    stopForTransition(-1, immediate);
     // Discards any in-flight playback.play this stop() interrupts —
     // without this, a track/streamReady that arrives after index_ is
     // reset below would pass handleStreamReady()'s requestId check (it's
@@ -1515,13 +1522,19 @@ void PlaybackController::dropCurrentTrack()
     updatePreloadWindow();
 }
 
-void PlaybackController::stopForTransition(int nextStartingIndex)
+void PlaybackController::stopForTransition(int nextStartingIndex, bool immediate)
 {
     preparedStartPending_ = false;
     reloadOnResume_ = false;
     ++transitionGeneration_;
-    invalidatePrepared();
-    audioPlayer_->stop();
+    if (immediate) {
+        // AudioPlayer drops pending loads itself before stopping mpv.
+        preparedIndex_ = -1;
+        preparedReady_ = false;
+    } else {
+        invalidatePrepared();
+    }
+    audioPlayer_->stop(immediate);
     playTimeoutTimer_->stop();
     clearAwaited();
     latestRequestId_ = -1;

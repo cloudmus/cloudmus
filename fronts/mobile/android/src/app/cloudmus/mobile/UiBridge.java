@@ -180,6 +180,28 @@ public final class UiBridge {
         ScreenFrame.chooseBar(context, side, size);
     }
 
+    private static final StorageVolumes storage = new StorageVolumes();
+    private static boolean watchingStorage;
+    private static native void nativeStorageVolumesChanged();
+
+    public static synchronized void watchStorageVolumes(Context context) {
+        if (watchingStorage)
+            return;
+        storage.watch(context.getApplicationContext(), (action, path, removable) -> nativeStorageVolumesChanged());
+        watchingStorage = true;
+    }
+
+    public static String storageVolumes(Context context) {
+        org.json.JSONArray result = new org.json.JSONArray();
+        try {
+            for (StorageVolumes.Volume volume : storage.mounted(context, true))
+                result.put(volume.forPicker());
+        } catch (Exception error) {
+            CmLog.e("UiBridge", "list storage volumes", error);
+        }
+        return result.toString();
+    }
+
     private static boolean volumeLogged;
 
     // "<current> <max>": the music stream's volume, in the system's own steps.

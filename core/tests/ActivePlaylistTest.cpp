@@ -2,6 +2,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QNetworkProxy>
 #include <QPersistentModelIndex>
@@ -192,6 +193,71 @@ private slots:
         start();
         QVERIFY(!playback_->hasCurrentTrack());
         QCOMPARE(active_->entries().size(), 1);
+    }
+
+    void aPlaylistListedLaterResumesOnlyIfStillWanted_data()
+    {
+        QTest::addColumn<bool>("cachedPlaylist");
+        QTest::addColumn<bool>("startupCommand");
+        QTest::addColumn<bool>("playsSomethingElse");
+        QTest::newRow("settings-autoplay") << false << false << false;
+        QTest::newRow("car-autoplay-from-saved-playlist") << true << true << false;
+        QTest::newRow("user-picked-another-playlist") << true << true << true;
+    }
+
+    void aPlaylistListedLaterResumesOnlyIfStillWanted()
+    {
+        QFETCH(bool, cachedPlaylist);
+        QFETCH(bool, startupCommand);
+        QFETCH(bool, playsSomethingElse);
+        const QString fake = QStringLiteral("fake");
+        const Playlist late = playlist(QStringLiteral("late-playlist"));
+        const QString catalog = temp_->filePath(QStringLiteral("extra-playlists.json"));
+        qputenv("CLOUDMUS_FAKE_PLAYLISTS_FILE", catalog.toUtf8());
+        const auto resetEnv = qScopeGuard([] { qunsetenv("CLOUDMUS_FAKE_PLAYLISTS_FILE"); });
+        const auto showPlaylist = [&] {
+            QFile file(catalog);
+            const QByteArray data = QJsonDocument(QJsonArray { late.toJson() }).toJson();
+            return file.open(QIODevice::WriteOnly) && file.write(data) == data.size();
+        };
+        if (cachedPlaylist) {
+            QVERIFY(showPlaylist());
+            start();
+            await(active_->activateAndPlay(fake, late));
+            active_->playRow(1);
+            QTRY_VERIFY(playback_->hasCurrentTrack());
+            QTRY_COMPARE(playback_->currentTrack().id, QStringLiteral("t2"));
+            restartApp();
+            QVERIFY(QFile::remove(catalog));
+        }
+        settings_->setLastActivePlaylist({ fake, late.id, late.kind });
+        settings_->setLastActiveTrack(QStringLiteral("t2"), 1);
+        settings_->setWasPlaying(true);
+        settings_->setResumePlaybackAtStartup(!startupCommand);
+        start(false);
+        if (startupCommand)
+            active_->resumeAtStartup();
+        QSignalSpy loaded(sources_.get(), &ViewModel::Sources::playlistsLoaded);
+        sourceManager_->startAll();
+        QVERIFY(loaded.wait(10000));
+        QVERIFY(!playback_->hasCurrentTrack());
+
+        if (playsSomethingElse) {
+            await(active_->activateAndPlay(fake, playlist(QStringLiteral("p1"))));
+            QTRY_VERIFY(playback_->hasCurrentTrack());
+            QCOMPARE(playback_->currentTrack().id, QStringLiteral("t1"));
+        }
+        QVERIFY(showPlaylist());
+        sourceManager_->notifySettingsChanged(fake);
+        QVERIFY(loaded.wait(10000));
+        if (playsSomethingElse) {
+            QCOMPARE(active_->context().playlist.id, QStringLiteral("p1"));
+            QCOMPARE(playback_->currentTrack().id, QStringLiteral("t1"));
+        } else {
+            QTRY_COMPARE(active_->context().playlist.id, late.id);
+            QTRY_VERIFY(playback_->hasCurrentTrack());
+            QCOMPARE(playback_->currentTrack().id, QStringLiteral("t2"));
+        }
     }
 
     void theLastActivePlaylistComesBackOnceItsSourceListsIt()
@@ -598,6 +664,68 @@ private slots:
         sourceManager_->startAll();
         QTRY_VERIFY_WITH_TIMEOUT(playback_->hasCurrentTrack(), 10000);
         QCOMPARE(playback_->currentTrack().id, QStringLiteral("t2"));
+    }
+
+    void carAutoplayResumesASystemPausedTrack_data()
+    {
+        QTest::addColumn<bool>("pendingPlaylist");
+        QTest::newRow("source-already-listed") << false;
+        QTest::newRow("source-still-to-list") << true;
+    }
+
+    void carAutoplayResumesASystemPausedTrack()
+    {
+        QFETCH(bool, pendingPlaylist);
+        const QString sourceId = QStringLiteral("fake");
+        const QString trackId = QStringLiteral("t1");
+        seedCached(trackId);
+        start();
+        playback_->setOutput("null", 0);
+        await(active_->activateAndPlay(sourceId, playlist(QStringLiteral("p1"))));
+        QTRY_VERIFY(playback_->isPlaying());
+
+        if (pendingPlaylist) {
+            restartApp();
+            // The track can play from the cache before the source lists its
+            // playlists, so the startup playlist restore is still pending.
+            start(false);
+            playback_->setOutput("null", 0);
+            QTRY_VERIFY(playback_->isPlaying());
+        }
+        QCOMPARE(playback_->currentTrack().id, trackId);
+
+        // The service preserves this setting across a pause imposed by the car.
+        playback_->togglePause();
+        QVERIFY(!playback_->isPlaying());
+        QVERIFY(playback_->hasCurrentTrack());
+        settings_->setWasPlaying(true);
+        QSignalSpy playing(playback_.get(), &Playback::PlaybackController::playingChanged);
+
+        active_->resumeAtStartup();
+        QVERIFY(playback_->isPlaying());
+        QCOMPARE(playback_->currentTrack().id, trackId);
+        QCOMPARE(playing.count(), 1);
+
+        active_->resumeAtStartup();
+        QVERIFY(playback_->isPlaying());
+        QCOMPARE(playing.count(), 1);
+    }
+
+    void carAutoplayLeavesAStartingTrackAlone()
+    {
+        const QString trackId = QStringLiteral("t1");
+        seedCached(trackId);
+        start();
+        playback_->setOutput("null", 0);
+        playback_->loadQueue(QStringLiteral("fake"), { track(trackId) }, 0);
+        // The queue has a current track as soon as mpv is told to load it.
+        QVERIFY(playback_->hasCurrentTrack());
+        QVERIFY(!playback_->isPlaying());
+
+        active_->resumeAtStartup();
+        QVERIFY(!playback_->isPlaying());
+        QTRY_VERIFY(playback_->isPlaying());
+        QCOMPARE(playback_->currentTrack().id, trackId);
     }
 
     void resumeAfterStopGoesOnWithTheSameSong()

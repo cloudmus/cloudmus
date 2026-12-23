@@ -75,9 +75,6 @@ public final class PlaybackService extends MediaLibraryService {
     // nothing, only this process' priority.
     static final String ACTION_VIEWS = "app.cloudmus.mobile.VIEWS";
 
-    private final android.content.BroadcastReceiver volumes = new android.content.BroadcastReceiver() {
-        @Override public void onReceive(android.content.Context context, Intent intent) { MusicStorage.refresh(); }
-    };
     private MediaLibrarySession session;
     private CorePlayer player;
     private PendingIntent openScreen;
@@ -95,17 +92,9 @@ public final class PlaybackService extends MediaLibraryService {
     public void onCreate() {
         CmLog.mark("service onCreate");
         super.onCreate();
+        MusicStorage.prepare(this);
         CoreBridge.start(this);
-        MusicStorage.start(this);
-        android.content.IntentFilter mounts = new android.content.IntentFilter(Intent.ACTION_MEDIA_MOUNTED);
-        mounts.addAction(Intent.ACTION_MEDIA_UNMOUNTED);
-        mounts.addAction(Intent.ACTION_MEDIA_REMOVED);
-        mounts.addAction(Intent.ACTION_MEDIA_EJECT);
-        mounts.addDataScheme("file");
-        if (android.os.Build.VERSION.SDK_INT >= 33)
-            registerReceiver(volumes, mounts, RECEIVER_NOT_EXPORTED);
-        else
-            registerReceiver(volumes, mounts);
+        MusicStorage.start();
         openFirst = GwmMediaCenter.present(this);
         player = new CorePlayer(this, getMainLooper());
         CoreBridge.setListener(player);
@@ -154,6 +143,7 @@ public final class PlaybackService extends MediaLibraryService {
             autoplayed = true;
             MusicStorage.openExternal(intent.getData(), intent.getFlags(), intent.getType());
         } else if (ACTION_MUSIC_REFRESH.equals(action)) {
+            MusicStorage.refreshVolumes();
             MusicStorage.refresh();
         } else if (ACTION_MUSIC_PROBE.equals(action)) {
             MusicStorage.probe();
@@ -368,7 +358,6 @@ public final class PlaybackService extends MediaLibraryService {
 
     @Override
     public void onDestroy() {
-        unregisterReceiver(volumes);
         MusicStorage.stop();
         CmLog.i(TAG, "service onDestroy");
         CoreBridge.setListener(null);
