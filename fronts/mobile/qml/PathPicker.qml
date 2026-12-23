@@ -9,8 +9,9 @@ import Cloudmus.Mobile
 // starts at the storages (the device's, each USB drive and card: Platform's
 // storageVolumes), and goes down into their folders. In a folder it takes,
 // "Choose this folder" is pinned at the bottom and the files inside are only
-// shown, faded; in a file it takes, a tap on a file picks it. Back goes up a
-// level, and closes from the top one. `picked` says what was chosen.
+// shown, faded; in a file it takes, a tap on a file picks it. Back returns
+// from the folders gone into here, and closes from the one it was opened at (the
+// Up button is what leaves that one). `picked` says what was chosen.
 Popup {
     id: picker
 
@@ -33,6 +34,8 @@ Popup {
     property string _volumePath: ""
     property string _volumeTitle: ""
     property string removedNotice: ""
+    // How many folders down it was taken since it opened: what Back has to return from.
+    property int _descended: 0
     readonly property bool atTop: currentPath === ""
     readonly property var currentVolume: volumeOf(currentPath)
     readonly property bool volumeUnreadable: currentVolume !== null && currentVolume.readable === false
@@ -44,6 +47,7 @@ Popup {
         picker.kind = kind
         picker.extensions = extensions || []
         picker.removedNotice = ""
+        picker._descended = 0
         let at = start || ""
         // A file's folder, if the value is a file that's there.
         if (at !== "" && !folder.isFolder(at) && folder.isFile(at))
@@ -77,26 +81,34 @@ Popup {
         _volumePath = volume ? volume.path : ""
         _volumeTitle = volume ? volume.title : ""
     }
+    // Into a storage or a folder of the one shown.
+    function goInto(path) {
+        goTo(path)
+        ++_descended
+    }
     function goTop() {
         currentPath = ""
+        _descended = 0
         _volumePath = ""
         _volumeTitle = ""
     }
     // One level up: out of a storage's root to the top.
     function up() {
         if (atTop)
-            return false
+            return
+        _descended = Math.max(0, _descended - 1)
         const volume = currentVolume
         const above = folder.parentPath(currentPath)
         if (volume === null || above === "" || _trimmed(volume.path) === _trimmed(currentPath))
             goTop()
         else
             goTo(above)
-        return true
     }
     // What Back does.
     function back() {
-        if (!up())
+        if (_descended > 0)
+            up()
+        else
             close()
     }
     function choose(path) {
@@ -148,7 +160,7 @@ Popup {
     padding: 0
     modal: true
     dim: false
-    // Back comes to it, and goes up rather than closing.
+    // Back comes to it: it may have a folder to return to before closing.
     focus: true
     closePolicy: Popup.NoAutoClose
 
@@ -315,7 +327,7 @@ Popup {
                         chevron: true
                         onClicked: {
                             picker.removedNotice = ""
-                            picker.goTo(modelData.path)
+                            picker.goInto(modelData.path)
                         }
                     }
                 }
@@ -348,7 +360,7 @@ Popup {
                         // the folder holds, not what's picked.
                         faded: !isDir && picker.choosingFolder
                         enabled: isDir || !picker.choosingFolder
-                        onClicked: isDir ? picker.goTo(path) : picker.choose(path)
+                        onClicked: isDir ? picker.goInto(path) : picker.choose(path)
                     }
                 }
 

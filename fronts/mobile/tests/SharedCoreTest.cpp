@@ -7389,7 +7389,7 @@ private slots:
         QTRY_VERIFY(inPicker(window, "entry_one.mp3"));
         QVERIFY(!inPicker(window, "entry_cover.jpg"));
 
-        // Back goes up a level at a time, and Up does too.
+        // Back returns from the folders gone into, one at a time, and Up does too.
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_COMPARE(path(), usb + "/Rock");
         QTRY_VERIFY(shown("pathPickerUp"));
@@ -7415,6 +7415,36 @@ private slots:
         clickCenter(window, shown("pathPickerChoose"));
         QCOMPARE(picks(), QStringList { usb + "/Rock" });
         QTRY_COMPARE(picker->property("visible").toBool(), false);
+
+        // Opened at a folder, Back closes at once: nothing was gone into.
+        const auto openAtRock = [&] {
+            return QMetaObject::invokeMethod(picker, "show", Q_ARG(QVariant, "directory"), Q_ARG(QVariant, usb + "/Rock"),
+                Q_ARG(QVariant, QVariantList()));
+        };
+        QVERIFY(openAtRock());
+        QTRY_COMPARE(picker->property("opened").toBool(), true);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_COMPARE(picker->property("visible").toBool(), false);
+        // Gone into one from there, Back returns, then closes.
+        QVERIFY(openAtRock());
+        QTRY_COMPARE(picker->property("opened").toBool(), true);
+        QTRY_VERIFY(shown("entry_Album"));
+        clickCenter(window, shown("entry_Album"));
+        QTRY_COMPARE(path(), usb + "/Rock/Album");
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_COMPARE(path(), usb + "/Rock");
+        QVERIFY(picker->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_COMPARE(picker->property("visible").toBool(), false);
+        // Up still leaves the folder it opened at, and Back closes from there.
+        QVERIFY(openAtRock());
+        QTRY_COMPARE(picker->property("opened").toBool(), true);
+        QTRY_VERIFY(shown("pathPickerUp"));
+        clickCenter(window, shown("pathPickerUp"));
+        QTRY_COMPARE(path(), usb);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_COMPARE(picker->property("visible").toBool(), false);
+        QCOMPARE(picks(), QStringList { usb + "/Rock" });
 
         // A folder that's on no storage, or isn't there: from the top.
         QVERIFY(QMetaObject::invokeMethod(picker, "show", Q_ARG(QVariant, "directory"), Q_ARG(QVariant, dir.path()),
