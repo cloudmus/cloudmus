@@ -1,9 +1,10 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::ffi::OsString;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, RwLock};
-use std::time::Instant;
+use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::{json, Value};
 use url::Url;
@@ -105,7 +106,7 @@ impl Volume {
             cache.generation
         };
         let start = Instant::now();
-        let files = scan(&mount.path, || mount.is_mounted(), &[]);
+        let files = scan(&mount.path, || mount.is_mounted(), &[], None);
         eprintln!(
             "local-folder: volume {:?}: {} tracks in {:.1} ms",
             self.id,
@@ -239,6 +240,7 @@ const SAVED: u8 = 2;
 const DEVICE: u8 = 3;
 // The host's music besides the app's own (add_host).
 const HOST_DEVICE_ID: &str = "@android/device-media";
+const SHARED_MUSIC: &str = "Music/CloudMus/";
 
 fn mount_at<'a>(
     path: &Path,
@@ -261,29 +263,138 @@ fn relative_id(path: &Path) -> Option<String> {
         .map(|parts| parts.join("/"))
 }
 
-fn entries(path: &Path, active: &impl Fn() -> bool) -> Vec<PathBuf> {
+type Entries = Arc<Vec<(OsString, bool)>>;
+
+#[derive(PartialEq, Eq)]
+struct DirectoryStamp {
+    modified: SystemTime,
+    #[cfg(unix)]
+    identity: (u64, u64, i64, i64),
+    #[cfg(windows)]
+    created: Option<SystemTime>,
+}
+
+impl DirectoryStamp {
+    fn read(path: &Path) -> Option<Self> {
+        let stat = path.metadata().ok()?;
+        let modified = stat.modified().ok()?;
+        // A later change can still get this same timestamp on a coarse clock.
+        if modified.elapsed().ok()? < Duration::from_secs(2) {
+            return None;
+        }
+        #[cfg(unix)]
+        use std::os::unix::fs::MetadataExt;
+        Some(Self {
+            modified,
+            // The path could now name a different directory with the same mtime.
+            #[cfg(unix)]
+            identity: (stat.dev(), stat.ino(), stat.ctime(), stat.ctime_nsec()),
+            #[cfg(windows)]
+            created: stat.created().ok(),
+        })
+    }
+}
+
+type FolderEntries = HashMap<PathBuf, (DirectoryStamp, Entries)>;
+
+#[derive(Default)]
+struct FolderCache {
+    started: u64,
+    published: u64,
+    entries: Arc<FolderEntries>,
+}
+
+static FOLDERS: LazyLock<Mutex<FolderCache>> = LazyLock::new(Mutex::default);
+
+struct FolderScan<'a> {
+    cache: &'a Mutex<FolderCache>,
+    generation: u64,
+    previous: Arc<FolderEntries>,
+    visited: FolderEntries,
+    indexed_root: Option<PathBuf>,
+}
+
+impl<'a> FolderScan<'a> {
+    fn new(cache: &'a Mutex<FolderCache>) -> Self {
+        let mut state = cache.lock().unwrap();
+        state.started += 1;
+        Self {
+            cache,
+            generation: state.started,
+            previous: Arc::clone(&state.entries),
+            visited: HashMap::new(),
+            indexed_root: None,
+        }
+    }
+
+    fn entries(&mut self, path: &Path, resolved: &Path, active: &impl Fn() -> bool) -> Entries {
+        let stamp = DirectoryStamp::read(resolved);
+        let (entries, complete) = match self.previous.get(resolved) {
+            Some((previous, entries)) if stamp.as_ref() == Some(previous) => {
+                (Arc::clone(entries), true)
+            }
+            _ => read_entries(path, active),
+        };
+        if let Some(stamp) = stamp.filter(|_| complete) {
+            self.visited
+                .insert(resolved.to_owned(), (stamp, Arc::clone(&entries)));
+        }
+        entries
+    }
+
+    fn finish(self) {
+        let mut state = self.cache.lock().unwrap();
+        if self.generation > state.published {
+            // Replace the snapshot so vanished directories and unused roots are dropped.
+            state.entries = Arc::new(self.visited);
+            state.published = self.generation;
+        }
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    static DIRECTORY_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+fn read_entries(path: &Path, active: &impl Fn() -> bool) -> (Entries, bool) {
+    #[cfg(test)]
+    DIRECTORY_READS.with(|reads| reads.set(reads.get() + 1));
     match fs::read_dir(path) {
         Ok(entries) => {
-            let mut paths: Vec<_> = entries
-                .take_while(|_| active())
-                .filter_map(Result::ok)
-                .map(|entry| entry.path())
-                .collect();
-            paths.sort();
-            paths
+            let mut complete = true;
+            let mut names = Vec::new();
+            for entry in entries.take_while(|_| active()) {
+                match entry {
+                    Ok(entry) => {
+                        // A link to a folder isn't followed: it could lead out, or round.
+                        let directory = entry.file_type().map(|kind| kind.is_dir());
+                        complete &= directory.is_ok();
+                        names.push((entry.file_name(), directory.unwrap_or(false)));
+                    }
+                    Err(_) => complete = false,
+                }
+            }
+            names.sort_unstable();
+            (Arc::new(names), complete)
         }
         Err(error) => {
             if active() && error.kind() != std::io::ErrorKind::NotFound {
                 eprintln!("local-folder: read_dir {}: {error}", path.display());
             }
-            Vec::new()
+            (Arc::default(), false)
         }
     }
 }
 
 // Scan once for a removable volume. An overlapping configured or managed
 // folder uses those same entries, with paths and ids relative to its own root.
-fn scan(root: &Path, active: impl Fn() -> bool, trees: &[VolumeTree]) -> Vec<AudioFile> {
+fn scan(
+    root: &Path,
+    active: impl Fn() -> bool,
+    trees: &[VolumeTree],
+    mut folders: Option<&mut FolderScan>,
+) -> Vec<AudioFile> {
     let tree_at = |path: &Path| {
         mount_at(path, trees.iter().map(|(mount, _)| mount))
             .and_then(|found| trees.iter().find(|(mount, _)| Arc::ptr_eq(mount, found)))
@@ -324,16 +435,29 @@ fn scan(root: &Path, active: impl Fn() -> bool, trees: &[VolumeTree]) -> Vec<Aud
             }
             continue;
         }
-        for entry in entries(&directory, &active) {
+        if folders
+            .as_ref()
+            .and_then(|scan| scan.indexed_root.as_ref())
+            .is_some_and(|root| resolved.starts_with(root))
+        {
+            continue;
+        }
+        let entries = match folders
+            .as_deref_mut()
+            .filter(|_| tree_at(&directory).is_none())
+        {
+            Some(folders) => folders.entries(&directory, &resolved, &active),
+            None => read_entries(&directory, &active).0,
+        };
+        for (name, is_directory) in entries.iter() {
             if !active() {
                 break;
             }
-            // A link to a folder isn't followed: it could lead out, or round.
-            if entry.symlink_metadata().is_ok_and(|stat| stat.is_dir()) {
-                if entry.file_name().and_then(|name| name.to_str()).is_some() {
-                    directories.push(entry);
+            if *is_directory {
+                if name.to_str().is_some() {
+                    directories.push(directory.join(name));
                 }
-            } else if let Some(file) = audio_file(entry, &canonical, trees) {
+            } else if let Some(file) = audio_file(directory.join(name), &canonical, trees) {
                 found.push(file);
             }
         }
@@ -361,12 +485,32 @@ fn audio_file(path: PathBuf, root: &Path, trees: &[VolumeTree]) -> Option<AudioF
     })
 }
 
+fn host_indexes_folder(root: &Path, data: &Value) -> bool {
+    data["scope"] == "all"
+        && data["items"].as_array().is_some_and(|items| {
+            items.iter().any(|item| {
+                let relative = item["relativePath"]
+                    .as_str()
+                    .and_then(|path| path.strip_prefix(SHARED_MUSIC));
+                // The suffix must match exactly, so neither an ancestor nor
+                // a subfolder of the save folder can stand in for it.
+                item["own"] == true
+                    && media_path(item)
+                        .and_then(Path::parent)
+                        .and_then(|parent| parent.strip_prefix(root).ok())
+                        .zip(relative)
+                        .is_some_and(|(suffix, relative)| suffix == Path::new(relative))
+            })
+        })
+}
+
 impl Library {
     fn new(tr: impl Fn(&str) -> String, refresh: bool) -> Self {
         let mut library = Self {
             playlists: BTreeMap::new(),
             seen: HashSet::new(),
         };
+        let mut folders = FolderScan::new(&FOLDERS);
         let (volumes, detached, index) = {
             let volumes = VOLUMES.read().unwrap();
             (
@@ -376,13 +520,22 @@ impl Library {
             )
         };
         let host = index.as_deref().and_then(read_host);
+        let device_music = host.is_some() && config::device_music();
         let trees: Vec<VolumeTree> = volumes
             .values()
             .map(|volume| (Arc::clone(&volume.mount), volume.files(refresh)))
             .chain(detached.into_values().map(|mount| (mount, Arc::default())))
             .collect();
-        if let Some(root) = config::music_root() {
-            let tracks = library.scan_folder(&root, "", index.is_some(), &trees);
+        let music_root = config::music_root();
+        let indexed_root = music_root.as_ref().filter(|root| {
+            device_music
+                && host
+                    .as_ref()
+                    .is_some_and(|data| host_indexes_folder(root, data))
+        });
+        folders.indexed_root = indexed_root.and_then(|root| fs::canonicalize(root).ok());
+        if let Some(root) = music_root.as_ref().filter(|_| indexed_root.is_none()) {
+            let tracks = library.scan_folder(root, "", index.is_some(), &trees, &mut folders);
             // With the device's own library beside it, it's one folder among
             // others: named as such.
             let title = match (&host, root.file_name().and_then(|name| name.to_str())) {
@@ -417,8 +570,9 @@ impl Library {
             );
         }
         if let Some(data) = host {
-            library.add_host(&data, &trees, tr);
+            library.add_host(&data, &trees, &mut folders, device_music, tr);
         }
+        folders.finish();
         library
     }
 
@@ -428,8 +582,9 @@ impl Library {
         prefix: &str,
         deduplicate: bool,
         trees: &[VolumeTree],
+        folders: &mut FolderScan,
     ) -> Vec<(Vec<String>, Track)> {
-        scan(root, || true, trees)
+        scan(root, || true, trees, Some(folders))
             .into_iter()
             .filter_map(|file| {
                 let mount = mount_at(&file.canonical, trees.iter().map(|(mount, _)| mount));
@@ -515,7 +670,14 @@ impl Library {
     // app's own folders, read as files, and its items, played by their uri.
     // What the app saved goes under Saved tracks, by the folders the saving
     // made; the rest of the device's music under Device music, by its folders.
-    fn add_host(&mut self, data: &Value, trees: &[VolumeTree], tr: impl Fn(&str) -> String) {
+    fn add_host(
+        &mut self,
+        data: &Value,
+        trees: &[VolumeTree],
+        folders: &mut FolderScan,
+        device_music: bool,
+        tr: impl Fn(&str) -> String,
+    ) {
         const SAVED_ID: &str = "@android/saved-media";
         const DEVICE_ID: &str = HOST_DEVICE_ID;
         let mut saved = Vec::new();
@@ -529,12 +691,12 @@ impl Library {
                     &format!("@android/{id}/"),
                     true,
                     trees,
+                    folders,
                 ));
             }
         }
         let mut device = Vec::new();
         if let Some(records) = data["items"].as_array() {
-            let device_music = config::device_music();
             let mut seen = HashSet::new();
             for record in records {
                 let own = record["own"] == true;
@@ -568,7 +730,7 @@ impl Library {
                 }
                 let relative = record["relativePath"].as_str().unwrap_or_default();
                 let relative = if own {
-                    relative.strip_prefix("Music/CloudMus/").unwrap_or_default()
+                    relative.strip_prefix(SHARED_MUSIC).unwrap_or_default()
                 } else {
                     relative
                 };
@@ -1468,4 +1630,57 @@ pub fn resolve(id: &str) -> Option<Value> {
     }
     let root = config::music_root()?;
     resolve_file(&root, id, path_mount(&root.join(id)).as_deref())
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn folder_scan_reuses_directory_entries_and_stats_files_again() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        let nested = root.join("nested");
+        let empty = nested.join("empty");
+        fs::create_dir_all(&empty).unwrap();
+        let empty_key = empty.canonicalize().unwrap();
+        let track = nested.join("track.mp3");
+        fs::write(&track, b"a").unwrap();
+        let old = SystemTime::now() - Duration::from_secs(10);
+        for path in [root, &nested, &empty] {
+            fs::File::open(path).unwrap().set_modified(old).unwrap();
+        }
+
+        let cache = Mutex::default();
+        let scan_and_publish = || {
+            let mut folders = FolderScan::new(&cache);
+            let files = scan(root, || true, &[], Some(&mut folders));
+            folders.finish();
+            files
+        };
+        let reads = || DIRECTORY_READS.with(std::cell::Cell::get);
+        let before = reads();
+        assert_eq!(scan_and_publish()[0].size, 1);
+        assert_eq!(reads() - before, 3);
+        fs::write(&track, b"abc").unwrap();
+        assert_eq!(scan_and_publish()[0].size, 3);
+        assert_eq!(reads() - before, 3);
+        assert!(cache.lock().unwrap().entries.contains_key(&empty_key));
+
+        fs::remove_dir(&empty).unwrap();
+        assert_eq!(scan_and_publish()[0].size, 3);
+        assert_eq!(reads() - before, 4);
+        assert!(!cache.lock().unwrap().entries.contains_key(&empty_key));
+
+        let mut older = FolderScan::new(&cache);
+        scan(root, || true, &[], Some(&mut older));
+        let mut indexed = FolderScan::new(&cache);
+        indexed.indexed_root = Some(root.canonicalize().unwrap());
+        let before = reads();
+        assert!(scan(root, || true, &[], Some(&mut indexed)).is_empty());
+        assert_eq!(reads(), before);
+        indexed.finish();
+        older.finish();
+        assert!(cache.lock().unwrap().entries.is_empty());
+    }
 }

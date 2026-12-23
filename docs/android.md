@@ -383,6 +383,8 @@ The app hands MediaStore's index to the sources that ask for it
 `files/android-music.json` whenever MediaStore changes, and the core sends
 it with `media.setLibrary`. What a source wants (`media/wanted`) decides
 whether the index lists only what CloudMus saved or everything.
+With **Device music** on, Local Folder uses the full index for a music folder
+set to the same shared `Music/CloudMus` folder where the index lists a saved track.
 
 ### USB drives and cards
 
@@ -428,7 +430,8 @@ app-specific Music directory or its internal files if the external volume is
 unavailable. Settings → Saving tracks shows the actual destination, and the
 subfolders a track goes into (none, by source, by artist, by artist and album),
 as on the desktop. Android
-removes app-specific files on uninstall.
+removes app-specific files on uninstall. After a saved track disappears from
+the index, CloudMus removes any empty parent folders below shared `Music/CloudMus`.
 
 What's being saved is on the Downloads page (`DownloadsScreen`), one row per
 track or playlist, with its progress, a way to cancel each or all, and Clear for

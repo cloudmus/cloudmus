@@ -111,6 +111,152 @@ fn write_file(root: &Path, relative: &str, contents: &[u8]) -> PathBuf {
 }
 
 #[test]
+fn list_tracks_sees_nested_changes_and_the_current_music_folder() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("original");
+    let original = write_file(&root, "artist/album/original.mp3", b"");
+    let album = original.parent().unwrap();
+    #[cfg(unix)]
+    fs::File::open(album)
+        .unwrap()
+        .set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(10))
+        .unwrap();
+    let mut backend = Backend::start(temp.path(), None, None);
+    backend.call("settings.update", json!({"values": {"musicDir": root}}));
+    let list = |backend: &mut Backend| {
+        backend.call("catalog.listTracks", json!({"playlistId": "artist/album"}))
+    };
+    assert_eq!(
+        track_ids(&list(&mut backend)["tracks"]),
+        ["artist/album/original.mp3"]
+    );
+
+    let added = write_file(album, "new-folder/added.mp3", b"");
+    assert_eq!(
+        track_ids(&list(&mut backend)["tracks"]),
+        [
+            "artist/album/new-folder/added.mp3",
+            "artist/album/original.mp3"
+        ]
+    );
+    fs::rename(added.parent().unwrap(), album.join("renamed-folder")).unwrap();
+    assert_eq!(
+        track_ids(&list(&mut backend)["tracks"]),
+        [
+            "artist/album/original.mp3",
+            "artist/album/renamed-folder/added.mp3"
+        ]
+    );
+    fs::remove_dir_all(album.join("renamed-folder")).unwrap();
+    assert_eq!(
+        track_ids(&list(&mut backend)["tracks"]),
+        ["artist/album/original.mp3"]
+    );
+
+    let other = temp.path().join("other");
+    write_file(&other, "artist/album/other.mp3", b"");
+    backend.call("settings.update", json!({"values": {"musicDir": other}}));
+    assert_eq!(
+        track_ids(&list(&mut backend)["tracks"]),
+        ["artist/album/other.mp3"]
+    );
+}
+
+#[test]
+fn complete_host_index_stands_in_for_the_shared_save_folder() {
+    let temp = tempfile::tempdir().unwrap();
+    let music = temp.path().join("Music");
+    let root = music.join("CloudMus");
+    let album = root.join("Artist/Album");
+    let own = write_file(&album, "own.mp3", b"");
+    let device = write_file(&album, "device.mp3", b"");
+    let unindexed = write_file(&album, "unindexed.mp3", b"");
+    let own_id = "@android/media/external/audio/media/1";
+    let device_id = "@android/media/external/audio/media/2";
+    let relative_path = "Music/CloudMus/Artist/Album/";
+    let own_item = json!({
+        "id": own_id, "own": true, "path": own, "relativePath": relative_path,
+        "uri": "content://media/external/audio/media/1"
+    });
+    let device_item = json!({
+        "id": device_id, "own": false, "path": device, "relativePath": relative_path,
+        "uri": "content://media/external/audio/media/2"
+    });
+    let mut data = json!({"scope": "all", "folders": [], "items": [own_item, device_item]});
+    let index = write_file(temp.path(), "library.json", data.to_string().as_bytes());
+    let mut backend = Backend::start(temp.path(), None, Some(&index));
+    let list =
+        |backend: &mut Backend, id| backend.call("catalog.listTracks", json!({"playlistId": id}));
+    let set_folder = |backend: &mut Backend, root: &Path, device_music: bool| {
+        backend.call(
+            "settings.update",
+            json!({"values": {"musicDir": root, "deviceMusic": device_music}}),
+        );
+    };
+
+    set_folder(&mut backend, &root, false);
+    let old = list(&mut backend, "Artist/Album");
+    assert!(track_ids(&old["tracks"]).contains(&"Artist/Album/unindexed.mp3"));
+    set_folder(&mut backend, &root, true);
+    assert_eq!(
+        track_ids(&list(&mut backend, "@android/saved-media/Artist/Album")["tracks"]),
+        [own_id]
+    );
+    assert_eq!(
+        track_ids(
+            &list(
+                &mut backend,
+                "@android/device-media/Music/CloudMus/Artist/Album"
+            )["tracks"]
+        ),
+        [device_id]
+    );
+    assert_eq!(
+        backend.send("catalog.listTracks", json!({"playlistId": "Artist/Album"}))["error"]["code"],
+        1300
+    );
+    for (id, url) in [
+        (
+            "Artist/Album/unindexed.mp3",
+            url::Url::from_file_path(unindexed).unwrap().to_string(),
+        ),
+        (own_id, "content://media/external/audio/media/1".into()),
+    ] {
+        assert_eq!(
+            backend.call("playback.resolveStream", json!({"trackId": id}))["stream"]["url"],
+            url
+        );
+    }
+
+    for (folder, playlist, track) in [
+        (
+            &music,
+            "CloudMus/Artist/Album",
+            "CloudMus/Artist/Album/unindexed.mp3",
+        ),
+        (&album, "__root__", "unindexed.mp3"),
+    ] {
+        set_folder(&mut backend, folder, true);
+        assert!(track_ids(&list(&mut backend, playlist)["tracks"]).contains(&track));
+    }
+    set_folder(&mut backend, &root, true);
+    data["scope"] = json!("own");
+    fs::write(&index, data.to_string()).unwrap();
+    backend.call("media.setLibrary", json!({"path": index, "revision": 2}));
+    assert!(track_ids(&list(&mut backend, "Artist/Album")["tracks"])
+        .contains(&"Artist/Album/unindexed.mp3"));
+
+    data["scope"] = json!("all");
+    data["items"][0]["path"] = json!(temp
+        .path()
+        .join("another/Music/CloudMus/Artist/Album/own.mp3"));
+    fs::write(&index, data.to_string()).unwrap();
+    backend.call("media.setLibrary", json!({"path": index, "revision": 3}));
+    assert!(track_ids(&list(&mut backend, "Artist/Album")["tracks"])
+        .contains(&"Artist/Album/unindexed.mp3"));
+}
+
+#[test]
 fn lists_nested_and_loose_tracks_and_resolves_webm() {
     let temp = tempfile::tempdir().unwrap();
     let music = temp.path().join("Музыка");
