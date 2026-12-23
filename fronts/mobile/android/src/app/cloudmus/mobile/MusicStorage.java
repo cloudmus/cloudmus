@@ -646,14 +646,52 @@ final class MusicStorage {
             // schema/media_library.yaml, for media.setLibrary.
             JSONObject scanned = new JSONObject().put("scope", all ? "all" : "own").put("folders", roots)
                 .put("items", new JSONArray(records.values()));
+            JSONArray previous;
             synchronized (publicationLock) {
+                previous = library == null ? null : library.optJSONArray("items");
                 library = scanned;
                 publishVolumes(true, leavingPaths);
             }
+            removeEmptySavedFolders(previous, records);
         } catch (Exception error) {
             CmLog.e(TAG, "update local music index", error);
         }
     }
+
+    private static void removeEmptySavedFolders(JSONArray previous, Map<String, JSONObject> records) {
+        if (previous == null)
+            return;
+        File root = publicMusic();
+        Set<File> parents = new HashSet<>();
+        for (int i = 0; i < previous.length(); ++i) {
+            JSONObject item = previous.optJSONObject(i);
+            if (item == null || !item.optBoolean("own") || records.containsKey(item.optString("uri")))
+                continue;
+            File parent = new File(item.optString("path")).getParentFile();
+            if (parent != null && !parent.equals(root) && parent.toPath().startsWith(root.toPath()))
+                parents.add(parent);
+        }
+        for (File parent : parents)
+            removeEmptyParents(root, parent);
+    }
+
+    // Shares publish()'s lock: a pending row or a legacy save may still be
+    // about to create its file. Probes already run on this same worker.
+    private static synchronized void removeEmptyParents(File root, File parent) {
+        try {
+            File boundary = root.getCanonicalFile();
+            for (File dir = parent.getCanonicalFile();
+                 !dir.equals(boundary) && dir.toPath().startsWith(boundary.toPath());
+                 dir = dir.getParentFile()) {
+                if (!removeEmptyDirectory(dir.getPath()))
+                    break;
+            }
+        } catch (IOException | RuntimeException ignored) {
+            // Still in use, already gone, or shared storage won't allow it.
+        }
+    }
+
+    private static native boolean removeEmptyDirectory(String path);
 
     private static File existingAncestor(File dir) throws IOException {
         File current = dir;

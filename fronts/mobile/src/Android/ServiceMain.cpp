@@ -19,6 +19,7 @@
 #include <limits>
 #include <mutex>
 #include <thread>
+#include <unistd.h>
 #include <vector>
 
 #include "Analytics.h"
@@ -804,6 +805,13 @@ extern "C" JNIEXPORT void JNICALL Java_app_cloudmus_mobile_CoreBridge_nativeMusi
         if (hostMediaInstance)
             hostMediaInstance->publish();
     });
+}
+
+extern "C" JNIEXPORT jboolean JNICALL Java_app_cloudmus_mobile_MusicStorage_removeEmptyDirectory(
+    JNIEnv* env, jclass, jstring path)
+{
+    // rmdir checks the type and emptiness in one operation.
+    return ::rmdir(toQString(env, path).toUtf8().constData()) == 0;
 }
 
 extern "C" JNIEXPORT void JNICALL Java_app_cloudmus_mobile_CoreBridge_nativeVolumeLeaving(
