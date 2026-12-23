@@ -7356,6 +7356,10 @@ private slots:
         QTRY_COMPARE(picker->property("opened").toBool(), true);
         QCOMPARE(path(), QString());
         QTRY_VERIFY(shown("volume_0"));
+        // The page under it isn't drawn meanwhile.
+        auto* page = window->property("contentItem").value<QQuickItem*>();
+        QVERIFY(page);
+        QTRY_COMPARE(page->opacity(), 0.0);
         QCOMPARE(inPicker(window, "pathPickerPath")->property("text").toString(), QStringLiteral("Storage"));
         QVERIFY(!shown("pathPickerChoose"));
 
@@ -7397,6 +7401,7 @@ private slots:
         // From the top it closes.
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_COMPARE(picker->property("visible").toBool(), false);
+        QCOMPARE(page->opacity(), 1.0);
         QVERIFY(picks().isEmpty());
 
         // Opened at a folder of a storage, and chosen.

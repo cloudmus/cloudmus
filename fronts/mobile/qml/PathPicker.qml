@@ -169,6 +169,15 @@ Popup {
 
     background: Rectangle { color: Theme.surface0 }
 
+    // Nothing of the page is seen under it once it's all the way in, so it
+    // isn't drawn: some renderers let its texts and icons through.
+    Binding {
+        target: picker.parent ? picker.parent.ApplicationWindow.window?.contentItem ?? null : null
+        property: "opacity"
+        value: 0
+        when: picker.opened
+    }
+
     FolderModel {
         id: folder
         path: picker.currentPath
