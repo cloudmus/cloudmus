@@ -316,6 +316,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Усе</translation>
     </message>
     <message>
+        <source>All files (*)</source>
+        <translation>Усе файлы (*)</translation>
+    </message>
+    <message>
         <source>All playlists and stations</source>
         <translation>Усе плэйлісты і станцыі</translation>
     </message>
@@ -328,12 +332,24 @@ You can try again later or download the new version yourself.</source>
         <translation>Уся ваша музыка ў адным плэеры</translation>
     </message>
     <message>
+        <source>Allow access</source>
+        <translation>Дазволіць доступ</translation>
+    </message>
+    <message>
+        <source>Allow CloudMus to access the storage to listen to the music on it. On some head units this opens the app&apos;s page in the system settings: choose Permissions, then Storage.</source>
+        <translation>Дазвольце CloudMus доступ да сховішча, каб слухаць музыку з яго. На некаторых магнітолах адкрыецца старонка праграмы ў наладах сістэмы: выберыце «Дазволы», затым «Сховішча».</translation>
+    </message>
+    <message>
         <source>Allow CloudMus to install apps</source>
         <translation>Дазволіць CloudMus усталёўваць праграмы</translation>
     </message>
     <message>
         <source>Allow CloudMus to install the update</source>
         <translation>Дазвольце CloudMus усталяваць абнаўленне</translation>
+    </message>
+    <message>
+        <source>Allow CloudMus to read files on the device, and what&apos;s here will show up.</source>
+        <translation>Дазвольце CloudMus чытаць файлы на прыладзе, і змесціва з’явіцца тут.</translation>
     </message>
     <message>
         <source>Allow reading the device&apos;s music</source>
@@ -492,6 +508,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Проксі для крыніцы выбіраецца ў яе наладах.</translation>
     </message>
     <message>
+        <source>Choose this folder</source>
+        <translation>Выбраць гэту папку</translation>
+    </message>
+    <message>
         <source>Choose your animal</source>
         <translation>Выберыце жывёлу</translation>
     </message>
@@ -534,6 +554,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>CloudMus %1 is downloaded</source>
         <translation>CloudMus %1 спампаваны</translation>
+    </message>
+    <message>
+        <source>CloudMus can&apos;t read this yet</source>
+        <translation>CloudMus пакуль не можа гэта прачытаць</translation>
     </message>
     <message>
         <source>CloudMus can&apos;t update itself while it runs from the disk image or the Downloads folder: move it to Applications first.</source>
@@ -740,6 +764,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Developer tools уключаны: Налады → Праграма</translation>
     </message>
     <message>
+        <source>Device storage</source>
+        <translation>Памяць прылады</translation>
+    </message>
+    <message>
         <source>Direct</source>
         <translation>Наўпрост</translation>
     </message>
@@ -834,6 +862,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Drag to move</source>
         <translation>Перацягніце, каб перамясціць</translation>
+    </message>
+    <message>
+        <source>Drive found: %1</source>
+        <translation>Знойдзены назапашвальнік: %1</translation>
     </message>
     <message>
         <source>Duration</source>
@@ -1044,6 +1076,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Знаёмства</translation>
     </message>
     <message>
+        <source>It was moved, deleted or taken out. Go up to look for it.</source>
+        <translation>Яе перамясцілі, выдалілі або вынялі назапашвальнік. Падыміцеся вышэй, каб знайсці яе.</translation>
+    </message>
+    <message>
         <source>It works</source>
         <translation>Працуе</translation>
     </message>
@@ -1193,6 +1229,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Назва</translation>
     </message>
     <message>
+        <source>Needs permission to read</source>
+        <translation>Патрэбны дазвол на чытанне</translation>
+    </message>
+    <message>
         <source>Network</source>
         <translation>Сетка</translation>
     </message>
@@ -1244,6 +1284,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>No description.</source>
         <translation>Няма апісання.</translation>
+    </message>
+    <message>
+        <source>No music here</source>
+        <translation>Тут няма музыкі</translation>
     </message>
     <message>
         <source>No network</source>
@@ -1346,6 +1390,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Няма чаго адзначаць</translation>
     </message>
     <message>
+        <source>Nothing to pick here</source>
+        <translation>Тут няма чаго выбраць</translation>
+    </message>
+    <message>
         <source>Notify</source>
         <translation>Апавяшчаць</translation>
     </message>
@@ -1368,6 +1416,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Offline too</source>
         <translation>І без сеткі</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>ОК</translation>
     </message>
     <message>
         <source>On</source>
@@ -1412,6 +1464,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Open %1 on any device and enter this code:</source>
         <translation>Адкрыйце %1 на любой прыладзе і ўвядзіце гэты код:</translation>
+    </message>
+    <message>
+        <source>Open file</source>
+        <translation>Адкрыць файл</translation>
     </message>
     <message>
         <source>Open now: %1</source>
@@ -2051,6 +2107,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Стоп</translation>
     </message>
     <message>
+        <source>Storage</source>
+        <translation>Сховішча</translation>
+    </message>
+    <message>
         <source>Storage permissions</source>
         <translation>Дазволы на доступ да сховішча</translation>
     </message>
@@ -2069,6 +2129,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Support CloudMus</source>
         <translation>Падтрымаць CloudMus</translation>
+    </message>
+    <message>
+        <source>Supported files (%1)</source>
+        <translation>Файлы, якія падтрымліваюцца (%1)</translation>
     </message>
     <message>
         <source>System</source>
@@ -2215,6 +2279,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Тэма</translation>
     </message>
     <message>
+        <source>There is no file here it can open. Go into another folder.</source>
+        <translation>Тут няма прыдатных файлаў. Адкрыйце іншую папку.</translation>
+    </message>
+    <message>
         <source>This build can&apos;t install updates by itself</source>
         <translation>Гэтая зборка не можа ўсталяваць абнаўленне сама</translation>
     </message>
@@ -2255,12 +2323,12 @@ Do you agree to use downloads only this way?</source>
         <translation>Убудаваны браўзер гэтай прылады не ўмее працаваць праз проксі крыніцы.</translation>
     </message>
     <message>
-        <source>This file isn&apos;t on the device&apos;s storage: pick one that is.</source>
-        <translation>Гэты файл не ў памяці прылады: выберыце файл з яе.</translation>
+        <source>This folder has no audio files in it. You can still choose it, or go into another one.</source>
+        <translation>У гэтай папцы няма аўдыяфайлаў. Яе ўсё роўна можна выбраць або адкрыць іншую.</translation>
     </message>
     <message>
-        <source>This folder isn&apos;t on the device&apos;s storage: pick one that is.</source>
-        <translation>Гэтая папка не ў памяці прылады: выберыце папку з яе.</translation>
+        <source>This folder isn&apos;t there any more</source>
+        <translation>Гэтай папкі больш няма</translation>
     </message>
     <message>
         <source>This link doesn&apos;t work any more</source>
@@ -2273,6 +2341,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>This page is out of date</source>
         <translation>Гэтая старонка састарэла</translation>
+    </message>
+    <message>
+        <source>This system doesn&apos;t let apps read USB drives, so the music on it can&apos;t be played here.</source>
+        <translation>Гэта сістэма не дае праграмам чытаць USB-назапашвальнікі, таму музыку з яго тут не паслухаць.</translation>
     </message>
     <message>
         <source>This system doesn&apos;t report its power saving mode.</source>
@@ -2387,8 +2459,20 @@ Do you agree to use downloads only this way?</source>
         <translation>Зняць «Падабаецца»</translation>
     </message>
     <message>
+        <source>Up</source>
+        <translation>Уверх</translation>
+    </message>
+    <message>
         <source>Updates</source>
         <translation>Абнаўленні</translation>
+    </message>
+    <message>
+        <source>USB drive or card</source>
+        <translation>USB-назапашвальнік або карта памяці</translation>
+    </message>
+    <message>
+        <source>USB storage</source>
+        <translation>USB-назапашвальнік</translation>
     </message>
     <message>
         <source>Username</source>
@@ -2485,6 +2569,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>“%1” is no longer in the sidebar</source>
         <translation>«%1» больш няма на бакавой панэлі</translation>
+    </message>
+    <message>
+        <source>“%1” was removed.</source>
+        <translation>«%1» выняты.</translation>
     </message>
     <message>
         <source>★ Recommended for this device</source>

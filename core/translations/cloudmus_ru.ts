@@ -316,6 +316,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Все</translation>
     </message>
     <message>
+        <source>All files (*)</source>
+        <translation>Все файлы (*)</translation>
+    </message>
+    <message>
         <source>All playlists and stations</source>
         <translation>Все плейлисты и станции</translation>
     </message>
@@ -328,12 +332,24 @@ You can try again later or download the new version yourself.</source>
         <translation>Вся ваша музыка в одном плеере</translation>
     </message>
     <message>
+        <source>Allow access</source>
+        <translation>Разрешить доступ</translation>
+    </message>
+    <message>
+        <source>Allow CloudMus to access the storage to listen to the music on it. On some head units this opens the app&apos;s page in the system settings: choose Permissions, then Storage.</source>
+        <translation>Разрешите CloudMus доступ к хранилищу, чтобы слушать музыку с него. На некоторых магнитолах откроется страница приложения в настройках системы: выберите «Разрешения», затем «Хранилище».</translation>
+    </message>
+    <message>
         <source>Allow CloudMus to install apps</source>
         <translation>Разрешить CloudMus устанавливать приложения</translation>
     </message>
     <message>
         <source>Allow CloudMus to install the update</source>
         <translation>Разрешите CloudMus установить обновление</translation>
+    </message>
+    <message>
+        <source>Allow CloudMus to read files on the device, and what&apos;s here will show up.</source>
+        <translation>Разрешите CloudMus читать файлы на устройстве, и содержимое появится здесь.</translation>
     </message>
     <message>
         <source>Allow reading the device&apos;s music</source>
@@ -492,6 +508,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Прокси для источника выбирается в его настройках.</translation>
     </message>
     <message>
+        <source>Choose this folder</source>
+        <translation>Выбрать эту папку</translation>
+    </message>
+    <message>
         <source>Choose your animal</source>
         <translation>Выберите животное</translation>
     </message>
@@ -534,6 +554,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>CloudMus %1 is downloaded</source>
         <translation>CloudMus %1 скачан</translation>
+    </message>
+    <message>
+        <source>CloudMus can&apos;t read this yet</source>
+        <translation>CloudMus пока не может это прочитать</translation>
     </message>
     <message>
         <source>CloudMus can&apos;t update itself while it runs from the disk image or the Downloads folder: move it to Applications first.</source>
@@ -740,6 +764,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Developer tools включены: Настройки → Приложение</translation>
     </message>
     <message>
+        <source>Device storage</source>
+        <translation>Память устройства</translation>
+    </message>
+    <message>
         <source>Direct</source>
         <translation>Напрямую</translation>
     </message>
@@ -834,6 +862,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Drag to move</source>
         <translation>Перетащите, чтобы переместить</translation>
+    </message>
+    <message>
+        <source>Drive found: %1</source>
+        <translation>Найден накопитель: %1</translation>
     </message>
     <message>
         <source>Duration</source>
@@ -1044,6 +1076,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Знакомство</translation>
     </message>
     <message>
+        <source>It was moved, deleted or taken out. Go up to look for it.</source>
+        <translation>Её переместили, удалили или извлекли накопитель. Поднимитесь выше, чтобы найти её.</translation>
+    </message>
+    <message>
         <source>It works</source>
         <translation>Работает</translation>
     </message>
@@ -1193,6 +1229,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Название</translation>
     </message>
     <message>
+        <source>Needs permission to read</source>
+        <translation>Нужно разрешение на чтение</translation>
+    </message>
+    <message>
         <source>Network</source>
         <translation>Сеть</translation>
     </message>
@@ -1244,6 +1284,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>No description.</source>
         <translation>Нет описания.</translation>
+    </message>
+    <message>
+        <source>No music here</source>
+        <translation>Здесь нет музыки</translation>
     </message>
     <message>
         <source>No network</source>
@@ -1346,6 +1390,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Нечему ставить «Нравится»</translation>
     </message>
     <message>
+        <source>Nothing to pick here</source>
+        <translation>Здесь нечего выбрать</translation>
+    </message>
+    <message>
         <source>Notify</source>
         <translation>Уведомлять</translation>
     </message>
@@ -1368,6 +1416,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Offline too</source>
         <translation>И без сети</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>ОК</translation>
     </message>
     <message>
         <source>On</source>
@@ -1412,6 +1464,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Open %1 on any device and enter this code:</source>
         <translation>Откройте %1 на любом устройстве и введите этот код:</translation>
+    </message>
+    <message>
+        <source>Open file</source>
+        <translation>Открыть файл</translation>
     </message>
     <message>
         <source>Open now: %1</source>
@@ -2051,6 +2107,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Стоп</translation>
     </message>
     <message>
+        <source>Storage</source>
+        <translation>Хранилище</translation>
+    </message>
+    <message>
         <source>Storage permissions</source>
         <translation>Разрешения на доступ к хранилищу</translation>
     </message>
@@ -2069,6 +2129,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Support CloudMus</source>
         <translation>Поддержать CloudMus</translation>
+    </message>
+    <message>
+        <source>Supported files (%1)</source>
+        <translation>Поддерживаемые файлы (%1)</translation>
     </message>
     <message>
         <source>System</source>
@@ -2215,6 +2279,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Тема</translation>
     </message>
     <message>
+        <source>There is no file here it can open. Go into another folder.</source>
+        <translation>Здесь нет подходящих файлов. Откройте другую папку.</translation>
+    </message>
+    <message>
         <source>This build can&apos;t install updates by itself</source>
         <translation>Эта сборка не может установить обновление сама</translation>
     </message>
@@ -2255,12 +2323,12 @@ Do you agree to use downloads only this way?</source>
         <translation>Встроенный браузер этого устройства не умеет работать через прокси источника.</translation>
     </message>
     <message>
-        <source>This file isn&apos;t on the device&apos;s storage: pick one that is.</source>
-        <translation>Этот файл не в памяти устройства: выберите файл из неё.</translation>
+        <source>This folder has no audio files in it. You can still choose it, or go into another one.</source>
+        <translation>В этой папке нет аудиофайлов. Её всё равно можно выбрать или открыть другую.</translation>
     </message>
     <message>
-        <source>This folder isn&apos;t on the device&apos;s storage: pick one that is.</source>
-        <translation>Эта папка не в памяти устройства: выберите папку из неё.</translation>
+        <source>This folder isn&apos;t there any more</source>
+        <translation>Этой папки больше нет</translation>
     </message>
     <message>
         <source>This link doesn&apos;t work any more</source>
@@ -2273,6 +2341,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>This page is out of date</source>
         <translation>Эта страница устарела</translation>
+    </message>
+    <message>
+        <source>This system doesn&apos;t let apps read USB drives, so the music on it can&apos;t be played here.</source>
+        <translation>Эта система не даёт приложениям читать USB-накопители, поэтому музыку с него здесь не послушать.</translation>
     </message>
     <message>
         <source>This system doesn&apos;t report its power saving mode.</source>
@@ -2387,8 +2459,20 @@ Do you agree to use downloads only this way?</source>
         <translation>Убрать «Нравится»</translation>
     </message>
     <message>
+        <source>Up</source>
+        <translation>Вверх</translation>
+    </message>
+    <message>
         <source>Updates</source>
         <translation>Обновления</translation>
+    </message>
+    <message>
+        <source>USB drive or card</source>
+        <translation>USB-накопитель или карта памяти</translation>
+    </message>
+    <message>
+        <source>USB storage</source>
+        <translation>USB-накопитель</translation>
     </message>
     <message>
         <source>Username</source>
@@ -2485,6 +2569,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>“%1” is no longer in the sidebar</source>
         <translation>«%1» больше нет на боковой панели</translation>
+    </message>
+    <message>
+        <source>“%1” was removed.</source>
+        <translation>«%1» извлечён.</translation>
     </message>
     <message>
         <source>★ Recommended for this device</source>

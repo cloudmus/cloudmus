@@ -311,6 +311,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Toutes</translation>
     </message>
     <message>
+        <source>All files (*)</source>
+        <translation>Tous les fichiers (*)</translation>
+    </message>
+    <message>
         <source>All playlists and stations</source>
         <translation>Toutes les listes de lecture et stations</translation>
     </message>
@@ -323,12 +327,24 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Toute votre musique dans un seul lecteur</translation>
     </message>
     <message>
+        <source>Allow access</source>
+        <translation>Autoriser l’accès</translation>
+    </message>
+    <message>
+        <source>Allow CloudMus to access the storage to listen to the music on it. On some head units this opens the app&apos;s page in the system settings: choose Permissions, then Storage.</source>
+        <translation>Autorisez CloudMus à accéder au stockage pour écouter la musique qui s’y trouve. Sur certains autoradios, la page de l’application s’ouvre dans les réglages du système : choisissez Autorisations, puis Stockage.</translation>
+    </message>
+    <message>
         <source>Allow CloudMus to install apps</source>
         <translation>Autoriser CloudMus à installer des applications</translation>
     </message>
     <message>
         <source>Allow CloudMus to install the update</source>
         <translation>Autorisez CloudMus à installer la mise à jour</translation>
+    </message>
+    <message>
+        <source>Allow CloudMus to read files on the device, and what&apos;s here will show up.</source>
+        <translation>Autorisez CloudMus à lire les fichiers de l’appareil, et le contenu s’affichera ici.</translation>
     </message>
     <message>
         <source>Allow reading the device&apos;s music</source>
@@ -487,6 +503,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Le proxy se choisit dans les paramètres de chaque source.</translation>
     </message>
     <message>
+        <source>Choose this folder</source>
+        <translation>Choisir ce dossier</translation>
+    </message>
+    <message>
         <source>Choose your animal</source>
         <translation>Choisissez votre animal</translation>
     </message>
@@ -529,6 +549,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
     <message>
         <source>CloudMus %1 is downloaded</source>
         <translation>CloudMus %1 est téléchargé</translation>
+    </message>
+    <message>
+        <source>CloudMus can&apos;t read this yet</source>
+        <translation>CloudMus ne peut pas encore lire ceci</translation>
     </message>
     <message>
         <source>CloudMus can&apos;t update itself while it runs from the disk image or the Downloads folder: move it to Applications first.</source>
@@ -732,6 +756,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Developer tools activés : Réglages → Application</translation>
     </message>
     <message>
+        <source>Device storage</source>
+        <translation>Stockage de l’appareil</translation>
+    </message>
+    <message>
         <source>Direct</source>
         <translation>Directe</translation>
     </message>
@@ -826,6 +854,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
     <message>
         <source>Drag to move</source>
         <translation>Faites glisser pour déplacer</translation>
+    </message>
+    <message>
+        <source>Drive found: %1</source>
+        <translation>Support détecté : %1</translation>
     </message>
     <message>
         <source>Duration</source>
@@ -1036,6 +1068,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Présentation</translation>
     </message>
     <message>
+        <source>It was moved, deleted or taken out. Go up to look for it.</source>
+        <translation>Il a été déplacé, supprimé ou le support a été retiré. Remontez pour le chercher.</translation>
+    </message>
+    <message>
         <source>It works</source>
         <translation>Ça fonctionne</translation>
     </message>
@@ -1185,6 +1221,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Nom</translation>
     </message>
     <message>
+        <source>Needs permission to read</source>
+        <translation>Autorisation de lecture requise</translation>
+    </message>
+    <message>
         <source>Network</source>
         <translation>Réseau</translation>
     </message>
@@ -1236,6 +1276,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
     <message>
         <source>No description.</source>
         <translation>Pas de description.</translation>
+    </message>
+    <message>
+        <source>No music here</source>
+        <translation>Pas de musique ici</translation>
     </message>
     <message>
         <source>No network</source>
@@ -1338,6 +1382,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Rien à aimer</translation>
     </message>
     <message>
+        <source>Nothing to pick here</source>
+        <translation>Rien à choisir ici</translation>
+    </message>
+    <message>
         <source>Notify</source>
         <translation>Notifier</translation>
     </message>
@@ -1360,6 +1408,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
     <message>
         <source>Offline too</source>
         <translation>Même hors ligne</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>OK</translation>
     </message>
     <message>
         <source>On</source>
@@ -1404,6 +1456,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
     <message>
         <source>Open %1 on any device and enter this code:</source>
         <translation>Ouvrez %1 sur n’importe quel appareil et saisissez ce code :</translation>
+    </message>
+    <message>
+        <source>Open file</source>
+        <translation>Ouvrir un fichier</translation>
     </message>
     <message>
         <source>Open now: %1</source>
@@ -2043,6 +2099,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
         <translation>Arrêter</translation>
     </message>
     <message>
+        <source>Storage</source>
+        <translation>Stockage</translation>
+    </message>
+    <message>
         <source>Storage permissions</source>
         <translation>Autorisations de stockage</translation>
     </message>
@@ -2061,6 +2121,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
     <message>
         <source>Support CloudMus</source>
         <translation>Soutenir CloudMus</translation>
+    </message>
+    <message>
+        <source>Supported files (%1)</source>
+        <translation>Fichiers pris en charge (%1)</translation>
     </message>
     <message>
         <source>System</source>
@@ -2207,6 +2271,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
         <translation>Thème</translation>
     </message>
     <message>
+        <source>There is no file here it can open. Go into another folder.</source>
+        <translation>Aucun fichier compatible ici. Ouvrez un autre dossier.</translation>
+    </message>
+    <message>
         <source>This build can&apos;t install updates by itself</source>
         <translation>Cette version ne peut pas installer les mises à jour elle-même</translation>
     </message>
@@ -2247,12 +2315,12 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
         <translation>Le navigateur intégré de cet appareil ne peut pas passer par le proxy de la source.</translation>
     </message>
     <message>
-        <source>This file isn&apos;t on the device&apos;s storage: pick one that is.</source>
-        <translation>Ce fichier n’est pas dans le stockage de l’appareil : choisissez-en un qui l’est.</translation>
+        <source>This folder has no audio files in it. You can still choose it, or go into another one.</source>
+        <translation>Ce dossier ne contient aucun fichier audio. Vous pouvez quand même le choisir ou en ouvrir un autre.</translation>
     </message>
     <message>
-        <source>This folder isn&apos;t on the device&apos;s storage: pick one that is.</source>
-        <translation>Ce dossier n’est pas dans le stockage de l’appareil : choisissez-en un qui l’est.</translation>
+        <source>This folder isn&apos;t there any more</source>
+        <translation>Ce dossier n’existe plus</translation>
     </message>
     <message>
         <source>This link doesn&apos;t work any more</source>
@@ -2265,6 +2333,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
     <message>
         <source>This page is out of date</source>
         <translation>Cette page n&apos;est plus à jour</translation>
+    </message>
+    <message>
+        <source>This system doesn&apos;t let apps read USB drives, so the music on it can&apos;t be played here.</source>
+        <translation>Ce système ne laisse pas les applications lire les supports USB : la musique qui s’y trouve ne peut pas être lue ici.</translation>
     </message>
     <message>
         <source>This system doesn&apos;t report its power saving mode.</source>
@@ -2379,8 +2451,20 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
         <translation>Ne plus aimer</translation>
     </message>
     <message>
+        <source>Up</source>
+        <translation>Remonter</translation>
+    </message>
+    <message>
         <source>Updates</source>
         <translation>Mises à jour</translation>
+    </message>
+    <message>
+        <source>USB drive or card</source>
+        <translation>Clé USB ou carte mémoire</translation>
+    </message>
+    <message>
+        <source>USB storage</source>
+        <translation>Stockage USB</translation>
     </message>
     <message>
         <source>Username</source>
@@ -2477,6 +2561,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
     <message>
         <source>“%1” is no longer in the sidebar</source>
         <translation>« %1 » n’est plus dans la barre latérale</translation>
+    </message>
+    <message>
+        <source>“%1” was removed.</source>
+        <translation>« %1 » a été retiré.</translation>
     </message>
     <message>
         <source>★ Recommended for this device</source>

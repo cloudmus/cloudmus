@@ -311,6 +311,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Todas</translation>
     </message>
     <message>
+        <source>All files (*)</source>
+        <translation>Todos os ficheiros (*)</translation>
+    </message>
+    <message>
         <source>All playlists and stations</source>
         <translation>Todas as playlists e estações</translation>
     </message>
@@ -323,12 +327,24 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Toda a sua música num só leitor</translation>
     </message>
     <message>
+        <source>Allow access</source>
+        <translation>Permitir acesso</translation>
+    </message>
+    <message>
+        <source>Allow CloudMus to access the storage to listen to the music on it. On some head units this opens the app&apos;s page in the system settings: choose Permissions, then Storage.</source>
+        <translation>Permita que o CloudMus aceda ao armazenamento para ouvir a música que lá está. Em alguns autorrádios abre-se a página da aplicação nas definições do sistema: escolha Permissões e depois Armazenamento.</translation>
+    </message>
+    <message>
         <source>Allow CloudMus to install apps</source>
         <translation>Permitir que o CloudMus instale aplicações</translation>
     </message>
     <message>
         <source>Allow CloudMus to install the update</source>
         <translation>Permitir que o CloudMus instale a atualização</translation>
+    </message>
+    <message>
+        <source>Allow CloudMus to read files on the device, and what&apos;s here will show up.</source>
+        <translation>Permita que o CloudMus leia os ficheiros do dispositivo e o conteúdo aparecerá aqui.</translation>
     </message>
     <message>
         <source>Allow reading the device&apos;s music</source>
@@ -487,6 +503,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>O proxy escolhe-se nas definições de cada fonte.</translation>
     </message>
     <message>
+        <source>Choose this folder</source>
+        <translation>Escolher esta pasta</translation>
+    </message>
+    <message>
         <source>Choose your animal</source>
         <translation>Escolha seu animal</translation>
     </message>
@@ -529,6 +549,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
     <message>
         <source>CloudMus %1 is downloaded</source>
         <translation>O CloudMus %1 foi transferido</translation>
+    </message>
+    <message>
+        <source>CloudMus can&apos;t read this yet</source>
+        <translation>O CloudMus ainda não consegue ler isto</translation>
     </message>
     <message>
         <source>CloudMus can&apos;t update itself while it runs from the disk image or the Downloads folder: move it to Applications first.</source>
@@ -732,6 +756,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>As ferramentas de programador estão ligadas: Definições → Aplicação</translation>
     </message>
     <message>
+        <source>Device storage</source>
+        <translation>Armazenamento do dispositivo</translation>
+    </message>
+    <message>
         <source>Direct</source>
         <translation>Direta</translation>
     </message>
@@ -826,6 +854,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
     <message>
         <source>Drag to move</source>
         <translation>Arraste para mover</translation>
+    </message>
+    <message>
+        <source>Drive found: %1</source>
+        <translation>Unidade encontrada: %1</translation>
     </message>
     <message>
         <source>Duration</source>
@@ -1036,6 +1068,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Introdução</translation>
     </message>
     <message>
+        <source>It was moved, deleted or taken out. Go up to look for it.</source>
+        <translation>Foi movida, eliminada ou a unidade foi retirada. Suba um nível para a procurar.</translation>
+    </message>
+    <message>
         <source>It works</source>
         <translation>Funciona</translation>
     </message>
@@ -1185,6 +1221,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Nome</translation>
     </message>
     <message>
+        <source>Needs permission to read</source>
+        <translation>Precisa de permissão de leitura</translation>
+    </message>
+    <message>
         <source>Network</source>
         <translation>Rede</translation>
     </message>
@@ -1236,6 +1276,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
     <message>
         <source>No description.</source>
         <translation>Sem descrição.</translation>
+    </message>
+    <message>
+        <source>No music here</source>
+        <translation>Não há música aqui</translation>
     </message>
     <message>
         <source>No network</source>
@@ -1338,6 +1382,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Nada para marcar com «Gosto»</translation>
     </message>
     <message>
+        <source>Nothing to pick here</source>
+        <translation>Não há nada para escolher aqui</translation>
+    </message>
+    <message>
         <source>Notify</source>
         <translation>Notificar</translation>
     </message>
@@ -1360,6 +1408,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
     <message>
         <source>Offline too</source>
         <translation>Também offline</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>OK</translation>
     </message>
     <message>
         <source>On</source>
@@ -1404,6 +1456,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
     <message>
         <source>Open %1 on any device and enter this code:</source>
         <translation>Abra o %1 em qualquer dispositivo e introduza este código:</translation>
+    </message>
+    <message>
+        <source>Open file</source>
+        <translation>Abrir ficheiro</translation>
     </message>
     <message>
         <source>Open now: %1</source>
@@ -2043,6 +2099,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
         <translation>Parar</translation>
     </message>
     <message>
+        <source>Storage</source>
+        <translation>Armazenamento</translation>
+    </message>
+    <message>
         <source>Storage permissions</source>
         <translation>Permissões de armazenamento</translation>
     </message>
@@ -2061,6 +2121,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>Support CloudMus</source>
         <translation>Apoie o CloudMus</translation>
+    </message>
+    <message>
+        <source>Supported files (%1)</source>
+        <translation>Ficheiros suportados (%1)</translation>
     </message>
     <message>
         <source>System</source>
@@ -2207,6 +2271,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
         <translation>Tema</translation>
     </message>
     <message>
+        <source>There is no file here it can open. Go into another folder.</source>
+        <translation>Não há aqui nenhum ficheiro compatível. Abra outra pasta.</translation>
+    </message>
+    <message>
         <source>This build can&apos;t install updates by itself</source>
         <translation>Esta compilação não pode instalar atualizações por si</translation>
     </message>
@@ -2247,12 +2315,12 @@ Concorda em usar as transferências apenas desta forma?</translation>
         <translation>O navegador integrado deste dispositivo não consegue passar pelo proxy da fonte.</translation>
     </message>
     <message>
-        <source>This file isn&apos;t on the device&apos;s storage: pick one that is.</source>
-        <translation>Este ficheiro não está no armazenamento do dispositivo: escolha um que esteja.</translation>
+        <source>This folder has no audio files in it. You can still choose it, or go into another one.</source>
+        <translation>Esta pasta não tem ficheiros de áudio. Pode escolhê-la na mesma ou abrir outra.</translation>
     </message>
     <message>
-        <source>This folder isn&apos;t on the device&apos;s storage: pick one that is.</source>
-        <translation>Esta pasta não está no armazenamento do dispositivo: escolha uma que esteja.</translation>
+        <source>This folder isn&apos;t there any more</source>
+        <translation>Esta pasta já não existe</translation>
     </message>
     <message>
         <source>This link doesn&apos;t work any more</source>
@@ -2265,6 +2333,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>This page is out of date</source>
         <translation>Esta página está desatualizada</translation>
+    </message>
+    <message>
+        <source>This system doesn&apos;t let apps read USB drives, so the music on it can&apos;t be played here.</source>
+        <translation>Este sistema não deixa as aplicações ler unidades USB, por isso a música que lá está não pode ser reproduzida aqui.</translation>
     </message>
     <message>
         <source>This system doesn&apos;t report its power saving mode.</source>
@@ -2379,8 +2451,20 @@ Concorda em usar as transferências apenas desta forma?</translation>
         <translation>Retirar «Gosto»</translation>
     </message>
     <message>
+        <source>Up</source>
+        <translation>Subir</translation>
+    </message>
+    <message>
         <source>Updates</source>
         <translation>Atualizações</translation>
+    </message>
+    <message>
+        <source>USB drive or card</source>
+        <translation>Unidade USB ou cartão</translation>
+    </message>
+    <message>
+        <source>USB storage</source>
+        <translation>Armazenamento USB</translation>
     </message>
     <message>
         <source>Username</source>
@@ -2477,6 +2561,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>“%1” is no longer in the sidebar</source>
         <translation>«%1» já não está na barra lateral</translation>
+    </message>
+    <message>
+        <source>“%1” was removed.</source>
+        <translation>“%1” foi retirada.</translation>
     </message>
     <message>
         <source>★ Recommended for this device</source>
