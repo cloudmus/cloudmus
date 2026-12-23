@@ -73,6 +73,35 @@ Page {
         && (playlist.isRadio === true || (nowPlaying !== null && nowPlaying.radio === true))
     readonly property bool restartingRadio: playlist !== null && playlist.startingRadio === true
 
+    // A file picked on the device plays as one handed over by another app
+    // does (MainActivity.openAudio()). Where the system has no file manager of
+    // its own to hand them over, as on a head unit, it's the way to a track.
+    readonly property bool canOpenFile: platform !== null && platform.android === true
+    Settings {
+        id: openFileSettings
+        category: "ui"
+        // Where the last one was picked.
+        property string openFileFolder: ""
+    }
+    Loader {
+        id: filePicker
+        // A popup, not a part of the layout.
+        visible: false
+        active: false
+        sourceComponent: PathPicker {
+            objectName: "openFilePicker"
+            platform: page.platform
+            onPicked: (path) => {
+                openFileSettings.openFileFolder = path.substring(0, path.lastIndexOf("/"))
+                page.platform.openAudioFile(path)
+            }
+        }
+    }
+    function openFile() {
+        filePicker.active = true
+        filePicker.item.show("file", openFileSettings.openFileFolder, filePicker.item.audioExtensions)
+    }
+
     component ListMenu: DropMenu {
         DropMenuItem {
             objectName: "restartRadioEntry"
@@ -96,6 +125,13 @@ Page {
             available: page.hasDownloads
             text: qsTr("Downloads")
             onTriggered: page.downloadsRequested()
+        }
+        DropMenuItem {
+            objectName: "openFileEntry"
+            iconName: "folder"
+            available: page.canOpenFile
+            text: qsTr("Open file")
+            onTriggered: page.openFile()
         }
         DropMenuItem {
             objectName: "settingsEntry"

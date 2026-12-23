@@ -33,9 +33,6 @@
         <package android:name="app.cloudmus.signin" />
         <provider android:authorities="androidx.car.app.connection" />
         <provider android:authorities="media" />
-        <intent>
-            <action android:name="android.intent.action.OPEN_DOCUMENT_TREE" />
-        </intent>
     </queries>
 
     <supports-screens

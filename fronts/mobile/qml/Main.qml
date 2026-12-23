@@ -121,6 +121,37 @@ ApplicationWindow {
         }
         function onMediaDeleteConsentNeeded(uris) { window.platform.requestMediaDelete(uris) }
     }
+    // A USB drive was plugged in that can't be read: said once for each time,
+    // with the way out if there is one. It closes by itself when the reason's gone.
+    Connections {
+        target: window.backend.settingsScreen
+        ignoreUnknownSignals: true
+        function onBlockedVolumeChanged() {
+            const screen = window.backend.settingsScreen
+            if (screen.blockedVolume === "")
+                blockedVolumeDialog.close()
+            else if (!blockedVolumeDialog.opened)
+                blockedVolumeDialog.open()
+        }
+    }
+    ConfirmDialog {
+        id: blockedVolumeDialog
+        objectName: "blockedVolumeDialog"
+        readonly property QtObject screen: window.backend.settingsScreen
+        readonly property bool permission: screen !== null && screen.blockedVolumeReason === "permission"
+        // Kept as it fades out, when the reason has already gone.
+        property string driveName: ""
+        readonly property string _name: screen !== null ? screen.blockedVolume : ""
+        on_NameChanged: if (_name !== "") driveName = _name
+        danger: false
+        heading: qsTr("Drive found: %1").arg(driveName)
+        text: permission
+            ? qsTr("Allow CloudMus to access the storage to listen to the music on it. On some head units this opens the app's page in the system settings: choose Permissions, then Storage.")
+            : qsTr("This system doesn't let apps read USB drives, so the music on it can't be played here.")
+        actionText: permission ? qsTr("Allow access") : ""
+        cancelText: permission ? "" : qsTr("OK")
+        onAccepted: window.platform.requestMusicPermission()
+    }
     Binding { target: Theme; property: "catchingUp"; value: window.backend.catchingUp === true }
     Binding { target: Theme; property: "dynamicBlur"; value: uiSettings.dynamicBlur }
     Binding { target: Theme; property: "flickMaxVelocityBase"; value: uiSettings.flickMaxVelocity }

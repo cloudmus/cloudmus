@@ -527,14 +527,14 @@ void Platform::requestMusicPermission()
 #endif
 }
 
-void Platform::pickPath(bool directory) const
+void Platform::openAudioFile(const QString& path) const
 {
 #ifdef Q_OS_ANDROID
-    QJniObject::callStaticMethod<void>("app/cloudmus/mobile/UiBridge", "pickPath",
+    QJniObject::callStaticMethod<void>("app/cloudmus/mobile/UiBridge", "openAudioFile",
         "(Landroid/content/Context;Ljava/lang/String;)V", QNativeInterface::QAndroidApplication::context().object(),
-        QJniObject::fromString(directory ? QStringLiteral("yes") : QString()).object<jstring>());
+        QJniObject::fromString(path).object<jstring>());
 #else
-    Q_UNUSED(directory)
+    Q_UNUSED(path)
 #endif
 }
 
@@ -1052,20 +1052,6 @@ extern "C" JNIEXPORT void JNICALL Java_app_cloudmus_mobile_SignInWebActivity_nat
         platform,
         [platform, request = fromJava(env, request), result = fromJava(env, result)] {
             emit platform->signedInWithBrowser(request, result);
-        },
-        Qt::QueuedConnection);
-}
-
-extern "C" JNIEXPORT void JNICALL Java_app_cloudmus_mobile_PathPicker_nativePicked(
-    JNIEnv* env, jclass, jstring path, jboolean cancelled)
-{
-    Ui::Platform* platform = Ui::instance.load();
-    if (!platform)
-        return;
-    QMetaObject::invokeMethod(
-        platform,
-        [platform, path = fromJava(env, path), cancelled = bool(cancelled)] {
-            emit platform->pathPicked(path, cancelled);
         },
         Qt::QueuedConnection);
 }

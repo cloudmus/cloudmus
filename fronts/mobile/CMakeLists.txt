@@ -287,6 +287,7 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/NetworkSettingsPage.qml
         qml/RemoteGuestsStrip.qml
         qml/RemoteSettingsPage.qml
+        qml/PathPicker.qml
         qml/PlaybackSettingsPage.qml
         qml/PrivacySettingsPage.qml
         qml/SavingSettingsPage.qml
@@ -301,6 +302,8 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/ValueBubble.qml
         qml/WelcomePanel.qml
     SOURCES
+        src/Ui/FolderModel.cpp
+        src/Ui/FolderModel.h
         src/Ui/LogModel.cpp
         src/Ui/LogModel.h
         src/Ui/QueueDrag.cpp

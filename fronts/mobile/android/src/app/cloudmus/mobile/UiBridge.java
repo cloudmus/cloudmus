@@ -291,10 +291,14 @@ public final class UiBridge {
             ((MainActivity) context).requestMusicPermission();
     }
 
-    // A source's path setting from the system's picker: a folder unless
-    // `directory` is empty. The answer comes back in PathPicker.
-    public static void pickPath(Context context, String directory) {
-        PathPicker.pick(context, !directory.isEmpty());
+    // A file picked in the app's own dialog plays as one opened from another
+    // app does: MainActivity.openAudio() sends the same command, and the screen
+    // goes to the track.
+    public static void openAudioFile(Context context, String path) {
+        context.startService(new Intent(context, PlaybackService.class)
+            .setAction(PlaybackService.ACTION_OPEN_AUDIO)
+            .setDataAndType(Uri.fromFile(new File(path)), "audio/*"));
+        audioOpened();
     }
 
     public static void grantMusicStorage(Context context) {

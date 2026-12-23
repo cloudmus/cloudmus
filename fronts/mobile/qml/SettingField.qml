@@ -24,8 +24,10 @@ ColumnLayout {
     required property var options
     required property string placeholder
     required property string pathKind
+    // A file path's kinds of file, as extensions; none: any.
+    required property var fileExtensions
     required property string error
-    // Ui::Platform: a path is also picked with the system's picker (Android).
+    // Ui::Platform: the storages the picker lists, and the question for reading them.
     property QtObject platform: null
 
     signal changed(string key, var value)
@@ -35,29 +37,27 @@ ColumnLayout {
     spacing: Theme.dp(8)
 
     readonly property bool isText: type === "string" || type === "path" || type === "secret"
-    readonly property bool canPick: type === "path" && platform !== null && platform.android === true
-    // This field asked the picker, and waits for its answer.
-    property bool picking: false
-    property string pickError: ""
+    // A path is picked in the app's own dialog, which any source may have.
+    readonly property bool canPick: type === "path"
 
-    Connections {
-        target: field.platform
-        enabled: field.picking
-        function onPathPicked(path, cancelled) {
-            field.picking = false
-            if (cancelled)
-                return
-            if (path === "") {
-                field.pickError = field.pathKind === "file"
-                    ? qsTr("This file isn't on the device's storage: pick one that is.")
-                    : qsTr("This folder isn't on the device's storage: pick one that is.")
-                return
+    Loader {
+        id: pickerLoader
+        // Not a part of the layout: the dialog is a popup.
+        visible: false
+        active: false
+        sourceComponent: PathPicker {
+            platform: field.platform
+            onPicked: (path) => {
+                edit.text = path
+                field.changed(field.key, path)
+                // A source reads the music by path, which takes the permission.
+                if (field.platform)
+                    field.platform.requestMusicPermission()
             }
-            field.pickError = ""
-            edit.text = path
-            field.changed(field.key, path)
-            // A source reads the music by path, which takes the permission.
-            field.platform.requestMusicPermission()
+        }
+        function pick() {
+            active = true
+            item.show(field.pathKind === "file" ? "file" : "directory", edit.text, field.fileExtensions)
         }
     }
 
@@ -153,13 +153,8 @@ ColumnLayout {
                 objectName: "pick_" + field.key
                 visible: field.canPick
                 iconName: "folder"
-                busy: field.picking
                 Accessible.name: field.pathKind === "file" ? qsTr("Choose a file") : qsTr("Choose a folder")
-                onClicked: {
-                    field.pickError = ""
-                    field.picking = true
-                    field.platform.pickPath(field.pathKind !== "file")
-                }
+                onClicked: pickerLoader.pick()
             }
         }
         SettingText { description: field.type === "boolean" ? "" : field.description }
@@ -167,7 +162,7 @@ ColumnLayout {
             objectName: "fieldError_" + field.key
             Layout.fillWidth: true
             visible: text !== ""
-            text: field.pickError !== "" ? field.pickError : field.error
+            text: field.error
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             color: Theme.danger

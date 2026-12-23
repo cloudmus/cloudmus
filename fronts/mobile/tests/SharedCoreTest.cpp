@@ -43,12 +43,14 @@
 #include "CoverImageProvider.h"
 #include "EmojiImageProvider.h"
 #include "FakeBackend.h"
+#include "FolderModel.h"
 #include "ImitatedMusic.h"
 #include "Host.h"
 #include "Localizer.h"
 #include "LogoSound.h"
 #include "LogModel.h"
 #include "MobileCore.h"
+#include "HostMedia.h"
 #include "Platform.h"
 #include "PowerSaver.h"
 #include "PulseScreen.h"
@@ -115,6 +117,70 @@ AuthMethod codeMethod(const QString& code, std::optional<int> expiresInSec = std
     method.expiresInSec = expiresInSec;
     return method;
 }
+
+// A file with `size` bytes in it, its folders made.
+void touch(const QString& path, int size = 1)
+{
+    QVERIFY(QDir().mkpath(QFileInfo(path).absolutePath()));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(QByteArray(size, 'x'));
+}
+
+// The platform's volumes and its permission question, as the picker has them
+// (Ui::Platform has no USB drives off Android).
+const char* const kPickerWindow = R"(
+    import QtQuick
+    import QtQuick.Controls.Basic
+    import Cloudmus.Mobile
+    ApplicationWindow {
+        width: 420; height: 860; visible: true
+        property alias picker: picker
+        property alias platform: stub
+        property var picks: []
+        QtObject {
+            id: stub
+            property var storageVolumes: []
+            property int permissionRequests: 0
+            function requestMusicPermission() { permissionRequests++ }
+        }
+        PathPicker {
+            id: picker
+            objectName: "picker"
+            platform: stub
+            onPicked: (path) => picks = picks.concat([path])
+        }
+    }
+)";
+
+QVariantMap volume(const QString& title, const QString& path, bool removable, bool readable = true)
+{
+    return { { "title", title }, { "path", path }, { "removable", removable }, { "readable", readable } };
+}
+
+// What's in sight in the picker, by object name.
+QQuickItem* inPicker(QQuickWindow* window, const QString& name) { return findItem(window->contentItem(), name); }
+
+void clickCenter(QQuickWindow* window, QQuickItem* item)
+{
+    QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+        item->mapToScene(item->boundingRect().center()).toPoint());
+}
+
+// The Android one: a drive that can't be read, as the core has it.
+class FakeHostMedia : public Rpc::HostMedia {
+public:
+    QString libraryPath() const override { return { }; }
+    qint64 revision() const override { return 0; }
+    void want(const QString&, bool) override { }
+    std::optional<Rpc::BlockedVolume> blockedVolume() const override { return blocked; }
+    void setBlocked(std::optional<Rpc::BlockedVolume> volume)
+    {
+        blocked = volume;
+        emit blockedVolumeChanged();
+    }
+    std::optional<Rpc::BlockedVolume> blocked;
+};
 
 bool startScreenGone(QQuickWindow* window)
 {
@@ -7185,6 +7251,564 @@ private slots:
         QTRY_COMPARE(settingsPage->property("blockedGuests").toList().size(), 0);
 
         QVERIFY2(reportableErrors.isEmpty(), qPrintable(reportableErrors.join(QLatin1Char('\n'))));
+    }
+
+
+    // What a folder lists: folders first, names as a person counts them,
+    // nothing hidden, only the kinds asked for; and why it lists nothing.
+    void folderModelListsAFolder()
+    {
+        QTemporaryDir dir;
+        const QString root = dir.path();
+        for (const char* name : { "10", "2", "b", ".hidden" })
+            QVERIFY(QDir().mkpath(root + QLatin1Char('/') + QLatin1String(name)));
+        for (const char* name : { "track10.mp3", "Track2.MP3", "song.FLAC", "notes.txt", ".secret.mp3" })
+            touch(root + QLatin1Char('/') + QLatin1String(name));
+
+        Ui::FolderModel model;
+        const auto names = [&] {
+            QStringList names;
+            for (int i = 0; i < model.rowCount(); ++i)
+                names.append(model.data(model.index(i), Ui::FolderModel::NameRole).toString());
+            return names;
+        };
+        QCOMPARE(model.state(), Ui::FolderModel::Idle);
+        model.setPath(root);
+        QCOMPARE(model.state(), Ui::FolderModel::Loading);
+        QTRY_COMPARE(model.state(), Ui::FolderModel::Ready);
+        QCOMPARE(names(), (QStringList { "2", "10", "b", "notes.txt", "song.FLAC", "Track2.MP3", "track10.mp3" }));
+        QVERIFY(model.data(model.index(0), Ui::FolderModel::IsDirRole).toBool());
+        QVERIFY(!model.data(model.index(3), Ui::FolderModel::IsDirRole).toBool());
+        QCOMPARE(model.data(model.index(0), Ui::FolderModel::PathRole).toString(), root + QStringLiteral("/2"));
+
+        // The kinds, whatever the case they're written in.
+        model.setExtensions({ "mp3", "FLAC" });
+        QTRY_COMPARE(names(), (QStringList { "2", "10", "b", "song.FLAC", "Track2.MP3", "track10.mp3" }));
+
+        // An answer that's no longer the one asked for isn't shown.
+        model.setPath(root + QStringLiteral("/b"));
+        model.setPath(root);
+        QTRY_COMPARE(model.state(), Ui::FolderModel::Ready);
+        QTest::qWait(100);
+        QCOMPARE(model.path(), root);
+        QCOMPARE(names().size(), 6);
+
+        model.setPath(root + QStringLiteral("/b"));
+        QTRY_COMPARE(model.state(), Ui::FolderModel::Empty);
+        QCOMPARE(model.rowCount(), 0);
+        model.setPath(root + QStringLiteral("/missing"));
+        QTRY_COMPARE(model.state(), Ui::FolderModel::Gone);
+        // A file isn't a folder.
+        model.setPath(root + QStringLiteral("/notes.txt"));
+        QTRY_COMPARE(model.state(), Ui::FolderModel::Gone);
+
+        // Not readable: not told from empty by what's listed.
+        const QString closed = root + QStringLiteral("/closed");
+        QVERIFY(QDir().mkpath(closed));
+        QFile::setPermissions(closed, QFileDevice::Permissions());
+        const auto reopen = qScopeGuard([&] { QFile::setPermissions(closed, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner); });
+        if (!QFileInfo(closed).isReadable()) {
+            model.setPath(closed);
+            QTRY_COMPARE(model.state(), Ui::FolderModel::Denied);
+        }
+        model.setPath(QString());
+        QCOMPARE(model.state(), Ui::FolderModel::Idle);
+        QCOMPARE(model.rowCount(), 0);
+    }
+
+    // The picker in a folder mode: the storages, the folders in them, Back and
+    // Up, the files seen but not pressed, and the choice.
+    void pathPickerChoosesAFolder()
+    {
+        QTemporaryDir dir;
+        const QString usb = dir.filePath("usb");
+        const QString device = dir.filePath("device");
+        touch(usb + "/Rock/Album/one.mp3");
+        touch(usb + "/Rock/Album/cover.jpg");
+        touch(usb + "/Rock/two.mp3");
+        touch(usb + "/readme.txt");
+        touch(usb + "/loose.mp3");
+        QVERIFY(QDir().mkpath(device + "/Music"));
+
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData(kPickerWindow, QUrl());
+        std::unique_ptr<QObject> root(component.create());
+        QVERIFY2(root, qPrintable(component.errorString()));
+        auto* window = qobject_cast<QQuickWindow*>(root.get());
+        QObject* picker = root->property("picker").value<QObject*>();
+        QObject* platform = root->property("platform").value<QObject*>();
+        QVERIFY(window && picker && platform);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        const auto path = [&] { return picker->property("currentPath").toString(); };
+        const auto picks = [&] { return root->property("picks").toStringList(); };
+        const auto shown = [&](const QString& name) {
+            auto* item = inPicker(window, name);
+            return item && item->isVisible() && item->opacity() > 0.9 ? item : nullptr;
+        };
+
+        // One storage is shown all the same.
+        platform->setProperty("storageVolumes", QVariantList { volume("KINGSTON", usb, true) });
+        QVERIFY(QMetaObject::invokeMethod(picker, "show", Q_ARG(QVariant, "directory"), Q_ARG(QVariant, QString()),
+            Q_ARG(QVariant, QVariantList())));
+        QTRY_COMPARE(picker->property("opened").toBool(), true);
+        QCOMPARE(path(), QString());
+        QTRY_VERIFY(shown("volume_0"));
+        QCOMPARE(inPicker(window, "pathPickerPath")->property("text").toString(), QStringLiteral("Storage"));
+        QVERIFY(!shown("pathPickerChoose"));
+
+        // Two of them, the device's first.
+        platform->setProperty("storageVolumes",
+            QVariantList { volume("Device storage", device, false), volume("KINGSTON", usb, true) });
+        QTRY_VERIFY(shown("volume_1"));
+        clickCenter(window, shown("volume_1"));
+        QTRY_COMPARE(path(), usb);
+        QCOMPARE(inPicker(window, "pathPickerPath")->property("text").toString(), QStringLiteral("KINGSTON"));
+        // Folders, and the audio only, the files not pressed.
+        QTRY_VERIFY(shown("entry_Rock"));
+        QVERIFY(inPicker(window, "entry_loose.mp3"));
+        QVERIFY(!inPicker(window, "entry_readme.txt"));
+        QVERIFY(!inPicker(window, "entry_loose.mp3")->isEnabled());
+        clickCenter(window, inPicker(window, "entry_loose.mp3"));
+        QTest::qWait(150);
+        QCOMPARE(path(), usb);
+        QVERIFY(picks().isEmpty());
+
+        clickCenter(window, shown("entry_Rock"));
+        QTRY_COMPARE(path(), usb + "/Rock");
+        QTRY_VERIFY(shown("entry_Album"));
+        clickCenter(window, shown("entry_Album"));
+        QTRY_COMPARE(path(), usb + "/Rock/Album");
+        QCOMPARE(inPicker(window, "pathPickerPath")->property("text").toString(), QStringLiteral("KINGSTON  /  Rock  /  Album"));
+        QTRY_VERIFY(inPicker(window, "entry_one.mp3"));
+        QVERIFY(!inPicker(window, "entry_cover.jpg"));
+
+        // Back goes up a level at a time, and Up does too.
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_COMPARE(path(), usb + "/Rock");
+        QTRY_VERIFY(shown("pathPickerUp"));
+        clickCenter(window, shown("pathPickerUp"));
+        QTRY_COMPARE(path(), usb);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_COMPARE(path(), QString());
+        QVERIFY(picker->property("opened").toBool());
+        // From the top it closes.
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_COMPARE(picker->property("visible").toBool(), false);
+        QVERIFY(picks().isEmpty());
+
+        // Opened at a folder of a storage, and chosen.
+        QVERIFY(QMetaObject::invokeMethod(picker, "show", Q_ARG(QVariant, "directory"), Q_ARG(QVariant, usb + "/Rock"),
+            Q_ARG(QVariant, QVariantList())));
+        QCOMPARE(path(), usb + "/Rock");
+        QTRY_VERIFY(shown("pathPickerChoose"));
+        QTRY_VERIFY(shown("pathPickerChoose")->isEnabled());
+        // Its bar has grown to its size by then.
+        QTest::qWait(450);
+        clickCenter(window, shown("pathPickerChoose"));
+        QCOMPARE(picks(), QStringList { usb + "/Rock" });
+        QTRY_COMPARE(picker->property("visible").toBool(), false);
+
+        // A folder that's on no storage, or isn't there: from the top.
+        QVERIFY(QMetaObject::invokeMethod(picker, "show", Q_ARG(QVariant, "directory"), Q_ARG(QVariant, dir.path()),
+            Q_ARG(QVariant, QVariantList())));
+        QCOMPARE(path(), QString());
+        QVERIFY(QMetaObject::invokeMethod(picker, "close"));
+        QTRY_COMPARE(picker->property("visible").toBool(), false);
+        QVERIFY(QMetaObject::invokeMethod(picker, "show", Q_ARG(QVariant, "directory"), Q_ARG(QVariant, usb + "/gone"),
+            Q_ARG(QVariant, QVariantList())));
+        QCOMPARE(path(), QString());
+
+        // An empty folder says so, and can be chosen.
+        QTRY_VERIFY(shown("volume_0"));
+        clickCenter(window, shown("volume_0"));
+        QTRY_COMPARE(path(), device);
+        QTRY_VERIFY(shown("entry_Music"));
+        clickCenter(window, shown("entry_Music"));
+        QTRY_COMPARE(inPicker(window, "pathPickerNotice")->property("kind").toString(), QStringLiteral("empty"));
+        QTRY_VERIFY(shown("pathPickerChoose"));
+    }
+
+    // A file is picked with a tap, among the kinds asked for; it starts in the
+    // folder of the field's value.
+    void pathPickerChoosesAFile()
+    {
+        QTemporaryDir dir;
+        const QString usb = dir.filePath("usb");
+        touch(usb + "/Music/b.mp3");
+        touch(usb + "/Music/a.FLAC");
+        touch(usb + "/Music/c.txt");
+        touch(usb + "/Music/d.m3u");
+        QVERIFY(QDir().mkpath(usb + "/Music/Sub"));
+
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData(kPickerWindow, QUrl());
+        std::unique_ptr<QObject> root(component.create());
+        QVERIFY2(root, qPrintable(component.errorString()));
+        auto* window = qobject_cast<QQuickWindow*>(root.get());
+        QObject* picker = root->property("picker").value<QObject*>();
+        QObject* platform = root->property("platform").value<QObject*>();
+        QVERIFY(window && picker && platform);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        platform->setProperty("storageVolumes", QVariantList { volume("KINGSTON", usb, true) });
+
+        // The value is a file: the folder it's in is where it starts.
+        const QVariantList kinds { "mp3", "flac" };
+        QVERIFY(QMetaObject::invokeMethod(picker, "show", Q_ARG(QVariant, "file"), Q_ARG(QVariant, usb + "/Music/b.mp3"),
+            Q_ARG(QVariant, kinds)));
+        QCOMPARE(picker->property("currentPath").toString(), usb + "/Music");
+        QTRY_COMPARE(picker->property("opened").toBool(), true);
+        QTRY_VERIFY(inPicker(window, "entry_b.mp3"));
+        QVERIFY(inPicker(window, "entry_a.FLAC"));
+        QVERIFY(inPicker(window, "entry_Sub"));
+        QVERIFY(!inPicker(window, "entry_c.txt"));
+        QVERIFY(!inPicker(window, "entry_d.m3u"));
+        // No button for the folder: a file is what's chosen.
+        QVERIFY(!inPicker(window, "pathPickerChoose")->isVisible());
+        QVERIFY(inPicker(window, "entry_b.mp3")->isEnabled());
+        QTRY_VERIFY(inPicker(window, "entry_b.mp3")->opacity() > 0.9);
+        clickCenter(window, inPicker(window, "entry_b.mp3"));
+        QTRY_COMPARE(root->property("picks").toStringList(), QStringList { usb + "/Music/b.mp3" });
+        QTRY_COMPARE(picker->property("visible").toBool(), false);
+    }
+
+    // A storage taken out under the picker sends it to the top, with why; one
+    // that needs the permission says so, asks for it, and shows its folders
+    // once it's given.
+    void pathPickerFollowsTheStorages()
+    {
+        QTemporaryDir dir;
+        const QString usb = dir.filePath("usb");
+        touch(usb + "/Rock/one.mp3");
+
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData(kPickerWindow, QUrl());
+        std::unique_ptr<QObject> root(component.create());
+        QVERIFY2(root, qPrintable(component.errorString()));
+        auto* window = qobject_cast<QQuickWindow*>(root.get());
+        QObject* picker = root->property("picker").value<QObject*>();
+        QObject* platform = root->property("platform").value<QObject*>();
+        QVERIFY(window && picker && platform);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        const auto kind = [&] { return inPicker(window, "pathPickerNotice")->property("kind").toString(); };
+
+        // Not readable yet.
+        platform->setProperty("storageVolumes", QVariantList { volume("KINGSTON", usb, true, false) });
+        QVERIFY(QMetaObject::invokeMethod(picker, "show", Q_ARG(QVariant, "directory"), Q_ARG(QVariant, QString()),
+            Q_ARG(QVariant, QVariantList())));
+        QTRY_COMPARE(picker->property("opened").toBool(), true);
+        QTRY_VERIFY(inPicker(window, "volume_0")->opacity() > 0.9);
+        clickCenter(window, inPicker(window, "volume_0"));
+        QTRY_COMPARE(kind(), QStringLiteral("denied"));
+        QVERIFY(!inPicker(window, "pathPickerChoose")->isVisible());
+        auto* allow = inPicker(window, "pathPickerAllow");
+        QVERIFY(allow);
+        QTRY_VERIFY(allow->isVisible() && allow->window() != nullptr && inPicker(window, "pathPickerNotice")->opacity() > 0.9);
+        clickCenter(window, allow);
+        QCOMPARE(platform->property("permissionRequests").toInt(), 1);
+        // Given: what's inside shows up by itself.
+        platform->setProperty("storageVolumes", QVariantList { volume("KINGSTON", usb, true, true) });
+        QTRY_COMPARE(kind(), QString());
+        QTRY_VERIFY(inPicker(window, "entry_Rock"));
+        if (const QString shots = qEnvironmentVariable("CLOUDMUS_MOBILE_SHOTS"); !shots.isEmpty())
+            window->grabWindow().save(shots + QStringLiteral("/picker-folder-portrait.png"));
+
+        // Taken out while in a folder of it.
+        QVERIFY(QDir(usb).removeRecursively());
+        platform->setProperty("storageVolumes", QVariantList());
+        QTRY_COMPARE(picker->property("currentPath").toString(), QString());
+        QCOMPARE(picker->property("removedNotice").toString(), QStringLiteral("“KINGSTON” was removed."));
+        QTRY_VERIFY(inPicker(window, "pathPickerRemoved")->isVisible());
+        QVERIFY(picker->property("opened").toBool());
+        if (const QString shots = qEnvironmentVariable("CLOUDMUS_MOBILE_SHOTS"); !shots.isEmpty()) {
+            QTest::qWait(500);
+            window->grabWindow().save(shots + QStringLiteral("/picker-removed-portrait.png"));
+        }
+    }
+
+    // A path setting opens it for any source: a folder, or a file of the
+    // kinds the source names, and says what was picked.
+    void settingFieldPicksAPath()
+    {
+        QTemporaryDir dir;
+        const QString usb = dir.filePath("usb");
+        touch(usb + "/Music/a.mp3");
+        touch(usb + "/Music/b.cue");
+
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData(R"(
+            import QtQuick
+            import QtQuick.Controls.Basic
+            import Cloudmus.Mobile
+            ApplicationWindow {
+                id: win
+                width: 420; height: 860; visible: true
+                property alias platform: stub
+                property alias field: field
+                property string kind: "directory"
+                property var changes: []
+                QtObject {
+                    id: stub
+                    property var storageVolumes: []
+                    property int permissionRequests: 0
+                    function requestMusicPermission() { permissionRequests++ }
+                }
+                SettingField {
+                    id: field
+                    width: parent.width
+                    platform: stub
+                    key: "musicDir"; groupTitle: ""; groupDescription: ""; isFirst: true; isLast: true
+                    label: "Music"; description: ""; type: "path"; value: ""; isSet: false
+                    minimum: 0; maximum: 0; options: []; placeholder: ""; error: ""
+                    pathKind: win.kind
+                    fileExtensions: win.kind === "file" ? ["cue"] : []
+                    onChanged: (key, value) => win.changes = win.changes.concat([[key, value]])
+                }
+            }
+        )", QUrl());
+        std::unique_ptr<QObject> root(component.create());
+        QVERIFY2(root, qPrintable(component.errorString()));
+        auto* window = qobject_cast<QQuickWindow*>(root.get());
+        QObject* platform = root->property("platform").value<QObject*>();
+        QVERIFY(window && platform);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        platform->setProperty("storageVolumes", QVariantList { volume("KINGSTON", usb, true) });
+
+        // No name of a source anywhere: the button is there for a path.
+        auto* pick = inPicker(window, "pick_musicDir");
+        QVERIFY(pick && pick->isVisible());
+        clickCenter(window, pick);
+        QTRY_VERIFY(inPicker(window, "volume_0"));
+        QTRY_VERIFY(inPicker(window, "volume_0")->opacity() > 0.9);
+        clickCenter(window, inPicker(window, "volume_0"));
+        QTRY_VERIFY(inPicker(window, "entry_Music"));
+        // The two lists have crossed.
+        QTest::qWait(450);
+        clickCenter(window, inPicker(window, "entry_Music"));
+        // Into the folder: its audio, shown and not pressable, and the button for it.
+        QTRY_VERIFY(inPicker(window, "entry_a.mp3"));
+        QVERIFY(!inPicker(window, "entry_b.cue"));
+        QTRY_VERIFY(inPicker(window, "pathPickerChoose")->isEnabled());
+        // Its bar has grown to its size by then.
+        QTest::qWait(450);
+        clickCenter(window, inPicker(window, "pathPickerChoose"));
+        QTRY_COMPARE(root->property("changes").toList().size(), 1);
+        QCOMPARE(root->property("changes").toList().first().toList(), (QVariantList { "musicDir", usb + "/Music" }));
+        QCOMPARE(platform->property("permissionRequests").toInt(), 1);
+
+        // A file: those of the source's kinds, the folder of the value first.
+        root->setProperty("kind", "file");
+        QTRY_COMPARE(root->property("field").value<QObject*>()->property("pathKind").toString(), QStringLiteral("file"));
+        QTest::qWait(300);
+        clickCenter(window, inPicker(window, "pick_musicDir"));
+        QTRY_VERIFY(inPicker(window, "entry_b.cue"));
+        QVERIFY(!inPicker(window, "entry_a.mp3"));
+        QTRY_VERIFY(inPicker(window, "entry_b.cue")->opacity() > 0.9);
+        clickCenter(window, inPicker(window, "entry_b.cue"));
+        QTRY_COMPARE(root->property("changes").toList().size(), 2);
+        QCOMPARE(root->property("changes").toList().last().toList(), (QVariantList { "musicDir", usb + "/Music/b.cue" }));
+    }
+
+    // "Open file" is only where there's a system to hand the file to, picks
+    // among the audio, and remembers the folder.
+    void openFilePicksAudio()
+    {
+        {
+            // The last folder of an earlier run isn't this one's.
+            QSettings settings;
+            settings.remove(QStringLiteral("ui/openFileFolder"));
+        }
+        QTemporaryDir dir;
+        App::MobileCore core({ dir.filePath("core.ini") });
+        Ui::Backend backend(core);
+        Ui::Platform platform(dir.path());
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("aura"), new Ui::AuraImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new Ui::CoverImageProvider);
+        engine.setInitialProperties({
+            { "backend", QVariant::fromValue<QObject*>(&backend) },
+            { "platform", QVariant::fromValue<QObject*>(&platform) },
+        });
+        engine.loadFromModule("Cloudmus.Mobile", "Main");
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(420, 860);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(startScreenGone(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        auto* main = window->findChild<QQuickItem*>("playlist");
+        QVERIFY(main);
+        // Not on this system, which isn't Android's.
+        QCOMPARE(main->property("canOpenFile").toBool(), false);
+
+        // The audio of the folder it's in: the device's storage here is the home.
+        const QString music = QDir::homePath() + "/cloudmus-open-file-test";
+        QVERIFY(QDir().mkpath(music));
+        const auto cleanup = qScopeGuard([&] { QDir(music).removeRecursively(); });
+        touch(music + "/one.mp3");
+        touch(music + "/notes.txt");
+        QVERIFY(QMetaObject::invokeMethod(main, "openFile"));
+        auto* picker = window->findChild<QObject*>("openFilePicker");
+        QVERIFY(picker);
+        QTRY_COMPARE(picker->property("opened").toBool(), true);
+        QCOMPARE(picker->property("kind").toString(), QStringLiteral("file"));
+        QTRY_VERIFY(inPicker(window, "volume_0"));
+        QTRY_VERIFY(inPicker(window, "volume_0")->opacity() > 0.9);
+        QVERIFY(QMetaObject::invokeMethod(picker, "goTo", Q_ARG(QVariant, music)));
+        QTRY_VERIFY(inPicker(window, "entry_one.mp3"));
+        QVERIFY(!inPicker(window, "entry_notes.txt"));
+        QTRY_VERIFY(inPicker(window, "entry_one.mp3")->opacity() > 0.9);
+        clickCenter(window, inPicker(window, "entry_one.mp3"));
+        QTRY_COMPARE(picker->property("visible").toBool(), false);
+        // Where it was: the next time starts there.
+        QVERIFY(QMetaObject::invokeMethod(main, "openFile"));
+        QCOMPARE(picker->property("currentPath").toString(), music);
+        QVERIFY(QMetaObject::invokeMethod(picker, "close"));
+    }
+
+    // A drive that can't be read is told of once, with the way out where
+    // there is one, and the dialog goes when the reason does.
+    void blockedDriveDialog()
+    {
+        QTemporaryDir dir;
+        App::MobileCore core({ dir.filePath("core.ini") });
+        FakeHostMedia media;
+        core.core().sourceManager().setHostMedia(&media);
+        const auto unplug = qScopeGuard([&] { core.core().sourceManager().setHostMedia(nullptr); });
+        Ui::Backend backend(core);
+        Ui::Platform platform(dir.path());
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("aura"), new Ui::AuraImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new Ui::CoverImageProvider);
+        engine.setInitialProperties({
+            { "backend", QVariant::fromValue<QObject*>(&backend) },
+            { "platform", QVariant::fromValue<QObject*>(&platform) },
+        });
+        engine.loadFromModule("Cloudmus.Mobile", "Main");
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(420, 860);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(startScreenGone(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        auto* dialog = window->findChild<QObject*>("blockedVolumeDialog");
+        QVERIFY(dialog);
+        QCOMPARE(dialog->property("opened").toBool(), false);
+        // The dialog's own buttons: other dialogs have theirs.
+        const auto inDialog = [&](const QString& name) {
+            return findItem(dialog->property("contentItem").value<QQuickItem*>(), name);
+        };
+        const auto action = [&] { return inDialog(QStringLiteral("confirmAction")); };
+        const QString shots = qEnvironmentVariable("CLOUDMUS_MOBILE_SHOTS");
+
+        media.setBlocked(Rpc::BlockedVolume { QStringLiteral("KINGSTON"), Rpc::BlockedVolume::Reason::Permission });
+        QTRY_COMPARE(dialog->property("opened").toBool(), true);
+        QCOMPARE(dialog->property("heading").toString(), QStringLiteral("Drive found: KINGSTON"));
+        QVERIFY(dialog->property("text").toString().contains(QStringLiteral("Storage")));
+        QVERIFY(dialog->property("actionText").toString() == QStringLiteral("Allow access"));
+        QTRY_VERIFY(action() && action()->isVisible());
+        QTest::qWait(400);
+        if (!shots.isEmpty())
+            window->grabWindow().save(shots + QStringLiteral("/blocked-permission-portrait.png"));
+        // The reason goes (the permission is given): so does the dialog.
+        media.setBlocked(std::nullopt);
+        QTRY_COMPARE(dialog->property("visible").toBool(), false);
+
+        // The system's own refusal: nothing to press but OK.
+        media.setBlocked(Rpc::BlockedVolume { QStringLiteral("KINGSTON"), Rpc::BlockedVolume::Reason::System });
+        QTRY_COMPARE(dialog->property("opened").toBool(), true);
+        QCOMPARE(dialog->property("actionText").toString(), QString());
+        QVERIFY(!action() || !action()->isVisible());
+        QTest::qWait(400);
+        if (!shots.isEmpty())
+            window->grabWindow().save(shots + QStringLiteral("/blocked-system-portrait.png"));
+        auto* ok = inDialog(QStringLiteral("confirmCancel"));
+        QVERIFY(ok);
+        clickCenter(window, ok);
+        QTRY_COMPARE(dialog->property("visible").toBool(), false);
+
+        // Plugged in again: said again.
+        media.setBlocked(Rpc::BlockedVolume { QStringLiteral("SD"), Rpc::BlockedVolume::Reason::Permission });
+        QTRY_COMPARE(dialog->property("opened").toBool(), true);
+        QCOMPARE(dialog->property("heading").toString(), QStringLiteral("Drive found: SD"));
+        clickCenter(window, action());
+        QTRY_COMPARE(dialog->property("visible").toBool(), false);
+        media.setBlocked(std::nullopt);
+    }
+
+    // The picker on a head unit's screen, a phone and one on its side, for a
+    // look: CLOUDMUS_MOBILE_SHOTS.
+    void pathPickerShots()
+    {
+        const QString shots = qEnvironmentVariable("CLOUDMUS_MOBILE_SHOTS");
+        if (shots.isEmpty())
+            QSKIP("only to take pictures");
+        QTemporaryDir dir;
+        const QString usb = dir.filePath("usb");
+        const QString device = dir.filePath("device");
+        for (const char* name : { "Rock", "Jazz and blues from the long evenings of the nineteen sixties", "Classical",
+                 "Podcasts", "Audiobooks", "Soundtracks", "Road trip", "2020", "10 best" })
+            QVERIFY(QDir().mkpath(usb + "/" + QLatin1String(name) + "/Greatest hits of all time"));
+        for (const char* name : { "01 Intro.mp3", "02 Overture.mp3", "Cover.jpg", "10 Finale.flac", "notes.txt" })
+            touch(usb + "/" + QLatin1String(name));
+        QVERIFY(QDir().mkpath(device + "/Music"));
+
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData(kPickerWindow, QUrl());
+        std::unique_ptr<QObject> root(component.create());
+        QVERIFY2(root, qPrintable(component.errorString()));
+        auto* window = qobject_cast<QQuickWindow*>(root.get());
+        QObject* picker = root->property("picker").value<QObject*>();
+        QObject* platform = root->property("platform").value<QObject*>();
+        QVERIFY(window && picker && platform);
+        auto* theme = engine.singletonInstance<QObject*>("Cloudmus.Mobile", "Theme");
+        QVERIFY(theme);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(QDir().mkpath(dir.filePath("card")));
+        platform->setProperty("storageVolumes", QVariantList { volume("Device storage", device, false),
+            volume("KINGSTON DataTraveler", usb, true), volume("Card", dir.filePath("card"), true, false) });
+
+        struct Size { const char* name; int width; int height; bool light; };
+        for (const Size& size : { Size { "portrait", 420, 860, false }, Size { "landscape", 860, 420, true },
+                 Size { "headunit", 1920, 1080, false } }) {
+            QVERIFY(theme->setProperty("dark", !size.light));
+            window->resize(size.width, size.height);
+            QVERIFY(theme->setProperty("scale",
+                QVariant(std::max(1.0, std::min(2.0, std::min(size.width, size.height) / 500.0)))));
+            QTest::qWait(100);
+            const QString prefix = shots + QStringLiteral("/picker-") + QLatin1String(size.name);
+            QVERIFY(QMetaObject::invokeMethod(picker, "show", Q_ARG(QVariant, "directory"), Q_ARG(QVariant, QString()),
+                Q_ARG(QVariant, QVariantList())));
+            QTest::qWait(700);
+            window->grabWindow().save(prefix + QStringLiteral("-top.png"));
+            QVERIFY(QMetaObject::invokeMethod(picker, "goTo", Q_ARG(QVariant, usb)));
+            QTest::qWait(700);
+            window->grabWindow().save(prefix + QStringLiteral("-folder.png"));
+            QVERIFY(QMetaObject::invokeMethod(picker, "goTo", Q_ARG(QVariant, usb + "/Rock/Greatest hits of all time")));
+            QTest::qWait(700);
+            window->grabWindow().save(prefix + QStringLiteral("-deep.png"));
+            QVERIFY(QMetaObject::invokeMethod(picker, "goTo", Q_ARG(QVariant, dir.filePath("card"))));
+            QTest::qWait(700);
+            window->grabWindow().save(prefix + QStringLiteral("-denied.png"));
+            QVERIFY(QMetaObject::invokeMethod(picker, "close"));
+            QTRY_COMPARE(picker->property("visible").toBool(), false);
+        }
+        QVERIFY(theme->setProperty("dark", true));
+        QVERIFY(theme->setProperty("scale", 1.0));
     }
 
 };
