@@ -371,7 +371,7 @@ ApplicationWindow {
             objectName: "playlist"
             onSearchEverywhereRequested: (query) => window.openSearch(query)
             backend: window.backend
-            gesturesEnabled: !trackSheet.visible && !window.onboardingOpen
+            gesturesEnabled: !trackSheet.visible && !Popups.shown && !window.onboardingOpen
             platform: window.platform
             nowPlayingProgress: nowPlayingSheet.progress
             onNowPlayingRequested: nowPlayingSheet.open()

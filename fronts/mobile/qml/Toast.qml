@@ -80,7 +80,7 @@ Rectangle {
         objectName: "toastSwipe"
         allowed: toast.swipeable
         // Nothing under the toast gets the finger. Qt hands the press on to the
-        // pointer handlers beneath all the same (see Pictures), so this one
+        // pointer handlers beneath all the same (see Popups), so this one
         // takes a drag either way, up and down to do nothing with it, and
         // gives it up to none of them.
         vertical: true

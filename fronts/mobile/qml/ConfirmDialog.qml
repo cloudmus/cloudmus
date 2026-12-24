@@ -29,6 +29,7 @@ Popup {
         open()
     }
 
+    readonly property SwipeShield _shield: SwipeShield { active: dialog.visible }
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: Math.min(parent ? parent.width - Theme.padding * 2 : 0, Theme.dp(400))

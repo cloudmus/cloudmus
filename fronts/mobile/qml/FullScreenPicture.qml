@@ -230,19 +230,8 @@ Popup {
         gliding.stop()
         keepAwake(false)
     }
-    // Coming and going too: the swipes under it stay off (Pictures).
-    property bool _counted: false
-    function _count(on) {
-        if (on === _counted)
-            return
-        _counted = on
-        Pictures._shown += on ? 1 : -1
-    }
-    onVisibleChanged: _count(visible)
-    Component.onDestruction: {
-        keepAwake(false)
-        _count(false)
-    }
+    readonly property SwipeShield _shield: SwipeShield { active: full.visible }
+    Component.onDestruction: keepAwake(false)
 
     enter: Transition {
         NumberAnimation {
@@ -362,7 +351,7 @@ Popup {
                 anchors.fill: parent
                 // Or what's under (the mini player's swipe) takes the finger over:
                 // a modal popup doesn't keep that from happening. The pinch's
-                // second finger: see Pictures.
+                // second finger: see Popups.
                 preventStealing: true
                 property point pressedAt
                 property point pressedPan
