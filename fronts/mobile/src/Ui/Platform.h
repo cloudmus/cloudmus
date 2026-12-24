@@ -6,6 +6,8 @@
 #include <QString>
 #include <QVariantList>
 
+#include <optional>
+
 class QThread;
 class QTimer;
 
@@ -140,6 +142,8 @@ public:
     Q_INVOKABLE void signInWithHelper(const QString& request, const QString& method, const QString& title,
         double scale, const QString& theme) const;
     QVariantList storageVolumes() const;
+    // They may have changed: asked for again.
+    void refreshStorageVolumes();
     QString version() const;
     QString licenseText() const;
     QVariantList authors() const;
@@ -320,6 +324,10 @@ signals:
 private:
     void pollExportProgress();
 
+    // The system's answer, till something changes: QML reads the property anew
+    // for each element of the list it looks at, and each answer takes the
+    // system tens of milliseconds.
+    mutable std::optional<QVariantList> storageVolumes_;
     QString logDirectory_;
     QString signInHelper_;
     int insetTop_ = 0;

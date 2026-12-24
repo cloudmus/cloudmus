@@ -124,13 +124,30 @@ void FolderModel::start()
         watcher->deleteLater();
         if (generation != generation_)
             return;
-        beginResetModel();
-        entries_ = reading.entries;
-        endResetModel();
+        replace(reading.entries);
         emit countChanged();
         setState(reading.state);
     });
     watcher->setFuture(QtConcurrent::run(&FolderModel::read, path_, extensions_));
+}
+
+void FolderModel::replace(const QVector<Entry>& entries)
+{
+    const qsizetype kept = std::min(entries_.size(), entries.size());
+    if (entries_.size() > kept) {
+        beginRemoveRows({ }, int(kept), int(entries_.size()) - 1);
+        entries_.resize(kept);
+        endRemoveRows();
+    }
+    if (kept > 0) {
+        std::copy_n(entries.cbegin(), kept, entries_.begin());
+        emit dataChanged(index(0), index(int(kept) - 1));
+    }
+    if (entries.size() > kept) {
+        beginInsertRows({ }, int(kept), int(entries.size()) - 1);
+        entries_ = entries;
+        endInsertRows();
+    }
 }
 
 FolderModel::Reading FolderModel::read(const QString& path, const QStringList& extensions)

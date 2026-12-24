@@ -77,7 +77,7 @@ Platform::Platform(QString logDirectory, QObject* parent)
     connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
         if (state == Qt::ApplicationActive) {
             refreshSignInHelper();
-            emit storageVolumesChanged();
+            refreshStorageVolumes();
         }
     });
 #endif
@@ -522,7 +522,10 @@ void Platform::requestMediaDelete(const QStringList& uris)
 QVariantList Platform::storageVolumes() const
 {
 #ifdef Q_OS_ANDROID
-    QVariantList volumes = QJsonDocument::fromJson(bridgeString("storageVolumes").toUtf8()).array().toVariantList();
+    if (!storageVolumes_)
+        storageVolumes_ = QJsonDocument::fromJson(bridgeString("storageVolumes").toUtf8()).array().toVariantList();
+    // Titled apart from it: the language may change.
+    QVariantList volumes = *storageVolumes_;
     if (!volumes.isEmpty()) {
         QVariantMap first = volumes.front().toMap();
         if (!first.value(QStringLiteral("removable")).toBool()) {
@@ -535,6 +538,12 @@ QVariantList Platform::storageVolumes() const
     return { QVariantMap { { QStringLiteral("title"), QCoreApplication::translate("PathPicker", "Device storage") }, { QStringLiteral("path"), QDir::homePath() },
         { QStringLiteral("removable"), false }, { QStringLiteral("readable"), true } } };
 #endif
+}
+
+void Platform::refreshStorageVolumes()
+{
+    storageVolumes_.reset();
+    emit storageVolumesChanged();
 }
 
 void Platform::requestMusicPermission()
@@ -992,7 +1001,7 @@ void Platform::startService()
 extern "C" JNIEXPORT void JNICALL Java_app_cloudmus_mobile_UiBridge_nativeStorageVolumesChanged(JNIEnv*, jclass)
 {
     if (Ui::Platform* platform = Ui::instance.load())
-        QMetaObject::invokeMethod(platform, &Ui::Platform::storageVolumesChanged, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(platform, &Ui::Platform::refreshStorageVolumes, Qt::QueuedConnection);
 }
 
 extern "C" JNIEXPORT void JNICALL Java_app_cloudmus_mobile_UiBridge_nativeInsetsChanged(JNIEnv*, jclass)
