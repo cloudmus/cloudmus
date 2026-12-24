@@ -285,6 +285,13 @@ build_mpv() {
         sed -i '' "s|'audio/out/ao_coreaudio_utils.c')|'audio/out/ao_coreaudio_utils.c', 'osdep/utils-mac.c')|" \
             "$1/meson.build"
         grep -q "'osdep/utils-mac.c')" "$1/meson.build"
+        # From mpv 0.42.0: an output that failed to open left its device
+        # listener behind, and the next device change crashed in it. Drop
+        # them when mpv is updated.
+        local fix
+        for fix in "$here"/patches/macos/*.patch; do
+            patch -d "$1" -p1 -i "$fix"
+        done
     fi
     # libplacebo is C++, but its .pc doesn't say so, and mpv links as C.
     meson setup "$1/_build" "$1" --prefix="$prefix" --libdir=lib --buildtype=release \

@@ -220,6 +220,8 @@ dependencies from tarballs checked against their sha256, for
 `libmpv.2.dylib` is shared; the rest is linked into it. A rerun skips what's
 built. To change a version, edit `packaging/mpv/sources.txt` and delete that
 directory.
+mpv gets the fixes in `packaging/mpv/patches/macos/` first, taken from its
+later releases; after changing them, delete `.built-mpv-*` there.
 The TUI's python-mpv finds that libmpv with
 `DYLD_FALLBACK_LIBRARY_PATH=$PWD/packaging/macos/deps/$(uname -m)/lib`.
 
