@@ -7121,6 +7121,79 @@ private slots:
         QVERIFY2(reportableErrors.isEmpty(), qPrintable(reportableErrors.join(QLatin1Char('\n'))));
     }
 
+    // The room left under a long list for the round button comes and goes with
+    // the list's length, which it must not be worked out from in a circle.
+    void theRoomUnderTheListFollowsItsLength()
+    {
+        QueueScreen screen;
+        QStringList errors;
+        QObject::connect(&screen.engine, &QQmlEngine::warnings, &screen.engine, [&](const QList<QQmlError>& warnings) {
+            for (const QQmlError& warning : warnings) {
+                if (Ui::isReportableQmlError(warning))
+                    errors.append(warning.toString());
+            }
+        });
+        screen.open(0);
+        if (QTest::currentTestFailed())
+            return;
+        const auto margin = [&] { return screen.list->property("bottomMargin").toReal(); };
+        const auto add = [&](int from, int to) {
+            for (int i = from; i <= to; ++i) {
+                Track track;
+                track.id = QStringLiteral("a%1").arg(i);
+                track.title = QStringLiteral("Added %1").arg(i);
+                track.durationMs = 180000;
+                screen.core.core().activePlaylist().addToQueue(QStringLiteral("fake"), track);
+            }
+            QTRY_COMPARE(screen.list->property("count").toInt(), to + 2);
+        };
+        QTRY_COMPARE(margin(), 0.0);
+        // Row by row past the screen's end, then many at once.
+        for (int i = 1; i <= 16; ++i) {
+            add(i, i);
+            if (QTest::currentTestFailed())
+                return;
+            QTest::qWait(40);
+        }
+        add(17, 60);
+        if (QTest::currentTestFailed())
+            return;
+        QTRY_VERIFY(margin() > 0);
+        // To its very end and back, the height of the window changing too.
+        for (const int height : { 860, 600, 1000, 860 }) {
+            screen.window->resize(420, height);
+            QTest::qWait(60);
+            QMetaObject::invokeMethod(screen.list, "positionViewAtEnd");
+            QTest::qWait(60);
+            QMetaObject::invokeMethod(screen.list, "positionViewAtBeginning");
+            QTest::qWait(60);
+        }
+        // Scrolled to its end, and then narrowed to a few rows, the current one
+        // among them.
+        auto& playlist = screen.core.core().activePlaylist();
+        const auto entries = playlist.entries();
+        const auto added = std::find_if(entries.cbegin(), entries.cend(),
+            [](const auto& entry) { return entry.track.title == QStringLiteral("Added 33"); });
+        QVERIFY(added != entries.cend());
+        playlist.playRow(int(added - entries.cbegin()));
+        auto& main = screen.core.mainScreen();
+        QTest::qWait(700); // the list has gone to the current row
+        for (const char* narrowed : { "Added 3", "Added 33" }) {
+            main.setFilter(QString());
+            QTRY_COMPARE(screen.list->property("count").toInt(), 62);
+            QTRY_VERIFY(margin() > 0);
+            QMetaObject::invokeMethod(screen.list, "positionViewAtEnd");
+            QTest::qWait(40);
+            // Without the current row and with it again, before the list has
+            // laid itself out.
+            main.setFilter(QStringLiteral("Added 1"));
+            main.setFilter(QLatin1String(narrowed));
+            QTRY_COMPARE(screen.list->property("count").toInt(), main.rows().rowCount());
+            QTRY_COMPARE(margin() > 0, screen.list->property("contentHeight").toReal() > screen.list->height());
+        }
+        QVERIFY2(errors.isEmpty(), qPrintable(errors.join(QLatin1Char('\n'))));
+    }
+
     // Android ends the core's process while the app is away: the pages that are
     // up keep what they show, with no error, and go on with the new core.
     void aLostCoreLeavesTheOpenPagesWhole_data()

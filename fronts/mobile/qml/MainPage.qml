@@ -710,9 +710,14 @@ Page {
                     // With the mini player below, it's that keeps clear of the bar.
                     // And a long list goes on past the round button, for it not
                     // to cover the last row for good.
-                    bottomMargin: (page._miniShown ? 0 : Theme.insetBottom)
-                        + (page.currentRow >= 0 && contentHeight > height
-                           ? currentTrackButton.height + Theme.dp(24) : 0)
+                    // Set later, not at once: scrolled to its end, the list lays
+                    // itself out again for it, and its height changes in turn.
+                    Binding on bottomMargin {
+                        delayed: true
+                        value: (page._miniShown ? 0 : Theme.insetBottom)
+                            + (page.currentRow >= 0 && list.contentHeight > list.height
+                               ? currentTrackButton.height + Theme.dp(24) : 0)
+                    }
                     // Off under what's over the page: a swipe there is not the list's.
                     interactive: page.gesturesEnabled
                     model: page.backend.tracks
