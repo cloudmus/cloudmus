@@ -40,6 +40,7 @@ UpdateDialog::UpdateDialog(ViewModel::UpdateScreen& screen, QWidget* parent)
 {
     setWindowTitle(tr("CloudMus Update"));
     setProperty("themed", true); // see StyleSheet.cpp's dialogsBlock() for why
+    setProperty("themedControls", true);
     // Modal while it asks something (see setStep()); not during the long
     // download, when the player should stay usable.
     setAttribute(Qt::WA_DeleteOnClose);

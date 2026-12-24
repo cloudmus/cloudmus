@@ -18,6 +18,7 @@ class RemoteControl;
 namespace Ui {
 class CopyButton;
 class QrCodeView;
+class SpeakerRoom;
 }
 
 namespace Ui::Settings {
@@ -50,6 +51,9 @@ private:
     QPointer<QWidget> widget_;
     QPointer<QTimer> refreshTimer_;
     QPointer<QCheckBox> enabledCheck_;
+    QPointer<QCheckBox> speakersCheck_;
+    QPointer<QWidget> speakersSection_;
+    QPointer<SpeakerRoom> speakerRoom_;
     QPointer<QLabel> errorLabel_;
     QPointer<QWidget> runningSection_;
     QPointer<QWidget> codeSection_;

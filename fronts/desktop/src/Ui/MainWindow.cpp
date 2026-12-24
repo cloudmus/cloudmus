@@ -55,6 +55,7 @@
 #include "Debounce.h"
 #include "DownloadPaths.h"
 #include "DownloadsPanel.h"
+#include "SpeakersPanel.h"
 #include "EmptyStatePlaceholder.h"
 #include "HeroPanel.h"
 #include "Icons.h"
@@ -802,6 +803,14 @@ void MainWindow::bindNowPlaying()
     });
     showDownloads();
     connect(nowPlayingBar_, &NowPlayingBar::playlistsClicked, this, &MainWindow::showPlaylistsMenu);
+    connect(nowPlayingBar_, &NowPlayingBar::speakersClicked, this,
+        [this](QWidget* button) { (new SpeakersPanel(remoteControl_, this))->popup(button); });
+    const auto showSpeakers = [this]() {
+        nowPlayingBar_->setSpeakersState(remoteControl_.enabled(), remoteControl_.speakers().size() > 1);
+    };
+    connect(&remoteControl_, &ViewModel::RemoteControl::enabledChanged, this, showSpeakers);
+    connect(&remoteControl_, &ViewModel::RemoteControl::speakersChanged, this, showSpeakers);
+    showSpeakers();
 
     // ...and what it says is shown: the toolbar, the hero panel (the
     // playing track; once playback stops, the active playlist again) and

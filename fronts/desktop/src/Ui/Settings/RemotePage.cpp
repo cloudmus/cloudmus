@@ -17,6 +17,7 @@
 #include "RemoteControl.h"
 #include "Settings/PageWidgets.h"
 #include "Spacing.h"
+#include "SpeakerRoom.h"
 #include "Typography.h"
 
 namespace Ui::Settings {
@@ -142,6 +143,26 @@ QWidget* RemotePage::createWidget(QWidget* parent)
     runningLayout->addLayout(newCodeRow);
     runningLayout->addWidget(firewallHint_);
 
+    // --- guests' devices as speakers (shown while the remote is enabled)
+    speakersSection_ = new QWidget(widget);
+    auto* speakersLayout = new QVBoxLayout(speakersSection_);
+    speakersLayout->setContentsMargins(0, Theme::Spacing::space3, 0, 0);
+    speakersLayout->setSpacing(Theme::Spacing::space1);
+    speakersCheck_ = new QCheckBox(tr("Let guests play the sound on their devices"), speakersSection_);
+    speakersCheck_->setObjectName(QStringLiteral("remoteSpeakers"));
+    speakersCheck_->setFont(Theme::font(Theme::TextStyle::Body));
+    speakersCheck_->setChecked(remote_.speakersAllowed());
+    connect(speakersCheck_, &QCheckBox::toggled, this, [this](bool on) { remote_.setSpeakersAllowed(on); });
+    auto* speakersHint = makeHint(speakersSection_,
+        tr("Phones and computers with the remote open can play the music together with this device, "
+           "each as a speaker in the room."));
+    speakersHint->setWordWrap(true);
+    speakersLayout->addWidget(speakersCheck_);
+    speakersLayout->addWidget(speakersHint);
+    speakerRoom_ = new SpeakerRoom(remote_, speakersSection_);
+    speakersLayout->addSpacing(Theme::Spacing::space2);
+    speakersLayout->addWidget(speakerRoom_);
+
     // --- activity notification duration (shown while the remote is enabled)
     activitySection_ = new QWidget(widget);
     auto* activityLayout = new QVBoxLayout(activitySection_);
@@ -190,11 +211,13 @@ QWidget* RemotePage::createWidget(QWidget* parent)
     layout->addWidget(description);
     layout->addWidget(errorLabel_);
     layout->addWidget(runningSection_);
+    layout->addWidget(speakersSection_);
     layout->addWidget(activitySection_);
     layout->addWidget(blockedSection_);
 
     const auto onChange = [this]() { refresh(); };
     connect(&remote_, &ViewModel::RemoteControl::enabledChanged, widget, onChange);
+    connect(&remote_, &ViewModel::RemoteControl::speakersAllowedChanged, widget, onChange);
     connect(&remote_, &ViewModel::RemoteControl::runningChanged, widget, onChange);
     connect(&remote_, &ViewModel::RemoteControl::linksChanged, widget, onChange);
     connect(&remote_, &ViewModel::RemoteControl::shownLinkChanged, widget, onChange);
@@ -233,6 +256,14 @@ void RemotePage::refresh()
     if (enabledCheck_->isChecked() != remote_.enabled()) {
         const QSignalBlocker block(enabledCheck_);
         enabledCheck_->setChecked(remote_.enabled());
+    }
+    if (speakersSection_)
+        speakersSection_->setVisible(remote_.enabled());
+    if (speakerRoom_)
+        speakerRoom_->setVisible(remote_.speakersAllowed());
+    if (speakersCheck_ && speakersCheck_->isChecked() != remote_.speakersAllowed()) {
+        const QSignalBlocker block(speakersCheck_);
+        speakersCheck_->setChecked(remote_.speakersAllowed());
     }
     if (activitySection_)
         activitySection_->setVisible(remote_.enabled());

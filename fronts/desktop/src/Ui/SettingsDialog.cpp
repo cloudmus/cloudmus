@@ -77,6 +77,7 @@ SettingsDialog::SettingsDialog(Config::Settings& settings, App::Analytics& analy
 {
     setWindowTitle(tr("Settings"));
     setProperty("themed", true); // see StyleSheet.cpp's dialogsBlock() for why
+    setProperty("themedControls", true);
     setMinimumSize(640, 420);
     if (!restoreGeometry(settings_.settingsDialogGeometry()))
         resize(kOpenWidth, 600);

@@ -8,23 +8,34 @@
 #include <QHostAddress>
 #include <QLabel>
 #include <QNetworkProxy>
+#include <QPointer>
+#include <QProgressBar>
 #include <QPushButton>
 #include <QScopeGuard>
+#include <QSlider>
+#include <QSpinBox>
 #include <QStyleFactory>
 #include <QTcpSocket>
+#include <QTemporaryDir>
 #include <QTest>
 #include <QUrl>
 #include <QVBoxLayout>
 
 #include <memory>
+#include <random>
 
+#include "CalibrationSignal.h"
 #include "CopyButton.h"
 #include "Core.h"
+#include "FakeUpstream.h"
+#include "MicrophoneCapture.h"
 #include "QrCodeView.h"
 #include "RemoteControl.h"
 #include "Settings.h"
 #include "Settings/RemotePage.h"
 #include "Spacing.h"
+#include "SpeakerRoom.h"
+#include "SpeakersPanel.h"
 #include "Style.h"
 #include "StyleSheet.h"
 #include "TestSupport.h"
@@ -186,7 +197,238 @@ private slots:
         QVERIFY(!blockedSection->isVisible());
     }
 
+    void speakersArePlacedInTheRoom()
+    {
+        setAddresses({ QStringLiteral("192.168.1.5") });
+        openPage();
+        enabledCheck()->setChecked(true);
+        auto* room = host_->findChild<Ui::SpeakerRoom*>();
+        auto* allow = host_->findChild<QCheckBox*>(QStringLiteral("remoteSpeakers"));
+        QVERIFY(room != nullptr && allow != nullptr);
+        QVERIFY(!room->isVisible());
+        allow->setChecked(true);
+        QVERIFY(room->isVisible());
+        const auto place = [&](const char* name) {
+            return host_->findChild<QAbstractButton*>(QStringLiteral("speakerPlace-") + QLatin1String(name));
+        };
+        // Of the rows there now, this device's first.
+        const auto rows = [&]<typename Widget>(Widget*, const char* name) {
+            QList<Widget*> shown;
+            const auto all = room->findChildren<Widget*>(QLatin1String(name));
+            for (Widget* widget : all) {
+                if (!widget->isHidden())
+                    shown.append(widget);
+            }
+            return shown;
+        };
+        const auto chips = [&]() { return rows(static_cast<QPushButton*>(nullptr), "speakerChip"); };
+        const auto volumes = [&]() { return rows(static_cast<QSlider*>(nullptr), "speakerVolume"); };
+        const auto offsets = [&]() { return rows(static_cast<QSpinBox*>(nullptr), "speakerOffset"); };
+        QVERIFY(place("stereo")->isChecked());
+        QVERIFY(!volumes().first()->isVisible());
+
+        // This device's own place needs no guests.
+        QTest::mouseClick(place("frontLeft"), Qt::LeftButton, { }, QPoint(8, 8));
+        QTRY_VERIFY(place("frontLeft")->isChecked());
+        QVERIFY(!place("stereo")->isChecked());
+
+        QTcpSocket events;
+        send(events, "GET /api/events?animal=" + QUrl::toPercentEncoding(QStringLiteral("🦊")) + "&manual=1", { });
+        QTRY_COMPARE(remote().clients(), 1);
+        QTcpSocket join;
+        send(join, "POST /api/speaker", R"({"on":true,"place":"rear"})");
+        QTRY_COMPARE(chips().size(), 2);
+        QCOMPARE(chips().last()->text(), QStringLiteral("🦊"));
+
+        // Both are adjusted side by side, whichever is chosen.
+        QVERIFY(volumes().first()->isVisible());
+        volumes().last()->setValue(60);
+        QTRY_COMPARE(guest().value(QStringLiteral("volume")).toInt(), 60);
+        volumes().first()->setValue(35);
+        QTRY_COMPARE(remote().speakers().first().toMap().value(QStringLiteral("volume")).toInt(), 35);
+        QCOMPARE(guest().value(QStringLiteral("volume")).toInt(), 60);
+        offsets().last()->setValue(-120);
+        QTRY_COMPARE(guest().value(QStringLiteral("offsetMs")).toDouble(), -120.0);
+        QCOMPARE(offsets().first()->value(), 0);
+
+        // The guest chosen, then the place.
+        chips().last()->click();
+        QTRY_VERIFY(place("rear")->isChecked());
+        place("rearLeft")->click();
+        QTRY_COMPARE(guest().value(QStringLiteral("place")).toString(), QStringLiteral("rearLeft"));
+
+        // And dragged there: this device, from its place to another one.
+        QAbstractButton* from = place("frontLeft");
+        const QPoint grip(from->width() / 2, 43);
+        const QPoint over = from->mapFrom(room, place("center")->geometry().center());
+        QTest::mousePress(from, Qt::LeftButton, { }, grip);
+        QTest::mouseMove(from, (grip + over) / 2);
+        QTest::mouseMove(from, over);
+        saveThemeShots(QStringLiteral("speakers-drag"));
+        QTest::mouseRelease(from, Qt::LeftButton, { }, over);
+        QTRY_COMPARE(remote().speakers().first().toMap().value(QStringLiteral("place")).toString(),
+            QStringLiteral("center"));
+        QCOMPARE(guest().value(QStringLiteral("place")).toString(), QStringLiteral("rearLeft"));
+        saveThemeShots(QStringLiteral("speakers"));
+
+        // Gone: back to this device alone.
+        rows(static_cast<QPushButton*>(nullptr), "speakerStop").last()->click();
+        QTRY_COMPARE(remote().speakers().size(), 1);
+        QTRY_COMPARE(chips().size(), 1);
+        QVERIFY(place("center")->isChecked());
+        QVERIFY(!volumes().first()->isVisible());
+    }
+
+    // The player's button opens them, and the switch while they're off.
+    void speakersPanelFollowsTheSwitch()
+    {
+        setAddresses({ QStringLiteral("192.168.1.5") });
+        remote().setEnabled(true);
+        QPointer<Ui::SpeakersPanel> panel = new Ui::SpeakersPanel(remote());
+        QWidget button;
+        button.show();
+        panel->popup(&button);
+        auto* room = panel->findChild<Ui::SpeakerRoom*>();
+        auto* allow = panel->findChild<QCheckBox*>(QStringLiteral("speakersAllow"));
+        QVERIFY(room != nullptr && allow != nullptr);
+        QVERIFY(allow->isVisible() && !room->isVisible());
+        const int closedHeight = panel->height();
+        allow->click();
+        QVERIFY(remote().speakersAllowed());
+        QVERIFY(!allow->isVisible() && room->isVisible());
+        QVERIFY(panel->height() > closedHeight);
+        const int aloneHeight = panel->height();
+
+        QTcpSocket events;
+        send(events, "GET /api/events?animal=" + QUrl::toPercentEncoding(QStringLiteral("🦊")) + "&manual=1", { });
+        QTRY_COMPARE(remote().clients(), 1);
+        QTcpSocket join;
+        send(join, "POST /api/speaker", R"({"on":true})");
+        QTRY_VERIFY(panel->height() > aloneHeight);
+        shoot(*panel, QStringLiteral("speakers-panel"));
+        panel->close();
+        QTRY_VERIFY(panel.isNull());
+    }
+
+    void theMicrophonesLevelIsSeenWhileAdjusting()
+    {
+        setAddresses({ QStringLiteral("192.168.1.5") });
+        auto capture = std::make_unique<FakeMicrophone>();
+        auto* microphone = capture.get();
+        remote().setCalibrationCapture(std::move(capture));
+        remote().setEnabled(true);
+        remote().setSpeakersAllowed(true);
+        QTcpSocket events;
+        send(events, "GET /api/events?animal=" + QUrl::toPercentEncoding(QStringLiteral("🦊")) + "&manual=1", { });
+        QTRY_COMPARE(remote().clients(), 1);
+        QTcpSocket join;
+        send(join, "POST /api/speaker", R"({"on":true})");
+        QTRY_COMPARE(remote().speakers().size(), 2);
+
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString path = directory.filePath(QStringLiteral("silence.wav"));
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(FakeUpstream::silence(30, 48000, 2));
+        file.close();
+        auto& playback = core_->playback();
+        playback.setOutput("null", 0);
+        Track track { };
+        track.id = QStringLiteral("silence");
+        track.title = QStringLiteral("Silence");
+        track.durationMs = 30000;
+        playback.loadQueue({ { QStringLiteral("fake"), track, false, path } }, 0);
+        QTRY_VERIFY(playback.audioPlayer().calibrationPosition());
+
+        QPointer<Ui::SpeakersPanel> panel = new Ui::SpeakersPanel(remote());
+        QWidget button;
+        button.show();
+        panel->popup(&button);
+        auto* level = panel->findChild<QProgressBar*>(QStringLiteral("speakerMicrophoneLevel"));
+        auto* adjust = panel->findChild<QPushButton*>(QStringLiteral("speakerCalibrate"));
+        QVERIFY(level != nullptr && adjust != nullptr);
+        QVERIFY(!level->isVisible());
+        adjust->click();
+        QTRY_VERIFY(level->isVisible());
+        QCOMPARE(level->value(), 0);
+        QTRY_VERIFY(remote().calibration().value(QStringLiteral("silent")).toBool());
+        shoot(*panel, QStringLiteral("speakers-silent"));
+        microphone->peak = 0.1f;
+        QTRY_VERIFY(level->value() > 600);
+        const auto waves = panel->findChildren<QWidget*>(QStringLiteral("speakerSignal"));
+        QCOMPARE(waves.size(), 2);
+        QTRY_VERIFY_WITH_TIMEOUT(!waves[0]->toolTip().isEmpty() && !waves[1]->toolTip().isEmpty(), 15000);
+        QVERIFY(waves[0]->toolTip() != waves[1]->toolTip());
+        shoot(*panel, QStringLiteral("speakers-hearing"));
+        adjust->click();
+        QVERIFY(!level->isVisible());
+        panel->close();
+        QTRY_VERIFY(panel.isNull());
+    }
+
 private:
+    class FakeMicrophone : public WebRemote::MicrophoneCapture {
+    public:
+        QVariantList devices() override { return { }; }
+        // This device heard well, the guest barely over the noise.
+        QString start(const QString&, double seconds) override
+        {
+            using Signal = WebRemote::CalibrationSignal;
+            constexpr int rate = 48000;
+            recording = { std::vector<float>(size_t(seconds * rate)), Playback::SoundTimeline::Clock::now(), rate, false };
+            std::mt19937 random(57);
+            std::normal_distribution<float> noise(0, 0.02f);
+            for (float& sample : recording.samples)
+                sample = noise(random);
+            const Signal signal({ {}, {} });
+            for (int round = 0; round < Signal::rounds; ++round) {
+                for (int speaker = 0; speaker < 2; ++speaker) {
+                    const auto first = size_t((signal.slot(speaker, round) + 0.3) * rate);
+                    for (int i = 0; i < Signal::chirpSeconds * rate; ++i)
+                        recording.samples[first + i] += float((speaker ? 0.04 : 0.8) * Signal::chirp(double(i) / rate));
+                }
+            }
+            return { };
+        }
+        bool interrupted() const override { return false; }
+        float takePeak() override { return peak; }
+        Recording recorded() const override { return recording; }
+        Recording stop() override { return { }; }
+        float peak = 0;
+        Recording recording;
+    };
+
+    // A picture of it in the dark theme, when asked for.
+    static void shoot(QWidget& widget, const QString& name)
+    {
+        const QString dir = qEnvironmentVariable("CLOUDMUS_REMOTE_SHOTS");
+        if (dir.isEmpty())
+            return;
+        const QString prevSheet = qApp->styleSheet();
+        QApplication::setStyle(new Theme::CloudMusStyle(QStyleFactory::create(QStringLiteral("Fusion"))));
+        Theme::setModeOverride(Theme::Mode::Dark);
+        qApp->setStyleSheet(Theme::buildStyleSheet(Theme::Mode::Dark));
+        QTest::qWait(150);
+        widget.grab().save(dir + u'/' + name + QStringLiteral(".png"));
+        Theme::setModeOverride(std::nullopt);
+        qApp->setStyleSheet(prevSheet);
+    }
+
+    QVariantMap guest() { return remote().speakers().value(1).toMap(); }
+
+    // A guest's request; the reply isn't read.
+    void send(QTcpSocket& socket, const QByteArray& request, const QByteArray& body)
+    {
+        socket.setProxy(QNetworkProxy::NoProxy);
+        const QByteArray bytes = request + " HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer "
+            + core_->settings().webRemoteKey().toLatin1()
+            + "\r\nX-CloudMus-Client: speakerClient_01\r\nContent-Type: application/json\r\nContent-Length: "
+            + QByteArray::number(body.size()) + "\r\n\r\n" + body;
+        connect(&socket, &QTcpSocket::connected, &socket, [&socket, bytes]() { socket.write(bytes); });
+        socket.connectToHost(QHostAddress::LocalHost, quint16(remote().port()));
+    }
+
     ViewModel::RemoteControl& remote() { return core_->remoteControl(); }
 
     void setAddresses(QStringList hosts)
@@ -199,6 +441,7 @@ private:
         page_ = std::make_unique<Ui::Settings::RemotePage>(remote());
         host_ = std::make_unique<QDialog>();
         host_->setProperty("themed", true);
+        host_->setProperty("themedControls", true);
         auto* layout = new QVBoxLayout(host_.get());
         layout->setContentsMargins(
             Theme::Spacing::space5, Theme::Spacing::space5, Theme::Spacing::space5, Theme::Spacing::space5);
@@ -231,7 +474,7 @@ private:
     }
 
     // For looking at it: CLOUDMUS_REMOTE_SHOTS=<directory>.
-    void saveThemeShots() const
+    void saveThemeShots(const QString& name = QStringLiteral("remote-page")) const
     {
         const QString dir = qEnvironmentVariable("CLOUDMUS_REMOTE_SHOTS");
         if (dir.isEmpty())
@@ -251,7 +494,7 @@ private:
                 host_->resize(680, host_->height());
             QTest::qWait(50);
             const QString tag = mode == Theme::Mode::Dark ? QStringLiteral("dark") : QStringLiteral("light");
-            host_->grab().save(dir + QStringLiteral("/remote-page-") + tag + QStringLiteral(".png"));
+            host_->grab().save(dir + QLatin1Char('/') + name + QLatin1Char('-') + tag + QStringLiteral(".png"));
         }
     }
 

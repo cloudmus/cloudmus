@@ -45,7 +45,7 @@ void sendPost(
     QTcpSocket socket;
     socket.setProxy(QNetworkProxy::NoProxy);
     const QByteArray req = "POST " + path + " HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer " + key
-        + "\r\nX-CloudMus-Client: " + clientId + "\r\nContent-Type: application/json\r\nContent-Length: "
+        + "\r\nX-CloudMus-Client: " + clientId + "\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: "
         + QByteArray::number(body.size()) + "\r\n\r\n" + body;
     QByteArray reply;
     QObject::connect(&socket, &QTcpSocket::connected, &socket, [&socket, req]() { socket.write(req); });

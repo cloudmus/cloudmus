@@ -331,6 +331,18 @@ NowPlayingBar::NowPlayingBar(QWidget* parent)
     refreshToolTips();
     quietButton_->setAccessibleName(tr("Quiet mode"));
     connect(quietButton_, &QPushButton::clicked, this, &NowPlayingBar::quietToggled);
+    speakersButton_ = new IconHoverButton(QStringLiteral("speaker"), IconHoverButton::Scheme::Neutral, this);
+    speakersButton_->setObjectName(QStringLiteral("speakersButton"));
+    speakersButton_->setToolTip(tr("Speakers"));
+    speakersButton_->setAccessibleName(tr("Speakers"));
+    speakersButton_->setCheckable(true);
+    speakersButton_->hide();
+    connect(speakersButton_, &QPushButton::clicked, this, [this](bool checked) {
+        // Lit by setSpeakersState() only, not by the press.
+        speakersButton_->setChecked(!checked);
+        emit speakersClicked(speakersButton_);
+    });
+    slidersRow->addWidget(speakersButton_);
     slidersRow->addWidget(quietButton_);
     slidersRow->addWidget(volumeSlider_);
 
@@ -559,6 +571,12 @@ void NowPlayingBar::refreshToolTips()
         quietButton_->setToolTip(tip(tr("Quiet mode"), Action::ToggleQuiet));
     }
     downloadButton_->setToolTip(downloadsActive_ ? tr("Downloads") : tip(tr("Save to downloads"), Action::Download));
+}
+
+void NowPlayingBar::setSpeakersState(bool visible, bool playing)
+{
+    speakersButton_->setVisible(visible);
+    speakersButton_->setChecked(playing);
 }
 
 void NowPlayingBar::updatePlayPauseIcon()
