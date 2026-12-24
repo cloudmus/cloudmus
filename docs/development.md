@@ -417,7 +417,10 @@ removing the file named in `CLOUDMUS_STARTUP_MARKER`. After an ordinary crash
 `AppRun` uploads the event sentry-native stored, so it doesn't wait for the
 next start. Both respect the same setting and need a build with
 `CLOUDMUS_SENTRY_DSN` (`AppDir/usr/share/cloudmus/sentry-dsn`). To try the
-first: `QT_QPA_PLATFORM=nonexistent ./CloudMus-….AppImage`.
+first: `DISPLAY=:99 QT_QPA_PLATFORM=xcb ./CloudMus-….AppImage`. A start that
+fails for what the machine lacks is explained in the terminal and not reported
+(`environment_failure()` in `report.rs`): no display at all, a
+`QT_QPA_PLATFORM` the AppImage doesn't have, the system's libraries on NixOS.
 
 To try crash reporting on a release build (an AppImage, an installed
 Windows build), press **Ctrl+Shift+Alt+F12 five times** within three

@@ -195,6 +195,23 @@ fn a_start_without_a_display_is_told_apart() {
 }
 
 #[test]
+fn a_start_with_nowhere_to_show_a_window_is_explained_not_reported() {
+    let h = Harness::new("environment-failure");
+    h.child("echo 'This application failed to start because no Qt platform plugin could be initialized.' >&2; kill -ABRT $$");
+    let out = h.run();
+    assert_eq!(out.status.code(), Some(134));
+    assert!(stderr_of(&out).contains("not reporting: there is no display"), "{}", stderr_of(&out));
+    let out = h.command().env("DISPLAY", ":0").env("QT_QPA_PLATFORM", "offscreen").output().unwrap();
+    assert!(stderr_of(&out).contains("not reporting: QT_QPA_PLATFORM is set to \"offscreen\""), "{}", stderr_of(&out));
+    assert!(h.bodies().is_empty());
+
+    // A compositor that's there, only not told to us, may be our miss.
+    let _socket = std::os::unix::net::UnixListener::bind(h.root.join("runtime/wayland-1")).unwrap();
+    h.run();
+    assert_eq!(event(&h.bodies()[0])["tags"]["display"], "none");
+}
+
+#[test]
 fn a_login_launch_waits_for_the_compositor() {
     let h = Harness::new("wait-wayland");
     h.child(r#"echo "display=$WAYLAND_DISPLAY""#);
