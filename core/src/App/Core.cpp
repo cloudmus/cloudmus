@@ -97,7 +97,8 @@ Core::Core(QObject* parent)
                 sourceId, trackId, { stream.codec.value_or(QString()), stream.bitrateKbps.value_or(0) });
         });
     // A track played from the cache is never resolved, so its source never
-    // says what it is: the file itself does.
+    // says what it is, and a source may not know a stream's bitrate: the
+    // file itself does.
     connect(&trackStates_, &Library::TrackStates::streamQualityWanted, this,
         [this](const QString& sourceId, const QString& trackId) {
             const QString file = playback_.preloader().cachedFile(sourceId, trackId);
@@ -110,6 +111,12 @@ Core::Core(QObject* parent)
         });
     connect(&playback_, &Playback::PlaybackController::trackChanged, &trackStates_,
         [this](const Track& track, const QString& sourceId) { trackStates_.requestStreamQuality(sourceId, track.id); });
+    connect(&playback_.preloader(), &Playback::Preloader::ready, &trackStates_,
+        [this](const QString& sourceId, const QString& trackId) {
+            // Maybe another stream than the one that was cached there before.
+            probedFiles_.remove(playback_.preloader().cachedFile(sourceId, trackId));
+            trackStates_.requestStreamQuality(sourceId, trackId);
+        });
     connect(&playback_, &Playback::PlaybackController::errorOccurred, &messages_,
         [this](const QString& text) { messages_.error(text); });
     connect(&playback_, &Playback::PlaybackController::offlineNotice, &messages_,

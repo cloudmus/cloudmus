@@ -24,6 +24,28 @@ private slots:
         QCOMPARE(wanted.size(), 1);
     }
 
+    // A source may know the codec alone; the file then says the rest.
+    void aMissingBitrateIsAskedForAndKept()
+    {
+        Library::TrackStates states;
+        const QString s = QStringLiteral("s"), id = QStringLiteral("1"), aac = QStringLiteral("aac");
+        QSignalSpy wanted(&states, &Library::TrackStates::streamQualityWanted);
+        states.setStreamQuality(s, id, { aac, 0 });
+        states.requestStreamQuality(s, id);
+        QCOMPARE(wanted.size(), 1);
+
+        states.setStreamQuality(s, id, { aac, 96 });
+        states.requestStreamQuality(s, id);
+        QCOMPARE(wanted.size(), 1);
+
+        // Resolved again: nothing new.
+        states.setStreamQuality(s, id, { aac, 0 });
+        QCOMPARE(states.state(s, id).streamQuality->bitrateKbps, 96);
+        // Another codec is another stream.
+        states.setStreamQuality(s, id, { QStringLiteral("opus"), 0 });
+        QCOMPARE(states.state(s, id).streamQuality->bitrateKbps, 0);
+    }
+
     void streamQualityIsKeptPerTrackAndAnnounced()
     {
         Library::TrackStates states;

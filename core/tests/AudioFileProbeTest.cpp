@@ -45,6 +45,22 @@ private slots:
         QCOMPARE(told[3].codec, QStringLiteral("pcm_s16le"));
     }
 
+    // Of a video, the audio's own bitrate, or none: never the whole file's.
+    void aVideoIsToldByItsAudio()
+    {
+        Playback::AudioFileProbe probe;
+        QList<Playback::AudioFileProbe::Info> told;
+        const auto note = [&told](const Playback::AudioFileProbe::Info& info) { told.append(info); };
+        probe.probe(QFINDTESTDATA("data/mp4-video.sample"), note);
+        probe.probe(QFINDTESTDATA("data/mkv-video.sample"), note); // doesn't tell bitrates
+        QTRY_COMPARE(told.size(), 2);
+
+        QCOMPARE(told[0].codec, QStringLiteral("aac"));
+        QCOMPARE(told[0].bitrateKbps, 17);
+        QCOMPARE(told[1].codec, QStringLiteral("aac"));
+        QCOMPARE(told[1].bitrateKbps, 0);
+    }
+
     // Its mpv isn't kept around for nothing, and comes back when needed.
     void theMpvGoesWhenThereIsNothingToRead()
     {
