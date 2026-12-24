@@ -98,7 +98,28 @@ public class MainActivity extends QtActivity {
         CmLog.i(TAG, "permissions result: " + java.util.Arrays.toString(permissions) + " "
                 + java.util.Arrays.toString(results));
         CmLog.storageChanged();
-        startService(new Intent(this, PlaybackService.class).setAction(PlaybackService.ACTION_MUSIC_REFRESH));
+        tellService(new Intent(this, PlaybackService.class).setAction(PlaybackService.ACTION_MUSIC_REFRESH));
+    }
+
+    private void tellService(Intent command) {
+        if (tryService(command))
+            return;
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+            if (!isFinishing() && !isDestroyed())
+                tryService(command);
+        }, 1000);
+    }
+
+    // Android can take the app for one in the background for a moment yet, even
+    // in onResume(), and refuses then: an exception, which closed the app.
+    private boolean tryService(Intent command) {
+        try {
+            startService(command);
+            return true;
+        } catch (IllegalStateException error) {
+            CmLog.w(TAG, "the playback service can't be told " + command.getAction() + " yet: " + error.getMessage());
+            return false;
+        }
     }
 
     private void openAudio(Intent incoming) {
@@ -109,7 +130,7 @@ public class MainActivity extends QtActivity {
             .setDataAndType(incoming.getData(), incoming.getType())
             .setFlags(incoming.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION
                 | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION));
-        startService(command);
+        tellService(command);
         UiBridge.audioOpened();
     }
 
@@ -159,7 +180,7 @@ public class MainActivity extends QtActivity {
     protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
         if (code == DELETE_REQUEST)
-            startService(new Intent(this, PlaybackService.class).setAction(PlaybackService.ACTION_MUSIC_REFRESH));
+            tellService(new Intent(this, PlaybackService.class).setAction(PlaybackService.ACTION_MUSIC_REFRESH));
         if (code == UpdateServer.CHOOSE_REQUEST && result == RESULT_OK && data != null && data.getData() != null)
             UpdateServer.chosen(this, data.getData());
     }
@@ -231,7 +252,7 @@ public class MainActivity extends QtActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        startService(new Intent(this, PlaybackService.class).setAction(PlaybackService.ACTION_MUSIC_REFRESH));
+        tellService(new Intent(this, PlaybackService.class).setAction(PlaybackService.ACTION_MUSIC_REFRESH));
         UiBridge.startService(this);
         UpdateInstaller.clearUpdatedNotice(this);
     }
