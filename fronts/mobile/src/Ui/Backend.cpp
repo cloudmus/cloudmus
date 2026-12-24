@@ -65,6 +65,7 @@ Backend::Backend(App::MobileCore& core, QObject* parent)
     , sourceConnections_(&core.sourceSettingsScreen().connectionRows())
     , sourceFields_(&core.sourceSettingsScreen().fieldRows())
     , ready_(true)
+    , everReady_(true)
 {
     core_ = &core;
     connect(&core.viewSession(), &ViewModel::ViewSession::message, this, &Backend::message);
@@ -203,6 +204,12 @@ void Backend::acquire(QPointer<QObject>& slot, const QString& name)
     // them (Valid); QML binds to the meta-object it sees, so it must wait.
     connect(replica, &QRemoteObjectReplica::stateChanged, this, [this, name](QRemoteObjectReplica::State state) {
         qCInfo(lcBackend) << name << "replica:" << state;
+        // The connection's gone (NowPlaying alone is only held back), and the
+        // models ask for their rows anew when it's back. Ready once they have
+        // them: rows changed by what the views say then would be undone by an
+        // answer still on its way.
+        if (state == QRemoteObjectReplica::Suspect && name != Remote::Names::nowPlaying)
+            modelsInitialized_ = 0;
         updateReady();
         // After the new values' own signals, which come with this one.
         QMetaObject::invokeMethod(this, &Backend::updateCatchingUp, Qt::QueuedConnection);
@@ -255,7 +262,10 @@ Backend::Level* Backend::level(int depth)
     level.screen = screen;
     connect(screen, &QRemoteObjectReplica::stateChanged, this,
         [this, depth, tell](QRemoteObjectReplica::State state) {
-            levels_[depth].screenValid = state == QRemoteObjectReplica::Valid;
+            // Once there it stays, as the rest does (`ready`).
+            if (state != QRemoteObjectReplica::Valid)
+                return;
+            levels_[depth].screenValid = true;
             tell();
         });
     for (QPointer<QAbstractItemModel>* slot : { &level.tracks, &level.folders, &level.entries }) {
@@ -277,7 +287,7 @@ bool Backend::canOpen(int depth) const { return depth >= 0 && depth < Remote::Na
 
 Backend::ArtistLevel* Backend::artistLevel(int depth)
 {
-    if (!ready_ || !canOpen(depth))
+    if (!everReady_ || !canOpen(depth))
         return nullptr;
     if (auto it = artistLevels_.find(depth); it != artistLevels_.end())
         return &it.value();
@@ -309,7 +319,9 @@ Backend::ArtistLevel* Backend::artistLevel(int depth)
     level.screen = screen;
     connect(screen, &QRemoteObjectReplica::stateChanged, this,
         [this, depth, tell](QRemoteObjectReplica::State state) {
-            artistLevels_[depth].screenValid = state == QRemoteObjectReplica::Valid;
+            if (state != QRemoteObjectReplica::Valid)
+                return;
+            artistLevels_[depth].screenValid = true;
             tell();
         });
     const auto acquire = [&](QPointer<QAbstractItemModel>& slot, const QString& name) {
@@ -343,7 +355,7 @@ QObject* Backend::playlistScreenAt(int depth)
 {
     if (depth <= 0)
         return kept(playlistScreen());
-    const Level* found = ready_ ? level(depth) : nullptr;
+    const Level* found = everReady_ ? level(depth) : nullptr;
     return kept(found != nullptr && found->ready() ? found->screen.data() : nullptr);
 }
 
@@ -351,7 +363,7 @@ QAbstractItemModel* Backend::openTracksAt(int depth)
 {
     if (depth <= 0)
         return kept(openTracks());
-    const Level* found = ready_ ? level(depth) : nullptr;
+    const Level* found = everReady_ ? level(depth) : nullptr;
     return kept(found != nullptr && found->ready() ? found->tracks.data() : nullptr);
 }
 
@@ -359,7 +371,7 @@ QAbstractItemModel* Backend::openFoldersAt(int depth)
 {
     if (depth <= 0)
         return kept(openFolders());
-    const Level* found = ready_ ? level(depth) : nullptr;
+    const Level* found = everReady_ ? level(depth) : nullptr;
     return kept(found != nullptr && found->ready() ? found->folders.data() : nullptr);
 }
 
@@ -367,7 +379,7 @@ QAbstractItemModel* Backend::openEntriesAt(int depth)
 {
     if (depth <= 0)
         return kept(openEntries());
-    const Level* found = ready_ ? level(depth) : nullptr;
+    const Level* found = everReady_ ? level(depth) : nullptr;
     return kept(found != nullptr && found->ready() ? found->entries.data() : nullptr);
 }
 
@@ -412,6 +424,8 @@ void Backend::releasePulse()
 
 void Backend::tellPulseWatching()
 {
+    if (!ready_)
+        return; // told once it is
     if (QObject* screen = pulse())
         QMetaObject::invokeMethod(screen, "setWatching", Q_ARG(bool, pulseHolders_ > 0));
 }
@@ -423,7 +437,8 @@ void Backend::updateReady()
         // NowPlaying is held back while the view is hidden (Remote::Host), and
         // keeps its last values meanwhile. A core that's gone shows in the
         // others.
-        const bool heldBack = ready_ && static_cast<const QObject*>(replica) == nowPlaying_.data();
+        const bool heldBack = (ready_ || (!visible_ && replica->state() == QRemoteObjectReplica::Suspect))
+            && static_cast<const QObject*>(replica) == nowPlaying_.data();
         ready = ready && (heldBack || replica->state() == QRemoteObjectReplica::Valid);
     }
     if (ready == ready_)

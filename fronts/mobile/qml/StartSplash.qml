@@ -200,6 +200,14 @@ Item {
         onTriggered: splash._step(Math.min(frameTime, 0.05) * 1000)
     }
 
+    // No touch gets to the pages under it without a core to act on it.
+    readonly property SwipeShield _shield: SwipeShield { active: !splash.ready }
+    MouseArea {
+        anchors.fill: parent
+        enabled: !splash.ready
+        preventStealing: true
+    }
+
     Rectangle {
         anchors.fill: parent
         color: Theme.windowBackground

@@ -23,9 +23,12 @@ namespace Ui {
 // when the core runs in this process, Qt Remote Objects replicas of them
 // when it runs in another one (the Android playback service; `--split` on
 // the desktop). Both have the same properties and slots, so QML doesn't
-// know which it got. Until `ready` the objects are null; a remote core
-// that goes away (its process killed) makes it not ready again until the
-// core is back, so the views never act on replicas that lead nowhere.
+// know which it got. The objects are null until the first `ready`, and stay
+// from then on: a remote core that goes away (its process killed) makes it
+// not ready again until the core is back, while the pages that are up keep
+// the last values. Nothing done to them gets anywhere meanwhile: the start
+// screen, over the pages then, takes the touches (StartSplash.qml). What a
+// new core has to be told is told as `ready` comes, not as the objects change.
 class Backend : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool ready READ ready NOTIFY readyChanged)
@@ -105,26 +108,26 @@ public:
 
     bool ready() const { return ready_; }
     bool remote() const { return node_ != nullptr; }
-    QObject* nowPlaying() const { return ready_ ? nowPlaying_.data() : nullptr; }
-    QObject* playlist() const { return ready_ ? playlist_.data() : nullptr; }
-    QAbstractItemModel* tracks() const { return ready_ ? tracks_.data() : nullptr; }
-    QObject* settings() const { return ready_ ? settings_.data() : nullptr; }
-    QObject* library() const { return ready_ ? library_.data() : nullptr; }
-    QAbstractItemModel* sources() const { return ready_ ? sources_.data() : nullptr; }
-    QAbstractItemModel* favorites() const { return ready_ ? favorites_.data() : nullptr; }
-    QAbstractItemModel* otherPlaylists() const { return ready_ ? otherPlaylists_.data() : nullptr; }
-    QAbstractItemModel* savedArtists() const { return ready_ ? savedArtists_.data() : nullptr; }
-    QAbstractItemModel* savedAlbums() const { return ready_ ? savedAlbums_.data() : nullptr; }
-    QObject* downloadsScreen() const { return ready_ ? downloadsScreen_.data() : nullptr; }
-    QAbstractItemModel* downloads() const { return ready_ ? downloads_.data() : nullptr; }
-    QObject* searchScreen() const { return ready_ ? searchScreen_.data() : nullptr; }
-    QAbstractItemModel* searchSources() const { return ready_ ? searchSources_.data() : nullptr; }
-    QAbstractItemModel* searchArtists() const { return ready_ ? searchArtists_.data() : nullptr; }
-    QAbstractItemModel* searchAlbums() const { return ready_ ? searchAlbums_.data() : nullptr; }
-    QAbstractItemModel* searchTracks() const { return ready_ ? searchTracks_.data() : nullptr; }
-    QObject* mainScreen() const { return ready_ ? mainScreen_.data() : nullptr; }
-    QObject* playlistScreen() const { return ready_ ? playlistScreen_.data() : nullptr; }
-    QObject* playlistScreens() const { return ready_ ? playlistScreens_.data() : nullptr; }
+    QObject* nowPlaying() const { return everReady_ ? nowPlaying_.data() : nullptr; }
+    QObject* playlist() const { return everReady_ ? playlist_.data() : nullptr; }
+    QAbstractItemModel* tracks() const { return everReady_ ? tracks_.data() : nullptr; }
+    QObject* settings() const { return everReady_ ? settings_.data() : nullptr; }
+    QObject* library() const { return everReady_ ? library_.data() : nullptr; }
+    QAbstractItemModel* sources() const { return everReady_ ? sources_.data() : nullptr; }
+    QAbstractItemModel* favorites() const { return everReady_ ? favorites_.data() : nullptr; }
+    QAbstractItemModel* otherPlaylists() const { return everReady_ ? otherPlaylists_.data() : nullptr; }
+    QAbstractItemModel* savedArtists() const { return everReady_ ? savedArtists_.data() : nullptr; }
+    QAbstractItemModel* savedAlbums() const { return everReady_ ? savedAlbums_.data() : nullptr; }
+    QObject* downloadsScreen() const { return everReady_ ? downloadsScreen_.data() : nullptr; }
+    QAbstractItemModel* downloads() const { return everReady_ ? downloads_.data() : nullptr; }
+    QObject* searchScreen() const { return everReady_ ? searchScreen_.data() : nullptr; }
+    QAbstractItemModel* searchSources() const { return everReady_ ? searchSources_.data() : nullptr; }
+    QAbstractItemModel* searchArtists() const { return everReady_ ? searchArtists_.data() : nullptr; }
+    QAbstractItemModel* searchAlbums() const { return everReady_ ? searchAlbums_.data() : nullptr; }
+    QAbstractItemModel* searchTracks() const { return everReady_ ? searchTracks_.data() : nullptr; }
+    QObject* mainScreen() const { return everReady_ ? mainScreen_.data() : nullptr; }
+    QObject* playlistScreen() const { return everReady_ ? playlistScreen_.data() : nullptr; }
+    QObject* playlistScreens() const { return everReady_ ? playlistScreens_.data() : nullptr; }
     int levelsRevision() const { return levelsRevision_; }
     // The Playlist page's at `depth` of the stack (0: the one the Library
     // opens), and its rows and subfolders; null until they're to hand
@@ -139,21 +142,21 @@ public:
     Q_INVOKABLE QAbstractItemModel* openFoldersAt(int depth);
     Q_INVOKABLE QAbstractItemModel* openEntriesAt(int depth);
     Q_INVOKABLE void prepareLevel(int depth);
-    QAbstractItemModel* openTracks() const { return ready_ ? openTracks_.data() : nullptr; }
-    QAbstractItemModel* openFolders() const { return ready_ ? openFolders_.data() : nullptr; }
-    QAbstractItemModel* openEntries() const { return ready_ ? openEntries_.data() : nullptr; }
-    QObject* trackScreen() const { return ready_ ? trackScreen_.data() : nullptr; }
-    QAbstractItemModel* trackPlaylists() const { return ready_ ? trackPlaylists_.data() : nullptr; }
-    QObject* settingsScreen() const { return ready_ ? settingsScreen_.data() : nullptr; }
-    QAbstractItemModel* settingsSources() const { return ready_ ? settingsSources_.data() : nullptr; }
-    QAbstractItemModel* settingsProxies() const { return ready_ ? settingsProxies_.data() : nullptr; }
-    QObject* sourceSettings() const { return ready_ ? sourceSettings_.data() : nullptr; }
-    QAbstractItemModel* sourceConnections() const { return ready_ ? sourceConnections_.data() : nullptr; }
-    QAbstractItemModel* sourceFields() const { return ready_ ? sourceFields_.data() : nullptr; }
-    QObject* pulse() const { return ready_ ? pulse_.data() : nullptr; }
-    QObject* updateScreen() const { return ready_ ? updateScreen_.data() : nullptr; }
-    QObject* signInHelper() const { return ready_ ? signInHelper_.data() : nullptr; }
-    QObject* remoteControl() const { return ready_ ? remoteControl_.data() : nullptr; }
+    QAbstractItemModel* openTracks() const { return everReady_ ? openTracks_.data() : nullptr; }
+    QAbstractItemModel* openFolders() const { return everReady_ ? openFolders_.data() : nullptr; }
+    QAbstractItemModel* openEntries() const { return everReady_ ? openEntries_.data() : nullptr; }
+    QObject* trackScreen() const { return everReady_ ? trackScreen_.data() : nullptr; }
+    QAbstractItemModel* trackPlaylists() const { return everReady_ ? trackPlaylists_.data() : nullptr; }
+    QObject* settingsScreen() const { return everReady_ ? settingsScreen_.data() : nullptr; }
+    QAbstractItemModel* settingsSources() const { return everReady_ ? settingsSources_.data() : nullptr; }
+    QAbstractItemModel* settingsProxies() const { return everReady_ ? settingsProxies_.data() : nullptr; }
+    QObject* sourceSettings() const { return everReady_ ? sourceSettings_.data() : nullptr; }
+    QAbstractItemModel* sourceConnections() const { return everReady_ ? sourceConnections_.data() : nullptr; }
+    QAbstractItemModel* sourceFields() const { return everReady_ ? sourceFields_.data() : nullptr; }
+    QObject* pulse() const { return everReady_ ? pulse_.data() : nullptr; }
+    QObject* updateScreen() const { return everReady_ ? updateScreen_.data() : nullptr; }
+    QObject* signInHelper() const { return everReady_ ? signInHelper_.data() : nullptr; }
+    QObject* remoteControl() const { return everReady_ ? remoteControl_.data() : nullptr; }
 
     // A view that shows the pulse holds it while shown, and lets it go: the
     // core analyzes the music only while any view holds it. Counted here, so

@@ -13,6 +13,7 @@
 #include <QQmlApplicationEngine>
 #include <QQmlComponent>
 #include <QQmlEngine>
+#include <QQmlExpression>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QSGRendererInterface>
@@ -623,6 +624,10 @@ private slots:
         host.reset();
         QTRY_VERIFY(!backend.ready());
         host = std::make_unique<Remote::Host>(core, dir.filePath("core.sock"));
+        // Back while still hidden, or it would be started over and over.
+        QTRY_VERIFY_WITH_TIMEOUT(backend.ready(), 10000);
+        QTest::qWait(300);
+        QVERIFY(backend.ready());
         backend.setViewVisible(true);
         QTRY_VERIFY_WITH_TIMEOUT(backend.ready() && !backend.catchingUp(), 10000);
         QCOMPARE(backend.nowPlaying()->property("title").toString(), core.nowPlaying().title());
@@ -7114,6 +7119,84 @@ private slots:
         QTRY_VERIFY(!newCodeCell->isVisible());
 
         QVERIFY2(reportableErrors.isEmpty(), qPrintable(reportableErrors.join(QLatin1Char('\n'))));
+    }
+
+    // Android ends the core's process while the app is away: the pages that are
+    // up keep what they show, with no error, and go on with the new core.
+    void aLostCoreLeavesTheOpenPagesWhole_data()
+    {
+        QTest::addColumn<QString>("opener");
+        QTest::addColumn<QString>("name");
+        QTest::newRow("search") << "searchPage" << "searchPage";
+        QTest::newRow("source settings") << "sourceSettingsPage" << "sourceSettings";
+        QTest::newRow("proxy") << "proxyPage" << "proxy";
+    }
+
+    void aLostCoreLeavesTheOpenPagesWhole()
+    {
+        QFETCH(QString, opener);
+        QFETCH(QString, name);
+        QTemporaryDir dir;
+        App::MobileCore core({ dir.filePath("core.ini") });
+        playFake(core);
+        auto host = std::make_unique<Remote::Host>(core, dir.filePath("core.sock"));
+        Ui::Backend backend(dir.filePath("core.sock"));
+        QTRY_VERIFY_WITH_TIMEOUT(backend.ready(), 5000);
+
+        Ui::Platform platform(dir.path());
+        QQmlApplicationEngine engine;
+        QStringList errors;
+        QObject::connect(&engine, &QQmlEngine::warnings, &engine, [&](const QList<QQmlError>& warnings) {
+            for (const QQmlError& warning : warnings) {
+                if (Ui::isReportableQmlError(warning))
+                    errors.append(warning.toString());
+            }
+        });
+        engine.addImageProvider(QStringLiteral("aura"), new Ui::AuraImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new Ui::CoverImageProvider);
+        engine.addImageProvider(QStringLiteral("emoji"), new Ui::EmojiImageProvider);
+        engine.addImageProvider(QStringLiteral("qr"), new Ui::QrImageProvider);
+        engine.setInitialProperties({
+            { "backend", QVariant::fromValue<QObject*>(&backend) },
+            { "platform", QVariant::fromValue<QObject*>(&platform) },
+        });
+        engine.loadFromModule("Cloudmus.Mobile", "Main");
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(420, 860);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(startScreenGone(window));
+        QQmlExpression open(qmlContext(window), window, QStringLiteral("stack.open(%1)").arg(opener));
+        open.evaluate();
+        QVERIFY2(!open.hasError(), qPrintable(open.error().toString()));
+        QTRY_VERIFY(window->findChild<QQuickItem*>(name) != nullptr);
+        QTest::qWait(400);
+
+        QObject* mainScreen = backend.mainScreen();
+        QObject* settings = backend.settingsScreen();
+        const int rows = core.mainScreen().rows().rowCount();
+        QVERIFY(rows > 0);
+        QVERIFY(QMetaObject::invokeMethod(mainScreen, "setFilter", Q_ARG(QString, QStringLiteral("no such track"))));
+        QTRY_COMPARE(core.mainScreen().rows().rowCount(), 0);
+
+        host.reset();
+        QTRY_VERIFY(!backend.ready());
+        QCOMPARE(backend.mainScreen(), mainScreen);
+        QCOMPARE(backend.settingsScreen(), settings);
+        QTest::qWait(400);
+        QVERIFY2(errors.isEmpty(), qPrintable(errors.join(QLatin1Char('\n'))));
+
+        host = std::make_unique<Remote::Host>(core, dir.filePath("core.sock"));
+        QTRY_VERIFY_WITH_TIMEOUT(backend.ready(), 10000);
+        // Told anew: the page's own filter, which is none.
+        QTRY_COMPARE(core.mainScreen().rows().rowCount(), rows);
+        QTRY_COMPARE(backend.tracks()->rowCount(), rows);
+        // Live again, both ways.
+        QVERIFY(QMetaObject::invokeMethod(mainScreen, "setFilter", Q_ARG(QString, QStringLiteral("no such track"))));
+        QTRY_COMPARE(backend.tracks()->rowCount(), 0);
+        QVERIFY(startScreenGone(window));
+        QVERIFY2(errors.isEmpty(), qPrintable(errors.join(QLatin1Char('\n'))));
     }
 
     void remoteGuestsStripAndBlocking_data()

@@ -661,7 +661,7 @@ ApplicationWindow {
     // of its own that can't tell.
     readonly property bool appShown: Qt.application.state === Qt.ApplicationActive
     function tellViewShown() {
-        if (window.backend.mainScreen !== null)
+        if (window.backend.ready)
             window.backend.mainScreen.setViewShown(window.appShown)
     }
     onAppShownChanged: tellViewShown()

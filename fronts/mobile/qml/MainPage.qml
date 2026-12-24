@@ -232,7 +232,7 @@ Page {
     // The core outlives the page (Android closes the app, the music plays on)
     // and keeps the filter it was last given: it's told this page's each time
     // it's there, not only as it's typed.
-    readonly property QtObject _filteredScreen: backend.mainScreen
+    readonly property QtObject _filteredScreen: backend.ready ? backend.mainScreen : null
     on_FilteredScreenChanged: _sendFilter()
     function _sendFilter() {
         if (_filteredScreen)
