@@ -7655,6 +7655,31 @@ private slots:
         QCOMPARE(root->property("changes").toList().last().toList(), (QVariantList { "musicDir", usb + "/Music/b.cue" }));
     }
 
+    // A swipe across a dialog is the dialog's: the queue under it keeps its tracks.
+    void aSwipeOverADialogLeavesTheQueue()
+    {
+        QueueScreen screen;
+        screen.open(3);
+        if (QTest::currentTestFailed())
+            return;
+        const auto before = screen.ids();
+        const QPoint from = screen.row(2)->mapToScene(QPointF(60, screen.row(2)->height() / 2)).toPoint();
+        auto* main = screen.window->findChild<QQuickItem*>("playlist");
+        QVERIFY(main);
+        QVERIFY(QMetaObject::invokeMethod(main, "openFile"));
+        auto* picker = screen.window->findChild<QObject*>("openFilePicker");
+        QVERIFY(picker);
+        QTRY_COMPARE(picker->property("opened").toBool(), true);
+        screen.drag(from, from + QPoint(280, 0));
+        QTest::qWait(600);
+        QCOMPARE(screen.ids(), before);
+        // And with the dialog gone it's the queue's again.
+        QVERIFY(QMetaObject::invokeMethod(picker, "close"));
+        QTRY_COMPARE(picker->property("visible").toBool(), false);
+        screen.drag(from, from + QPoint(280, 0));
+        QTRY_COMPARE(screen.ids().size(), before.size() - 1);
+    }
+
     // "Open file" is only where there's a system to hand the file to, picks
     // among the audio, and remembers the folder.
     void openFilePicksAudio()

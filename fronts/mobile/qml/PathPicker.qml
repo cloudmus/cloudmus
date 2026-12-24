@@ -154,6 +154,7 @@ Popup {
         }
     }
 
+    readonly property SwipeShield _shield: SwipeShield { active: picker.visible }
     parent: Overlay.overlay
     width: parent ? parent.width : 0
     height: parent ? parent.height : 0
