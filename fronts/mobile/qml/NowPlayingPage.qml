@@ -228,6 +228,16 @@ Item {
                     // it read as closing the page, and a slip would cut the music
                     // (it's in the notification and in Settings).
                     IconButton {
+                        objectName: "nowPlayingSpeakers"
+                        visible: page.backend.remoteControl !== null && page.backend.remoteControl.enabled === true
+                        iconName: "speaker"
+                        // Lit while somebody plays the sound along.
+                        color: page.backend.remoteControl && page.backend.remoteControl.speakers
+                               && page.backend.remoteControl.speakers.length > 1 ? Theme.accent : "#FFFFFF"
+                        Accessible.name: qsTr("Speakers")
+                        onClicked: speakerSheet.open()
+                    }
+                    IconButton {
                         objectName: "nowPlayingMenu"
                         opacity: page.backend.trackScreen !== null && page.nowPlaying && page.nowPlaying.hasTrack === true ? 1 : 0
                         enabled: opacity > 0
@@ -295,6 +305,11 @@ Item {
                 bubbleParent: page
             }
         }
+    }
+
+    SpeakerSheet {
+        id: speakerSheet
+        remote: page.backend.remoteControl
     }
 
     // Over the bar, outside what clips the surface: the time a seek would land

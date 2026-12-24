@@ -15,6 +15,7 @@
 #include <QQmlEngine>
 #include <QQmlExpression>
 #include <QQuickItem>
+#include <QQuickItemGrabResult>
 #include <QQuickWindow>
 #include <QSGRendererInterface>
 #include <QDateTime>
@@ -35,6 +36,7 @@
 #include <cstring>
 #include <functional>
 #include <memory>
+#include <vector>
 
 #include <QClipboard>
 
@@ -7299,12 +7301,89 @@ private slots:
         QTRY_COMPARE(strip->property("guests").toList().size(), 3);
         QCOMPARE(strip->property("stacked").toBool(), false);
 
+        // Two of them become speakers; the settings place them in the room.
+        auto* roomCell = findItem(settingsPage, QStringLiteral("remoteSpeakerRoom"));
+        QVERIFY(roomCell);
+        settingsPage->setSize(QSizeF(420, 720));
+        settingsPage->setVisible(true);
+        QTRY_VERIFY(!roomCell->isVisible());
+        auto* allow = findItem(settingsPage, QStringLiteral("remoteSpeakers"));
+        QVERIFY(allow && QMetaObject::invokeMethod(allow, "toggled", Q_ARG(bool, true)));
+        QTRY_VERIFY(roomCell->isVisible());
+        std::vector<std::unique_ptr<QTcpSocket>> joins;
+        for (const QByteArray& id : { "mobGuest_000001", "mobGuest_000003" }) {
+            auto& sock = joins.emplace_back(std::make_unique<QTcpSocket>());
+            sock->setProxy(QNetworkProxy::NoProxy);
+            const QByteArray join = R"({"on":true,"place":"rear"})";
+            const QByteArray bytes = "POST /api/speaker HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer " + key
+                + "\r\nX-CloudMus-Client: " + id + "\r\nContent-Type: application/json\r\nContent-Length: "
+                + QByteArray::number(join.size()) + "\r\n\r\n" + join;
+            QObject::connect(sock.get(), &QTcpSocket::connected, sock.get(), [s = sock.get(), bytes]() { s->write(bytes); });
+            sock->connectToHost(QHostAddress::LocalHost, quint16(port));
+            QTRY_COMPARE(core.remoteControl().speakers().size(), qsizetype(joins.size()) + 1);
+        }
+        auto* room = roomCell->findChild<QQuickItem*>(QStringLiteral("speakerPlaces"));
+        QVERIFY(room);
+        room = room->parentItem();
+        QTRY_COMPARE(room->property("speakers").toList().size(), 3);
+        const auto tap = [&](const char* place) {
+            auto* button = findItem(room, QStringLiteral("speakerPlace-") + QLatin1String(place));
+            return button && QMetaObject::invokeMethod(button, "clicked");
+        };
+        const auto placeOf = [&](int index) {
+            return core.remoteControl().speakers().at(index).toMap().value(QStringLiteral("place")).toString();
+        };
+        QVERIFY(tap("frontLeft"));
+        QTRY_COMPARE(placeOf(0), QStringLiteral("frontLeft"));
+        QVERIFY(room->setProperty("chosenId", QStringLiteral("mobGuest_000003")));
+        QTRY_VERIFY(room->property("guestChosen").toBool());
+        QVERIFY(tap("rearRight"));
+        QTRY_COMPARE(placeOf(2), QStringLiteral("rearRight"));
+        QCOMPARE(placeOf(1), QStringLiteral("rear"));
+        core.remoteControl().setSpeakerOffset(QStringLiteral("mobGuest_000003"), -120);
+        // A row for each: this device, then the guests in their order.
+        const auto inRow = [&](int index, const char* name) -> QQuickItem* {
+            int seen = 0;
+            const auto children = room->childItems();
+            for (QQuickItem* child : children) {
+                if (child->objectName() == QLatin1String("speakerRow") && seen++ == index)
+                    return findItem(child, QLatin1String(name));
+            }
+            return nullptr;
+        };
+        auto* offset = inRow(2, "speakerOffset");
+        QVERIFY(offset);
+        core.remoteControl().setSpeakerVolume(QStringLiteral("mobGuest_000001"), 40);
+        QTRY_VERIFY(inRow(1, "speakerVolume") && inRow(1, "speakerVolume")->property("value").toInt() == 40);
+        QCOMPARE(inRow(2, "speakerVolume")->property("value").toInt(), 100);
+        // Several taps in a row go out as one change, the last.
+        QVERIFY(QMetaObject::invokeMethod(inRow(1, "speakerOffset"), "moved", Q_ARG(int, 5)));
+        QVERIFY(QMetaObject::invokeMethod(inRow(1, "speakerOffset"), "moved", Q_ARG(int, 10)));
+        QCOMPARE(inRow(1, "speakerOffset")->property("value").toInt(), 10);
+        QTRY_COMPARE(
+            core.remoteControl().speakers().at(1).toMap().value(QStringLiteral("offsetMs")).toDouble(), 10.0);
+        QTRY_COMPARE(offset->property("value").toInt(), -120);
+        if (const QString shots = qEnvironmentVariable("CLOUDMUS_MOBILE_SHOTS"); !shots.isEmpty()) {
+            QTest::qWait(600);
+            const auto grab = room->grabToImage();
+            QVERIFY(grab);
+            QSignalSpy ready(grab.get(), &QQuickItemGrabResult::ready);
+            QVERIFY(ready.wait());
+            QVERIFY(grab->saveToFile(QDir(shots).filePath(QStringLiteral("speaker-room.png"))));
+        }
+        auto* stop = inRow(2, "speakerStop");
+        QVERIFY(stop && QMetaObject::invokeMethod(stop, "clicked"));
+        QTRY_COMPARE(core.remoteControl().speakers().size(), 2);
+        QTRY_COMPARE(room->property("guestChosen").toBool(), false);
+        core.remoteControl().setSpeakersAllowed(false);
+        settingsPage->setVisible(false);
+
         // Activity signal propagates over local and QtRO split modes.
         QTcpSocket actSock;
         actSock.setProxy(QNetworkProxy::NoProxy);
         const QByteArray body = "{\"volume\":70}";
         const QByteArray post = "POST /api/player/volume HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer " + key
-            + "\r\nX-CloudMus-Client: mobGuest_000001\r\nContent-Type: application/json\r\nContent-Length: "
+            + "\r\nX-CloudMus-Client: mobGuest_000001\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: "
             + QByteArray::number(body.size()) + "\r\n\r\n" + body;
         QByteArray actReply;
         QObject::connect(&actSock, &QTcpSocket::connected, &actSock, [&actSock, post]() { actSock.write(post); });

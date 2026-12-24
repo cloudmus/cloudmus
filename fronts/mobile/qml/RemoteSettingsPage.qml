@@ -127,6 +127,19 @@ SettingsSubpage {
                 font.pixelSize: Theme.fontSmall
             }
         }
+        SettingSwitch {
+            objectName: "remoteSpeakers"
+            shown: page.remoteEnabled
+            title: qsTr("Let guests play the sound on their devices")
+            description: qsTr("Phones and computers with the remote open can play the music together with this device, each as a speaker in the room.")
+            checked: page.remote !== null && page.remote.speakersAllowed === true
+            onToggled: (checked) => { if (page.remote) page.remote.setSpeakersAllowed(checked) }
+        }
+        SettingsCell {
+            objectName: "remoteSpeakerRoom"
+            shown: page.remoteEnabled && page.remote.speakersAllowed === true
+            SpeakerRoom { remote: page.remote }
+        }
         SettingStepper {
             objectName: "remoteActivitySeconds"
             shown: page.remoteEnabled
