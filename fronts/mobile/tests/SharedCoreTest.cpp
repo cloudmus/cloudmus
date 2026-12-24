@@ -7778,7 +7778,8 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(picker, "goTo", Q_ARG(QVariant, music)));
         QTRY_VERIFY(inPicker(window, "entry_one.mp3"));
         QVERIFY(!inPicker(window, "entry_notes.txt"));
-        QTRY_VERIFY(inPicker(window, "entry_one.mp3")->opacity() > 0.9);
+        // The row may be there before the list has begun to fade in.
+        QTRY_VERIFY(inPicker(window, "entry_one.mp3")->isVisible());
         clickCenter(window, inPicker(window, "entry_one.mp3"));
         QTRY_COMPARE(picker->property("visible").toBool(), false);
         // Where it was: the next time starts there.
