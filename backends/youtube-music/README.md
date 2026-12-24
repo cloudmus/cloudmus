@@ -12,7 +12,7 @@ resolve stream URLs.
   My Mix 1–7, Discover, Replay…) played like My Wave — see `radio.py`.
   Listened tracks are added to the account's YouTube history, which feeds
   its recommendations; there's no other radio feedback on YouTube's side.
-- Streams (`providesStream`, with preloading), audio-only, no `ffmpeg`. The
+- Streams (`providesStream`, with preloading), usually audio-only. The
   **Quality** setting caps the bitrate (best ≈130 kbps, or up to 70 / 50
   kbps to save traffic); Opus is preferred to AAC at the same tier.
   Saving a track is the front's job (`downloadFromStream`): it downloads
@@ -22,24 +22,35 @@ resolve stream URLs.
 ## When YouTube asks "are you human"
 
 YouTube may refuse streams to a connection ("Sign in to confirm you're not a
-bot"). The backend then reports the track as `blocked` (`docs/protocol.md`
-§9.1) and the front stops playing instead of going through the queue. What
-helps:
+bot"). For 30 minutes after a guest sees this check, the backend asks for a
+small progressive stream with both video and audio before trying ordinary
+audio-only streams again. It tries the same fallback if every guest audio
+attempt gets HTTP 403. These streams carry video data and use their own
+bitrate, regardless of the **Quality** setting.
 
-- another connection (the source's **Connection** setting);
-- **Settings → Get streams with your account**, off by default: yt-dlp is
-  given the signed-in session's cookies, in memory only. YouTube may restrict
-  or ban an account used this way. The request is made as the browser's first
-  account.
+The backend keeps the last guest cookies that produced an accepted ordinary
+stream. It can try a new visitor after HTTP 403 or an unavailable answer and
+saves that visitor's cookies only after an ordinary stream passes the check.
+The progressive guest clients keep their own cookies in memory.
+
+If the fallback also fails after a bot check, the backend reports the track as
+`blocked` (`docs/protocol.md` §9.1) and the front stops advancing through the
+queue. A different **Connection** in the source settings can help.
+**Settings → Get streams with your account** is off by default. When enabled,
+yt-dlp uses the first signed-in browser account's cookies in memory. If that
+audio stream gets HTTP 403 before yt-dlp's availability time, the backend
+rechecks the same URL while YouTube makes it available. After a refusal, it
+checks the same answer for a progressive stream, then tries the progressive
+guest clients. YouTube may restrict or ban an account used for streams.
 
 ## JavaScript engine
 
 yt-dlp solves YouTube's challenges with the scripts of `yt-dlp-ejs` run in a
-JavaScript engine; without one it is down to a single YouTube client. That one
-client is what a guest asks, as it is quicker; the engine and the clients that
-need it come in when it gives no stream, or its URL is refused. Streams with
-the account need the engine for every track. The
-packages carry QuickJS-ng (`CLOUDMUS_JS_RUNTIME`, or `qjs` in the bundled
+JavaScript engine. Ordinary guest playback starts without the engine for a
+quicker request and can use it when no audio stream is available or the URL
+gets HTTP 403. Account streams and the progressive guest clients
+(`web_music` and `web_embedded`) use the engine from the start. The packages
+carry QuickJS-ng (`CLOUDMUS_JS_RUNTIME`, or `qjs` in the bundled
 interpreter's scripts folder); from a checkout, `deno`, Node 22+ or QuickJS on
 `PATH` is used. The newest few players that yt-dlp prepares are kept in
 `yt-dlp/` under the [CloudMus cache directory](../../README.md#file-locations).
