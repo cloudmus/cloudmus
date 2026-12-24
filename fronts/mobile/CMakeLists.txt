@@ -288,6 +288,7 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/NetworkSettingsPage.qml
         qml/RemoteGuestsStrip.qml
         qml/RemoteSettingsPage.qml
+        qml/PathCrumbs.qml
         qml/PathPicker.qml
         qml/PlaybackSettingsPage.qml
         qml/PrivacySettingsPage.qml

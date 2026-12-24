@@ -115,21 +115,35 @@ Popup {
         picked(path)
         close()
     }
-    // The path in readable parts: the storage's name, then the folders in it.
+    // The path in readable parts: the storages, the one it's on, the folders in it.
     readonly property var crumbs: {
+        const parts = [{ title: qsTr("Storage"), path: "", icon: "" }]
         if (atTop)
-            return []
-        const volume = currentVolume
-        if (volume === null)
-            return _trimmed(currentPath).split("/").filter(part => part !== "")
-        const root = _trimmed(volume.path)
-        const rest = _trimmed(currentPath).slice(root === "/" ? 1 : root.length).split("/").filter(part => part !== "")
-        return [volume.title].concat(rest)
+            return parts
+        // Not `currentVolume`: it may still be of the path before this one.
+        const volume = volumeOf(currentPath)
+        const root = volume !== null ? _trimmed(volume.path) : "/"
+        if (volume !== null)
+            parts.push({ title: volume.title, path: volume.path, icon: volume.removable ? "usb_drive" : "smartphone" })
+        let at = root === "/" ? "" : root
+        for (const name of _trimmed(currentPath).slice(at.length).split("/")) {
+            if (name === "")
+                continue
+            at += "/" + name
+            parts.push({ title: name, path: at, icon: "" })
+        }
+        return parts
     }
-    // A long one keeps its beginning and its end.
-    readonly property string crumbsText: {
-        const parts = crumbs.length > 4 ? [crumbs[0], "…", crumbs[crumbs.length - 2], crumbs[crumbs.length - 1]] : crumbs
-        return parts.join("  /  ")
+    // To a folder the path goes through: as many levels up at once.
+    function goToCrumb(index) {
+        const levels = crumbs.length - 1 - index
+        const path = crumbs[index].path
+        if (path === "") {
+            goTop()
+        } else {
+            _descended = Math.max(0, _descended - levels)
+            goTo(path)
+        }
     }
     readonly property bool compact: height < Theme.dp(480)
 
@@ -234,7 +248,7 @@ Popup {
                     width: root.columnWidth
                     height: parent.height
                     x: (parent.width - width) / 2
-                    spacing: Theme.spacing
+                    spacing: 0
                     IconButton {
                         objectName: "pathPickerUp"
                         Layout.leftMargin: Theme.dp(4)
@@ -243,18 +257,13 @@ Popup {
                         Accessible.name: qsTr("Up")
                         onClicked: picker.up()
                     }
-                    Text {
+                    PathCrumbs {
                         objectName: "pathPickerPath"
                         Layout.fillWidth: true
-                        Layout.rightMargin: Theme.padding
-                        text: picker.atTop ? qsTr("Storage") : picker.crumbsText
-                        textFormat: Text.PlainText
-                        elide: Text.ElideLeft
-                        maximumLineCount: 1
-                        color: picker.atTop ? Theme.inkSecondary : Theme.ink
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontBody
-                        font.weight: Font.DemiBold
+                        Layout.fillHeight: true
+                        fadeColor: Theme.surface100
+                        parts: picker.crumbs
+                        onChosen: (index) => picker.goToCrumb(index)
                     }
                 }
             }
