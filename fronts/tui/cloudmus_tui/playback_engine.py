@@ -69,7 +69,9 @@ class PlaybackEngine:
 
         # See ym_player/player.py: native PipeWire AO is unreliable with this
         # packaging, route through pulse/alsa (pipewire-pulse on PipeWire desktops).
-        self.mpv = mpv_mod.MPV(ao="pulse,alsa")
+        # Disable video so streams carrying a video track (e.g. progressive MP4
+        # fallbacks) never open a window; matches core/src/Playback/AudioPlayer.cpp.
+        self.mpv = mpv_mod.MPV(ao="pulse,alsa", vid="no")
         self.mpv.volume = 100
 
         self.queue: list[QueueEntry] = []

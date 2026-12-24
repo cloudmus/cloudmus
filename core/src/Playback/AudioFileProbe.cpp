@@ -116,16 +116,21 @@ void AudioFileProbe::finish(const Info& info)
 AudioFileProbe::Info AudioFileProbe::read() const
 {
     Info info;
+    bool video = false;
     const qint64 tracks = intProperty(mpv_, "track-list/count");
     for (qint64 i = 0; i < tracks; ++i) {
         const QByteArray track = "track-list/" + QByteArray::number(i);
-        if (stringProperty(mpv_, track + "/type") != QLatin1String("audio"))
+        const QString type = stringProperty(mpv_, track + "/type");
+        // A cover is told as a video track too.
+        if (type == QLatin1String("video") && stringProperty(mpv_, track + "/albumart") != QLatin1String("yes"))
+            video = true;
+        if (type != QLatin1String("audio") || !info.codec.isEmpty())
             continue;
         info.codec = stringProperty(mpv_, track + "/codec");
         info.bitrateKbps = int(std::llround(double(intProperty(mpv_, track + "/demux-bitrate")) / 1000.0));
-        break;
     }
-    if (info.bitrateKbps <= 0) {
+    // With a video in it the size says nothing of the audio.
+    if (info.bitrateKbps <= 0 && !video) {
         // The container doesn't say (Opus in WebM): the file's size over
         // its length — the container's own share is a few percent at most
         // for audio alone.

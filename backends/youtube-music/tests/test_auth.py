@@ -13,6 +13,8 @@ _verify_login = auth_module._verify_login
 @pytest.fixture(autouse=True)
 def _no_network(monkeypatch):
     monkeypatch.setattr(auth_module, "_verify_login", lambda path: None)
+    # Constructing a browser-auth YTMusic client otherwise fetches a visitor ID.
+    monkeypatch.setattr("ytmusicapi.ytmusic.get_visitor_id", lambda request: {})
 
 
 def _notify_recorder():
