@@ -370,7 +370,9 @@ drives and cards (below). In the source settings you can also set a music
 folder: type its absolute path, or pick it in the app's own dialog
 (`PathPicker.qml`, `FolderModel`). The dialog lists the device's storage and
 each mounted drive, under the app's own Android permissions; the system's
-picker isn't used, as a head unit may have none. Any source's `path` setting
+picker isn't used, as a head unit may have none. The path over the list is a
+row of chips (`PathCrumbs.qml`): a tap on one goes to that folder, and a long
+path is shown by its end and swiped to its beginning. Any source's `path` setting
 gets it, a folder or a file (`pathKind`, `fileExtensions`). **Open file** in
 the main page's menu picks a track with it, and plays it as **Open with
 CloudMus** does.

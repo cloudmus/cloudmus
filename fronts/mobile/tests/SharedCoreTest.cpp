@@ -161,6 +161,15 @@ QVariantMap volume(const QString& title, const QString& path, bool removable, bo
 // What's in sight in the picker, by object name.
 QQuickItem* inPicker(QQuickWindow* window, const QString& name) { return findItem(window->contentItem(), name); }
 
+// The picker's path, as its chips have it.
+QStringList pickerPath(QQuickWindow* window)
+{
+    QStringList titles;
+    while (auto* chip = inPicker(window, QStringLiteral("crumb_%1").arg(titles.size())))
+        titles.append(chip->property("text").toString());
+    return titles;
+}
+
 void clickCenter(QQuickWindow* window, QQuickItem* item)
 {
     QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
@@ -7360,7 +7369,7 @@ private slots:
         auto* page = window->property("contentItem").value<QQuickItem*>();
         QVERIFY(page);
         QTRY_COMPARE(page->opacity(), 0.0);
-        QCOMPARE(inPicker(window, "pathPickerPath")->property("text").toString(), QStringLiteral("Storage"));
+        QTRY_COMPARE(pickerPath(window), (QStringList { "Storage" }));
         QVERIFY(!shown("pathPickerChoose"));
 
         // Two of them, the device's first.
@@ -7369,7 +7378,7 @@ private slots:
         QTRY_VERIFY(shown("volume_1"));
         clickCenter(window, shown("volume_1"));
         QTRY_COMPARE(path(), usb);
-        QCOMPARE(inPicker(window, "pathPickerPath")->property("text").toString(), QStringLiteral("KINGSTON"));
+        QTRY_COMPARE(pickerPath(window), (QStringList { "Storage", "KINGSTON" }));
         // Folders, and the audio only, the files not pressed.
         QTRY_VERIFY(shown("entry_Rock"));
         QVERIFY(inPicker(window, "entry_loose.mp3"));
@@ -7385,7 +7394,7 @@ private slots:
         QTRY_VERIFY(shown("entry_Album"));
         clickCenter(window, shown("entry_Album"));
         QTRY_COMPARE(path(), usb + "/Rock/Album");
-        QCOMPARE(inPicker(window, "pathPickerPath")->property("text").toString(), QStringLiteral("KINGSTON  /  Rock  /  Album"));
+        QTRY_COMPARE(pickerPath(window), (QStringList { "Storage", "KINGSTON", "Rock", "Album" }));
         QTRY_VERIFY(inPicker(window, "entry_one.mp3"));
         QVERIFY(!inPicker(window, "entry_cover.jpg"));
 
@@ -7464,6 +7473,88 @@ private slots:
         clickCenter(window, shown("entry_Music"));
         QTRY_COMPARE(inPicker(window, "pathPickerNotice")->property("kind").toString(), QStringLiteral("empty"));
         QTRY_VERIFY(shown("pathPickerChoose"));
+    }
+
+    // The path's chips: a long one is shown by its end and swiped to its
+    // beginning, and a tap on one goes to its folder.
+    void pathPickerGoesToAFolderOfThePath()
+    {
+        QTemporaryDir dir;
+        const QString usb = dir.filePath("usb");
+        const QString deep = usb + "/Collections/Classical music/Symphonies/Late period/Recordings";
+        QVERIFY(QDir().mkpath(deep + "/Live"));
+
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData(kPickerWindow, QUrl());
+        std::unique_ptr<QObject> root(component.create());
+        QVERIFY2(root, qPrintable(component.errorString()));
+        auto* window = qobject_cast<QQuickWindow*>(root.get());
+        QObject* picker = root->property("picker").value<QObject*>();
+        QObject* platform = root->property("platform").value<QObject*>();
+        QVERIFY(window && picker && platform);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        const auto path = [&] { return picker->property("currentPath").toString(); };
+
+        platform->setProperty("storageVolumes", QVariantList { volume("KINGSTON", usb, true) });
+        QVERIFY(QMetaObject::invokeMethod(picker, "show", Q_ARG(QVariant, "directory"), Q_ARG(QVariant, deep),
+            Q_ARG(QVariant, QVariantList())));
+        QTRY_COMPARE(picker->property("opened").toBool(), true);
+        QCOMPARE(pickerPath(window), (QStringList { "Storage", "KINGSTON", "Collections", "Classical music",
+                                         "Symphonies", "Late period", "Recordings" }));
+        auto* view = inPicker(window, "pathCrumbsView");
+        QVERIFY(view);
+        const auto x = [&] { return view->property("contentX").toReal(); };
+        const auto end = [&] {
+            return std::max(0.0, view->property("contentWidth").toReal() - view->width());
+        };
+        QTRY_VERIFY(end() > 100);
+        QTRY_COMPARE(x(), end());
+
+        // Deeper, by a tap in the list: the end again.
+        QTRY_VERIFY(inPicker(window, "entry_Live"));
+        clickCenter(window, inPicker(window, "entry_Live"));
+        QTRY_COMPARE(path(), deep + "/Live");
+        QTRY_COMPARE(pickerPath(window).size(), 8);
+        QTest::qWait(500);
+        QCOMPARE(x(), end());
+
+        // Two up at once.
+        clickCenter(window, inPicker(window, "crumb_5"));
+        QTRY_COMPARE(path(), usb + "/Collections/Classical music/Symphonies/Late period");
+        QTRY_COMPARE(pickerPath(window).size(), 6);
+        QTest::qWait(500);
+        QCOMPARE(x(), end());
+
+        // Swiped to the beginning, which stays there, for the first folder.
+        const QPoint from = view->mapToScene(QPointF(40, view->height() / 2)).toPoint();
+        const std::unique_ptr<QPointingDevice> finger(QTest::createTouchDevice());
+        for (int swipe = 0; swipe < 6 && x() > 0; ++swipe) {
+            QTest::touchEvent(window, finger.get()).press(0, from, window);
+            for (int step = 1; step <= 10; ++step) {
+                QTest::qWait(10);
+                QTest::touchEvent(window, finger.get()).move(0, from + QPoint(step * 25, 0), window);
+            }
+            QTest::touchEvent(window, finger.get()).release(0, from + QPoint(250, 0), window);
+            QTRY_COMPARE(view->property("moving").toBool(), false);
+        }
+        QCOMPARE(x(), 0.0);
+        QCOMPARE(path(), usb + "/Collections/Classical music/Symphonies/Late period");
+        clickCenter(window, inPicker(window, "crumb_2"));
+        QTRY_COMPARE(path(), usb + "/Collections");
+        QTRY_COMPARE(pickerPath(window), (QStringList { "Storage", "KINGSTON", "Collections" }));
+        QTRY_COMPARE(x(), 0.0);
+
+        // Where it is already isn't a button; the first one is the storages.
+        QVERIFY(!inPicker(window, "crumb_2")->isEnabled());
+        clickCenter(window, inPicker(window, "crumb_0"));
+        QTRY_COMPARE(path(), QString());
+        QTRY_COMPARE(pickerPath(window), QStringList { "Storage" });
+        QVERIFY(picker->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_COMPARE(picker->property("visible").toBool(), false);
     }
 
     // Another folder is seen from its beginning, however far down the one before
@@ -7911,6 +8002,9 @@ private slots:
             QVERIFY(QMetaObject::invokeMethod(picker, "goTo", Q_ARG(QVariant, usb + "/Rock/Greatest hits of all time")));
             QTest::qWait(700);
             window->grabWindow().save(prefix + QStringLiteral("-deep.png"));
+            QVERIFY(QMetaObject::invokeMethod(picker, "goToCrumb", Q_ARG(QVariant, 2)));
+            QTest::qWait(150);
+            window->grabWindow().save(prefix + QStringLiteral("-going-up.png"));
             QVERIFY(QMetaObject::invokeMethod(picker, "goTo", Q_ARG(QVariant, dir.filePath("card"))));
             QTest::qWait(700);
             window->grabWindow().save(prefix + QStringLiteral("-denied.png"));
