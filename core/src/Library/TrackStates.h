@@ -79,7 +79,7 @@ public:
     // said neither codec nor bitrate.
     void setStreamQuality(const QString& sourceId, const QString& trackId, const StreamQuality& quality);
     // Somebody is about to show the track's stream quality: tells
-    // streamQualityWanted() unless it is known already.
+    // streamQualityWanted() unless it is known already, bitrate included.
     void requestStreamQuality(const QString& sourceId, const QString& trackId);
     // The source said the track can't be played (reason "unavailable",
     // docs/protocol.md §9.1). Lasts for the run.
