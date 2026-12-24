@@ -11,6 +11,7 @@
 #include <QTimer>
 #include <QUrlQuery>
 
+#include <chrono>
 #include <functional>
 
 class QTcpServer;
@@ -30,6 +31,7 @@ struct Request {
     QUrlQuery query;
     QHash<QByteArray, QByteArray> headers; // names in lower case
     QByteArray body;
+    std::chrono::steady_clock::time_point receivedAt;
     QHostAddress peer;
     // This device's address the client reached it by: the network that works.
     QHostAddress local;
@@ -71,6 +73,7 @@ private:
     friend class HttpServer;
     Exchange(QTcpSocket* socket, HttpServer* server);
     void onClientData();
+    void nextRequest();
     int parseHead(QByteArrayView head);
     bool write(const QByteArray& bytes);
     bool writeEvent(const QByteArray& bytes);
@@ -83,6 +86,10 @@ private:
     QTimer keepAlive_ { this };
     QByteArray head_;
     qsizetype bodyLength_ = -1;
+    bool http10_ = false;
+    bool closeAfterResponse_ = true;
+    bool waitingForNext_ = false;
+    bool idle_ = false;
     bool dispatched_ = false;
     bool headOnly_ = false;
     bool answered_ = false;
@@ -90,7 +97,7 @@ private:
 };
 
 // A small HTTP/1.1 server for devices on the local network (docs/web-remote.md):
-// one request a connection, bodies of a known length, event streams kept alive
+// sequential requests with bodies of a known length, event streams kept alive
 // with a comment. No TLS and no knowledge of what it serves: the handler
 // answers every request, keys included.
 class HttpServer : public QObject {

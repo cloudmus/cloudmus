@@ -16,6 +16,7 @@ using namespace WebRemote;
 namespace {
 
 constexpr QByteArrayView kGet("GET / HTTP/1.1\r\nHost: localhost\r\n\r\n");
+constexpr QByteArrayView kGetClose("GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
 
 class Client : public QTcpSocket {
 public:
@@ -51,7 +52,7 @@ private slots:
         Client client(server);
         QTRY_COMPARE(client.state(), QTcpSocket::ConnectedState);
         const QByteArray head = "post /caf%C3%A9/%252F?q=a%26b HTTP/1.1\r\nHost: localhost\r\n"
-                                "X-FiElD: \tvalue \t\r\nContent-Length: 5\r\n\r\n";
+                                "X-FiElD: \tvalue \t\r\nContent-Length: 5\r\nConnection: close\r\n\r\n";
         for (const char byte : head) {
             QCOMPARE(client.write(&byte, 1), 1);
             client.flush();
@@ -150,7 +151,7 @@ private slots:
         });
 
         Client client(server);
-        const QByteArray head = "POST / HTTP/1.1\r\nExpect: 100-Continue\r\nContent-Length: "
+        const QByteArray head = "POST / HTTP/1.1\r\nConnection: close\r\nExpect: 100-Continue\r\nContent-Length: "
             + QByteArray::number(HttpServer::kMaxBodyBytes) + "\r\nX: ";
         client.write(head + QByteArray(HttpServer::kMaxHeadBytes - head.size() - 4, 'a') + "\r\n\r\n");
         QTRY_VERIFY(client.received.contains("\r\n\r\n"));
@@ -177,7 +178,7 @@ private slots:
                     { "Connection", "keep-alive" }, { "Referrer-Policy", "unsafe-url" } } });
         });
         Client client(server);
-        client.write("HEAD / HTTP/1.1\r\n\r\n");
+        client.write("HEAD / HTTP/1.1\r\nConnection: close\r\n\r\n");
         QTRY_COMPARE(client.state(), QTcpSocket::UnconnectedState);
         QCOMPARE(method, QByteArray("GET"));
         QVERIFY(client.received.contains("\r\nContent-Length: 5\r\n"));
@@ -205,12 +206,62 @@ private slots:
 
         Client client(server);
         client.setReadBufferSize(4096);
-        client.write(kGet.toByteArray());
+        client.write(kGetClose.toByteArray());
         QTRY_COMPARE(client.state(), QTcpSocket::UnconnectedState);
         const qsizetype end = client.received.indexOf("\r\n\r\n");
         QVERIFY(end >= 0);
         QVERIFY(client.received.first(end).contains("Content-Length: 2097152"));
         QCOMPARE(client.received.sliced(end + 4), body);
+    }
+
+    void keepsAliveAcrossSequentialAndPipelinedRequests()
+    {
+        HttpServer server;
+        QVERIFY(server.listen(0));
+        QList<QString> paths;
+        QPointer<Exchange> first;
+        server.setHandler([&](Exchange* exchange) {
+            paths.append(exchange->request().path);
+            if (paths.size() == 1)
+                first = exchange;
+            else
+                exchange->respond({ 200, "text/plain", exchange->request().path.toUtf8() });
+        });
+
+        Client client(server);
+        client.write(kGet.toByteArray());
+        QTRY_VERIFY(first);
+        first->respond({ 204 });
+        QTRY_VERIFY(client.received.startsWith("HTTP/1.1 204 "));
+        QCOMPARE(client.state(), QTcpSocket::ConnectedState);
+        QTRY_VERIFY(first.isNull());
+        client.write("POST /second HTTP/1.1\r\nContent-Length: 4\r\n\r\nbody"
+                     "GET /third HTTP/1.1\r\nConnection: keep-alive, CLOSE\r\n\r\n"
+                     "GET /discard HTTP/1.1\r\n\r\n");
+        QTRY_COMPARE(client.state(), QTcpSocket::UnconnectedState);
+        QCOMPARE(paths, (QList<QString> { "/", "/second", "/third" }));
+        QVERIFY(client.received.contains("/secondHTTP/1.1 200 "));
+        QVERIFY(client.received.endsWith("\r\n\r\n/third"));
+    }
+
+    void closesIdleConnectionsAndHttp10()
+    {
+        HttpServer server;
+        server.setTimeoutsForTest(250, HttpServer::kKeepAliveMs);
+        QVERIFY(server.listen(0));
+        server.setHandler([](Exchange* exchange) { exchange->respond({ 204 }); });
+        Client idle(server);
+        idle.write(kGet.toByteArray());
+        QTRY_VERIFY(idle.received.startsWith("HTTP/1.1 204 "));
+        QCOMPARE(idle.state(), QTcpSocket::ConnectedState);
+        QTRY_COMPARE(idle.state(), QTcpSocket::UnconnectedState);
+        QCOMPARE(idle.received.count("HTTP/1.1 "), 1);
+
+        Client old(server);
+        old.write("GET / HTTP/1.0\r\n\r\n");
+        QTRY_COMPARE(old.state(), QTcpSocket::UnconnectedState);
+        QVERIFY(old.received.startsWith("HTTP/1.0 204 "));
+        QVERIFY(old.received.contains("Connection: close"));
     }
 
     void usesOneDeadlineForTheWholeRequest()
@@ -356,7 +407,7 @@ private slots:
         });
 
         Client first(server);
-        first.write(kGet.toByteArray());
+        first.write(kGetClose.toByteArray());
         QTRY_VERIFY(pending);
         const auto answer = [](const QPointer<Exchange>& exchange) {
             if (exchange)

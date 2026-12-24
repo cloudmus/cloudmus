@@ -105,6 +105,8 @@ QByteArray pageType(const QString& path)
     const auto folder = QStringView(path).first(qMax(qsizetype(0), slash));
     // Only single filenames under these directories, and only the files
     // embedded under /web-remote by CMake.
+    if (folder == u"/sync" && path.endsWith(QStringLiteral(".js")))
+        return "text/javascript; charset=utf-8";
     if (folder == u"/fonts" && path.endsWith(QStringLiteral(".ttf")))
         return "font/ttf";
     if (folder == u"/icons" && path.endsWith(QStringLiteral(".svg")))
@@ -115,7 +117,7 @@ QByteArray pageType(const QString& path)
 QByteArray policy(const QStringList& hosts)
 {
     QByteArray result = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; "
-                        "img-src 'self' blob:; connect-src 'self'";
+                        "img-src 'self' blob:; media-src blob:; connect-src 'self'";
     for (const QString& host : hosts)
         result += " http://" + host.toLatin1();
     return result + "; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
@@ -227,12 +229,30 @@ QString formatSeekTime(qint64 ms)
 Api::Api(App::Core& core, QObject* parent)
     : QObject(parent)
     , core_(core)
+    , speakers_(core.playback().audioPlayer())
     , playerThrottle_(50, [this] { sendPlayer(); })
     , queueUpdate_(0, [this] {
         if (!streams_.isEmpty())
             broadcast("queue", queueSummary());
     })
 {
+    connect(&speakers_, &Speakers::membersChanged, this, &Api::speakerMembersChanged);
+    connect(&speakers_, &Speakers::calibrationChanged, this, &Api::calibrationChanged);
+    speakers_.setOwnTrim(core_.settings().webRemoteSpeakerTrim());
+    connect(&speakers_, &Speakers::ownTrimChanged, this, [this](int percent) {
+        core_.settings().setWebRemoteSpeakerTrim(percent);
+    });
+    connect(this, &Api::guestsChanged, this, &Api::speakerMembersChanged);
+    connect(&speakers_, &Speakers::changed, this, [this](const QString& client, const QJsonObject& state) {
+        const qsizetype index = findGuest(client);
+        if (index < 0)
+            return;
+        const auto streams = guests_[index].streams;
+        for (const auto& stream : streams) {
+            if (alive(stream))
+                sendEvent(stream, "speaker", state);
+        }
+    });
     auto& nowPlaying = core_.nowPlaying();
     auto& playback = core_.playback();
     const auto playerChanged = [this] { playerThrottle_.trigger(); };
@@ -245,6 +265,10 @@ Api::Api(App::Core& core, QObject* parent)
     connect(&nowPlaying, &ViewModel::NowPlaying::loadingChanged, this, playerChanged);
     connect(&nowPlaying, &ViewModel::NowPlaying::playModesChanged, this, playerChanged);
     connect(&nowPlaying, &ViewModel::NowPlaying::volumeChanged, this, playerChanged);
+    connect(&playback.audioPlayer(), &Playback::AudioPlayer::volumeChanged, this, [this](int percent) {
+        if (systemVolume() < 0)
+            speakers_.setMasterVolume(percent);
+    });
     connect(&nowPlaying, &ViewModel::NowPlaying::positionChanged, this, [this] {
         const qint64 duration = core_.nowPlaying().durationMs();
         const bool durationChanged = std::exchange(playerDuration_, duration) != duration;
@@ -267,11 +291,30 @@ Api::Api(App::Core& core, QObject* parent)
     });
 }
 
+QVariantList Api::speakerMembers() const
+{
+    auto rows = speakers_.members();
+    for (qsizetype i = 1; i < rows.size(); ++i) {
+        auto row = rows[i].toMap();
+        if (const auto guest = findGuest(row.value("id").toString()); guest >= 0)
+            row.insert("emoji", guests_[guest].emoji);
+        rows[i] = row;
+    }
+    return rows;
+}
+
+void Api::setGuestSpeaker(const QString& clientId, const QJsonObject& settings)
+{
+    if (speakers_.contains(clientId))
+        speakers_.configure(clientId, settings, true);
+}
+
 void Api::setKey(const QString& key)
 {
     if (key_ == key)
         return;
     key_ = key;
+    speakers_.clear();
     reachedHosts_.clear();
     disconnectedIds_.clear();
 }
@@ -282,7 +325,24 @@ void Api::setVolumeControl(VolumeControl control)
     volumeChanged();
 }
 
-void Api::volumeChanged() { playerThrottle_.trigger(); }
+void Api::setPlayerVolume(int percent)
+{
+    if (systemVolume() >= 0) {
+        volume_.set(percent);
+        volumeChanged();
+    } else {
+        core_.nowPlaying().setVolume(percent);
+    }
+}
+
+void Api::volumeChanged()
+{
+    const int system = systemVolume();
+    auto& audio = core_.playback().audioPlayer();
+    audio.setExternalMasterVolume(system >= 0);
+    speakers_.setMasterVolume(system >= 0 ? system : audio.volume());
+    playerThrottle_.trigger();
+}
 
 int Api::clients() const { return int(guests_.size()); }
 
@@ -331,12 +391,18 @@ void Api::disconnectGuest(const QString& clientId)
     disconnectedIds_.insert(clientId);
     const auto streams = guests_[index].streams;
     guests_.removeAt(index);
+    const bool wasSpeaker = speakers_.contains(clientId);
+    speakers_.leave(clientId);
     for (const auto& stream : streams)
         streams_.removeOne(stream);
     emit clientsChanged();
     emit guestsChanged();
     for (const auto& stream : streams) {
         if (alive(stream)) {
+            if (wasSpeaker)
+                sendEvent(stream, "speaker", { { "on", false } });
+            if (!alive(stream))
+                continue;
             sendEvent(stream, "kicked", { { QStringLiteral("reason"), QStringLiteral("disconnected") } });
             stream->closeGracefully();
         }
@@ -357,6 +423,7 @@ void Api::blockGuest(const QString& clientId)
     disconnectedIds_.remove(clientId);
 
     QList<QPointer<Exchange>> kickedStreams;
+    QList<QPointer<Exchange>> speakerStreams;
     bool guestsRemoved = false;
     for (qsizetype i = guests_.size() - 1; i >= 0; --i) {
         const bool sameClient = guests_[i].id == clientId;
@@ -366,7 +433,11 @@ void Api::blockGuest(const QString& clientId)
                 streams_.removeOne(stream);
                 kickedStreams.append(stream);
             }
+            const QString id = guests_[i].id;
+            if (speakers_.contains(id))
+                speakerStreams.append(guests_[i].streams);
             guests_.removeAt(i);
+            speakers_.leave(id);
             guestsRemoved = true;
         }
     }
@@ -379,6 +450,10 @@ void Api::blockGuest(const QString& clientId)
 
     for (const auto& stream : kickedStreams) {
         if (alive(stream)) {
+            if (speakerStreams.contains(stream))
+                sendEvent(stream, "speaker", { { "on", false } });
+            if (!alive(stream))
+                continue;
             sendEvent(stream, "kicked", { { QStringLiteral("reason"), QStringLiteral("blocked") } });
             stream->closeGracefully();
         }
@@ -451,6 +526,8 @@ void Api::openEvents(Exchange* exchange, const QString& clientId, const QString&
     sendEvent(exchange, "player", player());
     if (self && alive(stream))
         sendEvent(exchange, "queue", queueSummary());
+    if (self && alive(stream) && speakers_.contains(clientId))
+        sendEvent(exchange, "speaker", speakers_.state(clientId));
 }
 
 void Api::removeStream(const QString& clientId, const QPointer<Exchange>& stream)
@@ -464,6 +541,7 @@ void Api::removeStream(const QString& clientId, const QPointer<Exchange>& stream
     guest.streams.removeIf([](const QPointer<Exchange>& candidate) { return candidate.isNull(); });
     if (guest.streams.isEmpty()) {
         guests_.removeAt(index);
+        speakers_.leave(clientId);
         emit clientsChanged();
         emit guestsChanged();
     }
@@ -509,6 +587,12 @@ void Api::checkQueueHead()
 
 int Api::systemVolume() const { return volume_.level && volume_.set ? volume_.level() : -1; }
 
+int Api::playerVolume() const
+{
+    const int volume = systemVolume();
+    return volume >= 0 ? volume : core_.nowPlaying().volume();
+}
+
 QJsonObject Api::player()
 {
     const auto& nowPlaying = core_.nowPlaying();
@@ -520,11 +604,11 @@ QJsonObject Api::player()
         { QStringLiteral("shuffle"), nowPlaying.shuffle() },
         { QStringLiteral("repeat"), repeatName(nowPlaying.repeatMode()) },
         { QStringLiteral("radio"), nowPlaying.isRadio() },
+        { QStringLiteral("speakers"), speakers_.allowed() },
     };
     if (nowPlaying.hasTrack())
         object.insert(QStringLiteral("track"), track(nowPlaying.sourceId(), nowPlaying.track()));
-    const int volume = systemVolume();
-    object.insert(QStringLiteral("volume"), volume >= 0 ? volume : nowPlaying.volume());
+    object.insert(QStringLiteral("volume"), playerVolume());
     return object;
 }
 
@@ -772,10 +856,7 @@ int Api::action(const QString& path, const QJsonObject& body, QString& activityT
             const auto volume = number(body, QStringLiteral("volume"), 0, 100);
             if (body.size() != 1 || !volume)
                 return 400;
-            if (systemVolume() >= 0)
-                volume_.set(int(*volume));
-            else
-                nowPlaying.setVolume(int(*volume));
+            setPlayerVolume(int(*volume));
             activityText = tr("Volume %1%").arg(*volume);
             break;
         }
@@ -1204,6 +1285,71 @@ void Api::cover(Exchange* exchange, const Handles::Item& item)
     timeout->start(kCoverTimeoutMs);
 }
 
+void Api::setSpeakersAllowed(bool allowed)
+{
+    speakers_.setAllowed(allowed);
+    playerThrottle_.trigger(); // open pages show or hide the button
+}
+
+void Api::handleSpeaker(Exchange* exchange, const QString& clientId)
+{
+    const auto& request = exchange->request();
+    const bool configure = request.path == QStringLiteral("/api/speaker");
+    const bool calibrate = request.path == QStringLiteral("/api/speaker/calibrate");
+    const bool time = request.path == QStringLiteral("/api/time");
+    if (request.method != (configure || calibrate ? "POST" : "GET") || exchange->isHeadRequest()) {
+        error(exchange, 405, QStringLiteral("method"));
+    } else if (clientId.isEmpty()) {
+        error(exchange, 400, QStringLiteral("request"));
+    } else if (time) {
+        json(exchange, {
+            { "serverReceive", steadyMilliseconds(request.receivedAt) },
+            { "serverSend", steadyMilliseconds(Playback::SoundTimeline::Clock::now()) },
+        });
+    } else if (!speakers_.allowed()) {
+        error(exchange, 403, QStringLiteral("speakers_off"));
+    } else if (configure) {
+        const auto body = QJsonDocument::fromJson(request.body);
+        const QPointer<Exchange> pending(exchange);
+        const bool accepted = body.isObject() && speakers_.configure(clientId, body.object(), findGuest(clientId) >= 0);
+        if (!alive(pending))
+            return;
+        if (accepted)
+            noContent(exchange);
+        else
+            error(exchange, 400, QStringLiteral("request"));
+    } else if (!speakers_.contains(clientId)) {
+        error(exchange, 403, QStringLiteral("speaker"));
+    } else if (calibrate) {
+        // It turns the owner's microphone on, so a guest may only repeat a
+        // measurement of the owner's that asked for this guest's volume.
+        if (!speakers_.tooQuiet(clientId)) {
+            error(exchange, 403, QStringLiteral("speaker"));
+            return;
+        }
+        const QPointer<Exchange> pending(exchange);
+        emit calibrationRequested();
+        if (!alive(pending))
+            return;
+        if (calibration().value(QStringLiteral("state")) == QLatin1String("running"))
+            noContent(exchange);
+        else
+            error(exchange, 503, calibration().value(QStringLiteral("error")).toString());
+    } else {
+        const auto from = pageArgument(request.query, QStringLiteral("from"), -1);
+        const auto frames = pageArgument(request.query, QStringLiteral("frames"), -1);
+        if (!from || !frames || *from < 0 || *frames < 0 || *frames > 48000) {
+            error(exchange, 400, QStringLiteral("request"));
+            return;
+        }
+        const QString handle = request.path.mid(QStringLiteral("/api/sound/").size());
+        if (auto body = speakers_.sound(clientId, handle, *from, *frames))
+            exchange->respond({ 200, "application/octet-stream", std::move(*body) });
+        else
+            error(exchange, 410, QStringLiteral("gone"));
+    }
+}
+
 void Api::handle(Exchange* exchange)
 {
     const Request& request = exchange->request();
@@ -1253,6 +1399,13 @@ void Api::handle(Exchange* exchange)
             if (!self || !alive(pending))
                 return;
         }
+    }
+
+    if (path == QStringLiteral("/api/time") || path == QStringLiteral("/api/speaker")
+        || path == QStringLiteral("/api/speaker/calibrate")
+        || path.startsWith(QStringLiteral("/api/sound/"))) {
+        handleSpeaker(exchange, clientId);
+        return;
     }
 
     if (path == QStringLiteral("/api/guest")) {

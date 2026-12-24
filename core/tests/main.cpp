@@ -13,6 +13,7 @@ QObject* makeAnalyticsTest();
 QObject* makeAudioFileProbeTest();
 QObject* makeAudioPulseTest();
 QObject* makeCachingTest();
+QObject* makeCalibrationSignalTest();
 QObject* makeConnectivityTest();
 QObject* makeCoverArtCacheTest();
 QObject* makeDownloadsTest();
@@ -24,6 +25,7 @@ QObject* makeNowPlayingTest();
 QObject* makeOutboxTest();
 QObject* makeParallelDownloadTest();
 QObject* makePathsTest();
+QObject* makePcmDecoderTest();
 QObject* makePlaybackPreloadTest();
 QObject* makePlaylistEditingTest();
 QObject* makePowerSaverTest();
@@ -39,6 +41,7 @@ QObject* makeRpcClientTest();
 QObject* makeSavedItemsTest();
 QObject* makeSearchTest();
 QObject* makeSequenceTest();
+QObject* makeSoundTimelineTest();
 QObject* makeSourceSessionTest();
 QObject* makeSourceSettingsTest();
 QObject* makeSourcesTest();
@@ -72,6 +75,7 @@ int main(int argc, char** argv)
              Tests::makeAudioFileProbeTest,
              Tests::makeAudioPulseTest,
              Tests::makeCachingTest,
+             Tests::makeCalibrationSignalTest,
              Tests::makeConnectivityTest,
              Tests::makeCoverArtCacheTest,
              Tests::makeDownloadsTest,
@@ -83,6 +87,7 @@ int main(int argc, char** argv)
              Tests::makeOutboxTest,
              Tests::makeParallelDownloadTest,
              Tests::makePathsTest,
+             Tests::makePcmDecoderTest,
              Tests::makePlaybackPreloadTest,
              Tests::makePlaylistEditingTest,
              Tests::makePowerSaverTest,
@@ -98,6 +103,7 @@ int main(int argc, char** argv)
              Tests::makeSavedItemsTest,
              Tests::makeSearchTest,
              Tests::makeSequenceTest,
+             Tests::makeSoundTimelineTest,
              Tests::makeSourceSessionTest,
              Tests::makeSourceSettingsTest,
              Tests::makeSourcesTest,

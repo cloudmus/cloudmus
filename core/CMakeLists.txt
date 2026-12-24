@@ -93,6 +93,8 @@ add_library(cloudmus-core STATIC
 
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Playback/AudioPlayer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Playback/AudioFileProbe.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Playback/PcmDecoder.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Playback/SoundTimeline.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Playback/StreamRelay.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Playback/DiskSpace.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Playback/NetworkPool.cpp
@@ -161,9 +163,12 @@ add_library(cloudmus-core STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Update/UpdateChecker.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Update/UpdateDownloader.cpp
 
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/CalibrationSignal.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/MicrophoneCapture.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Addresses.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Api.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Guests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Speakers.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Handles.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/HttpServer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Key.cpp
@@ -206,10 +211,15 @@ set(webRemoteFiles
     web/index.html
     web/app.js
     web/style.css
+    web/sync/awake.js
+    web/sync/clock.js
+    web/sync/pcm.js
+    web/sync/speaker.js
     fonts/Manrope-Regular.ttf
     fonts/Manrope-SemiBold.ttf
     fonts/Manrope-Bold.ttf
     icons/logo.svg
+    icons/symbols/add.svg
     icons/symbols/album.svg
     icons/symbols/arrow_back.svg
     icons/symbols/arrow_downward.svg
@@ -228,12 +238,15 @@ set(webRemoteFiles
     icons/symbols/playlist_add.svg
     icons/symbols/playlist_play.svg
     icons/symbols/public.svg
+    icons/symbols/remove.svg
     icons/symbols/repeat.svg
     icons/symbols/repeat_one.svg
     icons/symbols/search.svg
     icons/symbols/shuffle.svg
     icons/symbols/skip_next.svg
     icons/symbols/skip_previous.svg
+    icons/symbols/mic.svg
+    icons/symbols/speaker.svg
     icons/symbols/videocam.svg
     icons/symbols/volume_down.svg
     icons/symbols/volume_up.svg
@@ -265,6 +278,16 @@ target_include_directories(cloudmus-core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Update
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote
 )
+
+target_include_directories(cloudmus-core SYSTEM PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party/miniaudio)
+if(APPLE)
+    target_link_libraries(cloudmus-core PRIVATE "-framework AudioToolbox" "-framework AudioUnit"
+        "-framework CoreAudio" "-framework CoreFoundation")
+elseif(WIN32)
+    target_link_libraries(cloudmus-core PRIVATE cfgmgr32)
+elseif(UNIX AND NOT ANDROID)
+    target_link_libraries(cloudmus-core PRIVATE ${CMAKE_DL_LIBS})
+endif()
 
 target_link_libraries(cloudmus-core PUBLIC
     cloudmus-common
@@ -335,6 +358,7 @@ if(BUILD_TESTING AND NOT ANDROID)
             tests/AudioFileProbeTest.cpp
             tests/AudioPulseTest.cpp
             tests/CachingTest.cpp
+            tests/CalibrationSignalTest.cpp
             tests/ConnectivityTest.cpp
             tests/CoverArtCacheTest.cpp
             tests/DownloadsTest.cpp
@@ -346,6 +370,7 @@ if(BUILD_TESTING AND NOT ANDROID)
             tests/OutboxTest.cpp
             tests/ParallelDownloadTest.cpp
             tests/PathsTest.cpp
+            tests/PcmDecoderTest.cpp
             tests/PlaybackPreloadTest.cpp
             tests/PlaylistEditingTest.cpp
             tests/LoaderStyleTest.cpp
@@ -361,6 +386,7 @@ if(BUILD_TESTING AND NOT ANDROID)
             tests/SavedItemsTest.cpp
             tests/SearchTest.cpp
             tests/SequenceTest.cpp
+            tests/SoundTimelineTest.cpp
             tests/SourceSessionTest.cpp
             tests/SourceSettingsTest.cpp
             tests/SourcesTest.cpp

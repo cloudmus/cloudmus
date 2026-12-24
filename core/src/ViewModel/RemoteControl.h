@@ -27,6 +27,15 @@ class RemoteControl : public QObject {
     Q_OBJECT
     // The setting; off by default. running: it is on and listening.
     Q_PROPERTY(bool enabled READ enabled NOTIFY enabledChanged)
+    Q_PROPERTY(bool speakersAllowed READ speakersAllowed NOTIFY speakersAllowedChanged)
+    Q_PROPERTY(QVariantList speakers READ speakers NOTIFY speakersChanged)
+    Q_PROPERTY(QVariantMap calibration READ calibration NOTIFY calibrationChanged)
+    Q_PROPERTY(bool calibrationAvailable READ calibrationAvailable CONSTANT)
+    Q_PROPERTY(QVariantList microphones READ microphones NOTIFY microphonesChanged)
+    Q_PROPERTY(QString microphone READ microphone NOTIFY microphoneChanged)
+    Q_PROPERTY(QVariantList speakerPlaces READ speakerPlaces NOTIFY speakerPlacesChanged)
+    Q_PROPERTY(int speakerOffsetMaxMs READ speakerOffsetMaxMs CONSTANT)
+    Q_PROPERTY(int speakerOffsetStepMs READ speakerOffsetStepMs CONSTANT)
     Q_PROPERTY(bool running READ running NOTIFY runningChanged)
     // "http://192.168.1.5:8787/#<key>", one for each address of this device,
     // the likeliest to be reached first; empty while not running or with no
@@ -58,6 +67,16 @@ public:
     ~RemoteControl() override;
 
     bool enabled() const;
+    bool speakersAllowed() const;
+    const QVariantList& speakers() const { return speakers_; }
+    QVariantList speakerPlaces() const;
+    const QVariantMap& calibration() const { return api_.calibration(); }
+    bool calibrationAvailable() const { return api_.calibrationAvailable(); }
+    const QVariantList& microphones() const { return microphones_; }
+    QString microphone() const;
+    void setCalibrationCapture(std::unique_ptr<WebRemote::MicrophoneCapture> capture);
+    int speakerOffsetMaxMs() const { return WebRemote::speakerOffsetMaxMs; }
+    int speakerOffsetStepMs() const { return WebRemote::speakerOffsetStepMs; }
     bool running() const;
     const QStringList& links() const { return links_; }
     QString shownLink() const;
@@ -81,6 +100,15 @@ public:
 
 public slots:
     void setEnabled(bool on);
+    void setSpeakersAllowed(bool allowed);
+    void setSpeakerPlace(QString id, QString place);
+    void setSpeakerOffset(QString id, double ms);
+    void setSpeakerVolume(QString id, int percent);
+    void stopSpeaker(QString id);
+    void refreshMicrophones();
+    void setMicrophone(QString id);
+    void startCalibration();
+    void cancelCalibration();
     // A new key: the links given out before stop working, open pages too.
     void newCode();
     void showNextLink();
@@ -94,6 +122,12 @@ public slots:
 
 signals:
     void enabledChanged();
+    void speakersAllowedChanged();
+    void speakersChanged();
+    void calibrationChanged();
+    void microphonesChanged();
+    void microphoneChanged();
+    void speakerPlacesChanged();
     void runningChanged();
     void linksChanged();
     void shownLinkChanged();
@@ -116,10 +150,13 @@ private:
     void updateLinks();
     void setError(const QString& error);
     void refreshInterfaces();
+    void updateSpeakers();
 
     App::Core& core_;
     WebRemote::Api api_;
     WebRemote::HttpServer server_;
+    QVariantList speakers_;
+    QVariantList microphones_;
     std::function<QStringList()> addressProvider_;
     QList<WebRemote::Interface> interfaces_;
     QElapsedTimer interfacesAge_;

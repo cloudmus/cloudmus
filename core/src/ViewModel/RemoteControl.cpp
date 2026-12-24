@@ -1,6 +1,9 @@
 #include "RemoteControl.h"
 
+#include <QCoreApplication>
 #include <QVariantMap>
+
+#include <cmath>
 
 #include "Core.h"
 #include "Key.h"
@@ -22,6 +25,14 @@ RemoteControl::RemoteControl(App::Core& core, QObject* parent)
             refreshInterfaces();
         return WebRemote::isLocalPeer(peer, interfaces_);
     });
+    api_.setSpeakersAllowed(speakersAllowed());
+    api_.setOwnSpeakerPlace(core_.settings().webRemoteSpeakerPlace());
+    api_.setOwnSpeakerOffset(core_.settings().webRemoteSpeakerOffsetMs());
+    speakers_ = api_.speakerMembers();
+    connect(&api_, &WebRemote::Api::speakerMembersChanged, this, &RemoteControl::updateSpeakers);
+    connect(&api_, &WebRemote::Api::calibrationChanged, this, &RemoteControl::calibrationChanged);
+    connect(&api_, &WebRemote::Api::calibrationRequested, this, &RemoteControl::startCalibration);
+    connect(&core_.translator(), &I18n::Translator::languageChanged, this, &RemoteControl::speakerPlacesChanged);
     api_.setBlockedGuests(core_.settings().webRemoteBlockedGuests());
     connect(&api_, &WebRemote::Api::clientsChanged, this, &RemoteControl::clientsChanged);
     connect(&api_, &WebRemote::Api::guestsChanged, this, &RemoteControl::connectedGuestsChanged);
@@ -45,6 +56,103 @@ RemoteControl::~RemoteControl()
 }
 
 bool RemoteControl::enabled() const { return core_.settings().webRemoteEnabled(); }
+bool RemoteControl::speakersAllowed() const { return core_.settings().webRemoteSpeakersAllowed(); }
+
+QVariantList RemoteControl::speakerPlaces() const
+{
+    QVariantList places;
+    for (const auto& place : WebRemote::speakerPlaces()) {
+        places.append(QVariantMap { { "place", QString::fromLatin1(place.id) },
+            { "name", QCoreApplication::translate("WebRemote", place.name) } });
+    }
+    return places;
+}
+
+void RemoteControl::updateSpeakers()
+{
+    auto speakers = api_.speakerMembers();
+    if (speakers_ == speakers)
+        return;
+    speakers_ = std::move(speakers);
+    emit speakersChanged();
+}
+
+void RemoteControl::setSpeakerPlace(QString id, QString place)
+{
+    if (id.isEmpty()) {
+        if (!WebRemote::speakerPlace(place))
+            return;
+        core_.settings().setWebRemoteSpeakerPlace(place);
+        api_.setOwnSpeakerPlace(place);
+    } else {
+        api_.setGuestSpeaker(id, { { "place", place } });
+    }
+}
+
+void RemoteControl::setSpeakerOffset(QString id, double ms)
+{
+    if (!std::isfinite(ms))
+        return;
+    if (id.isEmpty()) {
+        core_.settings().setWebRemoteSpeakerOffsetMs(ms);
+        api_.setOwnSpeakerOffset(ms);
+    } else {
+        api_.setGuestSpeaker(id, { { "offsetMs", ms } });
+    }
+}
+
+void RemoteControl::setSpeakerVolume(QString id, int percent)
+{
+    const int volume = qBound(0, percent, 100);
+    if (id.isEmpty())
+        api_.setOwnSpeakerTrim(volume);
+    else
+        api_.setGuestSpeaker(id, { { "volume", volume } });
+}
+
+void RemoteControl::stopSpeaker(QString id)
+{
+    if (!id.isEmpty())
+        api_.stopSpeaker(id);
+}
+
+QString RemoteControl::microphone() const { return core_.settings().webRemoteMicrophone(); }
+
+void RemoteControl::setCalibrationCapture(std::unique_ptr<WebRemote::MicrophoneCapture> capture)
+{
+    api_.setCalibrationCapture(std::move(capture));
+    refreshMicrophones();
+}
+
+void RemoteControl::refreshMicrophones()
+{
+    auto available = api_.microphones();
+    if (available == microphones_)
+        return;
+    microphones_ = std::move(available);
+    emit microphonesChanged();
+}
+
+void RemoteControl::setMicrophone(QString id)
+{
+    if (microphone() == id)
+        return;
+    core_.settings().setWebRemoteMicrophone(id);
+    emit microphoneChanged();
+}
+
+void RemoteControl::startCalibration() { api_.startCalibration(microphone()); }
+void RemoteControl::cancelCalibration() { api_.cancelCalibration(); }
+
+void RemoteControl::setSpeakersAllowed(bool allowed)
+{
+    if (speakersAllowed() == allowed)
+        return;
+    core_.settings().setWebRemoteSpeakersAllowed(allowed);
+    api_.setSpeakersAllowed(allowed);
+    emit speakersAllowedChanged();
+}
+
 bool RemoteControl::running() const { return server_.isListening(); }
 int RemoteControl::port() const { return server_.port(); }
 int RemoteControl::clients() const { return api_.clients(); }
@@ -136,6 +244,7 @@ void RemoteControl::start()
 void RemoteControl::stop()
 {
     const bool wasRunning = running();
+    api_.clearSpeakers();
     server_.close();
     updateLinks();
     setError({ });

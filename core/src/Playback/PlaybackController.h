@@ -63,6 +63,7 @@ public:
         Rpc::SourceManager& sourceManager, QObject* parent = nullptr, const QString& trackCacheDir = QString());
     ~PlaybackController() override;
 
+    AudioPlayer& audioPlayer() { return *audioPlayer_; }
     Preloader& preloader() { return *preloader_; }
     TrackCache& trackCache() { return *trackCache_; }
     // How many tracks past the playing one are downloaded ahead: of a

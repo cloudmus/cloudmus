@@ -88,6 +88,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Слушателей: %1</translation>
     </message>
     <message>
+        <source>%1 ms</source>
+        <translation>%1 мс</translation>
+    </message>
+    <message>
         <source>%1 of %2</source>
         <translation>%1 из %2</translation>
     </message>
@@ -292,6 +296,18 @@ You can try again later or download the new version yourself.</source>
         <translation>Адрес в коде: %1 (сеть %2 из %3). Если телефон не открывает его, попробуйте другую сеть.</translation>
     </message>
     <message>
+        <source>Adjust by microphone</source>
+        <translation>Настроить по микрофону</translation>
+    </message>
+    <message>
+        <source>Adjusted, but this one is too quiet: %1. Turn up its own volume and adjust again.</source>
+        <translation>Настроено, но слишком тихо играет: %1. Прибавьте громкость на самом устройстве и настройте ещё раз.</translation>
+    </message>
+    <message>
+        <source>Adjusted: all the speakers are heard together and equally loud where the microphone is.</source>
+        <translation>Готово: там, где микрофон, все колонки слышны одновременно и одинаково громко.</translation>
+    </message>
+    <message>
         <source>AI coding agent by Anthropic</source>
         <translation>ИИ-агент для программирования от Anthropic</translation>
     </message>
@@ -476,6 +492,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Возможности</translation>
     </message>
     <message>
+        <source>Center</source>
+        <translation>Центр</translation>
+    </message>
+    <message>
         <source>Change global shortcuts in the desktop&apos;s settings.</source>
         <translation>Глобальные сочетания меняются в настройках рабочего стола.</translation>
     </message>
@@ -488,12 +508,20 @@ You can try again later or download the new version yourself.</source>
         <translation>Проверить</translation>
     </message>
     <message>
+        <source>Check again</source>
+        <translation>Проверить ещё раз</translation>
+    </message>
+    <message>
         <source>Check for updates</source>
         <translation>Проверить обновления</translation>
     </message>
     <message>
         <source>Check music storage</source>
         <translation>Проверить хранилище музыки</translation>
+    </message>
+    <message>
+        <source>Checking… The speakers chirp in turn, keep quiet.</source>
+        <translation>Проверяем… Колонки пищат по очереди, не шумите.</translation>
     </message>
     <message>
         <source>Choose a file</source>
@@ -638,6 +666,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Copy version</source>
         <translation>Копировать версию</translation>
+    </message>
+    <message>
+        <source>Correction</source>
+        <translation>Поправка</translation>
     </message>
     <message>
         <source>Couldn&apos;t be started</source>
@@ -880,6 +912,10 @@ You can try again later or download the new version yourself.</source>
         <translation>напр., Домашний SOCKS</translation>
     </message>
     <message>
+        <source>Earlier</source>
+        <translation>Раньше</translation>
+    </message>
+    <message>
         <source>Enabled</source>
         <translation>Включён</translation>
     </message>
@@ -956,12 +992,28 @@ You can try again later or download the new version yourself.</source>
         <translation>Только для личного прослушивания.</translation>
     </message>
     <message>
+        <source>Front</source>
+        <translation>Впереди</translation>
+    </message>
+    <message>
+        <source>Front left</source>
+        <translation>Впереди слева</translation>
+    </message>
+    <message>
+        <source>Front right</source>
+        <translation>Впереди справа</translation>
+    </message>
+    <message>
         <source>Get started</source>
         <translation>Начать</translation>
     </message>
     <message>
         <source>Getting %1 ready to sign in…</source>
         <translation>%1 готовится ко входу…</translation>
+    </message>
+    <message>
+        <source>Getting in step…</source>
+        <translation>Подстраиваюсь под плеер…</translation>
     </message>
     <message>
         <source>Getting started</source>
@@ -1048,6 +1100,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Если плеер пришёлся вам по душе, поставьте ему звёздочку на GitHub. Вам несложно, а автору приятно.</translation>
     </message>
     <message>
+        <source>If this speaker is heard late, move towards the minus until the echo is gone. Bluetooth speakers need it.</source>
+        <translation>Если эта колонка запаздывает, сдвигайте к минусу, пока эхо не пропадёт. Bluetooth-колонкам это нужно.</translation>
+    </message>
+    <message>
         <source>In the browser</source>
         <translation>В браузере</translation>
     </message>
@@ -1072,6 +1128,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Интерфейс</translation>
     </message>
     <message>
+        <source>Interrupted: nothing was changed.</source>
+        <translation>Прервано: ничего не изменилось.</translation>
+    </message>
+    <message>
         <source>Introduction</source>
         <translation>Знакомство</translation>
     </message>
@@ -1088,6 +1148,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Оставлять свободным на диске</translation>
     </message>
     <message>
+        <source>Keep the microphone where you listen, and quiet around. Each speaker chirps in turn.</source>
+        <translation>Держите микрофон там, где слушаете, и не шумите. Колонки пропищат по очереди.</translation>
+    </message>
+    <message>
         <source>Keyboard shortcuts</source>
         <translation>Сочетания клавиш</translation>
     </message>
@@ -1100,12 +1164,20 @@ You can try again later or download the new version yourself.</source>
         <translation>Слушали</translation>
     </message>
     <message>
+        <source>Later</source>
+        <translation>Позже</translation>
+    </message>
+    <message>
         <source>Launch CloudMus when you log in</source>
         <translation>Запускать CloudMus при входе в систему</translation>
     </message>
     <message>
         <source>Let devices on this network control the music</source>
         <translation>Управление музыкой с устройств в этой сети</translation>
+    </message>
+    <message>
+        <source>Let guests play the sound on their devices</source>
+        <translation>Разрешить гостям включать звук на своих устройствах</translation>
     </message>
     <message>
         <source>License</source>
@@ -1176,6 +1248,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Длительные анимации обновляются с частотой %1 кадр/с.</translation>
     </message>
     <message>
+        <source>Loud enough now</source>
+        <translation>Теперь громкости хватает</translation>
+    </message>
+    <message>
         <source>Manually</source>
         <translation>Вручную</translation>
     </message>
@@ -1187,6 +1263,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Memory for covers</source>
         <translation>Память для обложек</translation>
+    </message>
+    <message>
+        <source>Microphone</source>
+        <translation>Микрофон</translation>
     </message>
     <message>
         <source>Mini player on every screen</source>
@@ -1286,6 +1366,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Нет описания.</translation>
     </message>
     <message>
+        <source>No microphone found.</source>
+        <translation>Микрофон не найден.</translation>
+    </message>
+    <message>
         <source>No music here</source>
         <translation>Здесь нет музыки</translation>
     </message>
@@ -1330,6 +1414,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Нет источников</translation>
     </message>
     <message>
+        <source>No speakers yet. Open the remote on another device, then its player, and tap the speaker icon at the top.</source>
+        <translation>Колонок пока нет. Откройте пульт на другом устройстве, затем плеер в нём и нажмите значок колонки вверху.</translation>
+    </message>
+    <message>
         <source>No tracks</source>
         <translation>Нет треков</translation>
     </message>
@@ -1350,6 +1438,14 @@ You can try again later or download the new version yourself.</source>
         <translation>На устройстве не хватает места для установки обновления.</translation>
     </message>
     <message>
+        <source>Not heard over the noise</source>
+        <translation>Не слышно из-за шума</translation>
+    </message>
+    <message>
+        <source>Not heard: %1. Turn it up or bring the microphone closer, and try again.</source>
+        <translation>Не слышно: %1. Прибавьте громкость или поднесите микрофон ближе и попробуйте ещё раз.</translation>
+    </message>
+    <message>
         <source>Not now</source>
         <translation>Не сейчас</translation>
     </message>
@@ -1364,6 +1460,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Not supported by this desktop.</source>
         <translation>Не поддерживается этим рабочим столом.</translation>
+    </message>
+    <message>
+        <source>Nothing at all comes from the microphone. Check that it&apos;s on and not muted, or choose another one in Settings, Web remote.</source>
+        <translation>С микрофона не приходит вообще ничего. Проверьте, что он включён и не заглушён, или выберите другой в настройках, в разделе «Веб-пульт».</translation>
     </message>
     <message>
         <source>Nothing found</source>
@@ -1526,6 +1626,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Пауза</translation>
     </message>
     <message>
+        <source>Phones and computers with the remote open can play the music together with this device, each as a speaker in the room.</source>
+        <translation>Телефоны и компьютеры, на которых открыт пульт, могут играть музыку вместе с этим устройством, каждый как колонка в комнате.</translation>
+    </message>
+    <message>
         <source>Pick a source on the left and sign in</source>
         <translation>Выберите источник слева и войдите</translation>
     </message>
@@ -1544,6 +1648,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Пиратство вредит исполнителям, чью музыку вы любите. Треки, сохранённые в CloudMus, предназначены только для вашего личного прослушивания — не для того, чтобы делиться ими, выкладывать, продавать или передавать кому-либо. Сохранение музыки также может нарушать условия использования вашего музыкального сервиса.
 
 Вы согласны использовать загрузки только так?</translation>
+    </message>
+    <message>
+        <source>Place in the room</source>
+        <translation>Место в комнате</translation>
     </message>
     <message>
         <source>Play</source>
@@ -1570,6 +1678,14 @@ Do you agree to use downloads only this way?</source>
         <translation>Следующим: %1</translation>
     </message>
     <message>
+        <source>Play on this device</source>
+        <translation>Играть на этом устройстве</translation>
+    </message>
+    <message>
+        <source>Play something first: the chirps sound in place of the music.</source>
+        <translation>Сначала включите музыку: сигналы звучат вместо неё.</translation>
+    </message>
+    <message>
         <source>Play the CloudMus sound</source>
         <translation>Проиграть звук CloudMus</translation>
     </message>
@@ -1584,6 +1700,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Player</source>
         <translation>Плеер</translation>
+    </message>
+    <message>
+        <source>Playing together with the player</source>
+        <translation>Играет вместе с плеером</translation>
     </message>
     <message>
         <source>Playing: %1</source>
@@ -1680,6 +1800,18 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Read more</source>
         <translation>Читать дальше</translation>
+    </message>
+    <message>
+        <source>Rear</source>
+        <translation>Сзади</translation>
+    </message>
+    <message>
+        <source>Rear left</source>
+        <translation>Сзади слева</translation>
+    </message>
+    <message>
+        <source>Rear right</source>
+        <translation>Сзади справа</translation>
     </message>
     <message>
         <source>Recently played tracks stay out of the radio.</source>
@@ -2039,6 +2171,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Вход</translation>
     </message>
     <message>
+        <source>Signal over the noise: %1 dB</source>
+        <translation>Сигнал громче шума на %1 дБ</translation>
+    </message>
+    <message>
         <source>Signing in to %1</source>
         <translation>Вход в %1</translation>
     </message>
@@ -2079,6 +2215,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Источники</translation>
     </message>
     <message>
+        <source>Speakers</source>
+        <translation>Колонки</translation>
+    </message>
+    <message>
         <source>Star on GitHub</source>
         <translation>Поставить звёздочку</translation>
     </message>
@@ -2101,6 +2241,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Startup and tray</source>
         <translation>Запуск и трей</translation>
+    </message>
+    <message>
+        <source>Stereo</source>
+        <translation>Стерео</translation>
     </message>
     <message>
         <source>Stop</source>
@@ -2127,6 +2271,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Отправить</translation>
     </message>
     <message>
+        <source>Subwoofer</source>
+        <translation>Сабвуфер</translation>
+    </message>
+    <message>
         <source>Support CloudMus</source>
         <translation>Поддержать CloudMus</translation>
     </message>
@@ -2137,6 +2285,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>System</source>
         <translation>Системная</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation>Системный по умолчанию</translation>
     </message>
     <message>
         <source>Taken by another program: works only in the CloudMus window.</source>
@@ -2169,6 +2321,18 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>The CloudMus Sign-in installed here is signed with another key than this CloudMus. Remove it, then install the one from the same release.</source>
         <translation>Установленный здесь CloudMus Sign-in подписан другим ключом, чем этот CloudMus. Удалите его и установите тот, что из того же релиза.</translation>
+    </message>
+    <message>
+        <source>The delay keeps changing: %1. Try again, or set the correction by hand.</source>
+        <translation>Задержка всё время меняется: %1. Попробуйте ещё раз или задайте поправку вручную.</translation>
+    </message>
+    <message>
+        <source>The delays are adjusted, but the loudness of this one kept changing: %1. Keep quiet and adjust again, or set its volume by hand.</source>
+        <translation>Задержки настроены, но громкость всё время менялась: %1. Настройте ещё раз в тишине или задайте её вручную.</translation>
+    </message>
+    <message>
+        <source>The delays are adjusted. For the volumes the sound was too loud for the microphone: turn it down or move the microphone away, and adjust again.</source>
+        <translation>Задержки настроены, а громкость нет: для микрофона было слишком громко. Убавьте звук или отодвиньте микрофон и настройте ещё раз.</translation>
     </message>
     <message>
         <source>The desktop could not set up the global shortcuts.</source>
@@ -2211,12 +2375,20 @@ Do you agree to use downloads only this way?</source>
         <translation>Интерфейс на компьютере и на телефонах</translation>
     </message>
     <message>
+        <source>The music plays here too, together with the player. Keep this page open.</source>
+        <translation>Музыка будет играть и здесь, вместе с плеером. Не закрывайте страницу.</translation>
+    </message>
+    <message>
         <source>The music service didn&apos;t answer.</source>
         <translation>Музыкальный сервис не ответил.</translation>
     </message>
     <message>
         <source>The music services&apos; backends</source>
         <translation>Бэкенды музыкальных сервисов</translation>
+    </message>
+    <message>
+        <source>The others keep in step with this device. If its own sound is heard late, as with a Bluetooth speaker, move towards the minus.</source>
+        <translation>Остальные подстраиваются под это устройство. Если его собственный звук запаздывает, например через Bluetooth-колонку, сдвигайте к минусу.</translation>
     </message>
     <message>
         <source>The owner blocked this device from controlling CloudMus.</source>
@@ -2267,6 +2439,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Магазин скачивает обновление, затем перезапустит CloudMus в новой версии.</translation>
     </message>
     <message>
+        <source>The system doesn&apos;t let CloudMus use the microphone.</source>
+        <translation>Система не разрешает CloudMus использовать микрофон.</translation>
+    </message>
+    <message>
         <source>The track couldn&apos;t be downloaded</source>
         <translation>Не удалось скачать трек</translation>
     </message>
@@ -2281,6 +2457,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>There is no file here it can open. Go into another folder.</source>
         <translation>Здесь нет подходящих файлов. Откройте другую папку.</translation>
+    </message>
+    <message>
+        <source>This browser can&apos;t play the sound</source>
+        <translation>Этот браузер не может воспроизвести звук</translation>
     </message>
     <message>
         <source>This build can&apos;t install updates by itself</source>
@@ -2305,6 +2485,22 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>This desktop has no way for an app to have global shortcuts.</source>
         <translation>В этой среде рабочего стола у приложений нет способа получить глобальные сочетания клавиш.</translation>
+    </message>
+    <message>
+        <source>This device</source>
+        <translation>Это устройство</translation>
+    </message>
+    <message>
+        <source>This device as a speaker</source>
+        <translation>Это устройство как колонка</translation>
+    </message>
+    <message>
+        <source>This device is no longer a speaker</source>
+        <translation>Это устройство больше не колонка</translation>
+    </message>
+    <message>
+        <source>This device is too quiet next to the others. Turn up its own volume and check again.</source>
+        <translation>Это устройство играет тише остальных. Прибавьте на нём громкость и проверьте ещё раз.</translation>
     </message>
     <message>
         <source>This device isn&apos;t connected to a network. Connect it to Wi-Fi or a cable, or turn on its hotspot.</source>
@@ -2381,6 +2577,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Today</source>
         <translation>Сегодня</translation>
+    </message>
+    <message>
+        <source>Too much noise to measure this one: %1. Make it quieter around, turn it up or bring the microphone closer, and adjust again.</source>
+        <translation>Измерить не удалось, мешает шум: %1. Уберите шум, прибавьте громкость или поднесите микрофон ближе и настройте ещё раз.</translation>
     </message>
     <message>
         <source>Tracks</source>

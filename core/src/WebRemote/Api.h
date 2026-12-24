@@ -15,6 +15,7 @@
 #include "Handles.h"
 #include "HttpServer.h"
 #include "Settings.h"
+#include "Speakers.h"
 #include "Throttle.h"
 
 namespace App {
@@ -48,10 +49,28 @@ public:
     explicit Api(App::Core& core, QObject* parent = nullptr);
 
     void setKey(const QString& key);
+    void setSpeakersAllowed(bool allowed);
+    QVariantList speakerMembers() const;
+    void setOwnSpeakerPlace(const QString& place) { speakers_.setOwnPlace(place); }
+    void setOwnSpeakerOffset(double ms) { speakers_.setOwnOffset(ms); }
+    void setOwnSpeakerTrim(int percent) { speakers_.setOwnTrim(percent); }
+    void setGuestSpeaker(const QString& clientId, const QJsonObject& settings);
+    void stopSpeaker(const QString& clientId) { speakers_.leave(clientId); }
+    void clearSpeakers() { speakers_.clear(); }
+    const QVariantMap& calibration() const { return speakers_.calibration(); }
+    bool calibrationAvailable() const { return speakers_.calibrationAvailable(); }
+    QVariantList microphones() const { return speakers_.microphones(); }
+    void startCalibration(const QString& microphone) { speakers_.startCalibration(microphone); }
+    void cancelCalibration() { speakers_.cancelCalibration(); }
+    void setCalibrationCapture(std::unique_ptr<MicrophoneCapture> capture)
+    {
+        speakers_.setCalibrationCapture(std::move(capture));
+    }
     // "192.168.1.5:8787": for an open page to find this device by when the
     // network it was on is gone.
     void setHosts(const QStringList& hosts) { hosts_ = hosts; }
     void setVolumeControl(VolumeControl control);
+    void setPlayerVolume(int percent);
     void volumeChanged(); // the system's was
 
     // HttpServer's handler.
@@ -69,6 +88,10 @@ public:
 signals:
     void clientsChanged();
     void guestsChanged();
+    void speakerMembersChanged();
+    void calibrationChanged();
+    // A guest found too quiet has turned its volume up.
+    void calibrationRequested();
     void blockedGuestsChanged();
     void guestActivity(const QString& clientId, const QString& emoji, const QString& text);
     // A client with the key came in by this address of ours.
@@ -85,6 +108,7 @@ private:
 
     bool isBlocked(const QString& clientId, const QString& peerIp) const;
     qsizetype findGuest(const QString& clientId) const;
+    void handleSpeaker(Exchange* exchange, const QString& clientId);
     void openEvents(Exchange* exchange, const QString& clientId, const QString& peerIp);
     void removeStream(const QString& clientId, const QPointer<Exchange>& stream);
     void broadcast(const QByteArray& event, const QJsonObject& data);
@@ -103,6 +127,7 @@ private:
     QString sourceName(const QString& sourceId) const;
     QString sourceHandle(const QString& sourceId);
     int systemVolume() const;
+    int playerVolume() const;
 
     int action(const QString& path, const QJsonObject& body, QString& activityText);
     void search(Exchange* exchange);
@@ -115,6 +140,7 @@ private:
     void cover(Exchange* exchange, const Handles::Item& item);
 
     App::Core& core_;
+    Speakers speakers_;
     QString key_;
     QStringList hosts_;
     VolumeControl volume_;

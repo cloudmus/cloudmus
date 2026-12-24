@@ -14,6 +14,9 @@ Boost Software License 1.0)
 QR Code generator library (sign-in QR codes), statically linked, used under
 the MIT License, copyright Project Nayuki:
 https://github.com/nayuki/QR-Code-generator
+miniaudio 0.11.23 (the microphone, for adjusting the speakers), statically
+linked, used under MIT No Attribution, copyright David Reid:
+https://github.com/mackron/miniaudio
 CPython: https://docs.python.org/3/license.html
 QuickJS-ng 0.18.0 (Resources/python/bin/qjs), used under the MIT License,
 copyright Fabrice Bellard, Charlie Gordon, Ben Noordhuis and Saúl Ibarra

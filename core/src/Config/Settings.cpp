@@ -17,6 +17,7 @@
 #include "DiskSpace.h"
 #include "Guests.h"
 #include "Paths.h"
+#include "Speakers.h"
 
 namespace Config {
 
@@ -184,6 +185,58 @@ void Settings::setSidebarCollapsed(const QStringList& keys)
 QString Settings::sidebarSelection() const { return settings_.value(QStringLiteral("sidebar/selection")).toString(); }
 
 void Settings::setSidebarSelection(const QString& key) { settings_.setValue(QStringLiteral("sidebar/selection"), key); }
+
+QString Settings::webRemoteSpeakerPlace() const
+{
+    const QString place = settings_.value(QStringLiteral("webRemote/speakerPlace")).toString();
+    return WebRemote::speakerPlace(place) ? place : QStringLiteral("stereo");
+}
+
+void Settings::setWebRemoteSpeakerPlace(const QString& place)
+{
+    if (WebRemote::speakerPlace(place))
+        settings_.setValue(QStringLiteral("webRemote/speakerPlace"), place);
+}
+
+double Settings::webRemoteSpeakerOffsetMs() const
+{
+    return WebRemote::clampedSpeakerOffset(settings_.value(QStringLiteral("webRemote/speakerOffsetMs")).toDouble());
+}
+
+void Settings::setWebRemoteSpeakerOffsetMs(double ms)
+{
+    settings_.setValue(QStringLiteral("webRemote/speakerOffsetMs"), WebRemote::clampedSpeakerOffset(ms));
+}
+
+int Settings::webRemoteSpeakerTrim() const
+{
+    return qBound(0, settings_.value(QStringLiteral("webRemote/speakerTrim"), 100).toInt(), 100);
+}
+
+void Settings::setWebRemoteSpeakerTrim(int percent)
+{
+    settings_.setValue(QStringLiteral("webRemote/speakerTrim"), qBound(0, percent, 100));
+}
+
+QString Settings::webRemoteMicrophone() const
+{
+    return settings_.value(QStringLiteral("webRemote/microphone")).toString();
+}
+
+void Settings::setWebRemoteMicrophone(const QString& id)
+{
+    settings_.setValue(QStringLiteral("webRemote/microphone"), id);
+}
+
+bool Settings::webRemoteSpeakersAllowed() const
+{
+    return settings_.value(QStringLiteral("webRemote/speakersAllowed"), false).toBool();
+}
+
+void Settings::setWebRemoteSpeakersAllowed(bool allowed)
+{
+    settings_.setValue(QStringLiteral("webRemote/speakersAllowed"), allowed);
+}
 
 bool Settings::webRemoteEnabled() const { return settings_.value(QStringLiteral("webRemote/enabled"), false).toBool(); }
 

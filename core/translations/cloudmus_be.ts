@@ -88,6 +88,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Слухачоў: %1</translation>
     </message>
     <message>
+        <source>%1 ms</source>
+        <translation>%1 мс</translation>
+    </message>
+    <message>
         <source>%1 of %2</source>
         <translation>%1 з %2</translation>
     </message>
@@ -292,6 +296,18 @@ You can try again later or download the new version yourself.</source>
         <translation>Адрас у кодзе: %1 (сетка %2 з %3). Калі тэлефон не адкрывае яго, паспрабуйце іншую сетку.</translation>
     </message>
     <message>
+        <source>Adjust by microphone</source>
+        <translation>Наладзіць па мікрафоне</translation>
+    </message>
+    <message>
+        <source>Adjusted, but this one is too quiet: %1. Turn up its own volume and adjust again.</source>
+        <translation>Наладжана, але занадта ціха грае: %1. Дадайце гучнасць на самой прыладзе і наладзьце яшчэ раз.</translation>
+    </message>
+    <message>
+        <source>Adjusted: all the speakers are heard together and equally loud where the microphone is.</source>
+        <translation>Гатова: там, дзе мікрафон, усе калонкі чутны адначасова і аднолькава гучна.</translation>
+    </message>
+    <message>
         <source>AI coding agent by Anthropic</source>
         <translation>ШІ-агент для праграмавання ад Anthropic</translation>
     </message>
@@ -476,6 +492,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Магчымасці</translation>
     </message>
     <message>
+        <source>Center</source>
+        <translation>Цэнтр</translation>
+    </message>
+    <message>
         <source>Change global shortcuts in the desktop&apos;s settings.</source>
         <translation>Глабальныя спалучэнні змяняюцца ў наладах працоўнага стала.</translation>
     </message>
@@ -488,12 +508,20 @@ You can try again later or download the new version yourself.</source>
         <translation>Праверыць</translation>
     </message>
     <message>
+        <source>Check again</source>
+        <translation>Праверыць яшчэ раз</translation>
+    </message>
+    <message>
         <source>Check for updates</source>
         <translation>Праверыць абнаўленні</translation>
     </message>
     <message>
         <source>Check music storage</source>
         <translation>Праверыць сховішча музыкі</translation>
+    </message>
+    <message>
+        <source>Checking… The speakers chirp in turn, keep quiet.</source>
+        <translation>Правяраем… Калонкі пішчаць па чарзе, не шуміце.</translation>
     </message>
     <message>
         <source>Choose a file</source>
@@ -638,6 +666,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Copy version</source>
         <translation>Скапіяваць версію</translation>
+    </message>
+    <message>
+        <source>Correction</source>
+        <translation>Папраўка</translation>
     </message>
     <message>
         <source>Couldn&apos;t be started</source>
@@ -880,6 +912,10 @@ You can try again later or download the new version yourself.</source>
         <translation>напр., Хатні SOCKS</translation>
     </message>
     <message>
+        <source>Earlier</source>
+        <translation>Раней</translation>
+    </message>
+    <message>
         <source>Enabled</source>
         <translation>Уключана</translation>
     </message>
@@ -956,12 +992,28 @@ You can try again later or download the new version yourself.</source>
         <translation>Толькі для асабістага праслухоўвання.</translation>
     </message>
     <message>
+        <source>Front</source>
+        <translation>Наперадзе</translation>
+    </message>
+    <message>
+        <source>Front left</source>
+        <translation>Наперадзе злева</translation>
+    </message>
+    <message>
+        <source>Front right</source>
+        <translation>Наперадзе справа</translation>
+    </message>
+    <message>
         <source>Get started</source>
         <translation>Пачаць</translation>
     </message>
     <message>
         <source>Getting %1 ready to sign in…</source>
         <translation>%1 рыхтуецца да ўваходу…</translation>
+    </message>
+    <message>
+        <source>Getting in step…</source>
+        <translation>Падладжваюся пад плэер…</translation>
     </message>
     <message>
         <source>Getting started</source>
@@ -1048,6 +1100,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Калі плэер прыйшоўся вам даспадобы, пастаўце яму зорачку на GitHub. Вам няцяжка, а аўтару прыемна.</translation>
     </message>
     <message>
+        <source>If this speaker is heard late, move towards the minus until the echo is gone. Bluetooth speakers need it.</source>
+        <translation>Калі гэта калонка спазняецца, зрушвайце да мінуса, пакуль рэха не знікне. Bluetooth-калонкам гэта патрэбна.</translation>
+    </message>
+    <message>
         <source>In the browser</source>
         <translation>У браўзеры</translation>
     </message>
@@ -1072,6 +1128,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Інтэрфейс</translation>
     </message>
     <message>
+        <source>Interrupted: nothing was changed.</source>
+        <translation>Перапынена: нічога не змянілася.</translation>
+    </message>
+    <message>
         <source>Introduction</source>
         <translation>Знаёмства</translation>
     </message>
@@ -1088,6 +1148,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Пакідаць вольным на дыску</translation>
     </message>
     <message>
+        <source>Keep the microphone where you listen, and quiet around. Each speaker chirps in turn.</source>
+        <translation>Трымайце мікрафон там, дзе слухаеце, і не шуміце. Калонкі прапішчаць па чарзе.</translation>
+    </message>
+    <message>
         <source>Keyboard shortcuts</source>
         <translation>Спалучэнні клавіш</translation>
     </message>
@@ -1100,12 +1164,20 @@ You can try again later or download the new version yourself.</source>
         <translation>Слухалі</translation>
     </message>
     <message>
+        <source>Later</source>
+        <translation>Пазней</translation>
+    </message>
+    <message>
         <source>Launch CloudMus when you log in</source>
         <translation>Запускаць CloudMus пры ўваходзе ў сістэму</translation>
     </message>
     <message>
         <source>Let devices on this network control the music</source>
         <translation>Кіраванне музыкай з прылад у гэтай сетцы</translation>
+    </message>
+    <message>
+        <source>Let guests play the sound on their devices</source>
+        <translation>Дазволіць гасцям уключаць гук на сваіх прыладах</translation>
     </message>
     <message>
         <source>License</source>
@@ -1176,6 +1248,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Працяглыя анімацыі ідуць з частатой %1 кадраў/с.</translation>
     </message>
     <message>
+        <source>Loud enough now</source>
+        <translation>Цяпер гучнасці хапае</translation>
+    </message>
+    <message>
         <source>Manually</source>
         <translation>Уручную</translation>
     </message>
@@ -1187,6 +1263,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Memory for covers</source>
         <translation>Памяць для вокладак</translation>
+    </message>
+    <message>
+        <source>Microphone</source>
+        <translation>Мікрафон</translation>
     </message>
     <message>
         <source>Mini player on every screen</source>
@@ -1286,6 +1366,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Няма апісання.</translation>
     </message>
     <message>
+        <source>No microphone found.</source>
+        <translation>Мікрафон не знойдзены.</translation>
+    </message>
+    <message>
         <source>No music here</source>
         <translation>Тут няма музыкі</translation>
     </message>
@@ -1330,6 +1414,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Няма крыніц</translation>
     </message>
     <message>
+        <source>No speakers yet. Open the remote on another device, then its player, and tap the speaker icon at the top.</source>
+        <translation>Калонак пакуль няма. Адкрыйце пульт на іншай прыладзе, затым плэер у ім і націсніце значок калонкі ўверсе.</translation>
+    </message>
+    <message>
         <source>No tracks</source>
         <translation>Няма трэкаў</translation>
     </message>
@@ -1350,6 +1438,14 @@ You can try again later or download the new version yourself.</source>
         <translation>На прыладзе не хапае месца для ўсталявання абнаўлення.</translation>
     </message>
     <message>
+        <source>Not heard over the noise</source>
+        <translation>Не чутно праз шум</translation>
+    </message>
+    <message>
+        <source>Not heard: %1. Turn it up or bring the microphone closer, and try again.</source>
+        <translation>Не чутно: %1. Дадайце гучнасць або паднясіце мікрафон бліжэй і паспрабуйце яшчэ раз.</translation>
+    </message>
+    <message>
         <source>Not now</source>
         <translation>Не цяпер</translation>
     </message>
@@ -1364,6 +1460,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Not supported by this desktop.</source>
         <translation>Не падтрымліваецца гэтым працоўным сталом.</translation>
+    </message>
+    <message>
+        <source>Nothing at all comes from the microphone. Check that it&apos;s on and not muted, or choose another one in Settings, Web remote.</source>
+        <translation>З мікрафона не прыходзіць увогуле нічога. Праверце, што ён уключаны і не заглушаны, або выберыце іншы ў наладах, у раздзеле «Вэб-пульт».</translation>
     </message>
     <message>
         <source>Nothing found</source>
@@ -1526,6 +1626,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Паўза</translation>
     </message>
     <message>
+        <source>Phones and computers with the remote open can play the music together with this device, each as a speaker in the room.</source>
+        <translation>Тэлефоны і камп&apos;ютары, на якіх адкрыты пульт, могуць іграць музыку разам з гэтай прыладай, кожны як калонка ў пакоі.</translation>
+    </message>
+    <message>
         <source>Pick a source on the left and sign in</source>
         <translation>Выберыце крыніцу злева і ўвайдзіце</translation>
     </message>
@@ -1544,6 +1648,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Піратства шкодзіць выканаўцам, чыю музыку вы любіце. Трэкі, захаваныя ў CloudMus, прызначаныя толькі для вашага асабістага праслухоўвання — не для таго, каб імі дзяліцца, выкладваць, прадаваць або перадаваць каму-небудзь. Захаванне музыкі таксама можа парушаць умовы выкарыстання вашага музычнага сэрвісу.
 
 Вы згодныя выкарыстоўваць спампоўкі толькі так?</translation>
+    </message>
+    <message>
+        <source>Place in the room</source>
+        <translation>Месца ў пакоі</translation>
     </message>
     <message>
         <source>Play</source>
@@ -1570,6 +1678,14 @@ Do you agree to use downloads only this way?</source>
         <translation>Наступным: %1</translation>
     </message>
     <message>
+        <source>Play on this device</source>
+        <translation>Іграць на гэтай прыладзе</translation>
+    </message>
+    <message>
+        <source>Play something first: the chirps sound in place of the music.</source>
+        <translation>Спачатку ўключыце музыку: сігналы гучаць замест яе.</translation>
+    </message>
+    <message>
         <source>Play the CloudMus sound</source>
         <translation>Прайграць гук CloudMus</translation>
     </message>
@@ -1584,6 +1700,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Player</source>
         <translation>Плэер</translation>
+    </message>
+    <message>
+        <source>Playing together with the player</source>
+        <translation>Іграе разам з плэерам</translation>
     </message>
     <message>
         <source>Playing: %1</source>
@@ -1680,6 +1800,18 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Read more</source>
         <translation>Чытаць далей</translation>
+    </message>
+    <message>
+        <source>Rear</source>
+        <translation>Ззаду</translation>
+    </message>
+    <message>
+        <source>Rear left</source>
+        <translation>Ззаду злева</translation>
+    </message>
+    <message>
+        <source>Rear right</source>
+        <translation>Ззаду справа</translation>
     </message>
     <message>
         <source>Recently played tracks stay out of the radio.</source>
@@ -2039,6 +2171,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Уваход</translation>
     </message>
     <message>
+        <source>Signal over the noise: %1 dB</source>
+        <translation>Сігнал гучнейшы за шум на %1 дБ</translation>
+    </message>
+    <message>
         <source>Signing in to %1</source>
         <translation>Уваход у %1</translation>
     </message>
@@ -2079,6 +2215,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Крыніцы</translation>
     </message>
     <message>
+        <source>Speakers</source>
+        <translation>Калонкі</translation>
+    </message>
+    <message>
         <source>Star on GitHub</source>
         <translation>Паставіць зорачку</translation>
     </message>
@@ -2101,6 +2241,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Startup and tray</source>
         <translation>Запуск і трэй</translation>
+    </message>
+    <message>
+        <source>Stereo</source>
+        <translation>Стэрэа</translation>
     </message>
     <message>
         <source>Stop</source>
@@ -2127,6 +2271,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Адправіць</translation>
     </message>
     <message>
+        <source>Subwoofer</source>
+        <translation>Сабвуфер</translation>
+    </message>
+    <message>
         <source>Support CloudMus</source>
         <translation>Падтрымаць CloudMus</translation>
     </message>
@@ -2137,6 +2285,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>System</source>
         <translation>Сістэмная</translation>
+    </message>
+    <message>
+        <source>System default</source>
+        <translation>Сістэмны прадвызначаны</translation>
     </message>
     <message>
         <source>Taken by another program: works only in the CloudMus window.</source>
@@ -2169,6 +2321,18 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>The CloudMus Sign-in installed here is signed with another key than this CloudMus. Remove it, then install the one from the same release.</source>
         <translation>Усталяваны тут CloudMus Sign-in падпісаны іншым ключом, чым гэты CloudMus. Выдаліце яго і ўсталюйце той, што з таго ж рэлізу.</translation>
+    </message>
+    <message>
+        <source>The delay keeps changing: %1. Try again, or set the correction by hand.</source>
+        <translation>Затрымка ўвесь час мяняецца: %1. Паспрабуйце яшчэ раз або задайце папраўку ўручную.</translation>
+    </message>
+    <message>
+        <source>The delays are adjusted, but the loudness of this one kept changing: %1. Keep quiet and adjust again, or set its volume by hand.</source>
+        <translation>Затрымкі наладжаны, але гучнасць увесь час мянялася: %1. Наладзьце яшчэ раз у цішыні або задайце яе ўручную.</translation>
+    </message>
+    <message>
+        <source>The delays are adjusted. For the volumes the sound was too loud for the microphone: turn it down or move the microphone away, and adjust again.</source>
+        <translation>Затрымкі наладжаны, а гучнасць не: для мікрафона было занадта гучна. Паменшыце гук або адсуньце мікрафон і наладзьце яшчэ раз.</translation>
     </message>
     <message>
         <source>The desktop could not set up the global shortcuts.</source>
@@ -2211,12 +2375,20 @@ Do you agree to use downloads only this way?</source>
         <translation>Інтэрфейс на камп’ютары і на тэлефонах</translation>
     </message>
     <message>
+        <source>The music plays here too, together with the player. Keep this page open.</source>
+        <translation>Музыка будзе іграць і тут, разам з плэерам. Не закрывайце старонку.</translation>
+    </message>
+    <message>
         <source>The music service didn&apos;t answer.</source>
         <translation>Музычны сэрвіс не адказаў.</translation>
     </message>
     <message>
         <source>The music services&apos; backends</source>
         <translation>Бэкенды музычных сэрвісаў</translation>
+    </message>
+    <message>
+        <source>The others keep in step with this device. If its own sound is heard late, as with a Bluetooth speaker, move towards the minus.</source>
+        <translation>Астатнія падладжваюцца пад гэту прыладу. Калі яе ўласны гук спазняецца, напрыклад праз Bluetooth-калонку, зрушвайце да мінуса.</translation>
     </message>
     <message>
         <source>The owner blocked this device from controlling CloudMus.</source>
@@ -2267,6 +2439,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Крама спампоўвае абнаўленне, потым перазапусціць CloudMus у новай версіі.</translation>
     </message>
     <message>
+        <source>The system doesn&apos;t let CloudMus use the microphone.</source>
+        <translation>Сістэма не дазваляе CloudMus выкарыстоўваць мікрафон.</translation>
+    </message>
+    <message>
         <source>The track couldn&apos;t be downloaded</source>
         <translation>Не ўдалося спампаваць трэк</translation>
     </message>
@@ -2281,6 +2457,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>There is no file here it can open. Go into another folder.</source>
         <translation>Тут няма прыдатных файлаў. Адкрыйце іншую папку.</translation>
+    </message>
+    <message>
+        <source>This browser can&apos;t play the sound</source>
+        <translation>Гэты браўзер не можа прайграць гук</translation>
     </message>
     <message>
         <source>This build can&apos;t install updates by itself</source>
@@ -2305,6 +2485,22 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>This desktop has no way for an app to have global shortcuts.</source>
         <translation>У гэтым асяроддзі працоўнага стала праграмы не могуць атрымаць глабальныя спалучэнні клавіш.</translation>
+    </message>
+    <message>
+        <source>This device</source>
+        <translation>Гэта прылада</translation>
+    </message>
+    <message>
+        <source>This device as a speaker</source>
+        <translation>Гэта прылада як калонка</translation>
+    </message>
+    <message>
+        <source>This device is no longer a speaker</source>
+        <translation>Гэта прылада больш не калонка</translation>
+    </message>
+    <message>
+        <source>This device is too quiet next to the others. Turn up its own volume and check again.</source>
+        <translation>Гэта прылада грае цішэй за астатнія. Дадайце на ёй гучнасць і праверце яшчэ раз.</translation>
     </message>
     <message>
         <source>This device isn&apos;t connected to a network. Connect it to Wi-Fi or a cable, or turn on its hotspot.</source>
@@ -2381,6 +2577,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Today</source>
         <translation>Сёння</translation>
+    </message>
+    <message>
+        <source>Too much noise to measure this one: %1. Make it quieter around, turn it up or bring the microphone closer, and adjust again.</source>
+        <translation>Вымераць не ўдалося, замінае шум: %1. Прыбярыце шум, дадайце гучнасць або паднясіце мікрафон бліжэй і наладзьце яшчэ раз.</translation>
     </message>
     <message>
         <source>Tracks</source>

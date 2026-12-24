@@ -1142,7 +1142,13 @@ void PlaybackController::startCurrentAudio(const std::optional<StreamDescriptor>
         return;
     }
     if (StreamDownload* download = preloader_->download(entry.sourceId, entry.track.id)) {
-        audioPlayer_->play(download, title);
+        audioPlayer_->play(download, title,
+            [this, source = entry.sourceId, track = entry.track.id]() -> AudioPlayer::DecodeSource {
+                const QString cached = preloader_->readyUrl(source, track);
+                return cached.isEmpty()
+                    ? AudioPlayer::DecodeSource { { }, preloader_->download(source, track) }
+                    : AudioPlayer::DecodeSource { cached, { } };
+            });
         return;
     }
     if (stream) {

@@ -45,6 +45,104 @@ non-loopback IPv4 address in `Config::Settings` (surviving restarts and
 "New code"), and rejects future requests with `403 blocked` until unblocked in
 Settings → Web remote.
 
+## Guest speakers
+
+The owner can allow guests to play the sound separately from letting them use
+the remote. The permission is off by default. A connected browser can then
+join as a speaker, choose its place and set a timing correction. CloudMus
+remembers the place, correction and volume trim for that browser's client id
+until the app quits. In the app's speaker list, the owner can move a guest to a
+different place, adjust their correction from −500 to +500 ms, set their
+volume from 0 to 100, or stop them playing. The browser saves the owner's
+changes for the next join. Each speaker starts at full trim by default.
+The normal player volume is the master for all speakers (the system's
+music volume on Android, when adjustable). Each speaker's output uses the
+product of the cubic gains for the master and its own trim, followed by
+its place's mix. Master and trim changes preserve membership and timing.
+Quiet mode's fade follows the master. The player's own ducking and
+pause fade stay local. Leaving, losing the
+last event stream for the client, Disconnect, Block, New code and turning off
+the remote or the speaker permission end membership.
+
+The first row is the player itself. Its trim and place are saved in the
+app, and its place is stereo by default. The trim and mix apply as soon
+as a guest joins and are removed when the last one leaves. The player keeps playing through changes,
+and the visualizer reads the sound before the mix. The player's own delay
+moves the other speakers' timing reference earlier by that amount, plus the
+player's own correction. A virtual output or an effects program such as
+EasyEffects can hide the latency of the final device from the player. For
+example, if a Bluetooth speaker is heard 200 ms late through that output,
+set the player's correction to −200 ms so the other speakers play 200 ms later.
+The app remembers this correction.
+
+While there is a member, the remote decodes the current track into temporary
+stereo PCM. It uses the track on disk or its growing download. The player
+leads: the remote samples mpv's audible position and sends an anchor on the
+player's monotonic clock. A pause, seek, stall, output change or track change
+updates that timeline independently of how much PCM has been decoded. The
+browser can ask for decoded frames ahead of the player. The player itself
+keeps its timing.
+
+Stereo plays both channels as they are. The front mixes them, and front
+left and right each take one channel. The rear takes the difference with the
+bass removed. Rear left and right each favor their own channel, subtracting
+70% as much of the other. The rears are quieter and 15 ms later. The center
+takes a quieter front mix and the subwoofer plays the low frequencies.
+Single-channel places send the same mix to both outputs for speakers that
+combine them to mono.
+
+On a computer, the owner can calibrate the guest speakers with a microphone at
+the listening position. Choose an input or use the system default. When the
+default is Bluetooth, CloudMus prefers an available non-Bluetooth microphone
+to avoid switching the speaker into call mode. Start with a track loaded and
+enough of it available to play the test. Let newly joined speakers settle
+before starting. The speakers wake up quietly, then
+play three rounds of short chirps. The calibration takes about 13 seconds
+with one guest and adds about 4 seconds per additional guest.
+
+The microphone records only during the measurement and holds its samples in
+memory. Meanwhile its level is shown, and a microphone that gives nothing at
+all is pointed out. Each speaker gets a small wave for its chirps over the noise,
+updated after every chirp: green from 12 dB on, when the measurement can be
+relied on. If one can't be measured for the noise, the app says so. CloudMus measures the first arrival of each chirp against the player,
+so corrections are specific to the microphone's position. Each guest with a
+steady signal gets a correction, while a guest that was too quiet or unsteady
+keeps its existing setting. A correction beyond the slider limits is applied
+at the limit and flagged.
+
+CloudMus also measures the loudness of the chirps at the microphone. All
+speakers chirp at the same master volume, with a neutral mix and their trims
+bypassed. If the master is below 60, the test uses 60 on every speaker.
+Calibration leaves the master at its original setting. It keeps the weakest
+speaker at full trim and reduces louder speakers' trims by up to 12 dB.
+If a speaker is still too quiet, turn it up on that device: its own page asks
+for it too, with a button that repeats the measurement
+(`POST /api/speaker/calibrate`). As this turns the owner's microphone on, only
+a guest the last measurement found too quiet may do it. The
+loudness is taken from the chirp alone, so a steady noise in the room does no
+harm. A speaker whose level changes between rounds keeps its trim, and the app
+names it; clipping leaves all of them. The timing is corrected still. A failed or interrupted calibration also leaves
+the trims as they were. The normal
+mix, balance and delay for each place apply when the track resumes from its
+original position and pause state. Changing track, seeking, pausing or
+changing the speaker setup interrupts the measurement. Microphone
+calibration is unavailable in the Android app.
+
+The page's part: the speaker button in its player opens a sheet with the switch,
+the place in the room and the correction, which that browser remembers.
+`resources/web/sync/` plays the sound: `clock.js` keeps the common clock and maps
+it to the audio clock, `pcm.js` resamples, `speaker.js` fetches ahead and schedules.
+The page is plain HTTP, so it goes without AudioWorklet, WebCodecs and the wake lock:
+`awake.js` keeps the screen on with a tiny silent video instead, and offers play,
+pause and stop to the system's media controls. It also plays a looped silent file,
+as Android silences a browser in the background (the screen off, another app) that
+plays no media file. A browser whose background use the phone's battery settings
+restrict is silenced all the same. With the page hidden, `speaker.js`
+schedules about 3 s ahead, as the browser slows its timers down.
+In sight it schedules 0.75 s ahead: an old phone takes the sound for Bluetooth in
+batches of 120 ms and more, and its page can stand still for a quarter of a second. What is left to do and to measure:
+[`plans/surround-sound.md`](plans/surround-sound.md).
+
 ## The page
 
 A track found by the search, or on an artist's or album's page, plays at a tap:
@@ -58,6 +156,10 @@ has saved shows at once, the source's own list replacing it when it comes.
 Whoever has the link controls all of it: the player, the volume, the queue
 (jump, add, move, remove). "New code" in the settings makes a new key, which
 ends the old links and the pages open by them.
+
+A guest with an active speaker membership can read decoded sound for the
+current track and briefly for the previous track. CloudMus gives out temporary
+stream handles; it keeps file paths and source URLs for the audio private.
 
 The owner's playlists, their names, saved artist and album collections, likes,
 dislikes, history and file paths are private. Guests can load the app's saved
@@ -100,7 +202,8 @@ is on isn't known. So, as with signing in with a phone (`docs/android.md`):
 
 ## API
 
-JSON both ways. Every `/api/` path but `texts` needs the key: 401
+Requests and replies use JSON unless the table says otherwise.
+Every `/api/` path but `texts` needs the key: 401
 `{"error": "key"}` without it, and `X-CloudMus-Client` identifies the guest.
 Blocked or disconnected guests get 403 `{"error": "blocked"}` /
 `{"error": "disconnected"}`. Other errors: 400 `request`, 404 `not_found`,
@@ -113,7 +216,10 @@ failed or can't be reached). Actions answer 204. `null` fields are left out.
 | `GET /`, `/app.js`, `/style.css`, `/fonts/…`, `/icons/…` | the page; no key |
 | `GET /api/texts` | `{"language": "ru", "texts": {"Queue": "Очередь", …}}` by `Accept-Language`, keyed by the English text; no key |
 | `GET /api/hello` | `{"name": "CloudMus", "hosts": ["192.168.1.5:8787", …], "animals": ["🦊", …]}`. The only one another origin may read: CORS (and its `OPTIONS`) for this device's own addresses |
-| `GET /api/events?animal=…&manual=1` | `text/event-stream`: `player` and `queue` at once, then as they change; `kicked` on disconnect or block |
+| `GET /api/events?animal=…&manual=1` | `text/event-stream`: `player` and `queue` at once, then as they change; `speaker` for members; `kicked` on disconnect or block |
+| `GET /api/time` | `{"serverReceive": ms, "serverSend": ms}` at request read and response write, on the same monotonic clock as the anchors. Ordinary HTTP/1.1 requests can reuse their connection. |
+| `POST /api/speaker` | Any of `{"on": true, "place": "rearLeft", "offsetMs": -100, "volume": 60}`. Joining needs an open event stream. `on: false` leaves. 403 `speakers_off` if the owner hasn't allowed speakers. |
+| `GET /api/sound/<stream>?from=0&frames=48000` | `application/octet-stream`, signed 16-bit little-endian stereo at 48 kHz (4 bytes a frame). Up to 48,000 frames per request. Can be short or empty while decoding, or at the end. 403 `speakers_off` when disabled or `speaker` without membership. 410 `gone` for an expired or unknown handle. |
 | `POST /api/guest` | `{"animal": "🐼"}` — updates the guest's animal emoji |
 | `GET /api/queue?offset=0&limit=100` | `Queue`; `limit` up to 200 |
 | `POST /api/player/play`, `pause`, `next`, `previous` | |
@@ -137,7 +243,7 @@ failed or can't be reached). Actions answer 204. `null` fields are left out.
 event: player
 data: {"track": Track, "playing": true, "loading": false, "positionMs": 1000,
        "durationMs": 200000, "shuffle": false, "repeat": "off", "radio": false,
-       "volume": 60}
+       "speakers": true, "volume": 60}
 
 event: queue
 data: {"revision": 7, "total": 120, "current": 4}
@@ -147,8 +253,39 @@ data: {"revision": 7, "total": 120, "current": 4}
   `volume` controls the system's music volume on Android when adjustable,
   and the player's own volume otherwise. The position comes at most once
   every few seconds and whenever it jumps; the page counts on by itself.
+  `speakers`: guests may become speakers.
 - `queue`: the page loads the part it shows again when `revision` changes.
   `current` is a place in the queue, -1 for none.
+
+The three speaker paths require a valid `X-CloudMus-Client` header. The
+`speaker` event goes to that client's event streams. It arrives on joining
+and as the member's settings or the timeline change.
+
+```
+event: speaker
+data: {"on": true, "place": "rearLeft",
+       "places": ["stereo", "front", "frontLeft", "frontRight", "rear",
+                  "rearLeft", "rearRight", "center", "subwoofer"],
+       "offsetMs": -100, "volume": 60,
+       "recipe": {"left": [0.0163296, -0.01143072], "right": [0.0163296, -0.01143072],
+                  "highpassHz": 150, "delayMs": 15},
+       "stream": "<handle>", "revision": 7,
+       "anchor": {"frame": 48000, "time": 146377.25, "rate": 1.0},
+       "totalFrames": 960000}
+```
+
+- Each recipe output gives the gains for the stereo input's left and right
+  channels, with the cubic gains for the master and the speaker's trim
+  already applied. The optional `volume` field is the trim, an integer
+  clamped to 0–100 that defaults to 100.
+  `highpassHz` and `lowpassHz` are optional. Add `offsetMs` to
+  `delayMs`: a positive result plays later, a negative result plays earlier.
+- The anchor names the frame heard at `time` in fractional milliseconds.
+  `rate` is the ratio to 48,000 frames per second. An absent anchor means
+  silence. Reschedule on a new revision or stream; use a gentle speed
+  correction for a new anchor in the same revision.
+- There is no `stream` when no track is loaded. `totalFrames` arrives once
+  decoding has reached the end. A final `{"on": false}` ends membership.
 
 ```
 Track  {"id": handle, "title", "artists": [{"name", "id"?: handle}],

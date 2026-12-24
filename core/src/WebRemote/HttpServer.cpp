@@ -89,11 +89,12 @@ const char* reason(int status)
     }
 }
 
-QByteArray responseHead(const Response& response, qsizetype bodyLength)
+QByteArray responseHead(const Response& response, qsizetype bodyLength, bool close = true, bool http10 = false)
 {
-    QByteArray head = "HTTP/1.1 " + QByteArray::number(response.status) + ' ' + reason(response.status) + "\r\n";
+    QByteArray head = http10 ? "HTTP/1.0 " : "HTTP/1.1 ";
+    head += QByteArray::number(response.status) + ' ' + reason(response.status) + "\r\n";
     head += "X-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n";
-    if (response.status >= 200)
+    if (close && response.status >= 200)
         head += "Connection: close\r\n";
     if (!response.contentType.isEmpty() && isHeaderValue(response.contentType))
         head += "Content-Type: " + response.contentType + "\r\n";
@@ -137,13 +138,21 @@ Exchange::Exchange(QTcpSocket* socket, HttpServer* server)
     request_.peer = socket->peerAddress();
     request_.local = socket->localAddress();
     request_.localPort = socket->localPort();
-    socket->setReadBufferSize(HttpServer::kMaxHeadBytes);
     connect(socket, &QTcpSocket::readyRead, this, &Exchange::onClientData);
     connect(socket, &QTcpSocket::disconnected, this, &Exchange::finish);
 
     requestTimer_.setSingleShot(true);
     requestTimer_.setTimerType(Qt::PreciseTimer);
-    connect(&requestTimer_, &QTimer::timeout, this, [this]() { respond({ 408, { } }); });
+    connect(&requestTimer_, &QTimer::timeout, this, [this] {
+        if (idle_ || waitingForNext_)
+            finish();
+        else
+            respond({ 408, { } });
+    });
+    connect(socket, &QTcpSocket::bytesWritten, this, [this] {
+        if (waitingForNext_ && socket_ && socket_->bytesToWrite() == 0)
+            nextRequest();
+    }, Qt::QueuedConnection);
     requestTimer_.start(server->requestTimeoutMs_);
 
     keepAlive_.setInterval(server->keepAliveMs_);
@@ -160,6 +169,7 @@ int Exchange::parseHead(QByteArrayView head)
     const auto version = line.sliced(targetEnd + 1);
     if (version != "HTTP/1.1" && version != "HTTP/1.0")
         return 400;
+    http10_ = version == "HTTP/1.0";
 
     const auto target = line.sliced(methodEnd + 1, targetEnd - methodEnd - 1);
     if (!target.startsWith('/') || std::any_of(target.begin(), target.end(), [](unsigned char byte) {
@@ -209,6 +219,9 @@ int Exchange::parseHead(QByteArrayView head)
         return 501;
     if (bodyLength_ > HttpServer::kMaxBodyBytes)
         return 413;
+    closeAfterResponse_ = http10_;
+    for (const auto& token : request_.headers.value("connection").split(','))
+        closeAfterResponse_ |= token.trimmed().compare("close", Qt::CaseInsensitive) == 0;
     return 0;
 }
 
@@ -217,14 +230,25 @@ void Exchange::onClientData()
     if (!socket_)
         return;
     if (dispatched_ || answered_) {
-        socket_->readAll();
+        if (streaming_)
+            socket_->readAll();
         return;
     }
+    const bool firstRead = std::exchange(idle_, false);
+    if (firstRead)
+        requestTimer_.start(server_->requestTimeoutMs_);
 
     if (bodyLength_ < 0) {
-        const qsizetype previousSize = head_.size();
-        head_ += socket_->read(HttpServer::kMaxHeadBytes - previousSize);
-        const qsizetype end = head_.indexOf("\r\n\r\n", qMax<qsizetype>(0, previousSize - 3));
+        // Look for a complete head in any bytes carried over. Reading more
+        // from the socket could give that pipelined request the wrong time.
+        qsizetype end = firstRead ? head_.indexOf("\r\n\r\n") : -1;
+        if (end < 0) {
+            const qsizetype previousSize = head_.size();
+            head_ += socket_->read(HttpServer::kMaxHeadBytes - previousSize);
+            if (head_.size() != previousSize)
+                request_.receivedAt = std::chrono::steady_clock::now();
+            end = head_.indexOf("\r\n\r\n", qMax<qsizetype>(0, previousSize - 3));
+        }
         if (end < 0) {
             if (head_.size() == HttpServer::kMaxHeadBytes)
                 respond({ 431, { } });
@@ -237,21 +261,25 @@ void Exchange::onClientData()
         }
 
         request_.body = head_.mid(end + 4, bodyLength_);
-        head_.clear();
-        if (request_.headers.value("expect").compare("100-continue", Qt::CaseInsensitive) == 0
+        head_.remove(0, end + 4 + request_.body.size());
+        if (!http10_ && request_.headers.value("expect").compare("100-continue", Qt::CaseInsensitive) == 0
             && !write(responseHead({ 100, { } }, -1)))
             return;
     }
 
     const qsizetype remaining = bodyLength_ - request_.body.size();
-    if (remaining > 0)
-        request_.body += socket_->read(remaining);
+    if (remaining > 0) {
+        const auto bytes = socket_->read(remaining);
+        if (!bytes.isEmpty()) {
+            request_.receivedAt = std::chrono::steady_clock::now();
+            request_.body += bytes;
+        }
+    }
     if (request_.body.size() != bodyLength_)
         return;
 
     dispatched_ = true;
     requestTimer_.stop();
-    socket_->readAll(); // No second request, even if it already arrived.
     const auto handler = server_->handler_;
     if (handler)
         handler(this);
@@ -281,11 +309,41 @@ void Exchange::respond(const Response& response)
     answered_ = true;
     requestTimer_.stop();
     const bool withBody = response.status >= 200 && response.status != 204 && response.status != 304;
-    if (!write(responseHead(response, withBody ? response.body.size() : -1)))
+    const bool close = !dispatched_ || closeAfterResponse_;
+    if (!write(responseHead(response, withBody ? response.body.size() : -1, close, http10_)))
         return;
     if (withBody && !headOnly_ && !response.body.isEmpty() && !write(response.body))
         return;
-    socket_->disconnectFromHost(); // Sends the entire Qt write buffer first.
+    if (close) {
+        socket_->disconnectFromHost(); // Sends the entire Qt write buffer first.
+        return;
+    }
+    waitingForNext_ = true;
+    requestTimer_.start(server_->requestTimeoutMs_);
+    // Even an empty write buffer must advance outside the current handler.
+    QMetaObject::invokeMethod(this, [this] {
+        if (waitingForNext_ && socket_ && socket_->bytesToWrite() == 0)
+            nextRequest();
+    }, Qt::QueuedConnection);
+}
+
+void Exchange::nextRequest()
+{
+    waitingForNext_ = false;
+    requestTimer_.stop();
+    auto socket = std::exchange(socket_, { });
+    socket->disconnect(this);
+    auto* next = new Exchange(socket, server_);
+    next->head_ = std::move(head_);
+    next->request_.receivedAt = request_.receivedAt;
+    next->idle_ = true;
+    server_->connections_.replace(server_->connections_.indexOf(this), next);
+    connect(next, &Exchange::closed, server_, [server = server_, next] {
+        server->connections_.removeOne(next);
+    });
+    deleteLater();
+    if (!next->head_.isEmpty() || socket->bytesAvailable() > 0)
+        next->onClientData();
 }
 
 void Exchange::startEvents(const QList<QPair<QByteArray, QByteArray>>& headers)
@@ -300,6 +358,8 @@ void Exchange::startEvents(const QList<QPair<QByteArray, QByteArray>>& headers)
             socket_->disconnectFromHost();
         return;
     }
+    head_.clear();
+    socket_->readAll();
     streaming_ = true;
     if (writeEvent(head))
         keepAlive_.start();
@@ -317,6 +377,7 @@ void Exchange::closeGracefully()
     if (!socket_)
         return;
     streaming_ = false;
+    waitingForNext_ = false;
     requestTimer_.stop();
     keepAlive_.stop();
     socket_->disconnectFromHost();
@@ -343,6 +404,7 @@ void Exchange::finish()
 
     const auto socket = std::exchange(socket_, { });
     streaming_ = false;
+    waitingForNext_ = false;
     requestTimer_.stop();
     keepAlive_.stop();
     // A closed slot can close or destroy the server. Keep this socket
@@ -415,6 +477,8 @@ void HttpServer::onNewConnection()
             continue;
         }
 
+        socket->setReadBufferSize(kMaxHeadBytes);
+        socket->setSocketOption(QAbstractSocket::LowDelayOption, 1);
         auto* exchange = new Exchange(socket, this);
         connections_.append(exchange);
         connect(exchange, &Exchange::closed, this, [this, exchange]() { connections_.removeOne(exchange); });

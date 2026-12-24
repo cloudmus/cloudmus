@@ -27,6 +27,8 @@
 #include <cerrno>
 #endif
 
+#include "PcmDecoder.h"
+#include "StreamDownload.h"
 #include "StreamRelay.h"
 
 namespace Playback {
@@ -42,6 +44,8 @@ Q_LOGGING_CATEGORY(lcAudioPlayer, "cloudmus.playback.audio")
 // takeLevels()). Uses filters also available in older system FFmpeg builds.
 // "@cmlevel" labels it for `af remove`.
 constexpr char kLevelFilterLabel[] = "@cmlevel";
+constexpr char kSpeakerFilterLabel[] = "@cmspeaker";
+constexpr char kCalibrationFilterLabel[] = "@cmcalibration";
 constexpr char kLevelFilter[] = "@cmlevel:lavfi=[asplit[play][an];"
                                 "[an]pan=mono|c0=0.5*c0+0.5*c1,asplit[full][low];"
                                 "[low]lowpass=f=150[bass];"
@@ -57,6 +61,7 @@ constexpr double kSilentDb = -96.0;
 // A step of the fade: finer than an OpenSL chunk of 256 frames, so each
 // chunk the output takes has a level of its own.
 constexpr int kFadeTickMs = 4;
+constexpr int kSpeakerTrimRampMs = 40;
 // Ducking under the logo's sound: down quickly so it doesn't fight the
 // music, up more slowly so the return isn't a jolt.
 constexpr int kDuckTickMs = 16;
@@ -114,6 +119,7 @@ AudioPlayer::AudioPlayer(QObject* parent, const QByteArray& audioOutput)
         qCWarning(lcAudioPlayer) << "mpv_initialize failed";
     }
 
+    mpv_observe_property(mpv_, 0, "paused-for-cache", MPV_FORMAT_FLAG);
     mpv_observe_property(mpv_, 0, "time-pos", MPV_FORMAT_DOUBLE);
     mpv_observe_property(mpv_, 0, "duration", MPV_FORMAT_DOUBLE);
     // How far into the track the demuxer cache reaches; unavailable (NONE)
@@ -129,6 +135,10 @@ AudioPlayer::AudioPlayer(QObject* parent, const QByteArray& audioOutput)
     duckTimer_->setTimerType(Qt::PreciseTimer);
     duckTimer_->setInterval(kDuckTickMs);
     connect(duckTimer_, &QTimer::timeout, this, &AudioPlayer::onDuckTick);
+    speakerTrimTimer_ = new QTimer(this);
+    speakerTrimTimer_->setTimerType(Qt::PreciseTimer);
+    speakerTrimTimer_->setInterval(kFadeTickMs);
+    connect(speakerTrimTimer_, &QTimer::timeout, this, &AudioPlayer::onSpeakerTrimTick);
     settleTimer_ = new QTimer(this);
     settleTimer_->setSingleShot(true);
     settleTimer_->setTimerType(Qt::PreciseTimer);
@@ -170,6 +180,8 @@ void AudioPlayer::handleEvent(const mpv_event& event)
 {
     switch (event.event_id) {
         case MPV_EVENT_START_FILE:
+            calibrationRestoring_ = false;
+            waitForSound();
             if (preparedQueued_) {
                 const QByteArray title = preparedTitle_.toUtf8();
                 mpv_set_property_string(mpv_, "force-media-title", title.constData());
@@ -184,7 +196,12 @@ void AudioPlayer::handleEvent(const mpv_event& event)
             }
             break;
 
-        case MPV_EVENT_PLAYBACK_RESTART:
+        case MPV_EVENT_AUDIO_RECONFIG:
+            if (soundReady_)
+                emit soundDiscontinuity();
+            break;
+
+        case MPV_EVENT_PLAYBACK_RESTART: {
             if (stopped_)
                 break;
             // It has taken: not for what's queued behind it.
@@ -193,15 +210,28 @@ void AudioPlayer::handleEvent(const mpv_event& event)
                 mpv_set_property_string(mpv_, "start", "none");
             }
             awaitingRestart_ = false;
-            if (fadeMs_ > 0 && !paused_ && !deferring_)
+            // The reported position while paused can include output buffers.
+            // Keep the restored position frozen in the view until resume.
+            if (!paused_)
+                calibrationRestoring_ = false;
+            const bool pausedForOutput = calibrationRestorePosition_ ? soundPaused_ : paused_;
+            if (fadeMs_ > 0 && !pausedForOutput && !deferring_)
                 fadeTo(1.0);
-            emit started();
+            soundReady_ = hasSoundInput();
+            emit soundChanged();
+            if (std::exchange(trackStarting_, false))
+                emit started();
             break;
+        }
 
         case MPV_EVENT_END_FILE: {
             if (stopped_)
                 break;
             const auto* data = static_cast<mpv_event_end_file*>(event.data);
+            if (data->reason == MPV_END_FILE_REASON_EOF || data->reason == MPV_END_FILE_REASON_ERROR) {
+                interruptCalibration(false);
+                waitForSound();
+            }
             if (data->reason == MPV_END_FILE_REASON_EOF) {
                 // Nothing heard until the next file (queued or not) restarts:
                 // a change now has no sound to fade out.
@@ -245,6 +275,12 @@ void AudioPlayer::handleEvent(const mpv_event& event)
 
         case MPV_EVENT_PROPERTY_CHANGE: {
             const auto* prop = static_cast<mpv_event_property*>(event.data);
+            if (std::strcmp(prop->name, "paused-for-cache") == 0) {
+                const bool buffering = prop->format == MPV_FORMAT_FLAG && *static_cast<int*>(prop->data);
+                if (std::exchange(soundBuffering_, buffering) != buffering)
+                    emit soundChanged();
+                break;
+            }
             if (std::strcmp(prop->name, "demuxer-cache-time") == 0) {
                 const qint64 ms = prop->format == MPV_FORMAT_DOUBLE
                     ? static_cast<qint64>(*static_cast<double*>(prop->data) * 1000.0)
@@ -266,7 +302,8 @@ void AudioPlayer::handleEvent(const mpv_event& event)
                 lastDurationMs_ = ms;
             else
                 break;
-            emit positionChanged(lastPositionMs_, lastDurationMs_);
+            if (!calibrationRestorePosition_ && !calibrationRestoring_)
+                emit positionChanged(lastPositionMs_, lastDurationMs_);
             break;
         }
 
@@ -343,12 +380,19 @@ void closeContent(void* cookie)
 }
 }
 
-void AudioPlayer::setContentOpener(std::function<int(const QString&)> opener)
+void AudioPlayer::setContentOpener(ContentOpener opener)
 {
     contentOpener_ = std::move(opener);
+    registerContentInput(mpv_, &contentOpener_);
+}
+
+void AudioPlayer::registerContentInput(mpv_handle* mpv, ContentOpener* opener)
+{
     const int error
-        = mpv_stream_cb_add_ro(mpv_, "content", this, [](void* user, char* uri, mpv_stream_cb_info* info) -> int {
-              const auto& open = static_cast<AudioPlayer*>(user)->contentOpener_;
+        = mpv_stream_cb_add_ro(mpv, "content", opener, [](void* user, char* uri, mpv_stream_cb_info* info) -> int {
+              const auto& open = *static_cast<ContentOpener*>(user);
+              if (!open)
+                  return MPV_ERROR_LOADING_FAILED;
               const int fd = open(QString::fromUtf8(uri));
               if (fd < 0)
                   return MPV_ERROR_LOADING_FAILED;
@@ -371,6 +415,7 @@ void AudioPlayer::setContentOpener(std::function<int(const QString&)> opener)
 void AudioPlayer::play(const QString& url, const QString& title, const std::optional<QNetworkProxy>& route,
     const QMap<QString, QString>& headers)
 {
+    interruptCalibration(false);
     fadeOutFirst();
     clearPrepared();
     // Set before loadfile, not after, so the incoming file picks it up
@@ -398,12 +443,13 @@ void AudioPlayer::play(const QString& url, const QString& title, const std::opti
     loadUrl(relay()->urlFor(parsed, route.value_or(QNetworkProxy(QNetworkProxy::DefaultProxy)), headers).toString());
 }
 
-void AudioPlayer::play(StreamDownload* download, const QString& title)
+void AudioPlayer::play(StreamDownload* download, const QString& title, DownloadReplacement replacement)
 {
+    interruptCalibration(false);
     fadeOutFirst();
     clearPrepared();
     setProperty("force-media-title", title.toUtf8());
-    loadUrl(relay()->urlFor(download).toString());
+    loadUrl(relay()->urlFor(download).toString(), download, std::move(replacement));
 }
 
 void AudioPlayer::prepare(const QString& file, const QString& title)
@@ -435,24 +481,30 @@ void AudioPlayer::clearPrepared()
 
 void AudioPlayer::usePrepared(bool manual)
 {
+    interruptCalibration(false);
+    pausedSeekPosition_.reset();
     if (manual)
         fadeOutFirst();
     setProperty("force-media-title", preparedTitle_.toUtf8());
     if (manual) {
         stopped_ = false;
         startSilent();
+        runAtEdge([this, input = preparedInput_] { setSoundInput(input); });
         command({ "playlist-next" });
         paused_ = false;
         setPaused(false);
     }
+    if (!manual)
+        setSoundInput(preparedInput_);
     currentInput_ = std::exchange(preparedInput_, { });
     preparedQueued_ = false;
     preparedPromoting_ = true;
 }
 
-void AudioPlayer::loadUrl(const QString& url)
+void AudioPlayer::loadUrl(const QString& url, StreamDownload* download, DownloadReplacement replacement)
 {
     qCDebug(lcAudioPlayer) << "loading URL:" << url;
+    pausedSeekPosition_.reset();
     currentInput_ = url;
     fadeOutFirst();
     levelFeed_.clear();
@@ -464,11 +516,15 @@ void AudioPlayer::loadUrl(const QString& url)
     stopped_ = false;
     setPaused(false);
     startSilent();
+    runAtEdge([this, url, download = QPointer<StreamDownload>(download), replacement = std::move(replacement)] {
+        setSoundInput(url, download, replacement);
+    });
     command({ "loadfile", url.toUtf8(), "replace" });
 }
 
 void AudioPlayer::pause()
 {
+    interruptCalibration();
     fadeOutFirst();
     paused_ = true;
     setPaused(true);
@@ -476,6 +532,9 @@ void AudioPlayer::pause()
 
 void AudioPlayer::resume()
 {
+    interruptCalibration();
+    calibrationRestoring_ = false;
+    pausedSeekPosition_.reset();
     paused_ = false;
     setPaused(false);
     // While a fade out is under way runQueued() brings it back up; after a
@@ -511,6 +570,7 @@ bool AudioPlayer::usesFilesUnder(const QString& directory) const
 
 void AudioPlayer::stop(bool immediate)
 {
+    interruptCalibration(false);
     if (immediate) {
         // The system is about to unmount this file. A queued load or a
         // fade/settle must neither delay the stop nor open another file.
@@ -528,16 +588,27 @@ void AudioPlayer::stop(bool immediate)
         fadeOutFirst();
     }
     stopped_ = true;
+    pausedSeekPosition_.reset();
+    calibrationRestoring_ = false;
     currentInput_.clear();
     clearPrepared();
+    runAtEdge([this] { setSoundInput({ }); });
     command({ "stop" });
     levelFeed_.clear();
 }
 
 void AudioPlayer::seek(qint64 positionMs)
 {
+    interruptCalibration();
+    calibrationRestoring_ = false;
+    if (paused_)
+        pausedSeekPosition_ = positionMs;
     fadeOutFirst();
     startSilent();
+    runAtEdge([this] {
+        soundReady_ = false;
+        emit soundDiscontinuity();
+    });
     command({ "seek", QByteArray::number(positionMs / 1000.0, 'f', 3), "absolute" });
     levelFeed_.clear();
 }
@@ -559,6 +630,7 @@ void AudioPlayer::setEdges(int fadeMs, int settleMs)
 
 void AudioPlayer::setOutput(const QByteArray& output, int openslesFramesPerEnqueue)
 {
+    interruptCalibration();
     qCInfo(lcAudioPlayer) << "audio output" << output << "opensles frames per enqueue" << openslesFramesPerEnqueue;
     mpv_set_property_string(mpv_, "ao", output.constData());
     const QByteArray frames = QByteArray::number(qMax(0, openslesFramesPerEnqueue));
@@ -566,6 +638,7 @@ void AudioPlayer::setOutput(const QByteArray& output, int openslesFramesPerEnque
     // The new options only take with an output opened anew.
     const char* args[] = { "ao-reload", nullptr };
     mpv_command_async(mpv_, 0, args);
+    emit soundDiscontinuity();
 }
 
 #ifdef Q_OS_ANDROID
@@ -577,6 +650,7 @@ void AudioPlayer::setAudioSession(int sessionId)
         qCWarning(lcAudioPlayer) << "mpv has no audiotrack-session-id: equalizers won't find the music";
     const char* args[] = { "ao-reload", nullptr };
     mpv_command_async(mpv_, 0, args);
+    emit soundDiscontinuity();
 }
 #endif
 
@@ -589,22 +663,70 @@ void AudioPlayer::command(QList<QByteArray> args)
         argv.append(nullptr);
         mpv_command_async(mpv_, 0, argv.data());
     };
-    if (deferring_)
-        queued_.append(std::move(run));
-    else
-        run();
+    runAtEdge(std::move(run));
 }
 
 void AudioPlayer::setProperty(const QByteArray& name, const QByteArray& value)
 {
-    auto run = [this, name, value] { mpv_set_property_string(mpv_, name.constData(), value.constData()); };
+    runAtEdge([this, name, value] { mpv_set_property_string(mpv_, name.constData(), value.constData()); });
+}
+
+void AudioPlayer::runAtEdge(std::function<void()> run)
+{
     if (deferring_)
         queued_.append(std::move(run));
     else
         run();
 }
 
-void AudioPlayer::setPaused(bool paused) { setProperty("pause", paused ? "yes" : "no"); }
+void AudioPlayer::setPaused(bool paused)
+{
+    runAtEdge([this, paused] {
+        if (mpv_set_property_string(mpv_, "pause", paused ? "yes" : "no") >= 0
+            && std::exchange(soundPaused_, paused) != paused)
+            emit soundChanged();
+    });
+}
+
+void AudioPlayer::setSoundInput(QString input, QPointer<StreamDownload> download, DownloadReplacement replacement)
+{
+    soundInput_ = std::move(input);
+    soundIsDownload_ = download || replacement;
+    soundDownload_ = download;
+    soundReplacement_ = std::move(replacement);
+    soundReady_ = false;
+    trackStarting_ = hasSoundInput();
+    ++soundGeneration_;
+    emit soundChanged();
+}
+
+void AudioPlayer::waitForSound()
+{
+    if (std::exchange(soundReady_, false))
+        emit soundChanged();
+}
+
+AudioPlayer::DecodeSource AudioPlayer::soundDecodeSource() const
+{
+    if (!soundIsDownload_)
+        return { soundInput_, { } };
+    if (soundDownload_ && soundDownload_->isComplete())
+        return { soundDownload_->filePath(), { } };
+    if (soundDownload_ && !soundDownload_->isAbandoned())
+        return { { }, soundDownload_ };
+    return soundReplacement_ ? soundReplacement_() : DecodeSource { };
+}
+
+void AudioPlayer::decodeSound(PcmDecoder& decoder, const DecodeSource& source) const
+{
+#ifdef Q_OS_ANDROID
+    decoder.setContentOpener(contentOpener_);
+#endif
+    if (source.input.isEmpty())
+        decoder.decodeDownload(source.download);
+    else
+        decoder.decodeInput(source.input);
+}
 
 bool AudioPlayer::heard() const { return !paused_ && !stopped_ && !awaitingRestart_ && level_ > 0.0; }
 
@@ -678,8 +800,36 @@ void AudioPlayer::applyLevel(double level)
 
 void AudioPlayer::setVolume(int volume0To100)
 {
-    volume_ = volume0To100;
+    if (std::exchange(volume_, volume0To100) == volume0To100)
+        return;
     applyVolume();
+    emit volumeChanged(volume_);
+}
+
+void AudioPlayer::setExternalMasterVolume(bool external)
+{
+    if (std::exchange(externalMasterVolume_, external) != external)
+        applyVolume();
+}
+
+void AudioPlayer::setSpeakerTrim(int percent)
+{
+    const double target = percent / 100.0;
+    if (std::exchange(speakerTrimTarget_, target) == target)
+        return;
+    speakerTrimFrom_ = speakerTrim_;
+    speakerTrimClock_.start();
+    speakerTrimTimer_->start();
+}
+
+void AudioPlayer::onSpeakerTrimTick()
+{
+    const double t = qMin(1.0, double(speakerTrimClock_.elapsed()) / kSpeakerTrimRampMs);
+    const double shape = 0.5 - 0.5 * std::cos(std::numbers::pi * t);
+    speakerTrim_ = speakerTrimFrom_ + (speakerTrimTarget_ - speakerTrimFrom_) * shape;
+    applyVolume();
+    if (t >= 1.0)
+        speakerTrimTimer_->stop();
 }
 
 void AudioPlayer::setDucked(bool ducked)
@@ -710,8 +860,11 @@ void AudioPlayer::onDuckTick()
 
 void AudioPlayer::applyVolume()
 {
-    int64_t vol = qRound(volume_ * duckShare_);
-    mpv_set_property(mpv_, "volume", MPV_FORMAT_INT64, &vol);
+    // mpv cubes this percentage. Multiplying before that step keeps the
+    // master and trim curves independent without rebuilding the audio chain.
+    const int master = externalMasterVolume_ ? 100 : volume_;
+    double volume = calibrationVolume_ ? *calibrationVolume_ : qRound(master * duckShare_) * speakerTrim_;
+    mpv_set_property(mpv_, "volume", MPV_FORMAT_DOUBLE, &volume);
 }
 
 void AudioPlayer::setLevelsEnabled(bool enabled)
@@ -724,12 +877,131 @@ void AudioPlayer::setLevelsEnabled(bool enabled)
     // levels: with nobody to show them it would just burn CPU (~0.8% of a
     // core). Adding and removing it mid-track is seamless — checked
     // bit-exact against playback without it, over dozens of toggles.
-    const char* args[] = { "af", enabled ? "add" : "remove", enabled ? kLevelFilter : kLevelFilterLabel, nullptr };
+    const char* args[] = { "af", enabled ? "pre" : "remove", enabled ? kLevelFilter : kLevelFilterLabel, nullptr };
     if (mpv_command(mpv_, args) < 0)
         qCWarning(lcAudioPlayer) << "couldn't" << (enabled ? "add" : "remove") << "the level analyzer";
     // It prints at ffmpeg's INFO, which mpv logs at "v": asked for only
     // while it runs, the rest of the time it's just mpv's chatter.
     mpv_request_log_messages(mpv_, enabled ? "v" : "info");
+}
+
+bool AudioPlayer::setSpeakerMix(const std::optional<SpeakerMix>& mix)
+{
+    if (speakerFilter_) {
+        const char* remove[] = { "af", "remove", kSpeakerFilterLabel, nullptr };
+        if (mpv_command(mpv_, remove) < 0) {
+            qCWarning(lcAudioPlayer) << "couldn't remove the speaker filter";
+            return false;
+        }
+        speakerFilter_ = false;
+    }
+    if (!mix)
+        return true;
+
+    const auto channel = [](const std::array<double, 2>& gains) {
+        return QByteArray::number(gains[0]) + "*c0" + (gains[1] < 0 ? "" : "+") + QByteArray::number(gains[1])
+            + "*c1";
+    };
+    // aformat lets lavfi insert the standard stereo downmix before pan.
+    QByteArray graph = QByteArray(kSpeakerFilterLabel) + ":lavfi=[aformat=channel_layouts=stereo,pan=stereo|c0="
+        + channel(mix->left) + "|c1=" + channel(mix->right);
+    const auto appendBand = [&graph](const char* filter, int hz) {
+        if (hz <= 0)
+            return;
+        // The same fourth-order Butterworth cascade as in the browser.
+        const QByteArray stage = QByteArray(",") + filter + "=f=" + QByteArray::number(hz) + ":p=2:t=q:w=";
+        graph += stage + "0.5411961" + stage + "1.306563";
+    };
+    appendBand("highpass", mix->highpassHz);
+    appendBand("lowpass", mix->lowpassHz);
+    graph += ']';
+
+    const char* add[] = { "af", "add", graph.constData(), nullptr };
+    speakerFilter_ = mpv_command(mpv_, add) >= 0;
+    if (!speakerFilter_)
+        qCWarning(lcAudioPlayer) << "couldn't add the speaker filter:" << graph;
+    return speakerFilter_;
+}
+
+std::optional<AudioPlayer::CalibrationPosition> AudioPlayer::calibrationPosition() const
+{
+    if (stopped_ || deferring_ || awaitingRestart_ || calibrationRestorePosition_ || !soundReady()
+        || !hasSoundInput())
+        return std::nullopt;
+    int seekable = 0;
+    double position = 0;
+    double duration = 0;
+    if (mpv_get_property(mpv_, "seekable", MPV_FORMAT_FLAG, &seekable) < 0 || !seekable
+        || mpv_get_property(mpv_, "time-pos", MPV_FORMAT_DOUBLE, &position) < 0
+        || mpv_get_property(mpv_, "duration", MPV_FORMAT_DOUBLE, &duration) < 0 || !std::isfinite(position)
+        || !std::isfinite(duration) || duration <= 0)
+        return std::nullopt;
+    // At a paused seek, mpv reports the target minus queued output latency.
+    // The target itself is where audio will start on resume.
+    return CalibrationPosition { pausedSeekPosition_.value_or(qRound64(position * 1000)), qRound64(duration * 1000) };
+}
+
+bool AudioPlayer::beginCalibration(const QByteArray& filter, qint64 startMs, int volume)
+{
+    const auto position = calibrationPosition();
+    if (!position)
+        return false;
+    calibrationRestorePosition_ = position->positionMs;
+    setPaused(true);
+    calibrationVolume_ = volume;
+    applyVolume();
+    const auto graph = QByteArray(kCalibrationFilterLabel) + ':' + filter;
+    const char* add[] = { "af", "add", graph.constData(), nullptr };
+    if (mpv_command(mpv_, add) < 0 || !seekForCalibration(startMs)) {
+        endCalibration(true);
+        return false;
+    }
+    setPaused(false);
+    return true;
+}
+
+void AudioPlayer::endCalibration(bool restorePosition)
+{
+    if (!calibrationRestorePosition_)
+        return;
+    setPaused(true);
+    const char* remove[] = { "af", "remove", kCalibrationFilterLabel, nullptr };
+    mpv_command(mpv_, remove);
+    calibrationRestoring_ = restorePosition && seekForCalibration(*calibrationRestorePosition_);
+    if (calibrationRestoring_ && paused_)
+        pausedSeekPosition_ = calibrationRestorePosition_;
+    calibrationRestorePosition_.reset();
+    calibrationVolume_.reset();
+    applyVolume();
+    setPaused(paused_);
+    if (paused_ && fadeMs_ > 0)
+        fadeTo(0);
+}
+
+void AudioPlayer::interruptCalibration(bool restorePosition)
+{
+    emit calibrationInterrupted(restorePosition);
+}
+
+bool AudioPlayer::seekForCalibration(qint64 positionMs)
+{
+    const auto seconds = QByteArray::number(positionMs / 1000.0, 'f', 3);
+    const char* seek[] = { "seek", seconds.constData(), "absolute+exact", nullptr };
+    if (mpv_command(mpv_, seek) < 0)
+        return false;
+    soundReady_ = false;
+    emit soundDiscontinuity();
+    return true;
+}
+
+std::optional<AudiblePosition> AudioPlayer::audiblePosition() const
+{
+    double position = 0;
+    const auto before = AudiblePosition::Clock::now();
+    if (!mpv_ || mpv_get_property(mpv_, "audio-pts", MPV_FORMAT_DOUBLE, &position) < 0 || !std::isfinite(position))
+        return std::nullopt;
+    const auto after = AudiblePosition::Clock::now();
+    return AudiblePosition { position, before + (after - before) / 2 };
 }
 
 QVector<LevelReading> AudioPlayer::takeLevels()
