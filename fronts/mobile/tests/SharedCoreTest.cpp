@@ -7466,6 +7466,55 @@ private slots:
         QTRY_VERIFY(shown("pathPickerChoose"));
     }
 
+    // Another folder is seen from its beginning, however far down the one before
+    // it was scrolled; the same one, read again, from where it was.
+    void pathPickerShowsAFolderFromItsBeginning()
+    {
+        QTemporaryDir dir;
+        const QString usb = dir.filePath("usb");
+        for (int i = 10; i < 50; ++i)
+            QVERIFY(QDir().mkpath(usb + QStringLiteral("/%1").arg(i)));
+        for (int i = 50; i < 80; ++i)
+            QVERIFY(QDir().mkpath(usb + QStringLiteral("/49/%1").arg(i)));
+
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData(kPickerWindow, QUrl());
+        std::unique_ptr<QObject> root(component.create());
+        QVERIFY2(root, qPrintable(component.errorString()));
+        auto* window = qobject_cast<QQuickWindow*>(root.get());
+        QObject* picker = root->property("picker").value<QObject*>();
+        QObject* platform = root->property("platform").value<QObject*>();
+        QVERIFY(window && picker && platform);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        const QVariantList volumes { volume("KINGSTON", usb, true) };
+        platform->setProperty("storageVolumes", volumes);
+        QVERIFY(QMetaObject::invokeMethod(picker, "show", Q_ARG(QVariant, "directory"), Q_ARG(QVariant, usb),
+            Q_ARG(QVariant, QVariantList())));
+        QTRY_COMPARE(picker->property("opened").toBool(), true);
+        QQuickItem* list = nullptr;
+        QTRY_VERIFY((list = inPicker(window, "pathPickerList")));
+        QTRY_COMPARE(list->property("count").toInt(), 40);
+        const qreal top = list->property("contentY").toReal();
+        const auto y = [&] { return list->property("contentY").toReal(); };
+
+        QVERIFY(QMetaObject::invokeMethod(list, "positionViewAtEnd"));
+        QTRY_VERIFY(inPicker(window, "entry_49"));
+        const qreal end = y();
+        QVERIFY(end > top + 100);
+        // Its storages told of again, which reads it again: still there.
+        QVERIFY(QMetaObject::invokeMethod(picker, "volumesChanged"));
+        QTest::qWait(200);
+        QCOMPARE(y(), end);
+
+        QVERIFY(QMetaObject::invokeMethod(picker, "goInto", Q_ARG(QVariant, usb + "/49")));
+        QTRY_VERIFY(inPicker(window, "entry_50"));
+        QCOMPARE(y(), top);
+        QVERIFY(QMetaObject::invokeMethod(picker, "up"));
+        QTRY_VERIFY(inPicker(window, "entry_10"));
+        QCOMPARE(y(), top);
+    }
+
     // A file is picked with a tap, among the kinds asked for; it starts in the
     // folder of the field's value.
     void pathPickerChoosesAFile()

@@ -86,6 +86,9 @@ signals:
 private:
     void start();
     void setState(State state);
+    // The new folder's entries in the old one's rows: a view keeps what it
+    // built for them, as building it all anew took it several frames.
+    void replace(const QVector<Entry>& entries);
 
     QString path_;
     QStringList extensions_;

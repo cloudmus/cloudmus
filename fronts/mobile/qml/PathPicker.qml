@@ -346,6 +346,20 @@ Popup {
                     topMargin: Theme.spacing
                     bottomMargin: Theme.padding
                     model: picker.atTop || picker.denied ? null : folder
+                    // The rows are the last folder's, told anew: another folder
+                    // is seen from its beginning, the same one read again from
+                    // where it was.
+                    property string _listed: ""
+                    Connections {
+                        target: folder
+                        function onStateChanged() {
+                            if (folder.state === FolderModel.Loading || folderList._listed === folder.path)
+                                return
+                            folderList._listed = folder.path
+                            folderList.cancelFlick()
+                            folderList.positionViewAtBeginning()
+                        }
+                    }
                     delegate: PickerRow {
                         required property int index
                         required property string name
