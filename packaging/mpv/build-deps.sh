@@ -182,7 +182,10 @@ fetch() {
     local name=$1 version=$2 url=$3 sha=$4
     local archive=$cache/$name-$version.tar.${url##*.tar.}
     if [[ ! -f $archive ]]; then
-        curl -fL --retry 3 -o "$archive.part" "$url" >&2 || return
+        # A mirror may go silent mid-file, and curl alone waits forever: give
+        # up on it after 30 s below 1 KB/s, which --retry takes as a timeout.
+        curl -fL --retry 3 --connect-timeout 30 --speed-limit 1000 --speed-time 30 \
+            -o "$archive.part" "$url" >&2 || return
         mv "$archive.part" "$archive" || return
     fi
     echo "$sha  $archive" | "${checksum[@]}" -c - >&2 || return
