@@ -93,6 +93,12 @@ AudioPlayer::AudioPlayer(QObject* parent, const QByteArray& audioOutput)
     mpv_set_option_string(mpv_, "vid", "no");
     mpv_set_option_string(mpv_, "ao", output.constData());
     mpv_set_option_string(mpv_, "gapless-audio", "yes");
+    // mpv's default of 100 ms makes PipeWire run its whole graph at the largest
+    // buffer (2048 frames), and any stream that asks for less, such as the level
+    // meters of Plasma's volume widget, switches it to 1024 and back. EasyEffects
+    // drops out at each switch. With 60 ms the graph is at 1024 from the start.
+    // Only the pulse output reads this: the pipewire one asks for no latency.
+    mpv_set_option_string(mpv_, "pulse-buffer", "60");
     // Without these, mpv reports itself to PipeWire/Pulse (and thus to the
     // desktop's per-stream volume widget) as "mpv" playing a title derived
     // from the raw stream URL, with mpv's default "${media-title} - mpv"
