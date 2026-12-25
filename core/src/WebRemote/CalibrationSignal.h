@@ -23,7 +23,8 @@ public:
     // the next one once this one is decoded, ahead of what is heard.
     static constexpr int marginMs = 2000;
     static constexpr double chirpSeconds = 0.05;
-    static constexpr double strikeSeconds = 0.7;
+    static constexpr double strikeSeconds = 1;
+    static constexpr double chordSeconds = 1.6;
 
     struct Speaker {
         // Shift the source in the opposite direction to the browser's offset
@@ -63,7 +64,10 @@ public:
     double slot(qsizetype speaker, int round) const;
     double roundReadyAt(int round, const Corrections& corrections) const;
     QByteArray playerFilter(double trackStart) const;
-    QByteArray pcm(qsizetype speaker, qint64 trackStart, qint64 first, qint64 count) const;
+    // With `chordAt`, seconds from trackStart, the chord there instead of the strikes.
+    QByteArray pcm(qsizetype speaker, qint64 trackStart, qint64 first, qint64 count,
+        std::optional<double> chordAt = std::nullopt) const;
+    static QByteArray playerChordFilter(double trackSeconds);
     Detection detect(std::span<const float> samples, int sampleRate, double startInRecording,
         const Corrections& corrections = {}, int completedRounds = maxRounds) const;
 
@@ -74,6 +78,8 @@ public:
     // guest that is late isn't taken for the player.
     static double chirp(double seconds, qsizetype speaker = 0);
     double strike(double seconds, qsizetype speaker, int round) const;
+    // All speakers together, once they are in step.
+    static double chord(double seconds);
     static Measurement measure(const Arrival& arrival, const Arrival* reference = nullptr);
 
 private:

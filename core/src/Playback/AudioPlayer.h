@@ -140,6 +140,8 @@ public:
     };
     std::optional<CalibrationPosition> calibrationPosition() const;
     bool beginCalibration(const QByteArray& filter, qint64 startMs, int volume = 100);
+    // From here on in place of the filter it was begun with.
+    bool setCalibrationFilter(const QByteArray& filter);
     void setCalibrationVolume(int volume);
     void endCalibration(bool restorePosition);
     // The readings the speakers have got to since the last call, oldest

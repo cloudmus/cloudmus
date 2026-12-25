@@ -744,6 +744,27 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(guestOffset() < 10, 7500);
         QCOMPARE_LT(std::abs(guestOffset() - 91.75 + guestDelay * 1000), 0.5);
         hear(3, chirps, 91.75, matchedPlayerVolume, guestOffset() - 91.75, guestGain());
+        // In step: the chord, as loud as was found and on a stream without
+        // the strikes that are left.
+        QTRY_VERIFY_WITH_TIMEOUT(stream() != chirps, 7500);
+        const auto chord = stream();
+        QCOMPARE(remote().calibration().value("state").toString(), QString("running"));
+        QCOMPARE(microphone->stops, 1);
+        QCOMPARE_LT(std::abs(guestGain() - WebRemote::speakerVolumeGain(130)), 0.000001);
+        const auto chordPeak = [&](const QByteArray& handle) {
+            const double anchorFrame = speaker(events).value("anchor").toObject().value("frame").toDouble();
+            int peak = 0;
+            // The anchor may be a few seconds old.
+            for (int second = 0; second < 6; ++second) {
+                const auto bytes = sound(handle, qint64(anchorFrame) + second * rate, rate).body();
+                for (qsizetype at = 0; at + 4 <= bytes.size(); at += 4)
+                    peak = std::max(peak, std::abs(int(qFromLittleEndian<qint16>(bytes.constData() + at))));
+            }
+            return peak / 32768.0;
+        };
+        QVERIFY(speaker(events).contains("anchor"));
+        QCOMPARE_GT(chordPeak(chord), 0.2);
+        QCOMPARE(sound(chirps, 0, 1).status(), 410);
         QTRY_VERIFY_WITH_TIMEOUT(remote().calibration().value("state").toString() != "running", 7500);
         QCOMPARE(remote().calibration().value("error").toString(), QString());
         QCOMPARE(remote().calibration().value("state").toString(), QString("done"));
@@ -795,6 +816,27 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(playback.audioPlayer().calibrationPosition()->positionMs, savedPosition, 2000);
         QCOMPARE(microphone->stops, 2);
 
+        // Somebody leaves during the chord: all is measured by then and stays.
+        remote().setSpeakerVolume({}, 77);
+        remote().startCalibration();
+        QTRY_VERIFY(stream() != music && speaker(events).contains("anchor"));
+        const auto again = stream();
+        hear(0, again, savedOffset, 60, 0, chirpGain);
+        QTRY_VERIFY_WITH_TIMEOUT(guestGain() > chirpGain, 14000);
+        hear(1, again, savedOffset, 32, 0, guestGain());
+        QTRY_VERIFY_WITH_TIMEOUT(guestOffset() < savedOffset - 50, 7500);
+        hear(2, again, savedOffset, 30, guestOffset() - savedOffset, guestGain());
+        QTRY_VERIFY_WITH_TIMEOUT(stream() != again, 7500);
+        QCOMPARE(request("POST", "/api/speaker", key(), R"({"on":false})", guest).status(), 204);
+        QCOMPARE(remote().calibration().value("state").toString(), QString("done"));
+        QCOMPARE(remote().speakers().size(), 1);
+        QCOMPARE(request("POST", "/api/speaker", key(), R"({"on":true})", guest).status(), 204);
+        QTRY_COMPARE_LT(std::abs(guestOffset() - savedOffset), 0.5);
+        const int newTrim = remote().speakers().first().toMap().value("volume").toInt();
+        QCOMPARE_LE(std::abs(newTrim - trim), 4);
+        QTRY_VERIFY(playback.audioPlayer().calibrationPosition());
+        QCOMPARE(microphone->stops, 3);
+
         remote().startCalibration();
         QCOMPARE(remote().calibration().value("state").toString(), QString("running"));
         QTRY_COMPARE_LT(std::abs(guestGain() - chirpGain), 0.000001);
@@ -803,7 +845,7 @@ private slots:
         QCOMPARE(remote().calibration().value("error").toString(), QString("interrupted"));
         QTRY_VERIFY(playback.audioPlayer().calibrationPosition());
         QTRY_COMPARE(playback.audioPlayer().calibrationPosition()->positionMs, 5000);
-        QCOMPARE(microphone->stops, 3);
+        QCOMPARE(microphone->stops, 4);
 
         remote().startCalibration();
         QCOMPARE(remote().calibration().value("state").toString(), QString("running"));
@@ -811,7 +853,7 @@ private slots:
         QTRY_COMPARE(remote().calibration().value("error").toString(), QString("interrupted"));
         microphone->lostSamples = false;
         QTRY_VERIFY(playback.audioPlayer().calibrationPosition());
-        QCOMPARE(microphone->stops, 4);
+        QCOMPARE(microphone->stops, 5);
 
         remote().startCalibration();
         QCOMPARE(remote().calibration().value("state").toString(), QString("running"));
@@ -819,8 +861,8 @@ private slots:
         QTRY_COMPARE(playback.currentTrack().id, privateTrack(1).id);
         QCOMPARE(remote().calibration().value("error").toString(), QString("interrupted"));
         QTRY_VERIFY(playback.isPlaying());
-        QCOMPARE(microphone->starts, 5);
-        QCOMPARE(microphone->stops, 5);
+        QCOMPARE(microphone->starts, 6);
+        QCOMPARE(microphone->stops, 6);
     }
 
     void speakerFollowsPlaybackAndGaplessPromotion()

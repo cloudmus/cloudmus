@@ -943,14 +943,22 @@ bool AudioPlayer::beginCalibration(const QByteArray& filter, qint64 startMs, int
     setPaused(true);
     calibrationVolume_ = volume;
     applyVolume();
-    const auto graph = QByteArray(kCalibrationFilterLabel) + ':' + filter;
-    const char* add[] = { "af", "add", graph.constData(), nullptr };
-    if (mpv_command(mpv_, add) < 0 || !seekForCalibration(startMs)) {
+    if (!setCalibrationFilter(filter) || !seekForCalibration(startMs)) {
         endCalibration(true);
         return false;
     }
     setPaused(false);
     return true;
+}
+
+bool AudioPlayer::setCalibrationFilter(const QByteArray& filter)
+{
+    if (!calibrationVolume_)
+        return false;
+    // One already there under the label is replaced.
+    const auto graph = QByteArray(kCalibrationFilterLabel) + ':' + filter;
+    const char* add[] = { "af", "add", graph.constData(), nullptr };
+    return mpv_command(mpv_, add) >= 0;
 }
 
 void AudioPlayer::setCalibrationVolume(int volume)

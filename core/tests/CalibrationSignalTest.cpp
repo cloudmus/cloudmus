@@ -123,6 +123,10 @@ private slots:
                 QCOMPARE_LE(peak, 0.45);
             }
         }
+        double chord = 0;
+        for (int frame = 0; frame < Signal::chordSeconds * 48000; ++frame)
+            chord = std::max(chord, std::abs(Signal::chord(double(frame) / 48000)));
+        QCOMPARE_LE(chord, 0.45);
     }
 
     // A browser with a Bluetooth speaker: its chirps come near the next one's

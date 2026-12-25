@@ -32,12 +32,38 @@ constexpr double kWakeGain = 0.2;
 constexpr double kSweepGain = 0.16;
 constexpr double kStartHz = 1000;
 constexpr double kSweepHzPerSecond = 100000;
-constexpr std::array kNoteHz { 440.0, 698.46, 659.26, 523.25, 587.33 };
-constexpr double kNoteGain = 0.24;
-constexpr double kOctaveShare = 0.35;
-constexpr double kNoteAttackSeconds = 0.004;
-constexpr double kNoteDecaySeconds = 0.18;
-constexpr double kNoteTailSeconds = 0.05;
+// The melody of the sound logo, an octave down.
+constexpr std::array kNoteHz { 220.0, 349.23, 329.63, 261.63, 293.66 };
+constexpr std::array kChordHz { 220.0, 293.66, 349.23, 440.0 };
+constexpr double kChordNoteGain = 0.45;
+// A marimba's bar: its modes, then the same in the room, which answer a
+// little later and longer. The mallet's knock leaves out what the sweep
+// covers, or it would be found in place of the sweep.
+struct Mode {
+    double ratio;
+    double gain;
+    double decay;
+    double rise = 0;
+    double phase = 0;
+};
+constexpr std::array kModes { Mode { 1, 1, 0.3 }, Mode { 2, 0.6, 0.18 }, Mode { 3.95, 0.4, 0.09 },
+    Mode { 1.003, 0.2, 0.2, 0.03, 1.3 }, Mode { 2.006, 0.12, 0.2, 0.03, 1.3 }, Mode { 3.962, 0.08, 0.2, 0.03, 1.3 } };
+struct Knock {
+    double hz;
+    double gain;
+    double phase;
+};
+constexpr std::array kKnocks { Knock { 230, 0.06, 0.4 }, Knock { 347, 0.06, 2.1 }, Knock { 512, 0.06, 4.4 },
+    Knock { 701, 0.06, 1.2 }, Knock { 930, 0.06, 5.3 }, Knock { 6700, 0.18, 0.3 }, Knock { 7450, 0.18, 2.2 },
+    Knock { 8300, 0.18, 4.9 }, Knock { 9200, 0.18, 1.1 }, Knock { 10150, 0.18, 5.7 }, Knock { 11200, 0.18, 3.4 },
+    Knock { 12300, 0.18, 0.9 }, Knock { 13500, 0.18, 2.8 } };
+constexpr double kMarimbaGain = 0.17;
+constexpr double kKnockDecaySeconds = 0.009;
+constexpr double kKnockSeconds = 0.08;
+constexpr double kMarimbaAttackSeconds = 0.003;
+constexpr double kMarimbaTailSeconds = 0.15;
+// The chord rings on for longer than a strike.
+constexpr double kChordRing = CalibrationSignal::chordSeconds / CalibrationSignal::strikeSeconds;
 constexpr double kMaximumSpreadMs = 4;
 constexpr int kMeasuredRounds = 4;
 
@@ -50,15 +76,50 @@ QByteArray sweepExpression(const QByteArray& time, double level)
         + number(kStartHz) + "+" + number(kSweepHzPerSecond / 2) + "*" + time + ")),0)";
 }
 
-QByteArray noteExpression(const QByteArray& time, double hz)
+double marimba(double seconds, double hz, double ring = 1)
 {
-    const auto phase = "(2*PI*" + number(hz) + "*" + time + ")";
-    return "if(between(" + time + ",0," + number(CalibrationSignal::strikeSeconds) + "),"
-        "(0.5-0.5*cos(PI*min(1," + time + "/" + number(kNoteAttackSeconds) + ")))"
-        "*min(1,(" + number(CalibrationSignal::strikeSeconds) + "-" + time + ")/" + number(kNoteTailSeconds) + ")"
-        "*" + number(kNoteGain) + "*exp(-" + time + "/" + number(kNoteDecaySeconds) + ")"
-        "*(sin(" + phase + ")+" + number(kOctaveShare) + "*exp(-" + time + "/" + number(kNoteDecaySeconds)
-        + ")*sin(2*" + phase + ")),0)";
+    using std::numbers::pi;
+    double value = 0;
+    for (const auto& mode : kModes) {
+        const double level = std::exp(-seconds / (ring * mode.decay)) - (mode.rise > 0 ? std::exp(-seconds / mode.rise) : 0);
+        value += mode.gain * level * std::sin(2 * pi * mode.ratio * hz * seconds + mode.phase);
+    }
+    if (seconds < kKnockSeconds) {
+        for (const auto& knock : kKnocks)
+            value += knock.gain * std::exp(-seconds / kKnockDecaySeconds) * std::sin(2 * pi * knock.hz * seconds + knock.phase);
+    }
+    const double attack = 0.5 - 0.5 * std::cos(pi * std::min(1.0, seconds / kMarimbaAttackSeconds));
+    const double tail = std::min(1.0, (ring * CalibrationSignal::strikeSeconds - seconds) / kMarimbaTailSeconds);
+    return kMarimbaGain * attack * tail * value;
+}
+
+// The same for mpv's aeval. `time` and `hz` are evaluated many times over, so
+// they'd better be short.
+QByteArray marimbaExpression(const QByteArray& time, const QByteArray& hz, double ring = 1)
+{
+    QByteArray modes;
+    for (const auto& mode : kModes) {
+        modes += (modes.isEmpty() ? "" : "+") + number(mode.gain) + "*(exp(-" + time + "/" + number(ring * mode.decay) + ")"
+            + (mode.rise > 0 ? "-exp(-" + time + "/" + number(mode.rise) + ")" : QByteArray()) + ")*sin(2*PI*"
+            + number(mode.ratio) + "*" + hz + "*" + time + "+" + number(mode.phase) + ")";
+    }
+    QByteArray knocks;
+    for (const auto& knock : kKnocks)
+        knocks += (knocks.isEmpty() ? "" : "+") + number(knock.gain) + "*sin(2*PI*" + number(knock.hz) + "*" + time + "+"
+            + number(knock.phase) + ")";
+    return number(kMarimbaGain) + "*(0.5-0.5*cos(PI*min(1," + time + "/" + number(kMarimbaAttackSeconds) + ")))*min(1,("
+        + number(ring * CalibrationSignal::strikeSeconds) + "-" + time + ")/" + number(kMarimbaTailSeconds) + ")*(" + modes
+        + "+if(lt(" + time + "," + number(kKnockSeconds) + "),exp(-" + time + "/" + number(kKnockDecaySeconds) + ")*("
+        + knocks + "),0))";
+}
+
+// Takes the place of the track's own sound. lavfi sees the track's timestamps,
+// after an exact seek too. A low-rate source is resampled first: its Nyquist
+// limit would fold the sweep and the knock back.
+QByteArray generator(const QByteArray& expression)
+{
+    return "lavfi=[aformat=sample_rates=48000|44100|32000|88200|96000|176400|192000:channel_layouts=stereo,aeval=exprs='"
+        + expression + "':c=mono,pan=stereo|c0=c0|c1=c0]";
 }
 
 double noteFrequency(qsizetype speaker, int round, qsizetype speakers)
@@ -231,53 +292,71 @@ double CalibrationSignal::strike(double seconds, qsizetype speaker, int round) c
 {
     if (seconds < 0 || seconds >= strikeSeconds)
         return 0;
-    const double phase = 2 * std::numbers::pi * noteFrequency(speaker, round, speakers_.size()) * seconds;
-    const double attack = 0.5 - 0.5 * std::cos(std::numbers::pi * std::min(1.0, seconds / kNoteAttackSeconds));
-    const double decay = std::exp(-seconds / kNoteDecaySeconds);
-    const double tail = std::min(1.0, (strikeSeconds - seconds) / kNoteTailSeconds);
-    return chirp(seconds, speaker) + kNoteGain * attack * decay * tail
-        * (std::sin(phase) + kOctaveShare * decay * std::sin(2 * phase));
+    return chirp(seconds, speaker) + marimba(seconds, noteFrequency(speaker, round, speakers_.size()));
+}
+
+double CalibrationSignal::chord(double seconds)
+{
+    if (seconds < 0 || seconds >= chordSeconds)
+        return 0;
+    double value = 0;
+    for (const double hz : kChordHz)
+        value += kChordNoteGain * marimba(seconds, hz, kChordRing);
+    return value;
 }
 
 QByteArray CalibrationSignal::playerFilter(double trackStart) const
 {
-    // lavfi sees the original track timestamps, including after an exact
-    // seek. A single expression is broadcast to both channels by aeval.
-    QByteArray signal;
-    for (const double wake : kWakeTimes)
-        signal += sweepExpression("(t-" + number(trackStart + wake) + ")", kWakeGain) + '+';
-    for (int round = 0; round < rounds_; ++round) {
-        const auto time = "(t-" + number(trackStart + slot(0, round)) + ")";
-        signal += sweepExpression(time, 1) + '+' + noteExpression(time, noteFrequency(0, round, speakers_.size())) + '+';
+    // The strike's time goes to the first variable, below 0 between the
+    // strikes, and its note to the second.
+    QByteArray time = "-1";
+    QByteArray hz = "0";
+    for (int round = rounds_ - 1; round >= 0; --round) {
+        const double start = trackStart + slot(0, round);
+        const auto during = "if(between(t," + number(start) + "," + number(start + strikeSeconds) + "),";
+        time = during + "t-" + number(start) + "," + time + ")";
+        hz = during + number(noteFrequency(0, round, speakers_.size())) + "," + hz + ")";
     }
-    signal += '0';
-    // Keep common playback rates. A low-rate source needs resampling before
-    // aeval, otherwise its Nyquist limit would truncate the chirp.
-    return "lavfi=[aformat=sample_rates=48000|44100|32000|24000|22050|16000|88200|96000|176400|192000"
-           ":channel_layouts=stereo,aeval=exprs='"
-        + signal + "':c=stereo]";
+    QByteArray signal = "st(0," + time + ");st(1," + hz + ");if(gte(ld(0),0)," + sweepExpression("ld(0)", 1) + "+"
+        + marimbaExpression("ld(0)", "ld(1)") + ",0)";
+    for (const double wake : kWakeTimes)
+        signal += "+" + sweepExpression("(t-" + number(trackStart + wake) + ")", kWakeGain);
+    return generator(signal);
 }
 
-QByteArray CalibrationSignal::pcm(qsizetype speaker, qint64 trackStart, qint64 first, qint64 count) const
+QByteArray CalibrationSignal::playerChordFilter(double trackSeconds)
+{
+    QByteArray notes;
+    for (const double hz : kChordHz)
+        notes += (notes.isEmpty() ? "" : "+") + marimbaExpression("ld(0)", number(hz), kChordRing);
+    return generator("st(0,t-" + number(trackSeconds) + ");if(between(ld(0),0," + number(chordSeconds) + "),"
+        + number(kChordNoteGain) + "*(" + notes + "),0)");
+}
+
+QByteArray CalibrationSignal::pcm(
+    qsizetype speaker, qint64 trackStart, qint64 first, qint64 count, std::optional<double> chordAt) const
 {
     constexpr int rate = Playback::PcmDecoder::sampleRate;
     QByteArray output(count * 4, '\0');
-    const auto pulse = [&](double seconds, std::optional<int> round) {
+    const auto add = [&](double seconds, double length, auto&& value) {
         const double start = trackStart + (seconds + speakers_[speaker].sourceShiftSeconds) * rate;
         const auto begin = std::max(first, qint64(std::ceil(start)));
-        const auto end = std::min(first + count, qint64(std::ceil(start + (round ? strikeSeconds : chirpSeconds) * rate)));
+        const auto end = std::min(first + count, qint64(std::ceil(start + length * rate)));
         for (auto frame = begin; frame < end; ++frame) {
-            const double time = (frame - start) / rate;
-            const auto sample = qint16(std::lround(32767 * (round ? strike(time, speaker, *round) : kWakeGain * chirp(time, speaker))));
+            const auto sample = qint16(std::lround(32767 * value((frame - start) / rate)));
             auto* bytes = output.data() + (frame - first) * 4;
             qToLittleEndian(sample, bytes);
             qToLittleEndian(sample, bytes + 2);
         }
     };
+    if (chordAt) {
+        add(*chordAt, chordSeconds, chord);
+        return output;
+    }
     for (const double wake : kWakeTimes)
-        pulse(wake, std::nullopt);
+        add(wake, chirpSeconds, [&](double time) { return kWakeGain * chirp(time, speaker); });
     for (int round = 0; round < rounds_; ++round)
-        pulse(slot(speaker, round), round);
+        add(slot(speaker, round), strikeSeconds, [&](double time) { return strike(time, speaker, round); });
     return output;
 }
 

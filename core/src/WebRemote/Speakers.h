@@ -99,6 +99,7 @@ private:
         QList<QString> speakers;
         QHash<QString, QString> handles;
         qint64 startMs;
+        double lastSecond; // what of the track may be used, from the start
         Clock::time_point deadline;
         CalibrationTuning tuning;
         CalibrationSignal::Corrections corrections;
@@ -109,6 +110,9 @@ private:
         int round = 0;
         double progress = 0;
         QStringList limited = {};
+        // All is measured, and everyone plays the chord there, in seconds
+        // from the start.
+        std::optional<double> chordAt = std::nullopt;
     };
 
     void tick();
@@ -118,7 +122,8 @@ private:
     void interruptCalibration(bool restorePosition);
     void restoreCalibration(bool restorePosition);
     void openCalibration(const QString& microphone);
-    void finishCalibration();
+    bool startChord(double position);
+    void finishCalibration(bool restorePosition = true);
     void setCalibration(const QString& state, double progress = 0, const QString& error = {},
         const QStringList& speakers = {}, double spreadMs = 0, const QStringList& quiet = {}, bool loud = false,
         const QStringList& uneven = {}, const QStringList& limited = {});

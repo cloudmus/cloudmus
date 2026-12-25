@@ -144,7 +144,7 @@ Only the differences count, so the microphone's own latency cancels out, and the
 distances to the listener (3 ms a metre) are in the result. Loudness is evened
 out from the same recording.
 
-- The signal is a note of the sound logo with a short sweep at its start, found
+- The signal is a marimba's note from the sound logo with a short sweep at its start, found
   in the recording by correlation. The first arrival counts, not the loudest: the
   rest is echo from the walls.
 - It goes in rounds: all sound in turn, the volumes and delays are corrected, and

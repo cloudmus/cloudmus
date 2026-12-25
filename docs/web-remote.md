@@ -99,10 +99,12 @@ to avoid switching the speaker into call mode. Start with a track loaded and
 enough of it available to play the test. Let newly joined speakers settle
 before starting. The speakers wake up quietly, then play in rounds: in each,
 every speaker strikes one note in turn, and the notes together make the sound
-logo's melody (A F E C D). A strike is a handpan-like note with a short sweep
+logo's melody (A F E C D). A strike is a marimba's note with a short sweep
 from 1 to 6 kHz at its start; only the sweep is measured, as a pure note tells
-the time too roughly. The player's sweeps rise and the guests' fall, and each
-round has a spacing of its own: a browser that is late by most of a second, as
+the time too roughly. The marimba is a table of its modes and of the mallet's knock
+(`CalibrationSignal.cpp`), which leaves the sweep's band alone; mpv gets it as a
+formula for `aeval`, the guests as samples. The player's sweeps rise and the
+guests' fall, and each round has a spacing of its own: a browser that is late by most of a second, as
 with a Bluetooth speaker, isn't taken for its neighbour.
 
 After each round (`CalibrationTuning`):
@@ -115,7 +117,9 @@ After each round (`CalibrationTuning`):
 - a delay two rounds agree on (within 4 ms) is corrected at once.
 
 The next round then checks it all, and the calibration ends as soon as nothing
-needs changing: levels within 1.25 dB of the common one, delays within 4 ms. So
+needs changing: levels within 1.25 dB of the common one, delays within 4 ms. If
+every speaker got there, they all play one chord together, for the ear to hear that
+they are in step; it's left out if the track has no room for it. So
 a speaker that compresses its sound, as Bluetooth ones do, is matched too. There
 are at most eight rounds, and at least four must fit in the track. It takes
 about 25 seconds with one guest, up to a minute if it doesn't settle. A round
