@@ -7201,6 +7201,108 @@ private slots:
         QVERIFY2(errors.isEmpty(), qPrintable(errors.join(QLatin1Char('\n'))));
     }
 
+    // The microphone's permission first, then what's shown while it listens.
+    void speakersAreAdjustedByTheMicrophone()
+    {
+        QQmlApplicationEngine engine;
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImageProvider(QStringLiteral("emoji"), new Ui::EmojiImageProvider);
+        engine.loadData(R"(
+            import QtQuick
+            import QtQuick.Controls.Basic
+            import Cloudmus.Mobile
+            ApplicationWindow {
+                width: 420; height: 860; visible: true
+                color: Theme.surface100
+                property alias remote: remote
+                property alias platform: platform
+                QtObject {
+                    id: platform
+                    property int asked: 0
+                    property bool kept: false
+                    signal microphoneAnswered(bool granted)
+                    function requestMicrophone() { asked++ }
+                    function keepScreenOn(on) { kept = on }
+                }
+                QtObject {
+                    id: remote
+                    property int started: 0
+                    property int cancelled: 0
+                    property bool calibrationAvailable: true
+                    property string calibrationHint: "Keep quiet"
+                    property var calibration: ({ state: "idle" })
+                    property int speakerOffsetMaxMs: 1000
+                    property int speakerOffsetStepMs: 5
+                    property string microphone: ""
+                    property var microphones: [{ id: "a", name: "Phone, bottom" }, { id: "b", name: "Phone, back" }]
+                    property var speakerPlaces: [{ place: "stereo", name: "Stereo" }]
+                    property var speakers: [
+                        { id: "", own: true, emoji: "", place: "stereo", offsetMs: 0, volume: 64 },
+                        { id: "g1", own: false, emoji: "🦊", place: "stereo", offsetMs: -35, volume: 100 }]
+                    function refreshMicrophones() {}
+                    function setMicrophone(id) { microphone = id }
+                    function startCalibration() { started++ }
+                    function cancelCalibration() { cancelled++ }
+                }
+                SpeakerRoom {
+                    objectName: "room"
+                    x: 16; y: 16; width: 388
+                    remote: remote
+                    platform: platform
+                    choosesMicrophone: true
+                }
+            }
+        )", QUrl(QStringLiteral("qrc:/test/SpeakerRoomHost.qml")));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        auto* remote = window->property("remote").value<QObject*>();
+        auto* platform = window->property("platform").value<QObject*>();
+        auto* room = findItem(window->contentItem(), QStringLiteral("room"));
+        QVERIFY(remote && platform && room);
+        auto* button = findItem(room, QStringLiteral("speakerCalibrate"));
+        auto* meters = findItem(room, QStringLiteral("speakerMeters"));
+        auto* microphones = findItem(room, QStringLiteral("speakerMicrophone"));
+        QVERIFY(button && meters && microphones);
+        QVERIFY(!meters->isVisible());
+        QTRY_VERIFY(microphones->isVisible());
+        QCOMPARE(microphones->property("count").toInt(), 3);
+
+        clickCenter(window, button);
+        QCOMPARE(platform->property("asked").toInt(), 1);
+        QCOMPARE(remote->property("started").toInt(), 0);
+        QVERIFY(QMetaObject::invokeMethod(platform, "microphoneAnswered", Q_ARG(bool, true)));
+        QCOMPARE(remote->property("started").toInt(), 1);
+        // The other room's question isn't this one's.
+        QVERIFY(QMetaObject::invokeMethod(platform, "microphoneAnswered", Q_ARG(bool, true)));
+        QCOMPARE(remote->property("started").toInt(), 1);
+
+        const auto signal = [](double db, double level, bool good) {
+            return QVariantMap { { "db", db }, { "level", level }, { "good", good } };
+        };
+        remote->setProperty("calibration",
+            QVariantMap { { "state", "running" }, { "progress", 0.6 }, { "level", 0.7 },
+                { "signals", QVariantMap { { "", signal(24, 1, true) }, { "g1", signal(5, 0.25, false) } } },
+                { "limited", QStringList { "g1" } } });
+        QTRY_VERIFY(meters->isVisible());
+        QTRY_VERIFY(!microphones->isVisible());
+        QVERIFY(platform->property("kept").toBool());
+        QVERIFY(!findItem(room, QStringLiteral("speakerVolume"))->isEnabled());
+        QVERIFY(findItem(room, QStringLiteral("speakerSignal"))->property("good").toBool());
+        // The first row is this device's.
+        QVERIFY(!findItem(room, QStringLiteral("speakerLimited"))->isVisible());
+        QCOMPARE(findItem(room, QStringLiteral("speakerHint"))->property("text").toString(), QStringLiteral("Keep quiet"));
+        if (const QString shots = qEnvironmentVariable("CLOUDMUS_MOBILE_SHOTS"); !shots.isEmpty()) {
+            QTest::qWait(600);
+            QVERIFY(window->grabWindow().save(QDir(shots).filePath(QStringLiteral("speaker-adjusting.png"))));
+        }
+        clickCenter(window, button);
+        QCOMPARE(remote->property("cancelled").toInt(), 1);
+        remote->setProperty("calibration", QVariantMap { { "state", "failed" } });
+        QTRY_VERIFY(!meters->isVisible());
+        QVERIFY(!platform->property("kept").toBool());
+    }
+
     void remoteGuestsStripAndBlocking_data()
     {
         QTest::addColumn<bool>("split");
@@ -7356,6 +7458,14 @@ private slots:
         core.remoteControl().setSpeakerVolume(QStringLiteral("mobGuest_000001"), 40);
         QTRY_VERIFY(inRow(1, "speakerVolume") && inRow(1, "speakerVolume")->property("value").toInt() == 40);
         QCOMPARE(inRow(2, "speakerVolume")->property("value").toInt(), 100);
+        // Everyone's.
+        auto* overall = findItem(room, QStringLiteral("speakersOverallVolume"));
+        QVERIFY(overall && overall->isVisible());
+        core.nowPlaying().setVolume(80);
+        QTRY_COMPARE(overall->property("value").toInt(), 80);
+        QVERIFY(overall->setProperty("value", 50) && QMetaObject::invokeMethod(overall, "moved"));
+        QTRY_COMPARE(core.nowPlaying().volume(), 50);
+        QCOMPARE(core.remoteControl().speakers().at(1).toMap().value(QStringLiteral("volume")).toInt(), 40);
         // Several taps in a row go out as one change, the last.
         QVERIFY(QMetaObject::invokeMethod(inRow(1, "speakerOffset"), "moved", Q_ARG(int, 5)));
         QVERIFY(QMetaObject::invokeMethod(inRow(1, "speakerOffset"), "moved", Q_ARG(int, 10)));
@@ -7371,6 +7481,17 @@ private slots:
             QVERIFY(ready.wait());
             QVERIFY(grab->saveToFile(QDir(shots).filePath(QStringLiteral("speaker-room.png"))));
         }
+        // Pressed with nothing playing: it says so, in the hint's place.
+        auto* calibrate = findItem(room, QStringLiteral("speakerCalibrate"));
+        auto* hint = findItem(room, QStringLiteral("speakerHint"));
+        QVERIFY(calibrate && calibrate->isVisible() && hint);
+        const QString before = hint->property("text").toString();
+        QVERIFY(QMetaObject::invokeMethod(calibrate, "clicked"));
+        QTRY_COMPARE(core.remoteControl().calibration().value(QStringLiteral("error")).toString(),
+            QStringLiteral("no_track"));
+        QTRY_COMPARE(hint->property("text").toString(), core.remoteControl().calibrationHint());
+        QVERIFY(hint->property("text").toString() != before);
+
         auto* stop = inRow(2, "speakerStop");
         QVERIFY(stop && QMetaObject::invokeMethod(stop, "clicked"));
         QTRY_COMPARE(core.remoteControl().speakers().size(), 2);

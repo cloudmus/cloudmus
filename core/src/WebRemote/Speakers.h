@@ -10,9 +10,11 @@
 #include <array>
 #include <future>
 #include <memory>
+#include <optional>
 
 #include "AudioPlayer.h"
 #include "CalibrationSignal.h"
+#include "CalibrationTuning.h"
 #include "MicrophoneCapture.h"
 #include "Throttle.h"
 
@@ -31,7 +33,7 @@ struct SpeakerPlace {
 
 const std::array<SpeakerPlace, 9>& speakerPlaces();
 const SpeakerPlace* speakerPlace(const QString& id);
-inline constexpr int speakerOffsetMaxMs = 500;
+inline constexpr int speakerOffsetMaxMs = 1000;
 inline constexpr int speakerOffsetStepMs = 5;
 double clampedSpeakerOffset(double ms);
 double steadyMilliseconds(Playback::SoundTimeline::Clock::time_point time);
@@ -55,6 +57,7 @@ public:
     void setOwnOffset(double ms);
     void setOwnTrim(int percent);
     void setMasterVolume(int percent);
+    bool playing() const { return !members_.isEmpty(); }
     QVariantList members() const;
     void leave(const QString& client);
     void clear();
@@ -94,32 +97,31 @@ private:
     struct CalibrationRun {
         CalibrationSignal signal;
         QList<QString> speakers;
-        QList<double> offsets;
         QHash<QString, QString> handles;
         qint64 startMs;
         Clock::time_point deadline;
-        int masterVolume;
-        std::optional<Clock::time_point> origin;
-        bool recording = false;
-        bool playback = false;
+        CalibrationTuning tuning;
+        CalibrationSignal::Corrections corrections;
+        std::optional<Clock::time_point> origin = std::nullopt;
+        bool playback = true;
         Clock::time_point started = Clock::now();
         float loudest = 0;
-        int chirps = 0;
-        std::future<CalibrationSignal::Detection> soFar = { };
+        int round = 0;
+        double progress = 0;
+        QStringList limited = {};
     };
 
     void tick();
     void updateCalibration();
     void updateMicrophoneLevel();
-    void updateSignals(double position);
-    void setSignals(const CalibrationRun& run, const CalibrationSignal::Detection& detection, int chirps);
+    void applyRound(const CalibrationSignal::Detection& detection, double position);
     void interruptCalibration(bool restorePosition);
     void restoreCalibration(bool restorePosition);
     void openCalibration(const QString& microphone);
-    void applyCalibration(const CalibrationSignal::Detection& detection);
+    void finishCalibration();
     void setCalibration(const QString& state, double progress = 0, const QString& error = {},
         const QStringList& speakers = {}, double spreadMs = 0, const QStringList& quiet = {}, bool loud = false,
-        const QStringList& uneven = {});
+        const QStringList& uneven = {}, const QStringList& limited = {});
     void playerChanged();
     void resetTimeline();
     void startStream(const Playback::AudioPlayer::DecodeSource& source);
@@ -157,11 +159,11 @@ private:
     std::unique_ptr<MicrophoneCapture> capture_ = MicrophoneCapture::create();
     QVariantMap calibration_ { { "state", QStringLiteral("idle") }, { "progress", 0.0 }, { "error", QString() },
         { "speakers", QStringList() }, { "spreadMs", 0.0 }, { "quiet", QStringList() }, { "loud", false },
-        { "uneven", QStringList() }, { "level", 0.0 }, { "silent", false },
+        { "uneven", QStringList() }, { "limited", QStringList() }, { "level", 0.0 }, { "silent", false },
         { "signals", QVariantMap() } };
     double microphoneLevel_ = 0;
     bool microphoneSilent_ = false;
-    QVariantMap signals_; // by the speaker's id, in dB over the noise
+    QVariantMap signals_; // by the speaker's id: {db over the noise, level 0..1, good}
     std::optional<CalibrationRun> calibrationRun_;
     QStringList tooQuiet_;
     std::future<CalibrationSignal::Detection> detection_;

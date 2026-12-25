@@ -4,7 +4,6 @@
 #include <QList>
 
 #include <array>
-#include <limits>
 #include <optional>
 #include <span>
 
@@ -18,8 +17,13 @@ constexpr double speakerVolumeGain(int percent)
 
 class CalibrationSignal {
 public:
-    static constexpr int rounds = 3;
-    static constexpr double chirpSeconds = 0.1;
+    static constexpr int minRounds = 4;
+    static constexpr int maxRounds = 8;
+    // What must be left of the track after the signal: the player goes on to
+    // the next one once this one is decoded, ahead of what is heard.
+    static constexpr int marginMs = 2000;
+    static constexpr double chirpSeconds = 0.05;
+    static constexpr double strikeSeconds = 0.7;
 
     struct Speaker {
         // Shift the source in the opposite direction to the browser's offset
@@ -28,23 +32,19 @@ public:
     };
 
     struct Arrival {
-        std::array<std::optional<double>, rounds> delayMs;
-        std::array<std::optional<double>, rounds> power;
-        // The chirp over the room's noise; none where it isn't heard.
-        std::array<std::optional<double>, rounds> signalDb;
+        std::array<std::optional<double>, maxRounds> delayMs;
+        std::array<std::optional<double>, maxRounds> power;
+        std::array<std::optional<double>, maxRounds> signalDb;
+        std::array<bool, maxRounds> clipped {};
     };
 
     struct Detection {
         QList<Arrival> arrivals;
-        bool clipped = false;
     };
 
-    struct VolumeMatch {
-        // None for a speaker whose level can't be told: it's left as it is.
-        QList<std::optional<int>> volumes;
-        QList<qsizetype> quiet;
-        QList<qsizetype> uneven;
-    };
+    // A positive correction makes a strike later. An unset entry skips a
+    // round in which the new settings were still taking effect.
+    using Corrections = QList<std::array<std::optional<double>, maxRounds>>;
 
     enum class Quality {
         Stable,
@@ -57,28 +57,28 @@ public:
         double spreadMs = 0;
     };
 
-    explicit CalibrationSignal(QList<Speaker> speakers);
+    CalibrationSignal(QList<Speaker> speakers, int rounds);
+    int rounds() const { return rounds_; }
     double duration() const;
     double slot(qsizetype speaker, int round) const;
+    double roundReadyAt(int round, const Corrections& corrections) const;
     QByteArray playerFilter(double trackStart) const;
     QByteArray pcm(qsizetype speaker, qint64 trackStart, qint64 first, qint64 count) const;
-    // Of a recording still going on, only the chirps that are over: `chirps`
-    // of them, in the order they sound.
     Detection detect(std::span<const float> samples, int sampleRate, double startInRecording,
-        int chirps = std::numeric_limits<int>::max()) const;
-    int chirpsHeardBy(double seconds) const;
+        const Corrections& corrections = {}, int completedRounds = maxRounds) const;
 
-    // The typical round's, 0 for a speaker that isn't heard. From goodSignalDb
-    // on its loudness and delay are measured well.
     static constexpr double goodSignalDb = 12;
-    static double signalOverNoise(const Arrival& arrival, int finishedRounds = rounds);
+    static constexpr double fullSignalDb = 20;
 
-    static double chirp(double seconds);
+    // The player's (the first speaker's) rises and the guests' fall, so a
+    // guest that is late isn't taken for the player.
+    static double chirp(double seconds, qsizetype speaker = 0);
+    double strike(double seconds, qsizetype speaker, int round) const;
     static Measurement measure(const Arrival& arrival, const Arrival* reference = nullptr);
-    static std::optional<VolumeMatch> matchVolumes(const Detection& detection);
 
 private:
     QList<Speaker> speakers_;
+    int rounds_;
 };
 
 } // namespace WebRemote

@@ -52,11 +52,11 @@ the remote. The permission is off by default. A connected browser can then
 join as a speaker, choose its place and set a timing correction. CloudMus
 remembers the place, correction and volume trim for that browser's client id
 until the app quits. In the app's speaker list, the owner can move a guest to a
-different place, adjust their correction from −500 to +500 ms, set their
+different place, adjust their correction from −1000 to +1000 ms, set their
 volume from 0 to 100, or stop them playing. The browser saves the owner's
 changes for the next join. Each speaker starts at full trim by default.
-The normal player volume is the master for all speakers (the system's
-music volume on Android, when adjustable). Each speaker's output uses the
+The normal player volume is the master for all speakers. The
+system's volume, on Android too, is each device's own. Each speaker's output uses the
 product of the cubic gains for the master and its own trim, followed by
 its place's mix. Master and trim changes preserve membership and timing.
 Quiet mode's fade follows the master. The player's own ducking and
@@ -91,42 +91,65 @@ takes a quieter front mix and the subwoofer plays the low frequencies.
 Single-channel places send the same mix to both outputs for speakers that
 combine them to mono.
 
-On a computer, the owner can calibrate the guest speakers with a microphone at
+The owner can calibrate the guest speakers with a microphone at
 the listening position. Choose an input or use the system default. When the
 default is Bluetooth, CloudMus prefers an available non-Bluetooth microphone
 to avoid switching the speaker into call mode. Start with a track loaded and
 enough of it available to play the test. Let newly joined speakers settle
-before starting. The speakers wake up quietly, then
-play three rounds of short chirps. The calibration takes about 13 seconds
-with one guest and adds about 4 seconds per additional guest.
+before starting. The speakers wake up quietly, then play in rounds: in each,
+every speaker strikes one note in turn, and the notes together make the sound
+logo's melody (A F E C D). A strike is a handpan-like note with a short sweep
+from 1 to 6 kHz at its start; only the sweep is measured, as a pure note tells
+the time too roughly. The player's sweeps rise and the guests' fall, and each
+round has a spacing of its own: a browser that is late by most of a second, as
+with a Bluetooth speaker, isn't taken for its neighbour.
+
+After each round (`CalibrationTuning`):
+
+- a speaker that isn't heard gets louder, by about 10 dB a round, up to 130 on
+  the volume's scale. Not heard twice at that, it's left out;
+- the others go up or down to a common level: their average, but no more than
+  the weakest gives at its loudest, and below what overloads the microphone. If
+  one is poorly heard over the noise, the level goes up;
+- a delay two rounds agree on (within 4 ms) is corrected at once.
+
+The next round then checks it all, and the calibration ends as soon as nothing
+needs changing: levels within 1.25 dB of the common one, delays within 4 ms. So
+a speaker that compresses its sound, as Bluetooth ones do, is matched too. There
+are at most eight rounds, and at least four must fit in the track. It takes
+about 25 seconds with one guest, up to a minute if it doesn't settle. A round
+during which changes were still taking effect isn't counted.
 
 The microphone records only during the measurement and holds its samples in
 memory. Meanwhile its level is shown, and a microphone that gives nothing at
-all is pointed out. Each speaker gets a small wave for its chirps over the noise,
-updated after every chirp: green from 12 dB on, when the measurement can be
-relied on. If one can't be measured for the noise, the app says so. CloudMus measures the first arrival of each chirp against the player,
+all is pointed out. Each speaker gets a small wave for its sweeps over the noise,
+updated after every round: green from 12 dB on, when the measurement can be
+relied on. If one can't be measured for the noise, the app says so. CloudMus measures the first arrival of each sweep against the player,
 so corrections are specific to the microphone's position. Each guest with a
 steady signal gets a correction, while a guest that was too quiet or unsteady
 keeps its existing setting. A correction beyond the slider limits is applied
 at the limit and flagged.
 
-CloudMus also measures the loudness of the chirps at the microphone. All
-speakers chirp at the same master volume, with a neutral mix and their trims
-bypassed. If the master is below 60, the test uses 60 on every speaker.
-Calibration leaves the master at its original setting. It keeps the weakest
-speaker at full trim and reduces louder speakers' trims by up to 12 dB.
-If a speaker is still too quiet, turn it up on that device: its own page asks
-for it too, with a button that repeats the measurement
-(`POST /api/speaker/calibrate`). As this turns the owner's microphone on, only
-a guest the last measurement found too quiet may do it. The
-loudness is taken from the chirp alone, so a steady noise in the room does no
-harm. A speaker whose level changes between rounds keeps its trim, and the app
-names it; clipping leaves all of them. The timing is corrected still. A failed or interrupted calibration also leaves
-the trims as they were. The normal
+While calibrating, all speakers play a neutral mix with their trims bypassed,
+starting from the master volume or 60 if it is lower. In the end the one that had
+to be the loudest gets a full trim and the others in proportion; the master stays
+as it was. A speaker at its loudest is marked "max", and if it holds the others
+back by 6 dB or more, the app names it: turned up on that device or on its
+speaker, everything can play louder. Its own page asks for it too, with a button
+that repeats the measurement (`POST /api/speaker/calibrate`). As this turns the
+owner's microphone on, only a guest the last measurement found too quiet may do
+it. The loudness is taken from the sweep alone, so a steady noise in the room does
+no harm. One that isn't heard, or doesn't settle, is named, and the rest are
+matched all the same. An interrupted calibration leaves everything as it was, the
+corrections included; a page doesn't remember those tried meanwhile. The normal
 mix, balance and delay for each place apply when the track resumes from its
 original position and pause state. Changing track, seeking, pausing or
-changing the speaker setup interrupts the measurement. Microphone
-calibration is unavailable in the Android app.
+changing the speaker setup interrupts the measurement.
+
+In the Android app the phone's own microphone listens, without the system's
+gain control. The app asks for the permission when the calibration is first
+started, and keeps the screen on: Android gives silence to an app that isn't on
+the screen. The phone's own volume stays as it is.
 
 The page's part: the speaker button in its player opens a sheet with the switch,
 the place in the room and the correction, which that browser remembers.
@@ -250,8 +273,8 @@ data: {"revision": 7, "total": 120, "current": 4}
 ```
 
 - `player`: without `track` nothing plays and nothing is there to go on with;
-  `volume` controls the system's music volume on Android when adjustable,
-  and the player's own volume otherwise. The position comes at most once
+  `volume` controls the system's music volume on Android when adjustable
+  and no guest is a speaker, and the player's own volume otherwise. The position comes at most once
   every few seconds and whenever it jumps; the page counts on by itself.
   `speakers`: guests may become speakers.
 - `queue`: the page loads the part it shows again when `revision` changes.

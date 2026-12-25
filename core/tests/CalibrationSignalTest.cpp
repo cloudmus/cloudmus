@@ -4,13 +4,13 @@
 #include <cmath>
 #include <optional>
 #include <random>
+#include <utility>
 
 #include "CalibrationSignal.h"
 
 namespace Tests {
 
 using Signal = WebRemote::CalibrationSignal;
-using Volumes = QList<std::optional<int>>;
 
 class CalibrationSignalTest : public QObject {
     Q_OBJECT
@@ -25,29 +25,29 @@ private slots:
     void findsDirectSound()
     {
         QFETCH(int, rate);
-        const Signal signal({ { }, { -0.42 }, { }, { }, { } });
+        const Signal signal({ {}, { -0.42 }, {}, {}, {} }, 3);
         constexpr double start = 0.52343;
         std::vector<float> recording(size_t((start + signal.duration()) * rate));
         std::mt19937 random(57);
         std::normal_distribution<float> noise(0, 0.009f);
         for (auto& sample : recording)
             sample = noise(random);
-        const auto add = [&](double onset, float strength) {
+        const auto add = [&](double onset, float strength, qsizetype speaker, int round) {
             const int first = int(onset * rate);
-            const int last = int((onset + Signal::chirpSeconds) * rate) + 1;
+            const int last = int((onset + Signal::strikeSeconds) * rate) + 1;
             for (int index = first; index < last; ++index)
-                recording[index] += strength * Signal::chirp(double(index) / rate - onset);
+                recording[index] += strength * signal.strike(double(index) / rate - onset, speaker, round);
         };
-        for (int round = 0; round < Signal::rounds; ++round) {
+        for (int round = 0; round < signal.rounds(); ++round) {
             const double captureDrift = (round - 1) * 0.0002;
             const double host = signal.slot(0, round) + start + 0.136082 + captureDrift;
             const double late = signal.slot(1, round) + start + 0.284456 + captureDrift;
             const double early = signal.slot(2, round) + start + 0.013751 + captureDrift;
             const double unsteady = signal.slot(4, round) + start + 0.22037 + round * 0.009;
-            for (const auto time : { host, late, early, unsteady }) {
-                add(time, 0.18f);
-                add(time + 0.0117, 0.77f);
-                add(time + 0.0334, -0.22f);
+            for (const auto& [time, speaker] : { std::pair { host, 0 }, { late, 1 }, { early, 2 }, { unsteady, 4 } }) {
+                add(time, 0.18f, speaker, round);
+                add(time + 0.0117, 0.77f, speaker, round);
+                add(time + 0.0334, -0.22f, speaker, round);
             }
         }
         const auto detection = signal.detect(recording, rate, start);
@@ -69,72 +69,42 @@ private slots:
         QCOMPARE_GT(unsteady.spreadMs, 17.0);
     }
 
-    void matchesLevelsAndKeepsTheReductionLimitAcrossRuns()
+    void findsAWeakFirstArrivalAndReportsClippingPerStrike()
     {
-        const auto level = [](double host, double quiet) { return recordLevels({ host, 1, quiet }); };
-        const auto matched = Signal::matchVolumes(level(0.6, 0.7));
-        QVERIFY(matched);
-        QCOMPARE(matched->volumes, (Volumes { 100, 84, 95 }));
-        QVERIFY(matched->quiet.isEmpty());
-
-        const auto reduced = Signal::matchVolumes(level(0.9, 0.65));
-        QVERIFY(reduced);
-        QCOMPARE(reduced->volumes, (Volumes { 90, 87, 100 }));
-        QVERIFY(reduced->quiet.isEmpty());
-
-        const auto limited = Signal::matchVolumes(level(0.8, 0.1));
-        QVERIFY(limited);
-        QCOMPARE(limited->volumes, (Volumes { 69, 64, 100 }));
-        QCOMPARE(limited->quiet, (QList<qsizetype> { 2 }));
-        const auto repeated = Signal::matchVolumes(recordLevels({ 0.8 * 0.216, 0.216, 0.1 * 0.216 }));
-        QVERIFY(repeated);
-        QCOMPARE(repeated->volumes, limited->volumes);
-        QCOMPARE(repeated->quiet, limited->quiet);
-
-        const auto quietHost = Signal::matchVolumes(level(0.1, 0.8));
-        QVERIFY(quietHost);
-        QCOMPARE(quietHost->volumes, (Volumes { 100, 64, 69 }));
-        QCOMPARE(quietHost->quiet, (QList<qsizetype> { 0 }));
-    }
-
-    void keepsTimingWhenClippingOrChangingLevelsPreventVolumeMatching()
-    {
-        const auto clipped = recordLevels({ 0.6, 0.8 }, true);
-        QVERIFY(clipped.clipped);
-        QCOMPARE(Signal::measure(clipped.arrivals[1], &clipped.arrivals[0]).quality, Signal::Quality::Stable);
-        QVERIFY(!Signal::matchVolumes(clipped));
-
-        const auto unsteady = recordLevels({ 0.6, 0.8 }, false, true);
-        QVERIFY(!unsteady.clipped);
-        QCOMPARE(Signal::measure(unsteady.arrivals[1], &unsteady.arrivals[0]).quality, Signal::Quality::Stable);
-        const auto left = Signal::matchVolumes(unsteady);
-        QVERIFY(left);
-        QCOMPARE(left->volumes, (Volumes { std::nullopt, std::nullopt }));
-        QCOMPARE(left->uneven, (QList<qsizetype> { 1 }));
-
-        // The rest are matched all the same.
-        const auto others = Signal::matchVolumes(recordLevels({ 0.6, 0.8, 0.3 }, false, true));
-        QVERIFY(others);
-        QCOMPARE(others->volumes, (Volumes { 79, std::nullopt, 100 }));
-    }
-
-    // A fan and a hum far louder than the quiet speaker, and a clap.
-    void matchesLevelsInANoisyRoom()
-    {
-        const auto matched = Signal::matchVolumes(recordLevels({ 0.8, 1, 0.3 }, false, false, 0.05));
-        QVERIFY(matched);
-        QCOMPARE(matched->volumes.size(), 3);
-        const std::array expected { 72, 67, 100 };
-        for (int index = 0; index < 3; ++index) {
-            QVERIFY(matched->volumes[index]);
-            QCOMPARE_LE(std::abs(*matched->volumes[index] - expected[index]), 2);
+        constexpr int rate = 48000;
+        constexpr double late = 0.075;
+        const Signal signal({ {}, {} }, 4);
+        std::vector<float> recording(size_t((signal.duration() + 1) * rate));
+        const auto add = [&](qsizetype speaker, int round, double time, double strength) {
+            const int first = int(time * rate);
+            const int last = int((time + Signal::strikeSeconds) * rate);
+            for (int frame = first; frame < last; ++frame)
+                recording[frame] += strength * signal.strike(double(frame) / rate - time, speaker, round);
+        };
+        for (int round = 0; round < signal.rounds(); ++round) {
+            const double player = signal.slot(0, round);
+            const double guest = signal.slot(1, round) + late;
+            add(0, round, player, 1);
+            add(1, round, guest, 0.043);
+            add(1, round, guest + 0.033, 1);
+            add(1, round, guest + 0.042, -0.17);
+        }
+        recording[size_t((signal.slot(0, 2) + 0.02) * rate)] = 1;
+        recording[size_t((signal.slot(0, 1) + 0.95) * rate)] = 1;
+        const auto arrivals = signal.detect(recording, rate, 0).arrivals;
+        for (int round = 0; round < signal.rounds(); ++round) {
+            QCOMPARE(arrivals[0].clipped[round], round == 2);
+            QVERIFY(!arrivals[1].clipped[round]);
+            QVERIFY(arrivals[1].delayMs[round]);
+            QCOMPARE_LT(std::abs(*arrivals[1].delayMs[round] - late * 1000), 0.5);
         }
     }
 
     void tellsTheSignalFromTheNoise()
     {
         const auto over = [](double level, double noise) {
-            return Signal::signalOverNoise(recordLevels({ 0.8, level }, false, false, noise).arrivals[1]);
+            const auto arrival = recordLevels({ 0.8, level }, noise).arrivals[1];
+            return arrival.signalDb[1].value_or(0);
         };
         QCOMPARE_GT(over(0.3, 0.02), Signal::goodSignalDb);
         QCOMPARE_GT(over(0.3, 0.02), over(0.1, 0.02));
@@ -142,10 +112,52 @@ private slots:
         QCOMPARE(over(0, 0.02), 0.0);
     }
 
-private:
-    static Signal::Detection recordLevels(const QList<double>& levels, bool clip = false, bool unsteady = false, double noise = 0)
+    void boundsThePeakAtMaximumGain()
     {
-        const Signal signal(QList<Signal::Speaker>(levels.size()));
+        const Signal signal({ {}, {} }, Signal::maxRounds);
+        for (int round = 0; round < signal.rounds(); ++round) {
+            for (qsizetype speaker = 0; speaker < 2; ++speaker) {
+                double peak = 0;
+                for (int frame = 0; frame < Signal::strikeSeconds * 48000; ++frame)
+                    peak = std::max(peak, std::abs(signal.strike(double(frame) / 48000, speaker, round)));
+                QCOMPARE_LE(peak, 0.45);
+            }
+        }
+    }
+
+    // A browser with a Bluetooth speaker: its chirps come near the next one's
+    // slot, and each is still taken for its own.
+    void tellsLateGuestsFromThePlayer()
+    {
+        for (const double late : { -0.45, 0.4, 0.72, 0.8, 0.9, 1.0 }) {
+            for (const auto& levels : { QList<double> { 0.3, 1 }, { 1, 0.3 }, { 0.5, 1, 0.4 } }) {
+                const auto detection = recordLevels(levels, 0.02, late);
+                const auto host = Signal::measure(detection.arrivals[0]);
+                QCOMPARE(host.quality, Signal::Quality::Stable);
+                QCOMPARE_LT(std::abs(host.delayMs), 0.5);
+                for (qsizetype speaker = 1; speaker < levels.size(); ++speaker) {
+                    const auto guest = Signal::measure(detection.arrivals[speaker], &detection.arrivals[0]);
+                    QCOMPARE(guest.quality, Signal::Quality::Stable);
+                    QCOMPARE_LT(std::abs(guest.delayMs - 1000 * late - 25 * speaker), 0.5);
+                }
+            }
+        }
+    }
+
+    void doesNotTakeThePlayerForASilentGuest()
+    {
+        for (const double noise : { 0.0, 0.005 }) {
+            const auto detection = recordLevels({ 1, 0, 0.8 }, noise);
+            QCOMPARE(Signal::measure(detection.arrivals[0]).quality, Signal::Quality::Stable);
+            QCOMPARE(Signal::measure(detection.arrivals[1], &detection.arrivals[0]).quality, Signal::Quality::NotHeard);
+            QCOMPARE(Signal::measure(detection.arrivals[2], &detection.arrivals[0]).quality, Signal::Quality::Stable);
+        }
+    }
+
+private:
+    static Signal::Detection recordLevels(const QList<double>& levels, double noise, double late = 0)
+    {
+        const Signal signal(QList<Signal::Speaker>(levels.size()), 3);
         constexpr int rate = 48000;
         constexpr double start = 0.1;
         std::vector<float> samples(size_t((signal.duration() + start + 0.1) * rate));
@@ -159,20 +171,18 @@ private:
             samples[size_t(3 * rate)] = 1;
         }
 
-        for (int round = 0; round < Signal::rounds; ++round) {
+        for (int round = 0; round < signal.rounds(); ++round) {
             for (qsizetype speaker = 0; speaker < levels.size(); ++speaker) {
-                const double time = signal.slot(speaker, round) + start + 0.025 * speaker;
+                const double time = signal.slot(speaker, round) + start + (speaker ? late : 0.0) + 0.025 * speaker;
                 const auto first = size_t(time * rate);
-                const auto last = size_t((time + 0.139) * rate);
-                const double strength = unsteady && speaker == 1 ? levels[speaker] / std::pow(2, round) : levels[speaker];
+                const auto last = size_t((time + Signal::strikeSeconds + 0.039) * rate);
+                const double strength = levels[speaker];
                 for (size_t index = first; index < last; ++index) {
                     const double position = double(index) / rate - time;
-                    samples[index] += strength * (Signal::chirp(position) + 0.31 * Signal::chirp(position - 0.039));
+                    samples[index] += strength * (signal.strike(position, speaker, round) + 0.31 * signal.strike(position - 0.039, speaker, round));
                 }
             }
         }
-        if (clip)
-            samples[size_t((signal.slot(0, 0) + start + 0.02) * rate)] = 1;
         return signal.detect(samples, rate, start);
     }
 };

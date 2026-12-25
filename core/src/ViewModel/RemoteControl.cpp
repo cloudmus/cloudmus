@@ -3,6 +3,7 @@
 #include <QCoreApplication>
 #include <QVariantMap>
 
+#include <algorithm>
 #include <cmath>
 
 #include "Core.h"
@@ -30,9 +31,13 @@ RemoteControl::RemoteControl(App::Core& core, QObject* parent)
     api_.setOwnSpeakerOffset(core_.settings().webRemoteSpeakerOffsetMs());
     speakers_ = api_.speakerMembers();
     connect(&api_, &WebRemote::Api::speakerMembersChanged, this, &RemoteControl::updateSpeakers);
-    connect(&api_, &WebRemote::Api::calibrationChanged, this, &RemoteControl::calibrationChanged);
+    connect(&api_, &WebRemote::Api::calibrationChanged, this, [this] {
+        updateCalibrationHint();
+        emit calibrationChanged();
+    });
     connect(&api_, &WebRemote::Api::calibrationRequested, this, &RemoteControl::startCalibration);
     connect(&core_.translator(), &I18n::Translator::languageChanged, this, &RemoteControl::speakerPlacesChanged);
+    connect(&core_.translator(), &I18n::Translator::languageChanged, this, &RemoteControl::updateCalibrationHint);
     api_.setBlockedGuests(core_.settings().webRemoteBlockedGuests());
     connect(&api_, &WebRemote::Api::clientsChanged, this, &RemoteControl::clientsChanged);
     connect(&api_, &WebRemote::Api::guestsChanged, this, &RemoteControl::connectedGuestsChanged);
@@ -75,6 +80,85 @@ void RemoteControl::updateSpeakers()
         return;
     speakers_ = std::move(speakers);
     emit speakersChanged();
+    updateCalibrationHint();
+}
+
+void RemoteControl::updateCalibrationHint()
+{
+    auto hint = describeCalibration();
+    if (calibrationHint_ == hint)
+        return;
+    calibrationHint_ = std::move(hint);
+    emit calibrationHintChanged();
+}
+
+QString RemoteControl::describeCalibration() const
+{
+    const auto& calibration = api_.calibration();
+    const auto state = calibration.value("state").toString();
+    const auto error = calibration.value("error").toString();
+    const auto named = [&](const char* key) {
+        QStringList names;
+        const auto ids = calibration.value(key).toStringList();
+        for (const auto& item : speakers_) {
+            const auto speaker = item.toMap();
+            if (ids.contains(speaker.value("id").toString()))
+                names.append(speaker.value("own").toBool() ? tr("This device") : speaker.value("emoji").toString());
+        }
+        return names.join(QStringLiteral(", "));
+    };
+    // Whether the noise got in the way of one of them.
+    const auto noisy = [&](const char* key) {
+        const auto measured = calibration.value("signals").toMap();
+        const auto ids = calibration.value(key).toStringList();
+        return std::any_of(ids.cbegin(), ids.cend(),
+            [&](const QString& id) { return !measured.value(id).toMap().value("good").toBool(); });
+    };
+    const auto tooNoisy = [&](const char* key) {
+        return tr("Too much noise to measure this one: %1. Make it quieter around, turn it up or bring the microphone "
+                  "closer, and adjust again.")
+            .arg(named(key));
+    };
+    const bool silent = calibration.value("silent").toBool();
+    if (silent && (state == u"running" || error == u"not_heard"))
+        return tr("Nothing at all comes from the microphone. Check that it's on and not muted, or choose another one "
+                  "in Settings, Web remote.");
+    if (state == u"running")
+        return tr("Keep the microphone where you listen, and quiet around. The speakers play their notes in turn.");
+    if (state == u"done") {
+        if (const auto quiet = named("quiet"); !quiet.isEmpty())
+            return tr("Adjusted: all are equally loud. %1 can't go any louder, so the others were turned down to it. For "
+                      "more loudness turn it up there, on the device or on its speaker, and adjust again.")
+                .arg(quiet);
+        return tr("Adjusted: all the speakers are heard together and equally loud where the microphone is.");
+    }
+    if (error == u"no_track")
+        return tr("Play something first: the notes sound in place of the music.");
+    if (error == u"no_microphone")
+        return tr("No microphone found.");
+    if (error == u"microphone_denied")
+        return tr("The system doesn't let CloudMus use the microphone.");
+    if (error == u"in_background")
+        return tr("Open CloudMus on this device to adjust: in the background it may not use the microphone.");
+    if (error == u"not_heard")
+        return tr("Not heard even at its loudest: %1. Turn it up there, on the device or on its speaker, or bring the "
+                  "microphone closer, and adjust again.")
+            .arg(named("speakers"));
+    if (error == u"unsteady") {
+        if (calibration.value("loud").toBool())
+            return tr("Too loud for the microphone. Turn the speakers down or move the microphone away, and adjust "
+                      "again.");
+        if (noisy("speakers"))
+            return tooNoisy("speakers");
+        if (const auto uneven = named("uneven"); !uneven.isEmpty())
+            return tr("The loudness of this one kept changing: %1. Keep quiet and adjust again, or set its volume by "
+                      "hand.")
+                .arg(uneven);
+        return tr("The delay keeps changing: %1. Try again, or set the correction by hand.").arg(named("speakers"));
+    }
+    if (error == u"interrupted")
+        return tr("Interrupted: nothing was changed.");
+    return { };
 }
 
 void RemoteControl::setSpeakerPlace(QString id, QString place)

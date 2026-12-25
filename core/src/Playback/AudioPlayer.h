@@ -99,7 +99,6 @@ public:
     void seek(qint64 positionMs);
     void setVolume(int volume0To100);
     int volume() const { return volume_; }
-    void setExternalMasterVolume(bool external);
     void setSpeakerTrim(int percent);
     // Turns the music down (under a sound of the app's own, the logo's) and
     // back up, on top of the volume the user set.
@@ -141,6 +140,7 @@ public:
     };
     std::optional<CalibrationPosition> calibrationPosition() const;
     bool beginCalibration(const QByteArray& filter, qint64 startMs, int volume = 100);
+    void setCalibrationVolume(int volume);
     void endCalibration(bool restorePosition);
     // The readings the speakers have got to since the last call, oldest
     // first; none while off.
@@ -226,7 +226,6 @@ private:
     void applyLevel(double level);
     void applyVolume();
     int volume_ = 100;
-    bool externalMasterVolume_ = false;
     std::optional<int> calibrationVolume_;
     void onSpeakerTrimTick();
     QTimer* speakerTrimTimer_ = nullptr;

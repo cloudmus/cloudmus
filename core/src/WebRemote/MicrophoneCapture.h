@@ -3,6 +3,7 @@
 #include <QString>
 #include <QVariantList>
 
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -30,7 +31,15 @@ public:
     virtual Recording recorded() const = 0;
     virtual Recording stop() = 0;
 
-    static std::unique_ptr<MicrophoneCapture> create();
+    // What only the platform's own code can tell; Android has to give it.
+    struct Access {
+        // devices(), each with its `nativeId` too.
+        std::function<QVariantList()> inputs;
+        // The error to fail with at once, empty when recording is possible.
+        std::function<QString()> refusal;
+    };
+    // Null where there's no way to record.
+    static std::unique_ptr<MicrophoneCapture> create(Access access = { });
 };
 
 } // namespace WebRemote

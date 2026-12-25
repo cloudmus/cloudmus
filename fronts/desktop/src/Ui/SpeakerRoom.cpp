@@ -15,11 +15,8 @@
 #include <QStringList>
 #include <QVBoxLayout>
 
-#include <algorithm>
 #include <array>
-#include <optional>
 
-#include "CalibrationSignal.h"
 #include "Debounce.h"
 #include "Icons.h"
 #include "Metrics.h"
@@ -227,14 +224,16 @@ public:
         setFixedSize(int(kShape.size()) * (kBarWidth + kBarGap) - kBarGap, 20);
     }
 
-    void setSignal(std::optional<double> db)
+    // One of the calibration's `signals`; empty: not measured.
+    void setSignal(const QVariantMap& signal)
     {
-        if (db_ == db)
+        if (signal_ == signal)
             return;
-        db_ = db;
-        const QString text = !db ? QString()
-            : *db > 0            ? tr("Signal over the noise: %1 dB").arg(qRound(*db))
-                                 : tr("Not heard over the noise");
+        signal_ = signal;
+        const int db = qRound(signal.value(QStringLiteral("db")).toDouble());
+        const QString text = signal.isEmpty() ? QString()
+            : db > 0                          ? tr("Signal over the noise: %1 dB").arg(db)
+                                              : tr("Not heard over the noise");
         setToolTip(text);
         setAccessibleName(text);
         update();
@@ -243,14 +242,14 @@ public:
 protected:
     void paintEvent(QPaintEvent*) override
     {
-        if (!db_)
+        if (signal_.isEmpty())
             return;
-        constexpr double good = WebRemote::CalibrationSignal::goodSignalDb;
-        const double swing = std::clamp(*db_ / (good + 8), 0.0, 1.0);
+        const double swing = signal_.value(QStringLiteral("level")).toDouble();
+        const bool good = signal_.value(QStringLiteral("good")).toBool();
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing);
         painter.setPen(Qt::NoPen);
-        painter.setBrush(*db_ >= good ? Theme::palette().success : Theme::palette().danger);
+        painter.setBrush(good ? Theme::palette().success : Theme::palette().danger);
         for (size_t bar = 0; bar < kShape.size(); ++bar) {
             const double barHeight = kBarWidth + (height() - kBarWidth) * kShape[bar] * swing;
             painter.drawRoundedRect(QRectF(double(bar) * (kBarWidth + kBarGap), (height() - barHeight) / 2, kBarWidth,
@@ -263,7 +262,7 @@ private:
     static constexpr std::array kShape { 0.35, 0.75, 1.0, 0.55, 0.3 };
     static constexpr int kBarWidth = 3;
     static constexpr int kBarGap = 2;
-    std::optional<double> db_;
+    QVariantMap signal_;
 };
 
 SpeakerRoom::SpeakerRoom(ViewModel::RemoteControl& remote, QWidget* parent, Where where)
@@ -452,7 +451,7 @@ void SpeakerRoom::rebuildRows(const QVariantList& speakers)
             row.stop->setToolTip(tr("Stop"));
             row.stop->setAccessibleName(tr("Stop"));
             connect(row.stop, &QPushButton::clicked, this, [this, id]() { remote_.stopSpeaker(id); });
-            rowsLayout_->addWidget(row.stop, line, 4);
+            rowsLayout_->addWidget(row.stop, line, 5);
         }
         rowsLayout_->addWidget(row.who, line, 0, Qt::AlignLeft | Qt::AlignVCenter);
         rowsLayout_->addWidget(row.volume, line, 1);
@@ -460,11 +459,23 @@ void SpeakerRoom::rebuildRows(const QVariantList& speakers)
         if (calibrationBox_) {
             row.signal = new SignalWave(rowsBox_);
             rowsLayout_->addWidget(row.signal, line, 3, Qt::AlignVCenter);
+            row.limited = new QLabel(tr("max"), rowsBox_);
+            row.limited->setObjectName(QStringLiteral("speakerLimited"));
+            row.limited->setFont(Theme::font(Theme::TextStyle::Caption));
+            row.limited->setToolTip(tr("As loud as it goes. To make it louder, turn it up on the device itself or on "
+                                       "its speaker."));
+            // Its room is kept: the sliders don't jump as it comes and goes.
+            auto kept = row.limited->sizePolicy();
+            kept.setRetainSizeWhenHidden(true);
+            row.limited->setSizePolicy(kept);
+            rowsLayout_->addWidget(row.limited, line, 4, Qt::AlignVCenter);
         }
         for (QWidget* widget : std::initializer_list<QWidget*> { row.who, row.volume, row.offset, row.signal, row.stop }) {
             if (widget)
                 widget->show();
         }
+        if (row.limited)
+            row.limited->hide();
         rows_.append(row);
     }
 }
@@ -487,6 +498,7 @@ void SpeakerRoom::refresh()
     const QVariantMap calibration = remote_.calibration();
     const bool calibrating = calibration.value(QStringLiteral("state")) == QLatin1String("running");
     const QVariantMap measured = calibration.value(QStringLiteral("signals")).toMap();
+    const QStringList limited = calibration.value(QStringLiteral("limited")).toStringList();
     for (int i = 0; i < speakers.size(); ++i) {
         const QVariantMap speaker = speakers[i].toMap();
         const Row& row = rows_[i];
@@ -503,11 +515,10 @@ void SpeakerRoom::refresh()
         }
         row.volume->setEnabled(!calibrating);
         row.offset->setEnabled(!calibrating);
-        if (row.signal) {
-            const auto signal = measured.constFind(row.id);
-            row.signal->setSignal(
-                calibrationSeen_ && signal != measured.cend() ? std::optional(signal->toDouble()) : std::nullopt);
-        }
+        if (row.signal)
+            row.signal->setSignal(calibrationSeen_ ? measured.value(row.id).toMap() : QVariantMap());
+        if (row.limited)
+            row.limited->setVisible(calibrationSeen_ && limited.contains(row.id));
     }
 
     for (Place* place : std::as_const(places_)) {
@@ -553,10 +564,14 @@ QWidget* SpeakerRoom::makeCalibration(Where where)
     calibrate_->setProperty("variant", "secondary");
     calibrate_->setFont(Theme::font(Theme::TextStyle::Button));
     connect(calibrate_, &QPushButton::clicked, this, [this]() {
-        if (remote_.calibration().value(QStringLiteral("state")) == QLatin1String("running"))
+        if (remote_.calibration().value(QStringLiteral("state")) == QLatin1String("running")) {
             remote_.cancelCalibration();
-        else
-            remote_.startCalibration();
+            return;
+        }
+        // An attempt that doesn't even start has something to say too.
+        calibrationSeen_ = true;
+        remote_.startCalibration();
+        refreshCalibration();
     });
     row->addWidget(calibrate_);
     if (where == Where::Page) {
@@ -604,6 +619,7 @@ QWidget* SpeakerRoom::makeCalibration(Where where)
     if (where == Where::InPopup)
         row->addStretch();
     connect(&remote_, &ViewModel::RemoteControl::calibrationChanged, this, &SpeakerRoom::refreshCalibration);
+    connect(&remote_, &ViewModel::RemoteControl::calibrationHintChanged, this, &SpeakerRoom::updateHint);
     refreshMicrophones();
     refreshCalibration();
     return calibrationBox_;
@@ -643,72 +659,12 @@ void SpeakerRoom::refreshCalibration()
 
 void SpeakerRoom::updateHint()
 {
-    const QVariantList speakers = remote_.speakers();
-    const QVariantMap calibration = remote_.calibration();
-    const QString state = calibrationSeen_ ? calibration.value(QStringLiteral("state")).toString() : QString();
-    const QString error = calibration.value(QStringLiteral("error")).toString();
-    const auto named = [&](const QString& key) {
-        QStringList names;
-        const QStringList ids = calibration.value(key).toStringList();
-        for (const QVariant& item : speakers) {
-            const QVariantMap speaker = item.toMap();
-            if (ids.contains(speaker.value(QStringLiteral("id")).toString()))
-                names.append(speaker.value(QStringLiteral("own")).toBool()
-                        ? tr("This device")
-                        : speaker.value(QStringLiteral("emoji")).toString());
-        }
-        return names.join(QStringLiteral(", "));
-    };
-    // Those of them the noise got in the way of.
-    const auto noisy = [&](const QString& key) {
-        const QVariantMap measured = calibration.value(QStringLiteral("signals")).toMap();
-        const QStringList ids = calibration.value(key).toStringList();
-        return std::any_of(ids.cbegin(), ids.cend(), [&](const QString& id) {
-            return measured.value(id).toDouble() < WebRemote::CalibrationSignal::goodSignalDb;
-        });
-    };
-    const auto tooNoisy = [&](const QString& key) {
-        return tr("Too much noise to measure this one: %1. Make it quieter around, turn it up or bring the microphone "
-                  "closer, and adjust again.")
-            .arg(named(key));
-    };
-    if (speakers.size() < 2)
+    const QString calibrated = calibrationSeen_ ? remote_.calibrationHint() : QString();
+    if (remote_.speakers().size() < 2)
         hint_->setText(tr("No speakers yet. Open the remote on another device, then its player, and tap the speaker icon "
                           "at the top."));
-    else if ((state == QLatin1String("running") || error == QLatin1String("not_heard"))
-        && calibration.value(QStringLiteral("silent")).toBool())
-        hint_->setText(tr("Nothing at all comes from the microphone. Check that it's on and not muted, or choose "
-                          "another one in Settings, Web remote."));
-    else if (state == QLatin1String("running"))
-        hint_->setText(tr("Keep the microphone where you listen, and quiet around. Each speaker chirps in turn."));
-    else if (state == QLatin1String("done") && !named(QStringLiteral("quiet")).isEmpty())
-        hint_->setText(tr("Adjusted, but this one is too quiet: %1. Turn up its own volume and adjust again.")
-                .arg(named(QStringLiteral("quiet"))));
-    else if (state == QLatin1String("done") && calibration.value(QStringLiteral("loud")).toBool())
-        hint_->setText(tr("The delays are adjusted. For the volumes the sound was too loud for the microphone: turn it "
-                          "down or move the microphone away, and adjust again."));
-    else if (state == QLatin1String("done") && noisy(QStringLiteral("uneven")))
-        hint_->setText(tooNoisy(QStringLiteral("uneven")));
-    else if (state == QLatin1String("done") && !named(QStringLiteral("uneven")).isEmpty())
-        hint_->setText(tr("The delays are adjusted, but the loudness of this one kept changing: %1. Keep quiet and "
-                          "adjust again, or set its volume by hand.")
-                .arg(named(QStringLiteral("uneven"))));
-    else if (state == QLatin1String("done"))
-        hint_->setText(tr("Adjusted: all the speakers are heard together and equally loud where the microphone is."));
-    else if (state == QLatin1String("failed") && error == QLatin1String("no_track"))
-        hint_->setText(tr("Play something first: the chirps sound in place of the music."));
-    else if (state == QLatin1String("failed") && error == QLatin1String("no_microphone"))
-        hint_->setText(tr("No microphone found."));
-    else if (state == QLatin1String("failed") && error == QLatin1String("microphone_denied"))
-        hint_->setText(tr("The system doesn't let CloudMus use the microphone."));
-    else if (state == QLatin1String("failed") && error == QLatin1String("not_heard"))
-        hint_->setText(tr("Not heard: %1. Turn it up or bring the microphone closer, and try again.").arg(named(QStringLiteral("speakers"))));
-    else if (state == QLatin1String("failed") && error == QLatin1String("unsteady") && noisy(QStringLiteral("speakers")))
-        hint_->setText(tooNoisy(QStringLiteral("speakers")));
-    else if (state == QLatin1String("failed") && error == QLatin1String("unsteady"))
-        hint_->setText(tr("The delay keeps changing: %1. Try again, or set the correction by hand.").arg(named(QStringLiteral("speakers"))));
-    else if (state == QLatin1String("failed") && error == QLatin1String("interrupted"))
-        hint_->setText(tr("Interrupted: nothing was changed."));
+    else if (!calibrated.isEmpty())
+        hint_->setText(calibrated);
     else if (chosen_.isEmpty())
         hint_->setText(tr("The others keep in step with this device. If its own sound is heard late, as with a Bluetooth "
                           "speaker, move towards the minus."));

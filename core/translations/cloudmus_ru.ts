@@ -300,8 +300,8 @@ You can try again later or download the new version yourself.</source>
         <translation>Настроить по микрофону</translation>
     </message>
     <message>
-        <source>Adjusted, but this one is too quiet: %1. Turn up its own volume and adjust again.</source>
-        <translation>Настроено, но слишком тихо играет: %1. Прибавьте громкость на самом устройстве и настройте ещё раз.</translation>
+        <source>Adjusted: all are equally loud. %1 can&apos;t go any louder, so the others were turned down to it. For more loudness turn it up there, on the device or on its speaker, and adjust again.</source>
+        <translation>Настроено: все звучат одинаково. Громче не даёт %1: он на максимуме, остальные подстроены под него. Чтобы всё играло громче, прибавьте громкость на этом устройстве или на его колонке и настройте ещё раз.</translation>
     </message>
     <message>
         <source>Adjusted: all the speakers are heard together and equally loud where the microphone is.</source>
@@ -412,6 +412,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Исполнители</translation>
     </message>
     <message>
+        <source>As loud as it goes. To make it louder, turn it up on the device itself or on its speaker.</source>
+        <translation>Громче уже некуда. Прибавьте громкость на самом устройстве или на его колонке.</translation>
+    </message>
+    <message>
         <source>Authors</source>
         <translation>Авторы</translation>
     </message>
@@ -520,8 +524,8 @@ You can try again later or download the new version yourself.</source>
         <translation>Проверить хранилище музыки</translation>
     </message>
     <message>
-        <source>Checking… The speakers chirp in turn, keep quiet.</source>
-        <translation>Проверяем… Колонки пищат по очереди, не шумите.</translation>
+        <source>Checking… The speakers play in turn, keep quiet.</source>
+        <translation>Проверка… Колонки звучат по очереди, не шумите.</translation>
     </message>
     <message>
         <source>Choose a file</source>
@@ -1148,8 +1152,8 @@ You can try again later or download the new version yourself.</source>
         <translation>Оставлять свободным на диске</translation>
     </message>
     <message>
-        <source>Keep the microphone where you listen, and quiet around. Each speaker chirps in turn.</source>
-        <translation>Держите микрофон там, где слушаете, и не шумите. Колонки пропищат по очереди.</translation>
+        <source>Keep the microphone where you listen, and quiet around. The speakers play their notes in turn.</source>
+        <translation>Держите микрофон там, где слушаете, и не шумите. Колонки по очереди играют свои ноты.</translation>
     </message>
     <message>
         <source>Keyboard shortcuts</source>
@@ -1254,6 +1258,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Manually</source>
         <translation>Вручную</translation>
+    </message>
+    <message>
+        <source>max</source>
+        <translation>макс.</translation>
     </message>
     <message>
         <source>MB</source>
@@ -1438,12 +1446,12 @@ You can try again later or download the new version yourself.</source>
         <translation>На устройстве не хватает места для установки обновления.</translation>
     </message>
     <message>
-        <source>Not heard over the noise</source>
-        <translation>Не слышно из-за шума</translation>
+        <source>Not heard even at its loudest: %1. Turn it up there, on the device or on its speaker, or bring the microphone closer, and adjust again.</source>
+        <translation>Не слышно даже на максимуме: %1. Прибавьте громкость на этом устройстве или на его колонке либо поднесите микрофон ближе и настройте ещё раз.</translation>
     </message>
     <message>
-        <source>Not heard: %1. Turn it up or bring the microphone closer, and try again.</source>
-        <translation>Не слышно: %1. Прибавьте громкость или поднесите микрофон ближе и попробуйте ещё раз.</translation>
+        <source>Not heard over the noise</source>
+        <translation>Не слышно из-за шума</translation>
     </message>
     <message>
         <source>Not now</source>
@@ -1566,6 +1574,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Откройте %1 на любом устройстве и введите этот код:</translation>
     </message>
     <message>
+        <source>Open CloudMus on this device to adjust: in the background it may not use the microphone.</source>
+        <translation>Откройте CloudMus на этом устройстве, чтобы настроить: в фоне микрофон недоступен.</translation>
+    </message>
+    <message>
         <source>Open file</source>
         <translation>Открыть файл</translation>
     </message>
@@ -1612,6 +1624,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Or days</source>
         <translation>Или дней</translation>
+    </message>
+    <message>
+        <source>Overall volume</source>
+        <translation>Общая громкость</translation>
     </message>
     <message>
         <source>Password</source>
@@ -1682,8 +1698,8 @@ Do you agree to use downloads only this way?</source>
         <translation>Играть на этом устройстве</translation>
     </message>
     <message>
-        <source>Play something first: the chirps sound in place of the music.</source>
-        <translation>Сначала включите музыку: сигналы звучат вместо неё.</translation>
+        <source>Play something first: the notes sound in place of the music.</source>
+        <translation>Сначала включите музыку: ноты звучат вместо неё.</translation>
     </message>
     <message>
         <source>Play the CloudMus sound</source>
@@ -2327,14 +2343,6 @@ Do you agree to use downloads only this way?</source>
         <translation>Задержка всё время меняется: %1. Попробуйте ещё раз или задайте поправку вручную.</translation>
     </message>
     <message>
-        <source>The delays are adjusted, but the loudness of this one kept changing: %1. Keep quiet and adjust again, or set its volume by hand.</source>
-        <translation>Задержки настроены, но громкость всё время менялась: %1. Настройте ещё раз в тишине или задайте её вручную.</translation>
-    </message>
-    <message>
-        <source>The delays are adjusted. For the volumes the sound was too loud for the microphone: turn it down or move the microphone away, and adjust again.</source>
-        <translation>Задержки настроены, а громкость нет: для микрофона было слишком громко. Убавьте звук или отодвиньте микрофон и настройте ещё раз.</translation>
-    </message>
-    <message>
         <source>The desktop could not set up the global shortcuts.</source>
         <translation>Рабочему столу не удалось настроить глобальные сочетания клавиш.</translation>
     </message>
@@ -2373,6 +2381,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>The interface, on the desktop and on phones</source>
         <translation>Интерфейс на компьютере и на телефонах</translation>
+    </message>
+    <message>
+        <source>The loudness of this one kept changing: %1. Keep quiet and adjust again, or set its volume by hand.</source>
+        <translation>Громкость всё время менялась: %1. Настройте ещё раз в тишине или задайте её вручную.</translation>
     </message>
     <message>
         <source>The music plays here too, together with the player. Keep this page open.</source>
@@ -2577,6 +2589,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Today</source>
         <translation>Сегодня</translation>
+    </message>
+    <message>
+        <source>Too loud for the microphone. Turn the speakers down or move the microphone away, and adjust again.</source>
+        <translation>Слишком громко для микрофона. Убавьте громкость колонок или отодвиньте микрофон и настройте ещё раз.</translation>
     </message>
     <message>
         <source>Too much noise to measure this one: %1. Make it quieter around, turn it up or bring the microphone closer, and adjust again.</source>

@@ -295,8 +295,8 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Régler au micro</translation>
     </message>
     <message>
-        <source>Adjusted, but this one is too quiet: %1. Turn up its own volume and adjust again.</source>
-        <translation>Réglé, mais le son est trop faible : %1. Montez le volume sur l&apos;appareil lui-même et recommencez.</translation>
+        <source>Adjusted: all are equally loud. %1 can&apos;t go any louder, so the others were turned down to it. For more loudness turn it up there, on the device or on its speaker, and adjust again.</source>
+        <translation>Réglé : tous sont au même niveau. %1 ne peut pas aller plus fort, les autres ont donc été alignés sur lui. Pour plus de volume, montez-le sur cet appareil ou sur son enceinte, puis recommencez.</translation>
     </message>
     <message>
         <source>Adjusted: all the speakers are heard together and equally loud where the microphone is.</source>
@@ -407,6 +407,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Artistes</translation>
     </message>
     <message>
+        <source>As loud as it goes. To make it louder, turn it up on the device itself or on its speaker.</source>
+        <translation>Déjà au maximum. Montez le volume sur l&apos;appareil lui-même ou sur son enceinte.</translation>
+    </message>
+    <message>
         <source>Authors</source>
         <translation>Auteurs</translation>
     </message>
@@ -515,8 +519,8 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Vérifier le stockage de la musique</translation>
     </message>
     <message>
-        <source>Checking… The speakers chirp in turn, keep quiet.</source>
-        <translation>Vérification… Les enceintes émettent un bip à tour de rôle, restez silencieux.</translation>
+        <source>Checking… The speakers play in turn, keep quiet.</source>
+        <translation>Vérification… Les enceintes jouent à tour de rôle, gardez le silence.</translation>
     </message>
     <message>
         <source>Choose a file</source>
@@ -1140,8 +1144,8 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Laisser libre sur le disque</translation>
     </message>
     <message>
-        <source>Keep the microphone where you listen, and quiet around. Each speaker chirps in turn.</source>
-        <translation>Laissez le micro là où vous écoutez, en silence. Chaque enceinte émet un bip à son tour.</translation>
+        <source>Keep the microphone where you listen, and quiet around. The speakers play their notes in turn.</source>
+        <translation>Gardez le micro là où vous écoutez, en silence. Les enceintes jouent leurs notes à tour de rôle.</translation>
     </message>
     <message>
         <source>Keyboard shortcuts</source>
@@ -1246,6 +1250,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
     <message>
         <source>Manually</source>
         <translation>Manuellement</translation>
+    </message>
+    <message>
+        <source>max</source>
+        <translation>max.</translation>
     </message>
     <message>
         <source>MB</source>
@@ -1430,12 +1438,12 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Pas assez d’espace sur l’appareil pour installer la mise à jour.</translation>
     </message>
     <message>
-        <source>Not heard over the noise</source>
-        <translation>Inaudible à cause du bruit</translation>
+        <source>Not heard even at its loudest: %1. Turn it up there, on the device or on its speaker, or bring the microphone closer, and adjust again.</source>
+        <translation>Inaudible même au maximum : %1. Montez le volume sur cet appareil ou sur son enceinte, ou rapprochez le micro, puis recommencez.</translation>
     </message>
     <message>
-        <source>Not heard: %1. Turn it up or bring the microphone closer, and try again.</source>
-        <translation>Pas entendu : %1. Montez le volume ou rapprochez le micro, puis réessayez.</translation>
+        <source>Not heard over the noise</source>
+        <translation>Inaudible à cause du bruit</translation>
     </message>
     <message>
         <source>Not now</source>
@@ -1558,6 +1566,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Ouvrez %1 sur n’importe quel appareil et saisissez ce code :</translation>
     </message>
     <message>
+        <source>Open CloudMus on this device to adjust: in the background it may not use the microphone.</source>
+        <translation>Ouvrez CloudMus sur cet appareil pour régler : en arrière-plan, le micro lui est interdit.</translation>
+    </message>
+    <message>
         <source>Open file</source>
         <translation>Ouvrir un fichier</translation>
     </message>
@@ -1604,6 +1616,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
     <message>
         <source>Or days</source>
         <translation>Ou jours</translation>
+    </message>
+    <message>
+        <source>Overall volume</source>
+        <translation>Volume général</translation>
     </message>
     <message>
         <source>Password</source>
@@ -1674,8 +1690,8 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
         <translation>Lire sur cet appareil</translation>
     </message>
     <message>
-        <source>Play something first: the chirps sound in place of the music.</source>
-        <translation>Lancez d&apos;abord de la musique : les signaux la remplacent.</translation>
+        <source>Play something first: the notes sound in place of the music.</source>
+        <translation>Lancez d&apos;abord un morceau : les notes remplacent la musique.</translation>
     </message>
     <message>
         <source>Play the CloudMus sound</source>
@@ -2319,14 +2335,6 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
         <translation>Le retard change sans cesse : %1. Réessayez ou réglez la correction à la main.</translation>
     </message>
     <message>
-        <source>The delays are adjusted, but the loudness of this one kept changing: %1. Keep quiet and adjust again, or set its volume by hand.</source>
-        <translation>Les retards sont réglés, mais ici le volume changeait sans cesse : %1. Recommencez en silence ou réglez-le à la main.</translation>
-    </message>
-    <message>
-        <source>The delays are adjusted. For the volumes the sound was too loud for the microphone: turn it down or move the microphone away, and adjust again.</source>
-        <translation>Les retards sont réglés, mais pas les volumes : le son était trop fort pour le micro. Baissez-le ou éloignez le micro, puis recommencez.</translation>
-    </message>
-    <message>
         <source>The desktop could not set up the global shortcuts.</source>
         <translation>Le bureau n’a pas pu configurer les raccourcis globaux.</translation>
     </message>
@@ -2365,6 +2373,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
     <message>
         <source>The interface, on the desktop and on phones</source>
         <translation>L’interface, sur ordinateur et sur téléphone</translation>
+    </message>
+    <message>
+        <source>The loudness of this one kept changing: %1. Keep quiet and adjust again, or set its volume by hand.</source>
+        <translation>Le volume n&apos;a cessé de varier : %1. Recommencez dans le silence ou réglez-le à la main.</translation>
     </message>
     <message>
         <source>The music plays here too, together with the player. Keep this page open.</source>
@@ -2569,6 +2581,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
     <message>
         <source>Today</source>
         <translation>Aujourd’hui</translation>
+    </message>
+    <message>
+        <source>Too loud for the microphone. Turn the speakers down or move the microphone away, and adjust again.</source>
+        <translation>Trop fort pour le micro. Baissez les enceintes ou éloignez le micro, puis recommencez.</translation>
     </message>
     <message>
         <source>Too much noise to measure this one: %1. Make it quieter around, turn it up or bring the microphone closer, and adjust again.</source>

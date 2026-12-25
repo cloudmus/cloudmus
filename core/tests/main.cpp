@@ -14,6 +14,7 @@ QObject* makeAudioFileProbeTest();
 QObject* makeAudioPulseTest();
 QObject* makeCachingTest();
 QObject* makeCalibrationSignalTest();
+QObject* makeCalibrationTuningTest();
 QObject* makeConnectivityTest();
 QObject* makeCoverArtCacheTest();
 QObject* makeDownloadsTest();
@@ -76,6 +77,7 @@ int main(int argc, char** argv)
              Tests::makeAudioPulseTest,
              Tests::makeCachingTest,
              Tests::makeCalibrationSignalTest,
+             Tests::makeCalibrationTuningTest,
              Tests::makeConnectivityTest,
              Tests::makeCoverArtCacheTest,
              Tests::makeDownloadsTest,

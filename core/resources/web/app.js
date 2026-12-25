@@ -1557,7 +1557,7 @@ function drawPosition() {
 // Remember the room place, timing correction and volume for the next join.
 const speaking = { wanted: false, event: null, state: { status: "stopped" }, saved: { place: "stereo", offsetMs: 0, volume: 100 }, draw: () => {} };
 try { Object.assign(speaking.saved, JSON.parse(localStorage.getItem(SPEAKER_STORE) || "{}")); } catch { /* as it is */ }
-const OFFSET_MAX = 500;
+const OFFSET_MAX = 1000;
 const speaker = new Speaker({
   getTime: (signal) => get("/api/time", signal),
   getSound: async (handle, from, frames, signal) =>
@@ -1611,7 +1611,8 @@ function saveSpeakerSettings() {
 }
 
 function takeSpeakerSettings() {
-  if (!speaking.wanted || !speaking.event?.on) return;
+  // The calibration tries corrections out: they aren't this device's until it's over.
+  if (!speaking.wanted || !speaking.event?.on || speaking.event.calibrating) return;
   const { place, offsetMs, volume = 100 } = speaking.event;
   if (place === speaking.saved.place && offsetMs === speaking.saved.offsetMs && volume === speaking.saved.volume) return;
   Object.assign(speaking.saved, { place, offsetMs, volume });
@@ -1701,7 +1702,7 @@ function speakerSheet() {
     quiet.hidden = !toldQuiet;
     recheck.hidden = !tooQuiet;
     quietText.textContent = !tooQuiet ? t("Loud enough now") : calibrating
-      ? t("Checking… The speakers chirp in turn, keep quiet.")
+      ? t("Checking… The speakers play in turn, keep quiet.")
       : t("This device is too quiet next to the others. Turn up its own volume and check again.");
     recheck.disabled = calibrating;
     places.forEach((button, i) => {

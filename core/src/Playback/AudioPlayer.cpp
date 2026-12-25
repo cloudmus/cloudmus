@@ -806,12 +806,6 @@ void AudioPlayer::setVolume(int volume0To100)
     emit volumeChanged(volume_);
 }
 
-void AudioPlayer::setExternalMasterVolume(bool external)
-{
-    if (std::exchange(externalMasterVolume_, external) != external)
-        applyVolume();
-}
-
 void AudioPlayer::setSpeakerTrim(int percent)
 {
     const double target = percent / 100.0;
@@ -862,8 +856,7 @@ void AudioPlayer::applyVolume()
 {
     // mpv cubes this percentage. Multiplying before that step keeps the
     // master and trim curves independent without rebuilding the audio chain.
-    const int master = externalMasterVolume_ ? 100 : volume_;
-    double volume = calibrationVolume_ ? *calibrationVolume_ : qRound(master * duckShare_) * speakerTrim_;
+    double volume = calibrationVolume_ ? *calibrationVolume_ : qRound(volume_ * duckShare_) * speakerTrim_;
     mpv_set_property(mpv_, "volume", MPV_FORMAT_DOUBLE, &volume);
 }
 
@@ -958,6 +951,14 @@ bool AudioPlayer::beginCalibration(const QByteArray& filter, qint64 startMs, int
     }
     setPaused(false);
     return true;
+}
+
+void AudioPlayer::setCalibrationVolume(int volume)
+{
+    if (!calibrationVolume_)
+        return;
+    calibrationVolume_ = volume;
+    applyVolume();
 }
 
 void AudioPlayer::endCalibration(bool restorePosition)

@@ -112,7 +112,7 @@ constexpr const char* kTexts[] = {
     QT_TRANSLATE_NOOP("WebRemote", "This device is no longer a speaker"),
     QT_TRANSLATE_NOOP("WebRemote", "This device is too quiet next to the others. Turn up its own volume and check again."),
     QT_TRANSLATE_NOOP("WebRemote", "Check again"),
-    QT_TRANSLATE_NOOP("WebRemote", "Checking… The speakers chirp in turn, keep quiet."),
+    QT_TRANSLATE_NOOP("WebRemote", "Checking… The speakers play in turn, keep quiet."),
     QT_TRANSLATE_NOOP("WebRemote", "Loud enough now"),
 };
 

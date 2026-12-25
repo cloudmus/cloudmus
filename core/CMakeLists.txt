@@ -164,6 +164,7 @@ add_library(cloudmus-core STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Update/UpdateDownloader.cpp
 
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/CalibrationSignal.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/CalibrationTuning.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/MicrophoneCapture.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Addresses.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Api.cpp
@@ -359,6 +360,7 @@ if(BUILD_TESTING AND NOT ANDROID)
             tests/AudioPulseTest.cpp
             tests/CachingTest.cpp
             tests/CalibrationSignalTest.cpp
+            tests/CalibrationTuningTest.cpp
             tests/ConnectivityTest.cpp
             tests/CoverArtCacheTest.cpp
             tests/DownloadsTest.cpp

@@ -56,6 +56,7 @@ private:
         QSpinBox* offset = nullptr;
         Timing::Debounce* offsetSettled = nullptr;
         SignalWave* signal = nullptr;
+        QLabel* limited = nullptr;
         QPushButton* stop = nullptr;
     };
 

@@ -115,3 +115,14 @@ test("asks once to turn the device up, and tells when it's enough", () => {
     event(false);
     assert.deepEqual(page.asked, ["sheet", "Loud enough now"]);
 });
+
+test("doesn't remember what a calibration tries out, only what it ends with", () => {
+    const page = setup();
+    const event = (offsetMs, calibrating) => page.onSpeaker({ on: true, place: "stereo", offsetMs, volume: 100, calibrating });
+    event(-40, false);
+    event(-740, true);
+    assert.equal(page.stored().offsetMs, -40);
+    assert.equal(page.heard.at(-1).offsetMs, -740);
+    event(-735, false);
+    assert.equal(page.stored().offsetMs, -735);
+});

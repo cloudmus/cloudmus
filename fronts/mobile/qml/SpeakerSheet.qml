@@ -11,6 +11,8 @@ Popup {
     objectName: "speakerSheet"
 
     property QtObject remote
+    property QtObject platform
+    property QtObject nowPlaying
     readonly property bool wide: parent && parent.width > parent.height * 1.1
     // Slid out by this share of its size.
     property real slide: 1
@@ -75,6 +77,8 @@ Popup {
             SpeakerRoom {
                 visible: sheet.allowed
                 remote: sheet.remote
+                platform: sheet.platform
+                nowPlaying: sheet.nowPlaying
                 Layout.fillWidth: true
                 Layout.leftMargin: Theme.padding
                 Layout.rightMargin: Theme.padding

@@ -300,8 +300,8 @@ You can try again later or download the new version yourself.</source>
         <translation>Наладзіць па мікрафоне</translation>
     </message>
     <message>
-        <source>Adjusted, but this one is too quiet: %1. Turn up its own volume and adjust again.</source>
-        <translation>Наладжана, але занадта ціха грае: %1. Дадайце гучнасць на самой прыладзе і наладзьце яшчэ раз.</translation>
+        <source>Adjusted: all are equally loud. %1 can&apos;t go any louder, so the others were turned down to it. For more loudness turn it up there, on the device or on its speaker, and adjust again.</source>
+        <translation>Настроена: усе гучаць аднолькава. Гучней не дае %1: ён на максімуме, астатнія падладжаны пад яго. Каб усё грала гучней, дадайце гучнасць на гэтай прыладзе або на яе калонцы і наладзьце яшчэ раз.</translation>
     </message>
     <message>
         <source>Adjusted: all the speakers are heard together and equally loud where the microphone is.</source>
@@ -412,6 +412,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Выканаўцы</translation>
     </message>
     <message>
+        <source>As loud as it goes. To make it louder, turn it up on the device itself or on its speaker.</source>
+        <translation>Гучней ужо няма куды. Дадайце гучнасць на самой прыладзе або на яе калонцы.</translation>
+    </message>
+    <message>
         <source>Authors</source>
         <translation>Аўтары</translation>
     </message>
@@ -520,8 +524,8 @@ You can try again later or download the new version yourself.</source>
         <translation>Праверыць сховішча музыкі</translation>
     </message>
     <message>
-        <source>Checking… The speakers chirp in turn, keep quiet.</source>
-        <translation>Правяраем… Калонкі пішчаць па чарзе, не шуміце.</translation>
+        <source>Checking… The speakers play in turn, keep quiet.</source>
+        <translation>Праверка… Калонкі гучаць па чарзе, не шуміце.</translation>
     </message>
     <message>
         <source>Choose a file</source>
@@ -1148,8 +1152,8 @@ You can try again later or download the new version yourself.</source>
         <translation>Пакідаць вольным на дыску</translation>
     </message>
     <message>
-        <source>Keep the microphone where you listen, and quiet around. Each speaker chirps in turn.</source>
-        <translation>Трымайце мікрафон там, дзе слухаеце, і не шуміце. Калонкі прапішчаць па чарзе.</translation>
+        <source>Keep the microphone where you listen, and quiet around. The speakers play their notes in turn.</source>
+        <translation>Трымайце мікрафон там, дзе слухаеце, і не шуміце. Калонкі па чарзе граюць свае ноты.</translation>
     </message>
     <message>
         <source>Keyboard shortcuts</source>
@@ -1254,6 +1258,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Manually</source>
         <translation>Уручную</translation>
+    </message>
+    <message>
+        <source>max</source>
+        <translation>макс.</translation>
     </message>
     <message>
         <source>MB</source>
@@ -1438,12 +1446,12 @@ You can try again later or download the new version yourself.</source>
         <translation>На прыладзе не хапае месца для ўсталявання абнаўлення.</translation>
     </message>
     <message>
-        <source>Not heard over the noise</source>
-        <translation>Не чутно праз шум</translation>
+        <source>Not heard even at its loudest: %1. Turn it up there, on the device or on its speaker, or bring the microphone closer, and adjust again.</source>
+        <translation>Не чуваць нават на максімуме: %1. Дадайце гучнасць на гэтай прыладзе або на яе калонцы ці паднясіце мікрафон бліжэй і наладзьце яшчэ раз.</translation>
     </message>
     <message>
-        <source>Not heard: %1. Turn it up or bring the microphone closer, and try again.</source>
-        <translation>Не чутно: %1. Дадайце гучнасць або паднясіце мікрафон бліжэй і паспрабуйце яшчэ раз.</translation>
+        <source>Not heard over the noise</source>
+        <translation>Не чутно праз шум</translation>
     </message>
     <message>
         <source>Not now</source>
@@ -1566,6 +1574,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Адкрыйце %1 на любой прыладзе і ўвядзіце гэты код:</translation>
     </message>
     <message>
+        <source>Open CloudMus on this device to adjust: in the background it may not use the microphone.</source>
+        <translation>Адкрыйце CloudMus на гэтай прыладзе, каб наладзіць: у фоне мікрафон недаступны.</translation>
+    </message>
+    <message>
         <source>Open file</source>
         <translation>Адкрыць файл</translation>
     </message>
@@ -1612,6 +1624,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Or days</source>
         <translation>Або дзён</translation>
+    </message>
+    <message>
+        <source>Overall volume</source>
+        <translation>Агульная гучнасць</translation>
     </message>
     <message>
         <source>Password</source>
@@ -1682,8 +1698,8 @@ Do you agree to use downloads only this way?</source>
         <translation>Іграць на гэтай прыладзе</translation>
     </message>
     <message>
-        <source>Play something first: the chirps sound in place of the music.</source>
-        <translation>Спачатку ўключыце музыку: сігналы гучаць замест яе.</translation>
+        <source>Play something first: the notes sound in place of the music.</source>
+        <translation>Спачатку ўключыце музыку: ноты гучаць замест яе.</translation>
     </message>
     <message>
         <source>Play the CloudMus sound</source>
@@ -2327,14 +2343,6 @@ Do you agree to use downloads only this way?</source>
         <translation>Затрымка ўвесь час мяняецца: %1. Паспрабуйце яшчэ раз або задайце папраўку ўручную.</translation>
     </message>
     <message>
-        <source>The delays are adjusted, but the loudness of this one kept changing: %1. Keep quiet and adjust again, or set its volume by hand.</source>
-        <translation>Затрымкі наладжаны, але гучнасць увесь час мянялася: %1. Наладзьце яшчэ раз у цішыні або задайце яе ўручную.</translation>
-    </message>
-    <message>
-        <source>The delays are adjusted. For the volumes the sound was too loud for the microphone: turn it down or move the microphone away, and adjust again.</source>
-        <translation>Затрымкі наладжаны, а гучнасць не: для мікрафона было занадта гучна. Паменшыце гук або адсуньце мікрафон і наладзьце яшчэ раз.</translation>
-    </message>
-    <message>
         <source>The desktop could not set up the global shortcuts.</source>
         <translation>Працоўнаму стала не ўдалося наладзіць глабальныя спалучэнні клавіш.</translation>
     </message>
@@ -2373,6 +2381,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>The interface, on the desktop and on phones</source>
         <translation>Інтэрфейс на камп’ютары і на тэлефонах</translation>
+    </message>
+    <message>
+        <source>The loudness of this one kept changing: %1. Keep quiet and adjust again, or set its volume by hand.</source>
+        <translation>Гучнасць увесь час мянялася: %1. Наладзьце яшчэ раз у цішыні або задайце яе ўручную.</translation>
     </message>
     <message>
         <source>The music plays here too, together with the player. Keep this page open.</source>
@@ -2577,6 +2589,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Today</source>
         <translation>Сёння</translation>
+    </message>
+    <message>
+        <source>Too loud for the microphone. Turn the speakers down or move the microphone away, and adjust again.</source>
+        <translation>Занадта гучна для мікрафона. Паменшыце гучнасць калонак або адсуньце мікрафон і наладзьце яшчэ раз.</translation>
     </message>
     <message>
         <source>Too much noise to measure this one: %1. Make it quieter around, turn it up or bring the microphone closer, and adjust again.</source>

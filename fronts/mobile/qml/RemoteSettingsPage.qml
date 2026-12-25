@@ -138,7 +138,12 @@ SettingsSubpage {
         SettingsCell {
             objectName: "remoteSpeakerRoom"
             shown: page.remoteEnabled && page.remote.speakersAllowed === true
-            SpeakerRoom { remote: page.remote }
+            SpeakerRoom {
+                remote: page.remote
+                platform: page.platform
+                nowPlaying: page.backend ? page.backend.nowPlaying : null
+                choosesMicrophone: true
+            }
         }
         SettingStepper {
             objectName: "remoteActivitySeconds"

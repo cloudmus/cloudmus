@@ -202,6 +202,10 @@ public:
     // While on, the screen doesn't go dark and is at its brightest: for
     // something another device's camera reads (QrCode.qml).
     Q_INVOKABLE void setScreenAwake(bool on) const;
+    // The same without the brightness.
+    Q_INVOKABLE void keepScreenOn(bool on) const;
+    // Asks for the microphone if need be; microphoneAnswered() follows.
+    Q_INVOKABLE void requestMicrophone();
     // The head unit's media setup (launcher, media services, the apps the
     // car's widget lists) into the log; what to tell the user.
     Q_INVOKABLE QString logSystemProbe() const;
@@ -285,6 +289,7 @@ signals:
     void screenFrameChanged();
     void systemVolumeChanged();
     void systemPowerSaveChanged();
+    void microphoneAnswered(bool granted);
     void exportProgressChanged();
     // What to tell the user: where the zip went, or what went wrong.
     void systemAppsExported(const QString& result);

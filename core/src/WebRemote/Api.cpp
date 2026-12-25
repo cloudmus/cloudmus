@@ -237,6 +237,11 @@ Api::Api(App::Core& core, QObject* parent)
     })
 {
     connect(&speakers_, &Speakers::membersChanged, this, &Api::speakerMembersChanged);
+    // The volume the remote shows is another one then (VolumeControl).
+    connect(&speakers_, &Speakers::membersChanged, this, [this] {
+        if (volume_.level)
+            playerThrottle_.trigger();
+    });
     connect(&speakers_, &Speakers::calibrationChanged, this, &Api::calibrationChanged);
     speakers_.setOwnTrim(core_.settings().webRemoteSpeakerTrim());
     connect(&speakers_, &Speakers::ownTrimChanged, this, [this](int percent) {
@@ -266,8 +271,7 @@ Api::Api(App::Core& core, QObject* parent)
     connect(&nowPlaying, &ViewModel::NowPlaying::playModesChanged, this, playerChanged);
     connect(&nowPlaying, &ViewModel::NowPlaying::volumeChanged, this, playerChanged);
     connect(&playback.audioPlayer(), &Playback::AudioPlayer::volumeChanged, this, [this](int percent) {
-        if (systemVolume() < 0)
-            speakers_.setMasterVolume(percent);
+        speakers_.setMasterVolume(percent);
     });
     connect(&nowPlaying, &ViewModel::NowPlaying::positionChanged, this, [this] {
         const qint64 duration = core_.nowPlaying().durationMs();
@@ -337,10 +341,6 @@ void Api::setPlayerVolume(int percent)
 
 void Api::volumeChanged()
 {
-    const int system = systemVolume();
-    auto& audio = core_.playback().audioPlayer();
-    audio.setExternalMasterVolume(system >= 0);
-    speakers_.setMasterVolume(system >= 0 ? system : audio.volume());
     playerThrottle_.trigger();
 }
 
@@ -585,7 +585,10 @@ void Api::checkQueueHead()
     }
 }
 
-int Api::systemVolume() const { return volume_.level && volume_.set ? volume_.level() : -1; }
+int Api::systemVolume() const
+{
+    return volume_.level && volume_.set && !speakers_.playing() ? volume_.level() : -1;
+}
 
 int Api::playerVolume() const
 {

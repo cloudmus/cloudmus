@@ -11,6 +11,12 @@ ColumnLayout {
     id: room
 
     property QtObject remote
+    property QtObject platform
+    property QtObject nowPlaying
+    property alias choosesMicrophone: calibration.choosesMicrophone
+    readonly property bool calibrating: calibration.running
+    readonly property var _signals: calibration.seen && calibration.state.signals ? calibration.state.signals : ({})
+    readonly property var _limited: calibration.seen && calibration.state.limited ? calibration.state.limited : []
     readonly property var speakers: remote && remote.speakers ? remote.speakers : []
     readonly property var places: remote && remote.speakerPlaces ? remote.speakerPlaces : []
     readonly property int offsetMax: remote && remote.speakerOffsetMaxMs ? remote.speakerOffsetMaxMs : 0
@@ -43,6 +49,7 @@ ColumnLayout {
                 implicitWidth: Theme.dp(80)
                 focusPolicy: Qt.NoFocus
                 Accessible.name: modelData.name
+                enabled: !room.calibrating
                 onClicked: if (room.remote && room.chosen) room.remote.setSpeakerPlace(room.chosen.id, modelData.place)
                 background: Rectangle {
                     radius: Theme.radius
@@ -112,6 +119,63 @@ ColumnLayout {
         }
     }
 
+    // Everyone's at once. A phone's own volume is its keys', as with the guests.
+    // Left low, it's here also once the others are gone.
+    RowLayout {
+        id: overall
+        readonly property real level: room.nowPlaying && room.nowPlaying.volume !== undefined ? room.nowPlaying.volume : 100
+        objectName: "speakersOverall"
+        Layout.fillWidth: true
+        visible: room.speakers.length > 1 || level < 100
+        spacing: Theme.dp(12)
+        IconImage {
+            Layout.preferredWidth: Theme.dp(56)
+            Layout.preferredHeight: Theme.dp(24)
+            // Beside the slider, not the words over it.
+            Layout.alignment: Qt.AlignBottom
+            Layout.bottomMargin: (overallVolume.height - height) / 2
+            source: "qrc:/icons/volume_up.svg"
+            sourceSize: Qt.size(Theme.dp(24), Theme.dp(24))
+            fillMode: Image.PreserveAspectFit
+            color: Theme.inkSecondary
+        }
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 0
+            BodyText {
+                text: qsTr("Overall volume")
+                color: Theme.inkSecondary
+                font.pixelSize: Theme.fontSmall
+            }
+            AppSlider {
+                id: overallVolume
+                objectName: "speakersOverallVolume"
+                enabled: !room.calibrating
+                Accessible.name: qsTr("Overall volume")
+                from: 0
+                to: 100
+                stepSize: 1
+                onMoved: if (room.nowPlaying) room.nowPlaying.setVolume(Math.round(value))
+                Binding on value {
+                    when: !overallVolume.pressed
+                    value: overall.level
+                    restoreMode: Binding.RestoreNone
+                }
+            }
+        }
+        Text {
+            Layout.preferredWidth: Theme.dp(44)
+            Layout.alignment: Qt.AlignBottom
+            Layout.preferredHeight: overallVolume.height
+            verticalAlignment: Text.AlignVCenter
+            horizontalAlignment: Text.AlignRight
+            text: qsTr("%1%").arg(Math.round(overallVolume.value))
+            color: Theme.inkSecondary
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSmall
+        }
+    }
+
     // A row for each, so that all are adjusted side by side.
     Repeater {
         model: room.speakers.length
@@ -150,6 +214,7 @@ ColumnLayout {
                     id: volume
                     objectName: "speakerVolume"
                     Layout.fillWidth: true
+                    enabled: !room.calibrating
                     Accessible.name: qsTr("Volume")
                     from: 0
                     to: 100
@@ -177,6 +242,19 @@ ColumnLayout {
                     color: Theme.inkSecondary
                     font.pixelSize: Theme.fontSmall
                 }
+                SpeakerWave {
+                    objectName: "speakerSignal"
+                    signal: room._signals[row.speakerId]
+                }
+                Text {
+                    objectName: "speakerLimited"
+                    // As loud as it goes.
+                    visible: room._limited.indexOf(row.speakerId) >= 0
+                    text: qsTr("max")
+                    color: Theme.inkSecondary
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSmall
+                }
                 Stepper {
                     id: offset
                     objectName: "speakerOffset"
@@ -184,6 +262,7 @@ ColumnLayout {
                     // as every change makes the speaker start anew.
                     property int pending: 0
                     value: settled.running ? pending : row.speaker ? Math.round(row.speaker.offsetMs) : 0
+                    enabled: !room.calibrating
                     from: -room.offsetMax
                     to: room.offsetMax
                     step: room.offsetStep
@@ -211,10 +290,20 @@ ColumnLayout {
         }
     }
 
+    SpeakerCalibration {
+        id: calibration
+        Layout.fillWidth: true
+        remote: room.remote
+        platform: room.platform
+        visible: room.speakers.length > 1 && room.remote !== null && room.remote.calibrationAvailable === true
+    }
+
     BodyText {
         objectName: "speakerHint"
         text: room.speakers.length < 2
               ? qsTr("No speakers yet. Open the remote on another device, then its player, and tap the speaker icon at the top.")
+              : calibration.seen && room.remote.calibrationHint
+              ? room.remote.calibrationHint
               : !room.guestChosen
               ? qsTr("The others keep in step with this device. If its own sound is heard late, as with a Bluetooth speaker, move towards the minus.")
               : qsTr("If this speaker is heard late, move towards the minus until the echo is gone. Bluetooth speakers need it.")

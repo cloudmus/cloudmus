@@ -30,6 +30,7 @@
 #include <QJsonDocument>
 #include <QJniEnvironment>
 #include <QJniObject>
+#include <QPermissions>
 #endif
 
 #include <algorithm>
@@ -689,6 +690,31 @@ void Platform::setStatusBarOverAura(bool over) const
 #else
     Q_UNUSED(over)
 #endif
+}
+
+void Platform::keepScreenOn(bool on) const
+{
+#ifdef Q_OS_ANDROID
+    QJniObject::callStaticMethod<void>("app/cloudmus/mobile/UiBridge", "keepScreenOn",
+        "(Landroid/content/Context;Ljava/lang/String;)V", QNativeInterface::QAndroidApplication::context().object(),
+        QJniObject::fromString(on ? QStringLiteral("yes") : QString()).object<jstring>());
+#else
+    Q_UNUSED(on)
+#endif
+}
+
+void Platform::requestMicrophone()
+{
+#ifdef Q_OS_ANDROID
+    const QMicrophonePermission permission;
+    if (qApp->checkPermission(permission) != Qt::PermissionStatus::Granted) {
+        qApp->requestPermission(permission, this, [this](const QPermission& reply) {
+            emit microphoneAnswered(reply.status() == Qt::PermissionStatus::Granted);
+        });
+        return;
+    }
+#endif
+    emit microphoneAnswered(true);
 }
 
 void Platform::setScreenAwake(bool on) const

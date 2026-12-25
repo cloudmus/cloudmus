@@ -381,12 +381,12 @@ private:
             std::normal_distribution<float> noise(0, 0.02f);
             for (float& sample : recording.samples)
                 sample = noise(random);
-            const Signal signal({ {}, {} });
-            for (int round = 0; round < Signal::rounds; ++round) {
+            const Signal signal({ {}, {} }, Signal::minRounds);
+            for (int round = 0; round < signal.rounds(); ++round) {
                 for (int speaker = 0; speaker < 2; ++speaker) {
                     const auto first = size_t((signal.slot(speaker, round) + 0.3) * rate);
-                    for (int i = 0; i < Signal::chirpSeconds * rate; ++i)
-                        recording.samples[first + i] += float((speaker ? 0.04 : 0.8) * Signal::chirp(double(i) / rate));
+                    for (int i = 0; i < Signal::strikeSeconds * rate; ++i)
+                        recording.samples[first + i] += float((speaker ? 0.04 : 0.8) * signal.strike(double(i) / rate, speaker, round));
                 }
             }
             return { };

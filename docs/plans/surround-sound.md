@@ -1,9 +1,10 @@
 # Surround sound from several phones and speakers (plan, prototype)
 
-Status: the prototype (stage 1) is written, off by default; how it works is in
-[`../web-remote.md`](../web-remote.md), "Guest speakers". It has been heard once with a computer and a
-phone, each on its own Bluetooth speaker; how steady
-that stays isn't measured, so stage 0 is still open. Several phones, each with its own Bluetooth
+Status: the prototype (stage 1) and the microphone calibration (stage 2, but for
+remembering its results) are written, off by default; how it works is in
+[`../web-remote.md`](../web-remote.md), "Guest speakers". It has been heard with a computer and
+phones, each on its own Bluetooth speaker, and the calibration works there; how
+steady that stays isn't measured, so stage 0 is still open. Several phones, each with its own Bluetooth
 speaker, make one surround system in one room: the player runs on one of them,
 the others join it from the web remote's page ([`../web-remote.md`](../web-remote.md)),
 and each speaker plays its own channel. The same sound in several rooms comes
@@ -143,9 +144,13 @@ Only the differences count, so the microphone's own latency cancels out, and the
 distances to the listener (3 ms a metre) are in the result. Loudness is evened
 out from the same recording.
 
-- The signal is a chirp, found in the recording by correlation. The first
-  arrival counts, not the loudest: the rest is echo from the walls.
-- Several repeats. Too wide a spread means the speaker won't do for a left/right
+- The signal is a note of the sound logo with a short sweep at its start, found
+  in the recording by correlation. The first arrival counts, not the loudest: the
+  rest is echo from the walls.
+- It goes in rounds: all sound in turn, the volumes and delays are corrected, and
+  they sound again until they are equally loud and in step. How exactly:
+  [`../web-remote.md`](../web-remote.md).
+- Too wide a spread means the speaker won't do for a left/right
   pair, and the app says so.
 - A Bluetooth speaker falls asleep and swallows the start of a sound: wake it
   with a quiet one first.
@@ -210,7 +215,8 @@ better.
      not, a quick adjustment starts every session.
 1. **Prototype** (written, to be heard): the player and two browsers at the rear,
    the clock, PCM and a slider. Is the effect worth it, and does it stay in sync?
-2. **Microphone calibration**, and remembering its results.
+2. **Microphone calibration** (written, on the desktop and in the Android app), and
+   remembering its results (not yet).
 3. **The feature**: layouts and places, volumes, pause, seek and track changes,
    QOA, the settings of both fronts, `docs/web-remote.md`.
 4. **More**: centre, subwoofer and separate left/right if the measurements allow

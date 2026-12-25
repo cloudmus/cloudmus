@@ -336,9 +336,9 @@ private slots:
         using Signal = WebRemote::CalibrationSignal;
         const auto input = directory.filePath("source.wav");
         constexpr int rate = 48000;
-        constexpr int calibrationVolume = 60;
-        QVERIFY(writeFile(input, wave(QByteArray(16 * rate * 4, '\0'), rate)));
-        const Signal signal({ {}, {} });
+        constexpr int calibrationVolume = 130;
+        QVERIFY(writeFile(input, wave(QByteArray(24 * rate * 4, '\0'), rate)));
+        const Signal signal({ {}, {} }, 3);
         {
             Playback::AudioPlayer player(nullptr, "pcm");
             player.setVolume(0);
@@ -367,15 +367,18 @@ private slots:
             recording[frame] = left / 32768.f;
         }
         // Some system libmpv versions write an output buffer before the
-        // pause lands. The exact seek leaves 14 seconds after that prefix.
-        const auto prefix = double(recording.size()) / rate - 14;
+        // pause lands. The exact seek leaves 22 seconds after that prefix.
+        const auto prefix = double(recording.size()) / rate - 22;
         QVERIFY(prefix >= -0.001 && prefix < 2);
         double peak = 0;
         for (const double sample : recording)
             peak = qMax(peak, std::abs(sample));
         double expectedPeak = 0;
-        for (int frame = 0; frame < Signal::chirpSeconds * rate; ++frame)
-            expectedPeak = qMax(expectedPeak, std::abs(Signal::chirp(double(frame) / rate)));
+        for (int round = 0; round < signal.rounds(); ++round) {
+            for (int frame = 0; frame < Signal::strikeSeconds * rate; ++frame)
+                expectedPeak = qMax(expectedPeak, std::abs(signal.strike(double(frame) / rate, 0, round)));
+        }
+        QCOMPARE_LT(peak, 1.0);
         QCOMPARE_LT(std::abs(peak - expectedPeak * WebRemote::speakerVolumeGain(calibrationVolume)), 0.001);
 
         const auto detection = signal.detect(recording, rate, prefix);

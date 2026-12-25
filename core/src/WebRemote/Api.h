@@ -24,7 +24,9 @@ class Core;
 
 namespace WebRemote {
 
-// The system's volume where it isn't the player's own (Android).
+// The system's volume where it isn't the player's own (Android). It's what the
+// remote sets while this device plays alone. With other speakers it's this
+// one's only, as theirs are, and the remote sets the player's own for them all.
 struct VolumeControl {
     std::function<int()> level; // 0..100; -1: use the player's own volume
     std::function<void(int)> set;

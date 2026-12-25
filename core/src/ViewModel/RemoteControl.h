@@ -30,6 +30,8 @@ class RemoteControl : public QObject {
     Q_PROPERTY(bool speakersAllowed READ speakersAllowed NOTIFY speakersAllowedChanged)
     Q_PROPERTY(QVariantList speakers READ speakers NOTIFY speakersChanged)
     Q_PROPERTY(QVariantMap calibration READ calibration NOTIFY calibrationChanged)
+    // Its outcome, or what to do meanwhile, in words; empty before the first.
+    Q_PROPERTY(QString calibrationHint READ calibrationHint NOTIFY calibrationHintChanged)
     Q_PROPERTY(bool calibrationAvailable READ calibrationAvailable CONSTANT)
     Q_PROPERTY(QVariantList microphones READ microphones NOTIFY microphonesChanged)
     Q_PROPERTY(QString microphone READ microphone NOTIFY microphoneChanged)
@@ -71,6 +73,7 @@ public:
     const QVariantList& speakers() const { return speakers_; }
     QVariantList speakerPlaces() const;
     const QVariantMap& calibration() const { return api_.calibration(); }
+    const QString& calibrationHint() const { return calibrationHint_; }
     bool calibrationAvailable() const { return api_.calibrationAvailable(); }
     const QVariantList& microphones() const { return microphones_; }
     QString microphone() const;
@@ -125,6 +128,7 @@ signals:
     void speakersAllowedChanged();
     void speakersChanged();
     void calibrationChanged();
+    void calibrationHintChanged();
     void microphonesChanged();
     void microphoneChanged();
     void speakerPlacesChanged();
@@ -151,12 +155,15 @@ private:
     void setError(const QString& error);
     void refreshInterfaces();
     void updateSpeakers();
+    void updateCalibrationHint();
+    QString describeCalibration() const;
 
     App::Core& core_;
     WebRemote::Api api_;
     WebRemote::HttpServer server_;
     QVariantList speakers_;
     QVariantList microphones_;
+    QString calibrationHint_;
     std::function<QStringList()> addressProvider_;
     QList<WebRemote::Interface> interfaces_;
     QElapsedTimer interfacesAge_;

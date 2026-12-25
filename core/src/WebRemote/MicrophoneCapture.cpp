@@ -1,6 +1,6 @@
 #include "MicrophoneCapture.h"
 
-#if (defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)) || defined(Q_OS_MACOS) || defined(Q_OS_WIN)
+#if defined(Q_OS_LINUX) || defined(Q_OS_MACOS) || defined(Q_OS_WIN)
 
 #include <QVariantMap>
 
@@ -82,9 +82,14 @@ bool bluetoothTransport(const ma_device_id& id)
 }
 #endif
 
-class DesktopCapture final : public MicrophoneCapture {
+class DeviceCapture final : public MicrophoneCapture {
 public:
-    ~DesktopCapture() override
+    explicit DeviceCapture(Access access)
+        : access_(std::move(access))
+    {
+    }
+
+    ~DeviceCapture() override
     {
         stop();
         if (contextReady_)
@@ -109,6 +114,8 @@ public:
 
     QString start(const QString& id, double maximumSeconds) override
     {
+        if (const auto refused = access_.refusal ? access_.refusal() : QString(); !refused.isEmpty())
+            return refused;
         const auto available = inputs();
         auto selected = std::find_if(
             available.cbegin(), available.cend(), [&](const Input& input) { return id.isEmpty() ? input.systemDefault : input.id == id; });
@@ -141,7 +148,12 @@ public:
         config.dataCallback = read;
         config.notificationCallback = notify;
         config.pUserData = this;
-#ifdef Q_OS_LINUX
+#ifdef Q_OS_ANDROID
+        // The way that leaves the level alone: no automatic gain, no noise
+        // suppression.
+        config.aaudio.inputPreset = ma_aaudio_input_preset_voice_recognition;
+        config.opensl.recordingPreset = ma_opensl_recording_preset_voice_recognition;
+#elif defined(Q_OS_LINUX)
         config.pulse.pStreamNameCapture = "CloudMus speaker calibration";
 #endif
         // Ordinary capture streams use the device's audio path without
@@ -197,6 +209,8 @@ private:
             ma_backend backends[] { ma_backend_wasapi };
 #elif defined(Q_OS_MACOS)
             ma_backend backends[] { ma_backend_coreaudio };
+#elif defined(Q_OS_ANDROID)
+            ma_backend backends[] { ma_backend_aaudio, ma_backend_opensl };
 #else
             ma_backend backends[] { ma_backend_pulseaudio, ma_backend_alsa };
 #endif
@@ -208,6 +222,22 @@ private:
             ma_log_register_callback(ma_context_get_log(&context_), ma_log_callback_init(log, this));
         }
 
+#ifdef Q_OS_ANDROID
+        // The native libraries know only the default one.
+        QList<Input> result;
+        const auto listed = access_.inputs();
+        for (const auto& item : listed) {
+            const auto input = item.toMap();
+            ma_device_id nativeId { };
+            if (context_.backend == ma_backend_aaudio)
+                nativeId.aaudio = input.value("nativeId").toInt();
+            else
+                nativeId.opensl = SL_DEFAULTDEVICEID_AUDIOINPUT;
+            result.append({ nativeId, input.value("id").toString(), input.value("name").toString(),
+                input.value("bluetooth").toBool(), result.isEmpty() });
+        }
+        return result;
+#else
         ma_device_info* devices = nullptr;
         ma_uint32 count = 0;
         if (ma_context_get_devices(&context_, nullptr, nullptr, &devices, &count) != MA_SUCCESS)
@@ -237,6 +267,7 @@ private:
             result.append({ device.id, id, name, bluetooth, bool(device.isDefault), monitor });
         }
         return result;
+#endif
     }
 
     static QString error(ma_result result)
@@ -246,7 +277,7 @@ private:
 
     static void read(ma_device* device, void*, const void* input, ma_uint32 frames)
     {
-        auto& capture = *static_cast<DesktopCapture*>(device->pUserData);
+        auto& capture = *static_cast<DeviceCapture*>(device->pUserData);
         if (!input || frames > capture.recording_.samples.size() - capture.written_) {
             capture.interrupted_ = true;
             return;
@@ -271,7 +302,7 @@ private:
 
     static void notify(const ma_device_notification* notification)
     {
-        auto& capture = *static_cast<DesktopCapture*>(notification->pDevice->pUserData);
+        auto& capture = *static_cast<DeviceCapture*>(notification->pDevice->pUserData);
         if (!capture.stopping_
             && (notification->type == ma_device_notification_type_stopped
                 || notification->type == ma_device_notification_type_rerouted
@@ -287,10 +318,11 @@ private:
         if (std::strstr(message, "Hole.") || std::strstr(message, "EPIPE (read)")
             || std::strstr(message, "Data discontinuity") || std::strstr(message, "capture overrun")
             || std::strstr(message, "capture PCM frames")) {
-            static_cast<DesktopCapture*>(user)->interrupted_ = true;
+            static_cast<DeviceCapture*>(user)->interrupted_ = true;
         }
     }
 
+    Access access_;
     ma_context context_ { };
     ma_device device_ { };
     Recording recording_;
@@ -305,12 +337,19 @@ private:
 
 } // namespace
 
-std::unique_ptr<MicrophoneCapture> MicrophoneCapture::create() { return std::make_unique<DesktopCapture>(); }
+std::unique_ptr<MicrophoneCapture> MicrophoneCapture::create(Access access)
+{
+#ifdef Q_OS_ANDROID
+    if (!access.inputs || !access.refusal)
+        return { };
+#endif
+    return std::make_unique<DeviceCapture>(std::move(access));
+}
 
 } // namespace WebRemote
 
 #else
 
-std::unique_ptr<WebRemote::MicrophoneCapture> WebRemote::MicrophoneCapture::create() { return { }; }
+std::unique_ptr<WebRemote::MicrophoneCapture> WebRemote::MicrophoneCapture::create(Access) { return { }; }
 
 #endif

@@ -310,6 +310,8 @@ Item {
     SpeakerSheet {
         id: speakerSheet
         remote: page.backend.remoteControl
+        platform: page.platform
+        nowPlaying: page.nowPlaying
     }
 
     // Over the bar, outside what clips the surface: the time a seek would land
