@@ -69,7 +69,9 @@ void CalibrationTuning::update(const CalibrationSignal::Detection& detection, in
         return arrival.signalDb[round].value_or(0) >= enoughSignalDb(speakers_[speaker]) ? arrival.delayMs[round]
                                                                                        : std::nullopt;
     };
-    const auto reference = goodDelay(0);
+    // The player's own barely changes, so a lost strike of its costs nothing.
+    if (const auto delay = goodDelay(0))
+        referenceMs_ = delay;
     for (qsizetype index = 0; index < speakers_.size(); ++index) {
         auto& speaker = speakers_[index];
         auto& history = history_[index];
@@ -81,9 +83,9 @@ void CalibrationTuning::update(const CalibrationSignal::Detection& detection, in
         if (speaker.givenUp)
             continue;
         speaker.levelMatched = false;
-        if (index && reference) {
+        if (index && referenceMs_) {
             if (const auto delay = goodDelay(index))
-                relative[index] = *delay - *reference;
+                relative[index] = *delay - *referenceMs_;
         }
         if (arrival.clipped[round]) {
             clipped_ = true;
@@ -96,6 +98,19 @@ void CalibrationTuning::update(const CalibrationSignal::Detection& detection, in
             continue;
         }
         if (!power || speaker.signalDb < enoughSignalDb(speaker)) {
+            if (history.known) {
+                const double changeDb = sliderDb(speaker.volume) - sliderDb(history.knownVolume);
+                const Level expected { history.known->db + changeDb, history.known->signalDb + changeDb };
+                // It was heard well and would be now: the strike was lost,
+                // not too quiet. Louder would be wrong.
+                if (expected.signalDb >= CalibrationSignal::goodSignalDb) {
+                    history.level = expected;
+                    ++heard;
+                    totalDb += expected.db;
+                    attainable = std::min(attainable, expected.db + sliderDb(maxVolume) - sliderDb(speaker.volume));
+                    continue;
+                }
+            }
             if (speaker.volume == maxVolume)
                 speaker.givenUp = ++history.missedAtMaximum >= 2;
             else {
@@ -117,8 +132,11 @@ void CalibrationTuning::update(const CalibrationSignal::Detection& detection, in
         const bool disagree = levels.size() == 2 && levels.last().db - levels.first().db > kLevelOutlierDb;
         if (disagree)
             level = history.levels.first();
-        else
+        else {
             history.level = level;
+            history.known = level;
+            history.knownVolume = speaker.volume;
+        }
         ++heard;
         totalDb += level.db;
         const double lack = CalibrationSignal::fullSignalDb - level.signalDb;

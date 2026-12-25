@@ -170,6 +170,27 @@ private slots:
             QVERIFY(!tuning.speakers()[2].hasCorrection);
     }
 
+    // As on a phone whose own strikes, heard well until then, stopped being
+    // found: it isn't quiet, and louder would be wrong.
+    void keepsTheVolumeOfASpeakerWhoseStrikesAreLost()
+    {
+        const QList<Output> outputs { { 0.5, 1, 12 }, { 0.2, 1, 390 }, { 0.7, 1, 205 } };
+        Tuning tuning(outputs.size(), 60, -1000, 1000);
+        tuning.update(measure(tuning, outputs, 0), 0);
+        const int volume = tuning.speakers()[0].volume;
+        for (int round = 1; round < Signal::maxRounds && !tuning.finished(); ++round) {
+            auto detection = measure(tuning, outputs, round);
+            detection.arrivals[0] = {};
+            tuning.update(detection, round);
+            QCOMPARE(tuning.speakers()[0].volume, volume);
+        }
+        QVERIFY(tuning.finished());
+        QCOMPARE(tuning.speakers()[1].correctionMs, -378.0);
+        QCOMPARE(tuning.speakers()[2].correctionMs, -193.0);
+        const double player = outputs[0].amplitude(volume);
+        QCOMPARE_LT(std::abs(20 * std::log10(outputs[1].amplitude(tuning.speakers()[1].volume) / player)), 2.5);
+    }
+
     void lowersAClippedSpeakerAndToleratesOneClap()
     {
         const QList<Output> outputs { { 0.5 }, { 1.4, 1, 80 } };

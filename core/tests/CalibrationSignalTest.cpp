@@ -158,6 +158,22 @@ private slots:
         }
     }
 
+    // The last guest can't be heard, and the one before is so late that its
+    // strikes come near the last one's slot.
+    void doesNotTakeALateGuestForASilentOne()
+    {
+        for (const double late : { 0.38, 0.41, 0.6 }) {
+            for (const auto& levels : { QList<double> { 1, 0.7, 0 }, { 0.3, 1, 0 } }) {
+                const auto detection = recordLevels(levels, 0.02, late);
+                const auto heard = Signal::measure(detection.arrivals[1], &detection.arrivals[0]);
+                QCOMPARE(heard.quality, Signal::Quality::Stable);
+                QCOMPARE_LT(std::abs(heard.delayMs - 1000 * late - 25), 0.5);
+                for (int round = 0; round < 3; ++round)
+                    QCOMPARE_LT(detection.arrivals[2].signalDb[round].value_or(0), 6.0);
+            }
+        }
+    }
+
 private:
     static Signal::Detection recordLevels(const QList<double>& levels, double noise, double late = 0)
     {

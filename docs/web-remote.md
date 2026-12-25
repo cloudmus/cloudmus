@@ -110,7 +110,9 @@ with a Bluetooth speaker, isn't taken for its neighbour.
 After each round (`CalibrationTuning`):
 
 - a speaker that isn't heard gets louder, by about 10 dB a round, up to 130 on
-  the volume's scale. Not heard twice at that, it's left out;
+  the volume's scale. Not heard twice at that, it's left out. One that was heard
+  well and isn't now has lost a strike rather than its loudness: it stays as it is,
+  by the last level that counted;
 - the others go up or down to a common level: their average, but no more than
   the weakest gives at its loudest, and below what overloads the microphone. If
   one is poorly heard over the noise, the level goes up;

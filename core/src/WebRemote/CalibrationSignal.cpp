@@ -26,6 +26,10 @@ constexpr double kLatest = 1.6;
 constexpr double kEarliestAlone = -0.5;
 constexpr double kLatestAlone = 1.2;
 constexpr double kCell = 0.01;
+// Two arrivals closer than this are one sound; it takes up the time around it.
+constexpr double kSameStrike = 0.005;
+constexpr double kTakenBefore = 0.06;
+constexpr double kTakenAfter = 0.2;
 constexpr double kSharpness = 5;
 constexpr std::array kWakeTimes { 1.35, 2.7, 4.65 };
 constexpr double kWakeGain = 0.2;
@@ -364,7 +368,6 @@ CalibrationSignal::Detection CalibrationSignal::detect(
     std::span<const float> samples, int rate, double startInRecording, const Corrections& corrections, int completedRounds) const
 {
     Detection result { QList<Arrival>(speakers_.size()) };
-    auto& arrivals = result.arrivals;
     if (rate < 16000 || rate > 192000)
         return result;
 
@@ -387,7 +390,15 @@ CalibrationSignal::Detection CalibrationSignal::detect(
     };
     const int endRound = std::min(rounds_, completedRounds);
     const auto cells = size_t(std::lround((kLatest - kEarliest) / kCell));
-    for (qsizetype speaker = 0; speaker < speakers_.size(); ++speaker) {
+    struct Found {
+        Arrival arrival;
+        double score = 0;
+        std::array<std::optional<double>, maxRounds> onsets; // seconds of the recording
+    };
+    using Taken = std::array<std::vector<double>, maxRounds>;
+    // `taken`: where another speaker's strikes were found.
+    const auto search = [&](qsizetype speaker, const Taken& taken) {
+        Found found;
         std::vector<Bin> reference(size);
         for (int index = 0; index < referenceFrames; ++index)
             reference[index].real = float(chirp(double(index) / rate, speaker));
@@ -418,6 +429,11 @@ CalibrationSignal::Detection CalibrationSignal::detect(
                     input.imaginary * ref.real - input.real * ref.imaginary };
             }
             transform(correlation, roots, true);
+            for (const double onset : taken[round]) {
+                const auto from = std::clamp<qint64>(std::llround((onset - kTakenBefore) * rate) - begin, 0, count);
+                const auto to = std::clamp<qint64>(std::llround((onset + kTakenAfter) * rate) - begin, 0, count);
+                std::fill(correlation.begin() + from, correlation.begin() + to, Bin {});
+            }
 
             std::vector<float> peaks(cells);
             for (int index = 0; index < count; ++index) {
@@ -437,24 +453,33 @@ CalibrationSignal::Detection CalibrationSignal::detect(
             windows.push_back({ round, expected, begin, count, std::move(correlation) });
         }
         if (windows.empty())
-            continue;
+            return found;
 
         const auto cellAt = [](double seconds) { return std::lround((seconds - kEarliest) / kCell); };
         const bool alone = windows.size() == 1;
         const auto first = score.begin() + (alone ? cellAt(kEarliestAlone) : 0);
         const auto last = alone ? score.begin() + cellAt(kLatestAlone) : score.end();
-        const double late = kEarliest + (double(std::max_element(first, last) - score.begin()) + 0.5) * kCell;
+        const auto best = std::max_element(first, last);
+        found.score = *best;
+        const double late = kEarliest + (double(best - score.begin()) + 0.5) * kCell;
         for (const auto& window : windows) {
             // The direct sound can come well before the strongest reflection.
             constexpr double around = 0.06;
             const double center = window.expected + late * rate - double(window.begin);
             const auto peak = firstPeak(window.correlation, window.count, int(center - around * rate),
                 int(center + around * rate), rate);
-            if (!peak)
+            auto& arrival = found.arrival;
+            if (!peak) {
+                const auto strongest = std::max_element(window.correlation.begin(), window.correlation.begin() + window.count,
+                    [](const Bin& a, const Bin& b) { return std::abs(a.real) < std::abs(b.real); });
+                arrival.strayMs[window.round]
+                    = (double(window.begin + (strongest - window.correlation.begin())) - window.expected) * 1000 / rate;
+                arrival.strayLevel[window.round] = std::abs(strongest->real);
                 continue;
-            auto& arrival = arrivals[speaker];
+            }
             const auto power = chirpPower(window.correlation, window.count, *peak, rate);
             const double onset = double(window.begin) + *peak;
+            found.onsets[window.round] = onset / rate;
             arrival.delayMs[window.round] = (onset - window.expected) * 1000 / rate;
             if (power) {
                 arrival.power[window.round] = power->power;
@@ -465,7 +490,34 @@ CalibrationSignal::Detection CalibrationSignal::detect(
             const auto stop = start + std::min<qint64>(samples.end() - start, referenceFrames + rate / 20);
             arrival.clipped[window.round] = std::any_of(start, stop, [](float sample) { return std::abs(sample) >= 0.998f; });
         }
+        return found;
+    };
+
+    QList<Found> all;
+    for (qsizetype speaker = 0; speaker < speakers_.size(); ++speaker)
+        all.append(search(speaker, {}));
+    // The guests' sweeps are alike, so one that is silent may be given its
+    // neighbour's strike. The rounds' spacing tells whose it is: only the
+    // owner is as late in the other rounds.
+    for (qsizetype speaker = 1; speaker < speakers_.size(); ++speaker) {
+        Taken taken;
+        bool mistaken = false;
+        for (qsizetype other = 1; other < speakers_.size(); ++other) {
+            if (other == speaker || all[other].score <= all[speaker].score)
+                continue;
+            for (int round = 0; round < endRound; ++round) {
+                const auto onset = all[other].onsets[round];
+                if (!onset)
+                    continue;
+                taken[round].push_back(*onset);
+                mistaken |= all[speaker].onsets[round] && std::abs(*all[speaker].onsets[round] - *onset) < kSameStrike;
+            }
+        }
+        if (mistaken)
+            all[speaker] = search(speaker, taken);
     }
+    for (qsizetype speaker = 0; speaker < speakers_.size(); ++speaker)
+        result.arrivals[speaker] = all[speaker].arrival;
     return result;
 }
 

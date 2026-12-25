@@ -40,6 +40,10 @@ private:
         QList<Level> levels;
         QList<double> delays;
         std::optional<Level> level;
+        // The last one that counted, and at which volume: what to go by when
+        // a later strike is lost.
+        std::optional<Level> known;
+        int knownVolume = 0;
         int missedAtMaximum = 0;
         // A single measurement can be lost to a noise, even after confirming.
         int missedDelayConfirmations = 0;
@@ -51,6 +55,7 @@ private:
     QList<History> history_;
     double minCorrectionMs_;
     double maxCorrectionMs_;
+    std::optional<double> referenceMs_; // the player's lateness, when last heard
     std::optional<double> clipCeiling_;
     bool clipped_ = false;
 };

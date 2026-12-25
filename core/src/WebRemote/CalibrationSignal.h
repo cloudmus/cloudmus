@@ -37,6 +37,9 @@ public:
         std::array<std::optional<double>, maxRounds> power;
         std::array<std::optional<double>, maxRounds> signalDb;
         std::array<bool, maxRounds> clipped {};
+        // For the log, when it isn't found: the strongest there was instead.
+        std::array<std::optional<double>, maxRounds> strayMs;
+        std::array<double, maxRounds> strayLevel {};
     };
 
     struct Detection {

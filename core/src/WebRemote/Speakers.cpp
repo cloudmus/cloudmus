@@ -716,6 +716,8 @@ void Speakers::applyRound(const CalibrationSignal::Detection& detection, double 
             << (arrival.clipped[run.round] ? "clipped" : speaker.givenUp ? "unheard at maximum" : volume || offset ? "adjust"
                 : run.tuning.unsteady(index) ? "measure again" : "matched")
             << "next volume" << speaker.volume << "next correction ms" << speaker.correctionMs;
+        if (const auto stray = arrival.strayMs[run.round])
+            qCInfo(lcSpeakers) << "  not found where expected; the strongest at ms" << *stray << "level" << arrival.strayLevel[run.round];
     }
 
     if ((!volumeChanged && !offsetsChanged) || run.round + 1 == run.signal.rounds())
