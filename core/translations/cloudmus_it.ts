@@ -2739,6 +2739,10 @@ Accetti di usare i download solo in questo modo?</translation>
         <translation>Telecomando web</translation>
     </message>
     <message>
+        <source>Web remote settings</source>
+        <translation>Impostazioni del telecomando web</translation>
+    </message>
+    <message>
         <source>Welcome to CloudMus</source>
         <translation>Benvenuto in CloudMus</translation>
     </message>

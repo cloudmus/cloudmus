@@ -2739,6 +2739,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Web-Fernbedienung</translation>
     </message>
     <message>
+        <source>Web remote settings</source>
+        <translation>Einstellungen der Web-Fernbedienung</translation>
+    </message>
+    <message>
         <source>Welcome to CloudMus</source>
         <translation>Willkommen bei CloudMus</translation>
     </message>

@@ -2747,6 +2747,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Вэб-пульт</translation>
     </message>
     <message>
+        <source>Web remote settings</source>
+        <translation>Налады вэб-пульта</translation>
+    </message>
+    <message>
         <source>Welcome to CloudMus</source>
         <translation>Вітаем у CloudMus</translation>
     </message>

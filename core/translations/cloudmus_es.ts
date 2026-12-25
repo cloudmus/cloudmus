@@ -2739,6 +2739,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Mando web</translation>
     </message>
     <message>
+        <source>Web remote settings</source>
+        <translation>Ajustes del mando web</translation>
+    </message>
+    <message>
         <source>Welcome to CloudMus</source>
         <translation>Te damos la bienvenida a CloudMus</translation>
     </message>

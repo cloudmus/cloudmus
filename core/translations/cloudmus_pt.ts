@@ -2739,6 +2739,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
         <translation>Comando web</translation>
     </message>
     <message>
+        <source>Web remote settings</source>
+        <translation>Definições do comando web</translation>
+    </message>
+    <message>
         <source>Welcome to CloudMus</source>
         <translation>Bem-vindo ao CloudMus</translation>
     </message>

@@ -16,6 +16,8 @@ Popup {
     readonly property bool wide: parent && parent.width > parent.height * 1.1
     // Slid out by this share of its size.
     property real slide: 1
+    // To the web remote's settings: the code to join by and the switches.
+    signal settingsRequested()
     readonly property SwipeShield _shield: SwipeShield { active: sheet.visible }
 
     readonly property bool allowed: remote !== null && remote.speakersAllowed === true
@@ -58,10 +60,26 @@ Popup {
             width: parent.width
             spacing: Theme.spacing
             Item { implicitHeight: Theme.padding + (sheet.wide ? Theme.insetTop : 0) }
-            SectionHeading {
+            RowLayout {
                 Layout.fillWidth: true
                 Layout.leftMargin: Theme.padding
-                text: qsTr("Speakers")
+                // The glyph, not its touch area, ends where the rows do.
+                Layout.rightMargin: Theme.padding - (settingsButton.size - settingsButton.iconSize) / 2
+                SectionHeading {
+                    Layout.fillWidth: true
+                    text: qsTr("Speakers")
+                }
+                IconButton {
+                    id: settingsButton
+                    objectName: "speakersSettings"
+                    iconName: "tune"
+                    color: Theme.inkSecondary
+                    Accessible.name: qsTr("Web remote settings")
+                    onClicked: {
+                        sheet.close()
+                        sheet.settingsRequested()
+                    }
+                }
             }
             SettingSwitch {
                 objectName: "speakersAllow"

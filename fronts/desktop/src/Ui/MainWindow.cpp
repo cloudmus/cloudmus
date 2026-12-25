@@ -804,7 +804,14 @@ void MainWindow::bindNowPlaying()
     showDownloads();
     connect(nowPlayingBar_, &NowPlayingBar::playlistsClicked, this, &MainWindow::showPlaylistsMenu);
     connect(nowPlayingBar_, &NowPlayingBar::speakersClicked, this,
-        [this](QWidget* button) { (new SpeakersPanel(remoteControl_, this))->popup(button); });
+        [this](QWidget* button) {
+            auto* panel = new SpeakersPanel(remoteControl_, this);
+            // Queued: the dialog runs its own loop, and the panel is still closing.
+            connect(
+                panel, &SpeakersPanel::settingsRequested, this,
+                [this]() { showSettingsDialog(QStringLiteral("remote")); }, Qt::QueuedConnection);
+            panel->popup(button);
+        });
     const auto showSpeakers = [this]() {
         nowPlayingBar_->setSpeakersState(remoteControl_.enabled(), remoteControl_.speakers().size() > 1);
     };

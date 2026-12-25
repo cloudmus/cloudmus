@@ -2739,6 +2739,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
         <translation>Télécommande web</translation>
     </message>
     <message>
+        <source>Web remote settings</source>
+        <translation>Réglages de la télécommande web</translation>
+    </message>
+    <message>
         <source>Welcome to CloudMus</source>
         <translation>Bienvenue dans CloudMus</translation>
     </message>

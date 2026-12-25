@@ -24,6 +24,7 @@ Item {
     signal artistRequested()
     signal albumRequested()
     signal copyRequested(string text)
+    signal remoteSettingsRequested()
     // A finger moving it: where it'd be now (0 .. 1); let go, at what speed
     // upwards, and whether it had been open when it was taken.
     signal dragged(real progress)
@@ -312,6 +313,7 @@ Item {
         remote: page.backend.remoteControl
         platform: page.platform
         nowPlaying: page.nowPlaying
+        onSettingsRequested: page.remoteSettingsRequested()
     }
 
     // Over the bar, outside what clips the surface: the time a seek would land

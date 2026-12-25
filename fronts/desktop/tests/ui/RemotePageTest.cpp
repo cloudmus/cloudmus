@@ -12,6 +12,7 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QScopeGuard>
+#include <QSignalSpy>
 #include <QSlider>
 #include <QSpinBox>
 #include <QStyleFactory>
@@ -307,6 +308,21 @@ private slots:
         QTRY_VERIFY(panel->height() > aloneHeight);
         shoot(*panel, QStringLiteral("speakers-panel"));
         panel->close();
+        QTRY_VERIFY(panel.isNull());
+    }
+
+    void speakersPanelLeadsToTheSettings()
+    {
+        remote().setEnabled(true);
+        QPointer<Ui::SpeakersPanel> panel = new Ui::SpeakersPanel(remote());
+        QSignalSpy asked(panel, &Ui::SpeakersPanel::settingsRequested);
+        QWidget button;
+        button.show();
+        panel->popup(&button);
+        auto* settings = panel->findChild<QPushButton*>(QStringLiteral("speakersSettings"));
+        QVERIFY(settings != nullptr && settings->isVisible());
+        settings->click();
+        QTRY_COMPARE(asked.size(), 1);
         QTRY_VERIFY(panel.isNull());
     }
 

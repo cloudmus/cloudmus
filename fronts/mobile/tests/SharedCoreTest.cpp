@@ -1691,6 +1691,62 @@ private slots:
         QTRY_VERIFY(list->property("contentY").toReal() > 0);
     }
 
+    // From the speakers to the web remote's settings: over the main screen, the
+    // player folded, and not a second time when they're open already.
+    void speakersLeadToTheRemoteSettings()
+    {
+        QTemporaryDir dir;
+        App::MobileCore core({ dir.filePath("core.ini") });
+        Ui::Backend backend(core);
+        Ui::Platform platform(dir.path());
+        playFake(core);
+        core.remoteControl().setEnabled(true);
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("aura"), new Ui::AuraImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new Ui::CoverImageProvider);
+        engine.addImageProvider(QStringLiteral("qr"), new Ui::QrImageProvider);
+        engine.setInitialProperties({
+            { "backend", QVariant::fromValue<QObject*>(&backend) },
+            { "platform", QVariant::fromValue<QObject*>(&platform) },
+        });
+        engine.loadFromModule("Cloudmus.Mobile", "Main");
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(420, 900);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(startScreenGone(window));
+        auto* player = window->findChild<QObject*>(QStringLiteral("nowPlayingSheet"));
+        QVERIFY(player);
+        const auto settingsPages = [&]() {
+            int count = 0;
+            forEachItem(window->contentItem(), [&](QQuickItem* item) {
+                count += item->objectName() == QStringLiteral("remoteSettings");
+            });
+            return count;
+        };
+        const QString shots = qEnvironmentVariable("CLOUDMUS_MOBILE_SHOTS");
+        for (int round = 0; round < 2; ++round) {
+            QVERIFY(QMetaObject::invokeMethod(player, "open"));
+            QTRY_COMPARE(player->property("progress").toReal(), 1.0);
+            auto* speakers = findItem(window->contentItem(), QStringLiteral("nowPlayingSpeakers"));
+            QVERIFY(speakers);
+            QTRY_VERIFY(speakers->isVisible());
+            QVERIFY(QMetaObject::invokeMethod(speakers, "clicked"));
+            auto* sheet = window->findChild<QObject*>(QStringLiteral("speakerSheet"));
+            QVERIFY(sheet);
+            QTRY_VERIFY(sheet->property("opened").toBool());
+            if (!shots.isEmpty() && round == 0)
+                window->grabWindow().save(shots + QStringLiteral("/speakers-sheet.png"));
+            auto* settings = findItem(
+                sheet->property("contentItem").value<QQuickItem*>(), QStringLiteral("speakersSettings"));
+            QVERIFY(settings);
+            QVERIFY(QMetaObject::invokeMethod(settings, "clicked"));
+            QTRY_VERIFY(!sheet->property("visible").toBool());
+            QTRY_COMPARE(player->property("progress").toReal(), 0.0);
+            QTRY_COMPARE(settingsPages(), 1);
+        }
+    }
+
     // Sideways along the folded mini player seeks, by the width being the
     // whole track: a bubble says the time while the finger is down, and it
     // doesn't open Now Playing.

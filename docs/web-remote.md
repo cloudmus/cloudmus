@@ -53,8 +53,9 @@ join as a speaker, choose its place and set a timing correction. CloudMus
 remembers the place, correction and volume trim for that browser's client id
 until the app quits. In the app's speaker list, the owner can move a guest to a
 different place, adjust their correction from −1000 to +1000 ms, set their
-volume from 0 to 100, or stop them playing. The browser saves the owner's
-changes for the next join. Each speaker starts at full trim by default.
+volume from 0 to 100, or stop them playing. A button on the player's speaker
+panel leads to the web remote's settings, with the code for new guests and the
+switches. The browser saves the owner's changes for the next join. Each speaker starts at full trim by default.
 The normal player volume is the master for all speakers. The
 system's volume, on Android too, is each device's own. Each speaker's output uses the
 product of the cubic gains for the master and its own trim, followed by

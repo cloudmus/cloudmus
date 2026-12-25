@@ -360,6 +360,7 @@ ApplicationWindow {
             onArtistRequested: window.openPlayingArtist()
             onAlbumRequested: window.openPlayingAlbum()
             onCopyRequested: (text) => window.copy(text)
+            onRemoteSettingsRequested: window.openRemoteSettings()
             onDragged: (share) => nowPlayingSheet.follow(share)
             onDragEnded: (velocity, fromOpen) => nowPlayingSheet.settleAfterDrag(velocity, fromOpen)
         }
@@ -898,6 +899,14 @@ ApplicationWindow {
             onCloseRequested: stack.close()
             onProxyRequested: (proxy) => stack.open(proxyPage, proxy)
         }
+    }
+    function openRemoteSettings() {
+        nowPlayingSheet.close()
+        const open = stack.find((item) => item.objectName === "remoteSettings")
+        if (!open)
+            stack.open(remoteSettingsPage)
+        else if (open !== stack.currentItem)
+            stack.pop(open)
     }
     Component {
         id: remoteSettingsPage
