@@ -158,6 +158,42 @@ private slots:
         }
     }
 
+    // Something shades the player in the first round: only the room's
+    // reflections come. It's as loud as it is, though its time can't be told.
+    void measuresTheLoudnessOfABlurredStrike()
+    {
+        constexpr int rate = 48000;
+        const Signal signal({ {}, {} }, 3);
+        int blurred = 0;
+        for (int room = 0; room < 8; ++room) {
+            std::vector<float> samples(size_t((signal.duration() + 1) * rate));
+            std::mt19937 random(room);
+            const auto uniform = [&] { return double(random()) / double(std::mt19937::max()); };
+            for (auto& sample : samples)
+                sample = float(0.0005 * (uniform() - 0.5));
+            const auto add = [&](qsizetype speaker, double time, double strength) {
+                const auto first = size_t(time * rate);
+                for (size_t frame = first; frame < first + size_t(Signal::chirpSeconds * rate); ++frame)
+                    samples[frame] += float(strength * Signal::chirp(double(frame) / rate - time, speaker));
+            };
+            for (int round = 0; round < signal.rounds(); ++round) {
+                add(1, signal.slot(1, round) + 0.2, 0.5);
+                if (round)
+                    add(0, signal.slot(0, round) + 0.01, 0.5);
+            }
+            for (int echo = 0; echo < 2000; ++echo) {
+                const double after = 0.003 + 0.4 * uniform();
+                add(0, signal.slot(0, 0) + 0.01 + after, 0.06 * std::exp(-after / 0.1) * (uniform() < 0.5 ? -1 : 1));
+            }
+            for (int completed = 1; completed <= signal.rounds(); ++completed) {
+                const auto player = signal.detect(samples, rate, 0, {}, completed).arrivals[0];
+                blurred += !player.delayMs[0];
+                QCOMPARE_GT(player.signalDb[0].value_or(0), Signal::goodSignalDb);
+            }
+        }
+        QVERIFY(blurred > 0);
+    }
+
     // The last guest can't be heard, and the one before is so late that its
     // strikes come near the last one's slot.
     void doesNotTakeALateGuestForASilentOne()

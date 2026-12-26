@@ -391,6 +391,18 @@ private slots:
             QCOMPARE_LT(worst, 0.01);
         }
 
+        // So are the notes that wake the speakers, before the first round.
+        const auto intro = signal.pcm(1, 0, 0, qint64(5.7 * rate));
+        double worst = 0;
+        double loudest = 0;
+        for (qsizetype frame = 0; frame < intro.size() / 4; ++frame) {
+            const double guest = qFromLittleEndian<qint16>(intro.constData() + frame * 4) / 32768.0;
+            worst = qMax(worst, std::abs(recording[qRound64(prefix * rate) + frame] - gain * guest));
+            loudest = qMax(loudest, std::abs(guest));
+        }
+        QCOMPARE_LT(worst, 0.01);
+        QCOMPARE_GT(loudest, 0.05);
+
         const auto detection = signal.detect(recording, rate, prefix);
         const auto& arrivals = detection.arrivals;
         const auto host = Signal::measure(arrivals[0]);

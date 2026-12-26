@@ -191,6 +191,17 @@ private slots:
         QCOMPARE_LT(std::abs(20 * std::log10(outputs[1].amplitude(tuning.speakers()[1].volume) / player)), 2.5);
     }
 
+    void asksOnceMoreBeforeRaisingADoubtfulSpeaker()
+    {
+        Tuning tuning(2, 60, -1000, 1000);
+        for (const int volume : { 60, 88 }) {
+            auto detection = measure(tuning, { { 0.5 }, { 0 } }, 0);
+            detection.arrivals[1].doubtful[0] = true;
+            tuning.update(detection, 0);
+            QCOMPARE(tuning.speakers()[1].volume, volume);
+        }
+    }
+
     void lowersAClippedSpeakerAndToleratesOneClap()
     {
         const QList<Output> outputs { { 0.5 }, { 1.4, 1, 80 } };

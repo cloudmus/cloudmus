@@ -45,6 +45,7 @@ private:
         std::optional<Level> known;
         int knownVolume = 0;
         int missedAtMaximum = 0;
+        bool doubted = false;
         // A single measurement can be lost to a noise, even after confirming.
         int missedDelayConfirmations = 0;
     };

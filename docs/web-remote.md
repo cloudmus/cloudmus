@@ -97,7 +97,7 @@ the listening position. Choose an input or use the system default. When the
 default is Bluetooth, CloudMus prefers an available non-Bluetooth microphone
 to avoid switching the speaker into call mode. Start with a track loaded and
 enough of it available to play the test. Let newly joined speakers settle
-before starting. The speakers wake up quietly, then play in rounds: in each,
+before starting. Three quiet notes wake the speakers, then they play in rounds: in each,
 every speaker strikes one note in turn, and the notes together make the sound
 logo's melody (A F E C D). A strike is a marimba's note with a short sweep
 from 1 to 6 kHz at its start; only the sweep is measured, as a pure note tells
@@ -112,7 +112,8 @@ After each round (`CalibrationTuning`):
 - a speaker that isn't heard gets louder, by about 10 dB a round, up to 130 on
   the volume's scale. Not heard twice at that, it's left out. One that was heard
   well and isn't now has lost a strike rather than its loudness: it stays as it is,
-  by the last level that counted;
+  by the last level that counted. A strike that came on time but blurred, as when
+  something shades the speaker, counts for the loudness only;
 - the others go up or down to a common level: their average, but no more than
   the weakest gives at its loudest, and below what overloads the microphone. If
   one is poorly heard over the noise, the level goes up;

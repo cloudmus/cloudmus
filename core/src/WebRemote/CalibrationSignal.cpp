@@ -31,8 +31,21 @@ constexpr double kSameStrike = 0.005;
 constexpr double kTakenBefore = 0.06;
 constexpr double kTakenAfter = 0.2;
 constexpr double kSharpness = 5;
-constexpr std::array kWakeTimes { 1.35, 2.7, 4.65 };
-constexpr double kWakeGain = 0.2;
+// With the direct sound shaded, only the room's reflections come, and their
+// peak is hardly sharper than what another kind of sweep leaves. Such a strike
+// is told by its time instead.
+constexpr double kBlurredSharpness = 3;
+constexpr double kPlayerOnTime = 0.15;
+constexpr double kSameLateness = 0.03;
+constexpr double kGuestEarliest = -0.15;
+// A Bluetooth speaker sleeps through the start of a sound. These quiet notes
+// before the first round wake it; nothing is measured by them.
+struct WakeNote {
+    double at;
+    double hz;
+};
+constexpr std::array kWakeNotes { WakeNote { 1.35, 293.66 }, WakeNote { 2.7, 349.23 }, WakeNote { 4.65, 440 } };
+constexpr double kWakeGain = 0.35;
 constexpr double kSweepGain = 0.16;
 constexpr double kStartHz = 1000;
 constexpr double kSweepHzPerSecond = 100000;
@@ -73,9 +86,9 @@ constexpr int kMeasuredRounds = 4;
 
 QByteArray number(double value) { return QByteArray::number(value, 'f', 9); }
 
-QByteArray sweepExpression(const QByteArray& time, double level)
+QByteArray sweepExpression(const QByteArray& time)
 {
-    return "if(between(" + time + ",0," + number(CalibrationSignal::chirpSeconds) + ")," + number(level * kSweepGain)
+    return "if(between(" + time + ",0," + number(CalibrationSignal::chirpSeconds) + ")," + number(kSweepGain)
         + "*pow(sin(PI*" + time + "/" + number(CalibrationSignal::chirpSeconds) + "),2)*sin(2*PI*" + time + "*("
         + number(kStartHz) + "+" + number(kSweepHzPerSecond / 2) + "*" + time + ")),0)";
 }
@@ -167,7 +180,8 @@ void transform(std::vector<Bin>& values, const std::vector<Bin>& roots, bool inv
 }
 
 // Around the place where the speaker's chirps were found: [first, last).
-std::optional<double> firstPeak(const std::vector<Bin>& correlation, int count, int first, int last, int rate)
+std::optional<double> firstPeak(const std::vector<Bin>& correlation, int count, int first, int last, int rate,
+    double sharpness = kSharpness)
 {
     const auto magnitude = [&](int index) { return std::abs(correlation[index].real); };
     std::vector<float> background;
@@ -188,7 +202,7 @@ std::optional<double> firstPeak(const std::vector<Bin>& correlation, int count, 
     }
     // The chirp itself gives a narrow peak. What one of the other kind leaves
     // here is as long as the two together.
-    if (strongest < kSharpness * std::sqrt(energy / (last - first)))
+    if (strongest < sharpness * std::sqrt(energy / (last - first)))
         return std::nullopt;
     auto middle = background.begin() + background.size() / 2;
     std::nth_element(background.begin(), middle, background.end());
@@ -311,20 +325,25 @@ double CalibrationSignal::chord(double seconds)
 
 QByteArray CalibrationSignal::playerFilter(double trackStart) const
 {
-    // The strike's time goes to the first variable, below 0 between the
-    // strikes, and its note to the second.
+    // The note's time goes to the first variable, below 0 between the notes,
+    // its pitch to the second and its loudness to the third.
     QByteArray time = "-1";
     QByteArray hz = "0";
-    for (int round = rounds_ - 1; round >= 0; --round) {
-        const double start = trackStart + slot(0, round);
-        const auto during = "if(between(t," + number(start) + "," + number(start + strikeSeconds) + "),";
-        time = during + "t-" + number(start) + "," + time + ")";
-        hz = during + number(noteFrequency(0, round, speakers_.size())) + "," + hz + ")";
-    }
-    QByteArray signal = "st(0," + time + ");st(1," + hz + ");if(gte(ld(0),0)," + sweepExpression("ld(0)", 1) + "+"
-        + marimbaExpression("ld(0)", "ld(1)") + ",0)";
-    for (const double wake : kWakeTimes)
-        signal += "+" + sweepExpression("(t-" + number(trackStart + wake) + ")", kWakeGain);
+    QByteArray level = "0";
+    const auto add = [&](double at, double noteHz, double noteLevel) {
+        const auto start = number(trackStart + at);
+        const auto during = "if(between(t," + start + "," + number(trackStart + at + strikeSeconds) + "),";
+        time = during + "t-" + start + "," + time + ")";
+        hz = during + number(noteHz) + "," + hz + ")";
+        level = during + number(noteLevel) + "," + level + ")";
+    };
+    for (const auto& note : kWakeNotes)
+        add(note.at, note.hz, kWakeGain);
+    for (int round = 0; round < rounds_; ++round)
+        add(slot(0, round), noteFrequency(0, round, speakers_.size()), 1);
+    // Only a strike has the sweep.
+    const QByteArray signal = "st(0," + time + ");st(1," + hz + ");st(2," + level + ");if(gte(ld(0),0),ld(2)*"
+        + marimbaExpression("ld(0)", "ld(1)") + "+if(eq(ld(2),1)," + sweepExpression("ld(0)") + ",0),0)";
     return generator(signal);
 }
 
@@ -357,8 +376,8 @@ QByteArray CalibrationSignal::pcm(
         add(*chordAt, chordSeconds, chord);
         return output;
     }
-    for (const double wake : kWakeTimes)
-        add(wake, chirpSeconds, [&](double time) { return kWakeGain * chirp(time, speaker); });
+    for (const auto& note : kWakeNotes)
+        add(note.at, strikeSeconds, [&](double time) { return kWakeGain * marimba(time, note.hz); });
     for (int round = 0; round < rounds_; ++round)
         add(slot(speaker, round), strikeSeconds, [&](double time) { return strike(time, speaker, round); });
     return output;
@@ -462,14 +481,37 @@ CalibrationSignal::Detection CalibrationSignal::detect(
         const auto best = std::max_element(first, last);
         found.score = *best;
         const double late = kEarliest + (double(best - score.begin()) + 0.5) * kCell;
+        auto& arrival = found.arrival;
+        const auto take = [&](const Window& window, double peak) {
+            if (const auto power = chirpPower(window.correlation, window.count, peak, rate)) {
+                arrival.power[window.round] = power->power;
+                arrival.signalDb[window.round] = power->signalDb;
+            }
+            // A clap between the chirps does no harm.
+            const auto start = samples.begin()
+                + std::clamp<qint64>(std::llround(double(window.begin) + peak), 0, samples.size());
+            const auto stop = start + std::min<qint64>(samples.end() - start, referenceFrames + rate / 20);
+            arrival.clipped[window.round] = std::any_of(start, stop, [](float sample) { return std::abs(sample) >= 0.998f; });
+        };
+        struct Blurred {
+            const Window* window;
+            double peak;
+            double late;
+        };
+        std::vector<Blurred> blurred;
         for (const auto& window : windows) {
             // The direct sound can come well before the strongest reflection.
             constexpr double around = 0.06;
             const double center = window.expected + late * rate - double(window.begin);
-            const auto peak = firstPeak(window.correlation, window.count, int(center - around * rate),
-                int(center + around * rate), rate);
-            auto& arrival = found.arrival;
+            const auto peakOf = [&](double sharpness) {
+                return firstPeak(window.correlation, window.count, int(center - around * rate),
+                    int(center + around * rate), rate, sharpness);
+            };
+            const auto lateness = [&](double peak) { return (double(window.begin) + peak - window.expected) / rate; };
+            const auto peak = peakOf(kSharpness);
             if (!peak) {
+                if (const auto rough = peakOf(kBlurredSharpness))
+                    blurred.push_back({ &window, *rough, lateness(*rough) });
                 const auto strongest = std::max_element(window.correlation.begin(), window.correlation.begin() + window.count,
                     [](const Bin& a, const Bin& b) { return std::abs(a.real) < std::abs(b.real); });
                 arrival.strayMs[window.round]
@@ -477,18 +519,20 @@ CalibrationSignal::Detection CalibrationSignal::detect(
                 arrival.strayLevel[window.round] = std::abs(strongest->real);
                 continue;
             }
-            const auto power = chirpPower(window.correlation, window.count, *peak, rate);
-            const double onset = double(window.begin) + *peak;
-            found.onsets[window.round] = onset / rate;
-            arrival.delayMs[window.round] = (onset - window.expected) * 1000 / rate;
-            if (power) {
-                arrival.power[window.round] = power->power;
-                arrival.signalDb[window.round] = power->signalDb;
-            }
-            // A clap between the chirps does no harm.
-            const auto start = samples.begin() + std::clamp<qint64>(std::llround(onset), 0, samples.size());
-            const auto stop = start + std::min<qint64>(samples.end() - start, referenceFrames + rate / 20);
-            arrival.clipped[window.round] = std::any_of(start, stop, [](float sample) { return std::abs(sample) >= 0.998f; });
+            found.onsets[window.round] = (double(window.begin) + *peak) / rate;
+            arrival.delayMs[window.round] = lateness(*peak) * 1000;
+            take(window, *peak);
+        }
+        // Good for the loudness, not for the delay: what came first is lost.
+        for (const auto& strike : blurred) {
+            const bool own = speaker == 0 ? std::abs(strike.late) <= kPlayerOnTime
+                                          : std::ranges::any_of(arrival.delayMs, [&](const auto& delay) {
+                                                return delay && std::abs(*delay / 1000 - strike.late) <= kSameLateness;
+                                            });
+            if (own)
+                take(*strike.window, strike.peak);
+            else
+                arrival.doubtful[strike.window->round] = speaker != 0 && strike.late >= kGuestEarliest;
         }
         return found;
     };

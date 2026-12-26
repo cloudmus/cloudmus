@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <utility>
 
 namespace WebRemote {
 
@@ -111,6 +112,9 @@ void CalibrationTuning::update(const CalibrationSignal::Detection& detection, in
                     continue;
                 }
             }
+            // Once, it's worth another strike before getting louder.
+            if (arrival.doubtful[round] && !std::exchange(history.doubted, true))
+                continue;
             if (speaker.volume == maxVolume)
                 speaker.givenUp = ++history.missedAtMaximum >= 2;
             else {
