@@ -115,6 +115,8 @@ QtObject {
 
     readonly property int durationFast: 150
     readonly property int durationPage: 320
+    // A control moved by the app rather than by a finger: slow enough to follow.
+    readonly property int durationGlide: 500
 
     // The generated background (AuraBackground; AuraImageProvider for the
     // form): one place, as whoever loads it beforehand must ask for the same.

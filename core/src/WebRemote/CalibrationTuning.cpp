@@ -239,6 +239,19 @@ QList<std::optional<int>> CalibrationTuning::trims() const
     return values;
 }
 
+QList<int> CalibrationTuning::levels() const
+{
+    int highest = 1;
+    for (const auto& speaker : speakers_) {
+        if (!speaker.givenUp)
+            highest = std::max(highest, speaker.volume);
+    }
+    QList<int> values;
+    for (const auto& speaker : speakers_)
+        values.append(std::min(100, int(std::lround(100.0 * speaker.volume / highest))));
+    return values;
+}
+
 QList<qsizetype> CalibrationTuning::quiet() const
 {
     QList<qsizetype> values;

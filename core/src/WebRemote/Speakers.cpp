@@ -266,6 +266,22 @@ QVariantList Speakers::members() const
             { "place", QString::fromLatin1(preference.place->id) }, { "offsetMs", preference.offsetMs },
             { "volume", preference.volume } });
     }
+    if (calibrationRun_) {
+        // What is being tried, as it would be kept.
+        const auto& run = *calibrationRun_;
+        const auto levels = run.tuning.levels();
+        for (auto& item : rows) {
+            auto row = item.toMap();
+            const auto index = run.speakers.indexOf(row.value("id").toString());
+            if (index < 0)
+                continue;
+            row.insert("volume", levels[index]);
+            const auto& speaker = run.tuning.speakers()[index];
+            if (index && speaker.hasCorrection)
+                row.insert("offsetMs", clampedSpeakerOffset(ownOffsetMs_ + speaker.correctionMs));
+            item = row;
+        }
+    }
     return rows;
 }
 
@@ -677,6 +693,7 @@ void Speakers::openCalibration(const QString& microphone)
     resetTimeline();
     calibrationTimer_.start();
     setCalibration("running");
+    emit membersChanged();
 }
 
 void Speakers::cancelCalibration()
@@ -698,6 +715,7 @@ void Speakers::interruptCalibration(bool restorePosition)
         restoreCalibration(restorePosition);
         calibrationRun_.reset();
         publishMembers();
+        emit membersChanged();
     }
     calibrationTimer_.stop();
     setCalibration("failed", 0, "interrupted");
@@ -775,6 +793,8 @@ void Speakers::applyRound(const CalibrationSignal::Detection& detection, double 
             qCInfo(lcSpeakers) << "  not found where expected; the strongest at ms" << *stray << "level" << arrival.strayLevel[run.round];
     }
 
+    if (volumeChanged || offsetsChanged)
+        emit membersChanged();
     if ((!volumeChanged && !offsetsChanged) || run.round + 1 == run.signal.rounds())
         return;
     const double settling = offsetsChanged ? kOffsetSettlingSeconds : kVolumeSettlingSeconds;
@@ -892,6 +912,7 @@ void Speakers::finishCalibration(bool restorePosition)
         restoreCalibration(restorePosition);
         calibrationRun_.reset();
         publishMembers();
+        emit membersChanged();
         setCalibration("failed", 0, "interrupted");
         return;
     }
@@ -903,7 +924,6 @@ void Speakers::finishCalibration(bool restorePosition)
     QStringList uneven;
     QStringList quiet;
     double spread = 0;
-    bool changed = false;
     for (const auto index : run->tuning.quiet())
         quiet.append(run->speakers[index]);
     for (qsizetype index = 0; index < run->speakers.size(); ++index) {
@@ -920,19 +940,16 @@ void Speakers::finishCalibration(bool restorePosition)
             uneven.append(id);
         if (index) {
             auto& preference = preferences_[id];
-            if (speaker.hasCorrection) {
-                const double offset = clampedSpeakerOffset(ownOffsetMs_ + speaker.correctionMs);
-                changed |= std::exchange(preference.offsetMs, offset) != offset;
-            }
-            changed |= std::exchange(preference.volume, *trims[index]) != *trims[index];
+            if (speaker.hasCorrection)
+                preference.offsetMs = clampedSpeakerOffset(ownOffsetMs_ + speaker.correctionMs);
+            preference.volume = *trims[index];
         }
     }
     tooQuiet_ = missing + quiet;
     if (trims.first())
         setOwnTrim(*trims.first());
     publish();
-    if (changed)
-        emit membersChanged();
+    emit membersChanged();
     const QString error = !missing.isEmpty() ? QStringLiteral("not_heard")
                                              : !unsteady.isEmpty() ? QStringLiteral("unsteady") : QString();
     setCalibration(error.isEmpty() ? "done" : "failed", 1, error, missing + unsteady, spread, quiet,

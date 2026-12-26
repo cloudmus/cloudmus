@@ -137,6 +137,8 @@ during which changes were still taking effect isn't counted.
 
 The panel lights the place and the row of whoever is heard at the moment (the
 calibration's `sounding`), by the timeline and how late each was last measured.
+Its sliders and corrections move to what is being tried after every round, each
+volume against the loudest, as it would be kept; called off, they go back.
 
 The microphone records only during the measurement and holds its samples in
 memory. Meanwhile its level is shown, and a microphone that gives nothing at

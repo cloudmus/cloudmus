@@ -7552,6 +7552,19 @@ private slots:
         // The first row is this device's.
         QVERIFY(!findItem(room, QStringLiteral("speakerLimited"))->isVisible());
         QCOMPARE(findItem(room, QStringLiteral("speakerHint"))->property("content").toString(), QStringLiteral("Too loud: 🦊 & co"));
+        // What is tried shows as it changes, on the way there first.
+        auto* volume = findItem(room, QStringLiteral("speakerVolume"));
+        auto* offset = findItem(room, QStringLiteral("speakerOffset"));
+        const auto own = [](int volume, int offsetMs) {
+            return QVariantMap { { "id", "" }, { "own", true }, { "emoji", "" }, { "place", "stereo" },
+                { "offsetMs", offsetMs }, { "volume", volume } };
+        };
+        const QVariant guest = remote->property("speakers").toList().value(1);
+        remote->setProperty("speakers", QVariantList { own(20, 200), guest });
+        QCOMPARE_GT(volume->property("value").toDouble(), 20.0);
+        QCOMPARE_LT(offset->property("_shown").toDouble(), 200.0);
+        QTRY_COMPARE(volume->property("value").toDouble(), 20.0);
+        QTRY_COMPARE(offset->property("_shown").toDouble(), 200.0);
         // Its emoji as a picture, the rest as it is.
         const QString hint = findItem(room, QStringLiteral("speakerHint"))->property("text").toString();
         QVERIFY2(hint.startsWith(QStringLiteral("Too loud: <img src=\"image://emoji/%F0%9F%A6%8A\"")), qPrintable(hint));
@@ -7565,6 +7578,10 @@ private slots:
         remote->setProperty("calibration", QVariantMap { { "state", "failed" } });
         QTRY_VERIFY(!meters->isVisible());
         QVERIFY(!platform->property("kept").toBool());
+        // By hand it's there at once.
+        remote->setProperty("speakers", QVariantList { own(70, 5), guest });
+        QCOMPARE(volume->property("value").toDouble(), 70.0);
+        QCOMPARE(offset->property("_shown").toDouble(), 5.0);
     }
 
     void remoteGuestsStripAndBlocking_data()

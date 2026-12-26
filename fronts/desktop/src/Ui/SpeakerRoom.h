@@ -11,6 +11,7 @@ class QLabel;
 class QProgressBar;
 class QPushButton;
 class QSpinBox;
+class QVariantAnimation;
 
 namespace Timing {
 class Debounce;
@@ -52,6 +53,9 @@ private:
         QPushButton* who = nullptr;
         ThemedSlider* volume = nullptr;
         QSpinBox* offset = nullptr;
+        // They move to what the calibration tries.
+        QVariantAnimation* volumeGlide = nullptr;
+        QVariantAnimation* offsetGlide = nullptr;
         Timing::Debounce* offsetSettled = nullptr;
         SignalWave* signal = nullptr;
         QLabel* limited = nullptr;

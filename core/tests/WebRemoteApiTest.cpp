@@ -743,6 +743,11 @@ private slots:
         QCOMPARE_LT(std::abs(guestGain() - WebRemote::speakerVolumeGain(88)), 0.000001);
         QCOMPARE_GT(signalOf({}), Signal::goodSignalDb);
         QCOMPARE(signalOf("speakerA"), 0.0);
+        // What is tried shows at once: the loudest is the full one.
+        const auto shown = [&](int row, const char* what) { return remote().speakers()[row].toMap().value(what).toDouble(); };
+        QCOMPARE(shown(1, "volume"), 100.0);
+        QCOMPARE(shown(0, "volume"), 68.0);
+        QCOMPARE(shown(1, "offsetMs"), 91.75);
         QCOMPARE(remote().calibration().value("state").toString(), QString("running"));
         hear(1, chirps, 91.75, 60, 0, guestGain());
         QTRY_COMPARE_WITH_TIMEOUT(remote().calibration().value("limited").toStringList(), QStringList { "speakerA" }, 7500);
@@ -751,6 +756,8 @@ private slots:
         hear(2, chirps, 91.75, matchedPlayerVolume, 0, guestGain());
         QTRY_VERIFY_WITH_TIMEOUT(guestOffset() < 10, 7500);
         QCOMPARE_LT(std::abs(guestOffset() - 91.75 + guestDelay * 1000), 0.5);
+        QCOMPARE_LT(std::abs(shown(1, "offsetMs") - playerOffset + guestDelay * 1000), 0.5);
+        QCOMPARE(shown(0, "offsetMs"), playerOffset);
         hear(3, chirps, 91.75, matchedPlayerVolume, guestOffset() - 91.75, guestGain());
         // In step: the chord, as loud as was found and on a stream without
         // the strikes that are left.
@@ -816,7 +823,11 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(guestGain() > chirpGain, 14000);
         hear(1, retry, savedOffset, matchedPlayerVolume, 0, guestGain());
         QTRY_VERIFY_WITH_TIMEOUT(guestOffset() < savedOffset - 50, 7500);
+        QVERIFY(shown(0, "volume") != trim);
         remote().cancelCalibration();
+        QCOMPARE(shown(0, "volume"), double(trim));
+        QCOMPARE(shown(1, "volume"), 100.0);
+        QCOMPARE(shown(1, "offsetMs"), savedOffset);
         QCOMPARE(remote().calibration().value("error").toString(), QString("interrupted"));
         QTRY_COMPARE(stream(), music);
         QTRY_COMPARE(guestOffset(), savedOffset);

@@ -28,6 +28,9 @@ public:
     bool finished() const;
     bool unsteady(qsizetype speaker) const;
     QList<std::optional<int>> trims() const;
+    // What the trims come to as it stands, the unheard ones included: how
+    // loud each is played now against the loudest.
+    QList<int> levels() const;
     QList<qsizetype> quiet() const;
     bool clipped() const { return clipped_; }
 

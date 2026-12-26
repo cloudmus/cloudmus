@@ -14,6 +14,7 @@
 #include <QSpinBox>
 #include <QStringList>
 #include <QVBoxLayout>
+#include <QVariantAnimation>
 
 #include <array>
 
@@ -40,12 +41,46 @@ constexpr int kMaxWidth = 440;
 // A correction is sent once the number has settled: each one makes the
 // speaker start anew.
 constexpr int kOffsetSettleMs = 300;
+constexpr int kGlideMs = 500;
 
 QFont emojiFont()
 {
     QFont font = Theme::font(Theme::TextStyle::Body);
     font.setPixelSize(kEmojiPixels);
     return font;
+}
+
+// Moves a slider or a spin box to a value without it counting as the user's
+// change; the user's own ends it.
+template <typename Control>
+QVariantAnimation* makeGlide(Control* control)
+{
+    auto* glide = new QVariantAnimation(control);
+    glide->setDuration(kGlideMs);
+    glide->setEasingCurve(QEasingCurve::OutCubic);
+    QObject::connect(glide, &QVariantAnimation::valueChanged, control, [control](const QVariant& value) {
+        const QSignalBlocker block(control);
+        control->setValue(value.toInt());
+    });
+    QObject::connect(control, &Control::valueChanged, glide, &QAbstractAnimation::stop);
+    return glide;
+}
+
+template <typename Control>
+void showValue(Control* control, QVariantAnimation* glide, int value, bool animated)
+{
+    const bool gliding = glide->state() == QAbstractAnimation::Running;
+    if ((gliding ? glide->endValue().toInt() : control->value()) == value)
+        return;
+    glide->stop();
+    if (animated && control->isVisible()) {
+        glide->setStartValue(control->value());
+        glide->setEndValue(value);
+        glide->start();
+        return;
+    }
+    const QSignalBlocker block(control);
+    control->setValue(value);
 }
 
 // This device as its icon, a guest as its animal.
@@ -427,6 +462,7 @@ void SpeakerRoom::rebuildRows(const QVariantList& speakers)
         row.volume->setObjectName(QStringLiteral("speakerVolume"));
         row.volume->setAccessibleName(tr("Volume"));
         row.volume->setRange(0, 100);
+        row.volume->setValueShownDisabled(true); // the calibration moves it
         row.volume->setPageStep(10);
         row.volume->setValueBubble([](int volume) { return QStringLiteral("%1%").arg(volume); });
         connect(row.volume, &QSlider::valueChanged, this, [this, id](int value) { remote_.setSpeakerVolume(id, value); });
@@ -443,6 +479,9 @@ void SpeakerRoom::rebuildRows(const QVariantList& speakers)
             kOffsetSettleMs, [this, id, offset]() { remote_.setSpeakerOffset(id, offset->value()); }, offset);
         row.offsetSettled = settled;
         connect(offset, &QSpinBox::valueChanged, settled, [settled]() { settled->trigger(); });
+
+        row.volumeGlide = makeGlide(row.volume);
+        row.offsetGlide = makeGlide(row.offset);
 
         row.reset = new QPushButton(rowsBox_);
         row.reset->setObjectName(QStringLiteral("speakerOffsetReset"));
@@ -513,17 +552,14 @@ void SpeakerRoom::refresh()
         if (!speaker.value(QStringLiteral("own")).toBool())
             row.who->setText(speaker.value(QStringLiteral("emoji")).toString());
         row.who->setChecked(marked.contains(row.id));
-        if (!row.volume->isSliderDown()) {
-            const QSignalBlocker block(row.volume);
-            row.volume->setValue(speaker.value(QStringLiteral("volume")).toInt());
-        }
-        if (!row.offsetSettled->isPending()) {
-            const QSignalBlocker block(row.offset);
-            row.offset->setValue(qRound(speaker.value(QStringLiteral("offsetMs")).toDouble()));
-        }
+        const int offset = qRound(speaker.value(QStringLiteral("offsetMs")).toDouble());
+        if (!row.volume->isSliderDown())
+            showValue(row.volume, row.volumeGlide, speaker.value(QStringLiteral("volume")).toInt(), calibrating);
+        if (!row.offsetSettled->isPending())
+            showValue(row.offset, row.offsetGlide, offset, calibrating);
         row.volume->setEnabled(!calibrating);
         row.offset->setEnabled(!calibrating);
-        row.reset->setEnabled(!calibrating && row.offset->value() != 0);
+        row.reset->setEnabled(!calibrating && (row.offsetSettled->isPending() ? row.offset->value() : offset) != 0);
         if (row.signal)
             row.signal->setSignal(calibrationSeen_ ? measured.value(row.id).toMap() : QVariantMap());
         if (row.limited)

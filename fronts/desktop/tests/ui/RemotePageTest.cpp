@@ -379,9 +379,18 @@ private slots:
         QCOMPARE(waves.size(), 2);
         QTRY_VERIFY_WITH_TIMEOUT(!waves[0]->toolTip().isEmpty() && !waves[1]->toolTip().isEmpty(), 15000);
         QVERIFY(waves[0]->toolTip() != waves[1]->toolTip());
+        // The sliders show what is tried, and go back when it's called off.
+        const auto volumes = panel->findChildren<QSlider*>(QStringLiteral("speakerVolume"));
+        QCOMPARE(volumes.size(), 2);
+        const auto tried = [&](int row) { return remote().speakers()[row].toMap().value(QStringLiteral("volume")).toInt(); };
+        QTRY_VERIFY(tried(0) < 90);
+        QTRY_COMPARE(volumes[0]->value(), tried(0));
+        QCOMPARE(volumes[1]->value(), 100);
         shoot(*panel, QStringLiteral("speakers-hearing"));
         adjust->click();
         QVERIFY(!level->isVisible());
+        QTRY_COMPARE(volumes[0]->value(), 100);
+        QCOMPARE(core_->settings().webRemoteSpeakerTrim(), 100);
         panel->close();
         QTRY_VERIFY(panel.isNull());
     }

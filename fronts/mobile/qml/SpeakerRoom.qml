@@ -171,6 +171,11 @@ ColumnLayout {
                         value: row.speaker && row.speaker.volume !== undefined ? row.speaker.volume : 100
                         restoreMode: Binding.RestoreNone
                     }
+                    // To what the calibration tries.
+                    Behavior on value {
+                        enabled: room.calibrating
+                        NumberAnimation { duration: Theme.durationGlide; easing.type: Easing.OutCubic }
+                    }
                 }
                 Text {
                     Layout.preferredWidth: Theme.dp(44)
@@ -209,6 +214,7 @@ ColumnLayout {
                     property int pending: 0
                     value: settled.running ? pending : row.speaker ? Math.round(row.speaker.offsetMs) : 0
                     enabled: !room.calibrating
+                    gliding: room.calibrating
                     from: -room.offsetMax
                     to: room.offsetMax
                     step: room.offsetStep
