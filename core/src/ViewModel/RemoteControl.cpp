@@ -122,7 +122,7 @@ QString RemoteControl::describeCalibration() const
     const bool silent = calibration.value("silent").toBool();
     if (silent && (state == u"running" || error == u"not_heard"))
         return tr("Nothing at all comes from the microphone. Check that it's on and not muted, or choose another one "
-                  "in Settings, Web remote.");
+                  "under the button that adjusts them.");
     if (state == u"running")
         return tr("Keep the microphone where you listen, and quiet around. The speakers play their notes in turn.");
     if (state == u"done") {

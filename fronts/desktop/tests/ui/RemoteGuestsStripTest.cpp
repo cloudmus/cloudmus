@@ -141,7 +141,7 @@ private slots:
         App::DesktopCore desktopCore;
         Ui::MainWindow window(desktopCore);
         for (const QAction* action : window.findChildren<QAction*>()) {
-            QVERIFY2(!action->text().contains(QStringLiteral("Web remote"), Qt::CaseInsensitive),
+            QVERIFY2(!action->text().contains(QStringLiteral("Remote and speakers"), Qt::CaseInsensitive),
                 qPrintable(action->text()));
         }
     }

@@ -41,7 +41,7 @@ RemotePage::RemotePage(ViewModel::RemoteControl& remote, QObject* parent)
 {
 }
 
-QString RemotePage::title() const { return tr("Web remote"); }
+QString RemotePage::title() const { return tr("Remote and speakers"); }
 
 int RemotePage::estimatedHeight() const { return remote_.enabled() ? 420 : 120; }
 
@@ -55,14 +55,14 @@ QWidget* RemotePage::createWidget(QWidget* parent)
     refreshTimer_->setInterval(kAddressRefreshMs);
     connect(refreshTimer_, &QTimer::timeout, &remote_, &ViewModel::RemoteControl::refreshAddresses);
 
-    enabledCheck_ = new QCheckBox(tr("Let devices on this network control the music"), widget);
+    enabledCheck_ = new QCheckBox(tr("Let devices on this network connect"), widget);
     enabledCheck_->setFont(Theme::font(Theme::TextStyle::Body));
     enabledCheck_->setChecked(remote_.enabled());
     connect(enabledCheck_, &QCheckBox::toggled, this, [this](bool on) { remote_.setEnabled(on); });
 
     auto* description = makeHint(widget,
-        tr("Anyone who scans the code or gets the link can play, skip and change the queue. "
-           "Your playlists and likes aren't shown."));
+        tr("A phone or a computer that scans the code or opens the link becomes a remote: it can play, skip and "
+           "change the queue. If you allow it below, it's a speaker too. Your playlists and likes aren't shown."));
     description->setWordWrap(true);
 
     errorLabel_ = new QLabel(widget);

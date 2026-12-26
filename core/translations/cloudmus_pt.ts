@@ -213,6 +213,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Está disponível uma nova versão do CloudMus</translation>
     </message>
     <message>
+        <source>A phone or a computer that scans the code or opens the link becomes a remote: it can play, skip and change the queue. If you allow it below, it&apos;s a speaker too. Your playlists and likes aren&apos;t shown.</source>
+        <translation>Um telefone ou computador que leia o código ou abra o link torna-se um comando: pode reproduzir, saltar faixas e alterar a fila. Se o permitir abaixo, é também uma coluna. As suas playlists e os seus gostos não são mostrados.</translation>
+    </message>
+    <message>
         <source>A switched-off source isn&apos;t shown.</source>
         <translation>Uma fonte desativada não é mostrada.</translation>
     </message>
@@ -385,10 +389,6 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
     <message>
         <source>Another network</source>
         <translation>Outra rede</translation>
-    </message>
-    <message>
-        <source>Anyone who scans the code or gets the link can play, skip and change the queue. Your playlists and likes aren&apos;t shown.</source>
-        <translation>Quem ler o código ou receber o link pode reproduzir, saltar faixas e alterar a fila. As suas playlists e os seus gostos não são mostrados.</translation>
     </message>
     <message>
         <source>App</source>
@@ -1168,8 +1168,8 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Abrir o CloudMus ao iniciar sessão no sistema</translation>
     </message>
     <message>
-        <source>Let devices on this network control the music</source>
-        <translation>Permitir que os dispositivos desta rede controlem a música</translation>
+        <source>Let devices on this network connect</source>
+        <translation>Permitir que dispositivos desta rede se liguem</translation>
     </message>
     <message>
         <source>Let guests play the sound on their devices</source>
@@ -1462,8 +1462,8 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Não suportado por este ambiente de trabalho.</translation>
     </message>
     <message>
-        <source>Nothing at all comes from the microphone. Check that it&apos;s on and not muted, or choose another one in Settings, Web remote.</source>
-        <translation>Não chega nada do microfone. Verifique se está ligado e com som, ou escolha outro em Definições, Comando web.</translation>
+        <source>Nothing at all comes from the microphone. Check that it&apos;s on and not muted, or choose another one under the button that adjusts them.</source>
+        <translation>Não chega nada do microfone. Verifique se está ligado e com som, ou escolha outro por baixo do botão de ajuste.</translation>
     </message>
     <message>
         <source>Nothing found</source>
@@ -1846,6 +1846,14 @@ Concorda em usar as transferências apenas desta forma?</translation>
         <translation>Recarregar a onda</translation>
     </message>
     <message>
+        <source>Remote and speakers</source>
+        <translation>Comando e colunas</translation>
+    </message>
+    <message>
+        <source>Remote and speakers settings</source>
+        <translation>Definições do comando e das colunas</translation>
+    </message>
+    <message>
         <source>Remove</source>
         <translation>Remover</translation>
     </message>
@@ -2023,12 +2031,12 @@ Concorda em usar as transferências apenas desta forma?</translation>
         <translation>Escala</translation>
     </message>
     <message>
-        <source>Scan the code in CloudMus again: Settings, Web remote.</source>
-        <translation>Leia de novo o código no CloudMus: Definições, Comando web.</translation>
+        <source>Scan the code in CloudMus again: Settings, Remote and speakers.</source>
+        <translation>Leia de novo o código no CloudMus: Definições, Comando e colunas.</translation>
     </message>
     <message>
-        <source>Scan the code in CloudMus: Settings, Web remote.</source>
-        <translation>Leia o código no CloudMus: Definições, Comando web.</translation>
+        <source>Scan the code in CloudMus: Settings, Remote and speakers.</source>
+        <translation>Leia o código no CloudMus: Definições, Comando e colunas.</translation>
     </message>
     <message>
         <source>Scan the code with your phone&apos;s camera and sign in on the phone. Both devices have to be on one network.</source>
@@ -2741,14 +2749,6 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>Waiting for the code %1 to be confirmed</source>
         <translation>À espera que o código %1 seja confirmado</translation>
-    </message>
-    <message>
-        <source>Web remote</source>
-        <translation>Comando web</translation>
-    </message>
-    <message>
-        <source>Web remote settings</source>
-        <translation>Definições do comando web</translation>
     </message>
     <message>
         <source>Welcome to CloudMus</source>

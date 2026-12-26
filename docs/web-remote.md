@@ -9,9 +9,9 @@ is in `core/`, as `WebRemote::` (`core/src/WebRemote/`) with
 
 ## In the app
 
-- Desktop: Settings → Web remote (`Ui::Settings::RemotePage`), and connected
+- Desktop: Settings → Remote and speakers (`Ui::Settings::RemotePage`), and connected
   guests at the bottom-left of `HeroPanel` (`Ui::RemoteGuestsStrip`).
-- Mobile: Settings → Web remote (`RemoteSettingsPage.qml`), and connected
+- Mobile: Settings → Remote and speakers (`RemoteSettingsPage.qml`), and connected
   guests at the bottom-left of the player hero (`RemoteGuestsStrip.qml`); on
   Android the service stays in the foreground while it's on, and holds a Wi-Fi
   lock while a page is open (`docs/android.md`, "Web remote").
@@ -43,7 +43,7 @@ and lets them rejoin only on an explicit reconnect (`manual=1`). **Block**
 kicks the guest (`reason: "blocked"`), persists their `clientId` and normalized
 non-loopback IPv4 address in `Config::Settings` (surviving restarts and
 "New code"), and rejects future requests with `403 blocked` until unblocked in
-Settings → Web remote.
+Settings → Remote and speakers.
 
 ## Guest speakers
 

@@ -216,6 +216,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Даступная новая версія CloudMus</translation>
     </message>
     <message>
+        <source>A phone or a computer that scans the code or opens the link becomes a remote: it can play, skip and change the queue. If you allow it below, it&apos;s a speaker too. Your playlists and likes aren&apos;t shown.</source>
+        <translation>Тэлефон або камп&apos;ютар, які адсканіруе код ці адкрые спасылку, стане пультам: зможа ўключаць і пераключаць музыку і змяняць чаргу. А калі дазволіць ніжэй, то і калонкай. Вашы плэйлісты і лайкі не паказваюцца.</translation>
+    </message>
+    <message>
         <source>A switched-off source isn&apos;t shown.</source>
         <translation>Выключаная крыніца не паказваецца.</translation>
     </message>
@@ -390,10 +394,6 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Another network</source>
         <translation>Іншая сетка</translation>
-    </message>
-    <message>
-        <source>Anyone who scans the code or gets the link can play, skip and change the queue. Your playlists and likes aren&apos;t shown.</source>
-        <translation>Любы, хто адсканіруе код ці атрымае спасылку, зможа ўключаць і пераключаць музыку і змяняць чаргу. Вашы плэйлісты і лайкі не паказваюцца.</translation>
     </message>
     <message>
         <source>App</source>
@@ -1176,8 +1176,8 @@ You can try again later or download the new version yourself.</source>
         <translation>Запускаць CloudMus пры ўваходзе ў сістэму</translation>
     </message>
     <message>
-        <source>Let devices on this network control the music</source>
-        <translation>Кіраванне музыкай з прылад у гэтай сетцы</translation>
+        <source>Let devices on this network connect</source>
+        <translation>Падключаць прылады ў гэтай сетцы</translation>
     </message>
     <message>
         <source>Let guests play the sound on their devices</source>
@@ -1470,8 +1470,8 @@ You can try again later or download the new version yourself.</source>
         <translation>Не падтрымліваецца гэтым працоўным сталом.</translation>
     </message>
     <message>
-        <source>Nothing at all comes from the microphone. Check that it&apos;s on and not muted, or choose another one in Settings, Web remote.</source>
-        <translation>З мікрафона не прыходзіць увогуле нічога. Праверце, што ён уключаны і не заглушаны, або выберыце іншы ў наладах, у раздзеле «Вэб-пульт».</translation>
+        <source>Nothing at all comes from the microphone. Check that it&apos;s on and not muted, or choose another one under the button that adjusts them.</source>
+        <translation>З мікрафона не прыходзіць увогуле нічога. Праверце, што ён уключаны і не заглушаны, або выберыце іншы пад кнопкай наладкі.</translation>
     </message>
     <message>
         <source>Nothing found</source>
@@ -1854,6 +1854,14 @@ Do you agree to use downloads only this way?</source>
         <translation>Перазагрузіць хвалю</translation>
     </message>
     <message>
+        <source>Remote and speakers</source>
+        <translation>Пульт і калонкі</translation>
+    </message>
+    <message>
+        <source>Remote and speakers settings</source>
+        <translation>Налады пульта і калонак</translation>
+    </message>
+    <message>
         <source>Remove</source>
         <translation>Выдаліць</translation>
     </message>
@@ -2031,12 +2039,12 @@ Do you agree to use downloads only this way?</source>
         <translation>Маштаб</translation>
     </message>
     <message>
-        <source>Scan the code in CloudMus again: Settings, Web remote.</source>
-        <translation>Адсканіруйце код у CloudMus нанова: Налады, Вэб-пульт.</translation>
+        <source>Scan the code in CloudMus again: Settings, Remote and speakers.</source>
+        <translation>Адсканіруйце код у CloudMus нанова: Налады, Пульт і калонкі.</translation>
     </message>
     <message>
-        <source>Scan the code in CloudMus: Settings, Web remote.</source>
-        <translation>Адсканіруйце код у CloudMus: Налады, Вэб-пульт.</translation>
+        <source>Scan the code in CloudMus: Settings, Remote and speakers.</source>
+        <translation>Адсканіруйце код у CloudMus: Налады, Пульт і калонкі.</translation>
     </message>
     <message>
         <source>Scan the code with your phone&apos;s camera and sign in on the phone. Both devices have to be on one network.</source>
@@ -2749,14 +2757,6 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Waiting for the code %1 to be confirmed</source>
         <translation>Чакаем пацвярджэння кода %1</translation>
-    </message>
-    <message>
-        <source>Web remote</source>
-        <translation>Вэб-пульт</translation>
-    </message>
-    <message>
-        <source>Web remote settings</source>
-        <translation>Налады вэб-пульта</translation>
     </message>
     <message>
         <source>Welcome to CloudMus</source>

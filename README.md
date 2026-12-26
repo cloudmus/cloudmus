@@ -73,10 +73,12 @@ Spotify, Apple Music, SoundCloud, TuneIn, VK Music, Zvuk (Sber) and others.
   X11, Windows and macOS.
 - **On your phone and in the car** — the Android app runs on phones and car
   head units, plays in the background and works with Android Auto.
-- **A remote for guests** — turn on Settings → Web remote and anyone on the
-  same network scans a QR code to open the queue in a phone's browser: play,
-  skip, search and add tracks, reorder or remove them, change the volume.
-  Your playlists and likes stay out of it.
+- **A remote for guests, and speakers** — turn on Settings → Remote and
+  speakers and anyone on the same network scans a QR code to open the queue in a
+  phone's browser: play, skip, search and add tracks, reorder or remove them,
+  change the volume. If you allow it, their devices also play the sound together
+  with yours, each as a speaker in the room. Your playlists and likes stay out
+  of it.
 - **Proxies per service** — HTTP and SOCKS5 proxies, chosen per source;
   streams and covers go through them too.
 - **Picks up where you left off** — the last playlist and track are

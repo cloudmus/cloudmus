@@ -213,6 +213,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Une nouvelle version de CloudMus est disponible</translation>
     </message>
     <message>
+        <source>A phone or a computer that scans the code or opens the link becomes a remote: it can play, skip and change the queue. If you allow it below, it&apos;s a speaker too. Your playlists and likes aren&apos;t shown.</source>
+        <translation>Un téléphone ou un ordinateur qui scanne le code ou ouvre le lien devient une télécommande : il peut lancer la lecture, passer des titres et modifier la file d&apos;attente. Si vous l&apos;autorisez plus bas, c&apos;est aussi une enceinte. Vos playlists et vos j&apos;aime ne sont pas affichés.</translation>
+    </message>
+    <message>
         <source>A switched-off source isn&apos;t shown.</source>
         <translation>Une source désactivée n’est pas affichée.</translation>
     </message>
@@ -385,10 +389,6 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
     <message>
         <source>Another network</source>
         <translation>Autre réseau</translation>
-    </message>
-    <message>
-        <source>Anyone who scans the code or gets the link can play, skip and change the queue. Your playlists and likes aren&apos;t shown.</source>
-        <translation>Toute personne qui scanne le code ou reçoit le lien peut lancer la lecture, passer des titres et modifier la file d&apos;attente. Vos playlists et vos j&apos;aime ne sont pas affichés.</translation>
     </message>
     <message>
         <source>App</source>
@@ -1168,8 +1168,8 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Lancer CloudMus à l’ouverture de session</translation>
     </message>
     <message>
-        <source>Let devices on this network control the music</source>
-        <translation>Laisser les appareils de ce réseau contrôler la musique</translation>
+        <source>Let devices on this network connect</source>
+        <translation>Autoriser les appareils de ce réseau à se connecter</translation>
     </message>
     <message>
         <source>Let guests play the sound on their devices</source>
@@ -1462,8 +1462,8 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Non pris en charge par ce bureau.</translation>
     </message>
     <message>
-        <source>Nothing at all comes from the microphone. Check that it&apos;s on and not muted, or choose another one in Settings, Web remote.</source>
-        <translation>Rien ne vient du micro. Vérifiez qu&apos;il est allumé et non coupé, ou choisissez-en un autre dans Paramètres, Télécommande web.</translation>
+        <source>Nothing at all comes from the microphone. Check that it&apos;s on and not muted, or choose another one under the button that adjusts them.</source>
+        <translation>Rien ne vient du micro. Vérifiez qu&apos;il est allumé et non coupé, ou choisissez-en un autre sous le bouton de réglage.</translation>
     </message>
     <message>
         <source>Nothing found</source>
@@ -1846,6 +1846,14 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
         <translation>Recharger la vague</translation>
     </message>
     <message>
+        <source>Remote and speakers</source>
+        <translation>Télécommande et enceintes</translation>
+    </message>
+    <message>
+        <source>Remote and speakers settings</source>
+        <translation>Paramètres de la télécommande et des enceintes</translation>
+    </message>
+    <message>
         <source>Remove</source>
         <translation>Supprimer</translation>
     </message>
@@ -2023,12 +2031,12 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
         <translation>Échelle</translation>
     </message>
     <message>
-        <source>Scan the code in CloudMus again: Settings, Web remote.</source>
-        <translation>Scannez à nouveau le code dans CloudMus : Paramètres, Télécommande web.</translation>
+        <source>Scan the code in CloudMus again: Settings, Remote and speakers.</source>
+        <translation>Scannez à nouveau le code dans CloudMus : Paramètres, Télécommande et enceintes.</translation>
     </message>
     <message>
-        <source>Scan the code in CloudMus: Settings, Web remote.</source>
-        <translation>Scannez le code dans CloudMus : Paramètres, Télécommande web.</translation>
+        <source>Scan the code in CloudMus: Settings, Remote and speakers.</source>
+        <translation>Scannez le code dans CloudMus : Paramètres, Télécommande et enceintes.</translation>
     </message>
     <message>
         <source>Scan the code with your phone&apos;s camera and sign in on the phone. Both devices have to be on one network.</source>
@@ -2741,14 +2749,6 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
     <message>
         <source>Waiting for the code %1 to be confirmed</source>
         <translation>En attente de la confirmation du code %1</translation>
-    </message>
-    <message>
-        <source>Web remote</source>
-        <translation>Télécommande web</translation>
-    </message>
-    <message>
-        <source>Web remote settings</source>
-        <translation>Réglages de la télécommande web</translation>
     </message>
     <message>
         <source>Welcome to CloudMus</source>

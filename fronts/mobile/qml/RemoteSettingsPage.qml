@@ -5,7 +5,7 @@ import QtQuick.Layouts
 // a new key when old links should stop working.
 SettingsSubpage {
     id: page
-    title: qsTr("Web remote")
+    title: qsTr("Remote and speakers")
 
     // To the sheet with the speakers.
     signal speakersRequested()
@@ -41,8 +41,8 @@ SettingsSubpage {
     SettingsGroup {
         SettingSwitch {
             objectName: "remoteEnabled"
-            title: qsTr("Let devices on this network control the music")
-            description: qsTr("Anyone who scans the code or gets the link can play, skip and change the queue. Your playlists and likes aren't shown.")
+            title: qsTr("Let devices on this network connect")
+            description: qsTr("A phone or a computer that scans the code or opens the link becomes a remote: it can play, skip and change the queue. If you allow it below, it's a speaker too. Your playlists and likes aren't shown.")
             checked: page.remoteEnabled
             onToggled: (checked) => { if (page.remote) page.remote.setEnabled(checked) }
         }

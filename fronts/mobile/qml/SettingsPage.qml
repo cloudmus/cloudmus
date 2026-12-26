@@ -68,7 +68,7 @@ SettingsSubpage {
         SettingsRow {
             objectName: "remoteSettingsRow"
             iconSource: "qrc:/icons/smartphone.svg"
-            text: qsTr("Web remote")
+            text: qsTr("Remote and speakers")
             onClicked: page.remoteRequested()
         }
         SettingsRow {

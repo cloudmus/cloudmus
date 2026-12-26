@@ -30,7 +30,7 @@ Sheet {
             objectName: "speakersSettings"
             iconName: "tune"
             color: Theme.inkSecondary
-            Accessible.name: qsTr("Web remote settings")
+            Accessible.name: qsTr("Remote and speakers settings")
             onClicked: {
                 sheet.close()
                 sheet.settingsRequested()

@@ -33,8 +33,8 @@ SpeakersPanel::SpeakersPanel(ViewModel::RemoteControl& remote, QWidget* parent)
     settings->setObjectName(QStringLiteral("speakersSettings"));
     settings->setProperty("variant", "icon");
     settings->setIcon(Theme::icon(QStringLiteral("tune"), Theme::IconColor::InkSecondary, 16));
-    settings->setToolTip(tr("Web remote settings"));
-    settings->setAccessibleName(tr("Web remote settings"));
+    settings->setToolTip(tr("Remote and speakers settings"));
+    settings->setAccessibleName(tr("Remote and speakers settings"));
     connect(settings, &QPushButton::clicked, this, [this]() {
         toSettings_ = true;
         close();

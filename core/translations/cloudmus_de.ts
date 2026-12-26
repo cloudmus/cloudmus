@@ -213,6 +213,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Eine neue Version von CloudMus ist verfügbar</translation>
     </message>
     <message>
+        <source>A phone or a computer that scans the code or opens the link becomes a remote: it can play, skip and change the queue. If you allow it below, it&apos;s a speaker too. Your playlists and likes aren&apos;t shown.</source>
+        <translation>Ein Telefon oder Computer, der den Code scannt oder den Link öffnet, wird zur Fernbedienung: Er kann Musik abspielen, überspringen und die Warteschlange ändern. Wenn Sie es unten erlauben, ist er auch ein Lautsprecher. Ihre Playlists und Likes werden nicht gezeigt.</translation>
+    </message>
+    <message>
         <source>A switched-off source isn&apos;t shown.</source>
         <translation>Eine ausgeschaltete Quelle wird nicht angezeigt.</translation>
     </message>
@@ -385,10 +389,6 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
     <message>
         <source>Another network</source>
         <translation>Anderes Netzwerk</translation>
-    </message>
-    <message>
-        <source>Anyone who scans the code or gets the link can play, skip and change the queue. Your playlists and likes aren&apos;t shown.</source>
-        <translation>Wer den Code scannt oder den Link bekommt, kann Musik abspielen, überspringen und die Warteschlange ändern. Ihre Playlists und Likes werden nicht gezeigt.</translation>
     </message>
     <message>
         <source>App</source>
@@ -1168,8 +1168,8 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>CloudMus bei der Anmeldung starten</translation>
     </message>
     <message>
-        <source>Let devices on this network control the music</source>
-        <translation>Geräte in diesem Netzwerk die Musik steuern lassen</translation>
+        <source>Let devices on this network connect</source>
+        <translation>Geräte in diesem Netzwerk verbinden lassen</translation>
     </message>
     <message>
         <source>Let guests play the sound on their devices</source>
@@ -1462,8 +1462,8 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Wird von diesem Desktop nicht unterstützt.</translation>
     </message>
     <message>
-        <source>Nothing at all comes from the microphone. Check that it&apos;s on and not muted, or choose another one in Settings, Web remote.</source>
-        <translation>Vom Mikrofon kommt überhaupt nichts. Prüfe, ob es eingeschaltet und nicht stummgeschaltet ist, oder wähle in den Einstellungen unter „Web-Fernbedienung“ ein anderes.</translation>
+        <source>Nothing at all comes from the microphone. Check that it&apos;s on and not muted, or choose another one under the button that adjusts them.</source>
+        <translation>Vom Mikrofon kommt überhaupt nichts. Prüfe, ob es eingeschaltet und nicht stummgeschaltet ist, oder wähle unter der Taste zum Abstimmen ein anderes.</translation>
     </message>
     <message>
         <source>Nothing found</source>
@@ -1846,6 +1846,14 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Welle neu laden</translation>
     </message>
     <message>
+        <source>Remote and speakers</source>
+        <translation>Fernbedienung und Boxen</translation>
+    </message>
+    <message>
+        <source>Remote and speakers settings</source>
+        <translation>Einstellungen für Fernbedienung und Boxen</translation>
+    </message>
+    <message>
         <source>Remove</source>
         <translation>Entfernen</translation>
     </message>
@@ -2023,12 +2031,12 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Skalierung</translation>
     </message>
     <message>
-        <source>Scan the code in CloudMus again: Settings, Web remote.</source>
-        <translation>Scannen Sie den Code in CloudMus erneut: Einstellungen, Web-Fernbedienung.</translation>
+        <source>Scan the code in CloudMus again: Settings, Remote and speakers.</source>
+        <translation>Scannen Sie den Code in CloudMus erneut: Einstellungen, Fernbedienung und Boxen.</translation>
     </message>
     <message>
-        <source>Scan the code in CloudMus: Settings, Web remote.</source>
-        <translation>Scannen Sie den Code in CloudMus: Einstellungen, Web-Fernbedienung.</translation>
+        <source>Scan the code in CloudMus: Settings, Remote and speakers.</source>
+        <translation>Scannen Sie den Code in CloudMus: Einstellungen, Fernbedienung und Boxen.</translation>
     </message>
     <message>
         <source>Scan the code with your phone&apos;s camera and sign in on the phone. Both devices have to be on one network.</source>
@@ -2741,14 +2749,6 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>Waiting for the code %1 to be confirmed</source>
         <translation>Warten auf die Bestätigung des Codes %1</translation>
-    </message>
-    <message>
-        <source>Web remote</source>
-        <translation>Web-Fernbedienung</translation>
-    </message>
-    <message>
-        <source>Web remote settings</source>
-        <translation>Einstellungen der Web-Fernbedienung</translation>
     </message>
     <message>
         <source>Welcome to CloudMus</source>

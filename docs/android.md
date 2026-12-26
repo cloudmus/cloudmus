@@ -591,7 +591,7 @@ card:
 
 The web remote (`docs/web-remote.md`) runs in the `:playback` process, owned by
 `App::Core` (`ViewModel::RemoteControl`) and offered to the views over Qt Remote
-Objects (`RemoteSettingsPage.qml`, under Settings → Web remote).
+Objects (`RemoteSettingsPage.qml`, under Settings → Remote and speakers).
 
 - **Addresses**: `ServiceMain.cpp` supplies `RemoteControl::setAddressProvider()`
   from `LocalAddresses.hosts()`, so links use the same interface ranking as

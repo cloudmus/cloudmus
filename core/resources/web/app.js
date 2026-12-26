@@ -1850,7 +1850,7 @@ function expired() {
   stream?.abort();
   clearTimeout(retry);
   try { localStorage.removeItem(KEY_STORE); } catch { /* none there */ }
-  notice(t("This link doesn't work any more"), t("Scan the code in CloudMus again: Settings, Web remote."));
+  notice(t("This link doesn't work any more"), t("Scan the code in CloudMus again: Settings, Remote and speakers."));
 }
 function disconnected() {
   over = true;
@@ -1900,7 +1900,7 @@ async function start() {
     $(id).setAttribute("aria-label", label);
   }
   if (!key) {
-    notice(t("Open the remote by its code"), t("Scan the code in CloudMus: Settings, Web remote."));
+    notice(t("Open the remote by its code"), t("Scan the code in CloudMus: Settings, Remote and speakers."));
     return;
   }
   $("to-current").append(icon("arrow_downward"));
