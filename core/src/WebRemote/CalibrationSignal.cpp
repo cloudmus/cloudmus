@@ -46,6 +46,7 @@ struct WakeNote {
 };
 constexpr std::array kWakeNotes { WakeNote { 1.35, 293.66 }, WakeNote { 2.7, 349.23 }, WakeNote { 4.65, 440 } };
 constexpr double kWakeGain = 0.35;
+constexpr double kHeardSeconds = 0.8;
 constexpr double kSweepGain = 0.16;
 constexpr double kStartHz = 1000;
 constexpr double kSweepHzPerSecond = 100000;
@@ -281,6 +282,18 @@ double CalibrationSignal::duration() const
     for (qsizetype index = 0; index < speakers_.size(); ++index)
         end = std::max(end, slot(index, rounds_ - 1) + speakers_[index].sourceShiftSeconds);
     return end + strikeSeconds;
+}
+
+bool CalibrationSignal::sounds(qsizetype speaker, double seconds) const
+{
+    const auto during = [seconds](double start) { return seconds >= start && seconds < start + kHeardSeconds; };
+    if (std::ranges::any_of(kWakeNotes, [&](const auto& note) { return during(note.at); }))
+        return true;
+    for (int round = 0; round < rounds_; ++round) {
+        if (during(slot(speaker, round)))
+            return true;
+    }
+    return false;
 }
 
 double CalibrationSignal::roundReadyAt(int round, const Corrections& corrections) const

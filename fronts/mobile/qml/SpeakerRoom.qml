@@ -23,6 +23,9 @@ ColumnLayout {
     property string chosenId
     readonly property var chosen: speakers.find((speaker) => speaker.id === chosenId)
                                   || (speakers.length > 0 ? speakers[0] : null)
+    // Whose place and row are lit: the chosen one's, or, as nothing is chosen
+    // while adjusting, those of who is heard.
+    readonly property var marked: calibrating ? (calibration.state.sounding || []) : chosen ? [chosen.id] : []
     readonly property bool guestChosen: chosen !== null && !chosen.own
 
     spacing: Theme.dp(12)
@@ -39,8 +42,8 @@ ColumnLayout {
             AbstractButton {
                 id: place
                 required property var modelData
-                readonly property bool chosen: room.chosen !== null && room.chosen.place === modelData.place
                 readonly property var here: room.speakers.filter((speaker) => speaker.place === modelData.place)
+                readonly property bool chosen: here.some((speaker) => room.marked.includes(speaker.id))
                 objectName: "speakerPlace-" + modelData.place
                 Layout.fillWidth: true
                 implicitHeight: Theme.dp(68)
@@ -94,6 +97,8 @@ ColumnLayout {
                                     required property var modelData
                                     width: Theme.dp(20)
                                     height: Theme.dp(20)
+                                    scale: room.calibrating && room.marked.includes(modelData.id) ? 1.35 : 1
+                                    Behavior on scale { NumberAnimation { duration: Theme.durationFast; easing.type: Easing.OutCubic } }
                                     IconImage {
                                         anchors.fill: parent
                                         visible: who.modelData.own
@@ -138,7 +143,7 @@ ColumnLayout {
                     objectName: "speakerChip"
                     Layout.preferredWidth: Theme.dp(56)
                     checkable: false
-                    checked: room.chosen !== null && room.chosen.id === row.speakerId
+                    checked: row.speaker !== null && room.marked.includes(row.speakerId)
                     iconSource: row.own ? "qrc:/icons/speaker.svg" : ""
                     Accessible.name: row.own ? qsTr("This device") : row.speaker ? row.speaker.emoji : ""
                     onClicked: room.chosenId = row.speakerId

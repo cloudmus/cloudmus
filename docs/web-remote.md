@@ -131,6 +131,9 @@ are at most eight rounds, and at least four must fit in the track. It takes
 about 25 seconds with one guest, up to a minute if it doesn't settle. A round
 during which changes were still taking effect isn't counted.
 
+The panel lights the place and the row of whoever is heard at the moment (the
+calibration's `sounding`), by the timeline and how late each was last measured.
+
 The microphone records only during the measurement and holds its samples in
 memory. Meanwhile its level is shown, and a microphone that gives nothing at
 all is pointed out. Each speaker gets a small wave for its sweeps over the noise,

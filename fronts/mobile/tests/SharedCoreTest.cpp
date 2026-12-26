@@ -7534,7 +7534,16 @@ private slots:
         remote->setProperty("calibration",
             QVariantMap { { "state", "running" }, { "progress", 0.6 }, { "level", 0.7 },
                 { "signals", QVariantMap { { "", signal(24, 1, true) }, { "g1", signal(5, 0.25, false) } } },
-                { "limited", QStringList { "g1" } } });
+                { "limited", QStringList { "g1" } }, { "sounding", QStringList { "g1" } } });
+        // Who is heard is lit, whoever was chosen: the first row is this device's.
+        {
+            QList<bool> lit;
+            forEachItem(room, [&](QQuickItem* item) {
+                if (item->objectName() == QStringLiteral("speakerChip"))
+                    lit.append(item->property("checked").toBool());
+            });
+            QCOMPARE(lit, (QList<bool> { false, true }));
+        }
         QTRY_VERIFY(meters->isVisible());
         QTRY_VERIFY(!microphones->isVisible());
         QVERIFY(platform->property("kept").toBool());

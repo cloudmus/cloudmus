@@ -525,7 +525,8 @@ void Speakers::setCalibration(const QString& state, double progress, const QStri
     const QVariantMap value { { "state", state }, { "progress", progress }, { "error", error },
         { "speakers", speakers }, { "spreadMs", spreadMs }, { "quiet", quiet }, { "loud", loud },
         { "uneven", uneven }, { "limited", limited }, { "level", state == QLatin1String("running") ? microphoneLevel_ : 0.0 },
-        { "silent", microphoneSilent_ }, { "signals", signals_ } };
+        { "silent", microphoneSilent_ }, { "signals", signals_ },
+        { "sounding", state == QLatin1String("running") ? sounding_ : QStringList() } };
     if (calibration_ == value)
         return;
     calibration_ = value;
@@ -618,6 +619,7 @@ void Speakers::openCalibration(const QString& microphone)
     microphoneLevel_ = 0;
     microphoneSilent_ = false;
     signals_.clear();
+    sounding_.clear();
     const int volume = std::clamp(masterVolume_, kCalibrationMinimumVolume, CalibrationTuning::maxVolume);
     // The source shifts reserve slots around the old offsets. In normal
     // playback the same correction is relative to the player's own offset.
@@ -685,6 +687,20 @@ void Speakers::updateMicrophoneLevel()
     microphoneSilent_ = run.loudest < kSilentPeak && Clock::now() - run.started >= kSilentAfter;
 }
 
+void Speakers::updateSounding(double position)
+{
+    const auto& run = *calibrationRun_;
+    sounding_.clear();
+    for (qsizetype index = 0; index < run.speakers.size(); ++index) {
+        const double seconds = position - (run.lateMs[index] + run.tuning.speakers()[index].correctionMs) / 1000;
+        const bool sounds = run.chordAt
+            ? seconds >= *run.chordAt && seconds < *run.chordAt + CalibrationSignal::chordSeconds
+            : run.signal.sounds(index, seconds);
+        if (sounds)
+            sounding_.append(run.speakers[index]);
+    }
+}
+
 void Speakers::applyRound(const CalibrationSignal::Detection& detection, double position)
 {
     auto& run = *calibrationRun_;
@@ -709,6 +725,8 @@ void Speakers::applyRound(const CalibrationSignal::Detection& detection, double 
         signals_[id] = QVariantMap { { "db", db }, { "good", db >= CalibrationSignal::goodSignalDb },
             { "level", std::clamp(db / CalibrationSignal::fullSignalDb, 0.0, 1.0) } };
         const auto late = arrival.delayMs[run.round];
+        if (late)
+            run.lateMs[index] = *late;
         qCInfo(lcSpeakers).noquote() << "calibration round" << run.round + 1 << "speaker" << (id.isEmpty() ? "player" : id)
             << "level dB" << speaker.levelDb << "signal dB" << db << "volume" << before.volume
             << "lateness ms" << (late ? QString::number(*late, 'f', 2) : QStringLiteral("-"))
@@ -748,6 +766,10 @@ void Speakers::updateCalibration()
         const double end = *run.chordAt + CalibrationSignal::chordSeconds + kChordRestSeconds;
         if (now >= run.deadline || (timing && timing->positionAt(now) - run.startMs / 1000.0 >= end))
             finishCalibration();
+        else if (timing) {
+            updateSounding(timing->positionAt(now) - run.startMs / 1000.0);
+            setCalibration("running", 1, {}, {}, 0, {}, false, {}, run.limited);
+        }
         return;
     }
     updateMicrophoneLevel();
@@ -795,6 +817,7 @@ void Speakers::updateCalibration()
             return signal.detect(recording.samples, recording.sampleRate, start, corrections, completed);
         });
     }
+    updateSounding(position);
     run.progress = std::max(run.progress, std::clamp(position / run.signal.duration(), 0.0, 1.0));
     setCalibration("running", run.progress, {}, {}, 0, {}, run.tuning.clipped(), {}, run.limited);
 }
@@ -811,6 +834,7 @@ bool Speakers::startChord(double position)
         return false;
     capture_->stop();
     microphoneLevel_ = 0;
+    sounding_.clear();
     run.chordAt = at;
     run.deadline = Clock::now() + kCalibrationStartup + 1s;
     // The guests drop the strikes they have fetched ahead.

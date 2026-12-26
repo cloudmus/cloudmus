@@ -67,6 +67,9 @@ public:
     int rounds() const { return rounds_; }
     double duration() const;
     double slot(qsizetype speaker, int round) const;
+    // Whether the speaker is heard then, seconds from the start: a note is over
+    // for the ear before it is for the samples.
+    bool sounds(qsizetype speaker, double seconds) const;
     double roundReadyAt(int round, const Corrections& corrections) const;
     QByteArray playerFilter(double trackStart) const;
     // With `chordAt`, seconds from trackStart, the chord there instead of the strikes.

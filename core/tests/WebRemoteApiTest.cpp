@@ -672,6 +672,14 @@ private slots:
         };
 
         QSignalSpy logicalPlayback(&playback, &Playback::PlaybackController::playingChanged);
+        // Whose notes are heard, one after another; "-" for silence.
+        QStringList heard;
+        const auto watching = connect(&remote(), &ViewModel::RemoteControl::calibrationChanged, this, [&]() {
+            const auto now = remote().calibration().value("sounding").toStringList();
+            const QString who = now.isEmpty() ? "-" : now.size() == 2 ? "both" : now.first().isEmpty() ? "player" : "guest";
+            if (heard.isEmpty() || heard.last() != who)
+                heard.append(who);
+        });
         remote().startCalibration();
         QCOMPARE(remote().calibration().value("state").toString(), QString("running"));
         QTRY_VERIFY(stream() != music && speaker(events).contains("anchor"));
@@ -768,6 +776,10 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(remote().calibration().value("state").toString() != "running", 7500);
         QCOMPARE(remote().calibration().value("error").toString(), QString());
         QCOMPARE(remote().calibration().value("state").toString(), QString("done"));
+        disconnect(watching);
+        // All wake up, then each in turn, and all together in the end.
+        QCOMPARE(heard.first(12).join(' '), QStringLiteral("- both - both - both - player - guest - player"));
+        QCOMPARE(heard.last(3).join(' '), QStringLiteral("- both -"));
         QTRY_COMPARE(stream(), music);
         QCOMPARE(speaker(events).value("recipe").toObject().value("delayMs").toInt(), 15);
         QCOMPARE(speaker(events).value("volume").toInt(), 100);

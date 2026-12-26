@@ -110,6 +110,8 @@ private:
         int round = 0;
         double progress = 0;
         QStringList limited = {};
+        // How late each is heard as it is, by the last round that found it.
+        QList<double> lateMs = QList<double>(speakers.size());
         // All is measured, and everyone plays the chord there, in seconds
         // from the start.
         std::optional<double> chordAt = std::nullopt;
@@ -118,6 +120,7 @@ private:
     void tick();
     void updateCalibration();
     void updateMicrophoneLevel();
+    void updateSounding(double position);
     void applyRound(const CalibrationSignal::Detection& detection, double position);
     void interruptCalibration(bool restorePosition);
     void restoreCalibration(bool restorePosition);
@@ -165,9 +168,10 @@ private:
     QVariantMap calibration_ { { "state", QStringLiteral("idle") }, { "progress", 0.0 }, { "error", QString() },
         { "speakers", QStringList() }, { "spreadMs", 0.0 }, { "quiet", QStringList() }, { "loud", false },
         { "uneven", QStringList() }, { "limited", QStringList() }, { "level", 0.0 }, { "silent", false },
-        { "signals", QVariantMap() } };
+        { "signals", QVariantMap() }, { "sounding", QStringList() } };
     double microphoneLevel_ = 0;
     bool microphoneSilent_ = false;
+    QStringList sounding_; // whose note is heard now
     QVariantMap signals_; // by the speaker's id: {db over the noise, level 0..1, good}
     std::optional<CalibrationRun> calibrationRun_;
     QStringList tooQuiet_;

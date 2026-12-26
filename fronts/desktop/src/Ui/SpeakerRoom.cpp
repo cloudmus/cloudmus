@@ -92,10 +92,11 @@ public:
     }
 
     const QString& place() const { return place_; }
-    void setSpeakers(const QList<Speaker>& speakers, const QString& chosen)
+    // `marked`: the chosen one, or those heard while adjusting.
+    void setSpeakers(const QList<Speaker>& speakers, const QStringList& marked)
     {
         speakers_ = speakers;
-        chosen_ = chosen;
+        marked_ = marked;
         update();
     }
     void setTarget(bool on)
@@ -174,7 +175,7 @@ protected:
         painter.drawText(name, Qt::AlignCenter, fontMetrics().elidedText(text(), Qt::ElideRight, name.width()));
         for (int i = 0; i < speakers_.size(); ++i) {
             const QRect rect = glyphRect(i);
-            if (speakers_[i].id == chosen_ && speakers_.size() > 1) {
+            if (marked_.contains(speakers_[i].id) && speakers_.size() > 1) {
                 painter.setPen(QPen(pal.accent, 1.5));
                 painter.setBrush(Qt::NoBrush);
                 painter.drawEllipse(QRectF(rect).adjusted(-2, -2, 2, 2));
@@ -204,7 +205,7 @@ private:
     SpeakerRoom* room_;
     QString place_;
     QList<Speaker> speakers_;
-    QString chosen_;
+    QStringList marked_;
     int held_ = -1;
     QString heldId_;
     QPoint pressedAt_;
@@ -501,13 +502,17 @@ void SpeakerRoom::refresh()
     const QVariantMap calibration = remote_.calibration();
     const bool calibrating = calibration.value(QStringLiteral("state")) == QLatin1String("running");
     const QVariantMap measured = calibration.value(QStringLiteral("signals")).toMap();
+    // Whose place and row are lit: nothing is chosen while adjusting, so it
+    // says who is heard.
+    const QStringList marked
+        = calibrating ? calibration.value(QStringLiteral("sounding")).toStringList() : QStringList { chosen_ };
     const QStringList limited = calibration.value(QStringLiteral("limited")).toStringList();
     for (int i = 0; i < speakers.size(); ++i) {
         const QVariantMap speaker = speakers[i].toMap();
         const Row& row = rows_[i];
         if (!speaker.value(QStringLiteral("own")).toBool())
             row.who->setText(speaker.value(QStringLiteral("emoji")).toString());
-        row.who->setChecked(row.id == chosen_);
+        row.who->setChecked(marked.contains(row.id));
         if (!row.volume->isSliderDown()) {
             const QSignalBlocker block(row.volume);
             row.volume->setValue(speaker.value(QStringLiteral("volume")).toInt());
@@ -527,17 +532,17 @@ void SpeakerRoom::refresh()
 
     for (Place* place : std::as_const(places_)) {
         QList<Place::Speaker> here;
-        bool chosenHere = false;
+        bool markedHere = false;
         for (const QVariant& item : speakers) {
             const QVariantMap speaker = item.toMap();
             if (speaker.value(QStringLiteral("place")).toString() != place->place())
                 continue;
             here.append({ speaker.value(QStringLiteral("id")).toString(),
                 speaker.value(QStringLiteral("emoji")).toString() });
-            chosenHere |= here.last().id == chosen_;
+            markedHere |= marked.contains(here.last().id);
         }
-        place->setSpeakers(here, chosen_);
-        place->setChecked(chosenHere);
+        place->setSpeakers(here, marked);
+        place->setChecked(markedHere);
         place->setEnabled(!calibrating);
     }
 
