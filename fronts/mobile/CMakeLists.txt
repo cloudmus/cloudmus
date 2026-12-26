@@ -262,6 +262,7 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/SourceSettingsPage.qml
         qml/Stepper.qml
         qml/StartSplash.qml
+        qml/StillTap.qml
         qml/TrackSheet.qml
         qml/AxisSwipe.qml
         qml/TrackTitleBlock.qml

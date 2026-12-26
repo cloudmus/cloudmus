@@ -7257,6 +7257,155 @@ private slots:
         QVERIFY2(errors.isEmpty(), qPrintable(errors.join(QLatin1Char('\n'))));
     }
 
+    // A finger that swipes the page, or up and down over a setting, isn't a tap
+    // on it, wherever in the cell it came down.
+    void swipesDontToggleSwitches_data()
+    {
+        QTest::addColumn<bool>("onSwitch");
+        QTest::addColumn<bool>("scrolls");
+        for (bool scrolls : { true, false }) {
+            QTest::addRow("cell, %s", scrolls ? "scrolls" : "fits") << false << scrolls;
+            QTest::addRow("switch, %s", scrolls ? "scrolls" : "fits") << true << scrolls;
+        }
+    }
+    void swipesDontToggleSwitches()
+    {
+        QFETCH(bool, onSwitch);
+        QFETCH(bool, scrolls);
+        QQmlApplicationEngine engine;
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.loadData(R"(
+            import QtQuick
+            import QtQuick.Controls.Basic
+            import Cloudmus.Mobile
+            ApplicationWindow {
+                width: 420; height: 600; visible: true
+                property bool scrolls
+                property int toggles: 0
+                SettingsSubpage {
+                    anchors.fill: parent
+                    SettingsGroup {
+                        SettingSwitch {
+                            objectName: "cell"
+                            title: "Setting"
+                            description: "What it does, in a few words that take more than one line of the cell to say."
+                            onToggled: toggles++
+                        }
+                    }
+                    Item { implicitHeight: scrolls ? 1500 : 10; implicitWidth: 10 }
+                }
+            }
+        )", QUrl(QStringLiteral("qrc:/test/SwitchHost.qml")));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        window->setProperty("scrolls", scrolls);
+        QTest::qWait(400);
+        auto* cell = findItem(window->contentItem(), QStringLiteral("cell"));
+        QVERIFY(cell);
+        const QPoint at = onSwitch ? cell->mapToScene(QPointF(cell->width() - 40, cell->height() / 2)).toPoint()
+                                   : cell->mapToScene(QPointF(80, cell->height() / 2)).toPoint();
+        std::unique_ptr<QPointingDevice> finger(QTest::createTouchDevice());
+        const auto swipe = [&](std::initializer_list<int> path) {
+            QTest::touchEvent(window, finger.get()).press(0, at, window);
+            int y = 0;
+            for (int to : path) {
+                for (const int from = y; y != to;) {
+                    y += to > from ? 4 : -4;
+                    QTest::qWait(8);
+                    QTest::touchEvent(window, finger.get()).move(0, at + QPoint(0, y), window);
+                }
+            }
+            QTest::touchEvent(window, finger.get()).release(0, at + QPoint(0, y), window);
+            QTest::qWait(700); // the flick is over
+        };
+        for (const auto& path : { std::initializer_list<int> { -20 }, { 20 }, { -100 }, { 100 }, { -40, 0 }, { 40, 0 } }) {
+            swipe(path);
+            QVERIFY2(window->property("toggles").toInt() == 0, qPrintable(QStringLiteral("to %1").arg(*path.begin())));
+            for (auto* view = cell->parentItem(); view; view = view->parentItem()) {
+                if (view->property("contentY").isValid())
+                    view->setProperty("contentY", 0);
+            }
+            QTest::qWait(50);
+        }
+        // Thrown, one after another, the next as the page still goes: few moves,
+        // the last of them with the finger already up.
+        for (const int step : { 12, 30, 70 }) {
+            for (int way : { -1, 1, -1, 1, -1, 1 }) {
+                QTest::touchEvent(window, finger.get()).press(0, at, window);
+                QTest::qWait(4);
+                for (int i = 1; i <= 3; ++i) {
+                    QTest::touchEvent(window, finger.get()).move(0, at + QPoint(0, way * step * i), window);
+                    QTest::qWait(4);
+                }
+                QTest::touchEvent(window, finger.get()).release(0, at + QPoint(0, way * step * 4), window);
+                QTest::qWait(60);
+                QVERIFY2(window->property("toggles").toInt() == 0, qPrintable(QStringLiteral("thrown by %1").arg(step * way)));
+            }
+            QTest::qWait(900);
+        }
+        const auto taken = [&]() {
+            const int count = window->property("toggles").toInt();
+            window->setProperty("toggles", 0);
+            return count;
+        };
+        // No move at all in between.
+        int jumped = 0;
+        for (const int far : { -60, 60, -15, 15 }) {
+            QTest::touchEvent(window, finger.get()).press(0, at, window);
+            QTest::touchEvent(window, finger.get()).release(0, at + QPoint(0, far), window);
+            QTest::qWait(60);
+            jumped += taken();
+        }
+        // The page goes sooner than the finger is out of a tap's reach, which a
+        // phone has wider: by its speed.
+        auto* hints = QGuiApplication::styleHints();
+        const int reach = hints->startDragDistance();
+        const auto restore = qScopeGuard([&]() { hints->setStartDragDistance(reach); });
+        hints->setStartDragDistance(24);
+        int shortOnes = 0;
+        for (const int way : { -1, 1, -1, 1 }) {
+            QTest::touchEvent(window, finger.get()).press(0, at, window);
+            for (int i = 1; i <= 4; ++i) {
+                QTest::qWait(8);
+                QTest::touchEvent(window, finger.get()).move(0, at + QPoint(0, way * 5 * i), window);
+            }
+            QTest::touchEvent(window, finger.get()).release(0, at + QPoint(0, way * 20), window);
+            QTest::qWait(700);
+            shortOnes += taken();
+        }
+        // A touch that only stops the page.
+        int stopped = 0;
+        if (scrolls) {
+            for (int i = 0; i < 3; ++i) {
+                QTest::touchEvent(window, finger.get()).press(0, at + QPoint(0, 300), window);
+                for (int move = 1; move <= 5; ++move) {
+                    QTest::qWait(8);
+                    QTest::touchEvent(window, finger.get()).move(0, at + QPoint(0, 300 - move * 12), window);
+                }
+                QTest::touchEvent(window, finger.get()).release(0, at + QPoint(0, 240), window);
+                QTest::qWait(60);
+                const QPoint now = cell->mapToScene(QPointF(onSwitch ? cell->width() - 40 : 80, cell->height() / 2)).toPoint();
+                QTest::touchEvent(window, finger.get()).press(0, now, window);
+                QTest::qWait(60);
+                QTest::touchEvent(window, finger.get()).release(0, now, window);
+                QTest::qWait(700);
+                stopped += taken();
+                for (auto* view = cell->parentItem(); view; view = view->parentItem()) {
+                    if (view->property("contentY").isValid())
+                        view->setProperty("contentY", 0);
+                }
+                QTest::qWait(100);
+            }
+        }
+        QVERIFY2(jumped + shortOnes + stopped == 0, qPrintable(QStringLiteral("jumped %1, short %2, stopping %3")
+            .arg(jumped).arg(shortOnes).arg(stopped)));
+        // The page at rest, a tap is a tap.
+        QTest::qWait(300);
+        swipe({ 4 });
+        QCOMPARE(window->property("toggles").toInt(), 1);
+    }
+
     // The microphone's permission first, then what's shown while it listens.
     void speakersAreAdjustedByTheMicrophone()
     {
