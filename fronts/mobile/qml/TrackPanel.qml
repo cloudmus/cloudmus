@@ -22,6 +22,16 @@ Item {
     // Over the generated background, which is dark in either theme.
     property bool overAura: false
     property bool showMenu: false
+    // ViewModel::RemoteControl: with guests playing along the volume of all
+    // together is set here, as on the remote's page; a phone's keys are its own.
+    property QtObject remote: null
+    // Left low by then, it stays till it's turned up: nothing else shows it.
+    readonly property bool volumeShown: remote !== null && nowPlaying !== null
+        && ((remote.speakers !== undefined && remote.speakers.length > 1)
+            || (nowPlaying.volume < 100 && nowPlaying.quiet === false))
+    property real _volumeShare: volumeShown ? 1 : 0
+    Behavior on _volumeShare { NumberAnimation { duration: Theme.durationPage; easing.type: Easing.OutCubic } }
+    readonly property real _volumeHeight: (Theme.touch + details.spacing) * _volumeShare
     // Swiping sideways goes to the next or the previous track. Off under what's
     // over the panel.
     property bool swipeEnabled: true
@@ -88,6 +98,7 @@ Item {
     readonly property real _playlistGap: Theme.dp(6) + Math.round(Math.min(Theme.dp(14), _spare * 0.2) * progress)
     // Below the title: the same in every layout.
     readonly property real _belowTitle: seekBar.implicitHeight + transport.implicitHeight + details.spacing * 2
+                                        + _volumeHeight
     readonly property real _coverOnTop: height - _belowTitle - titleRow.implicitHeight - _gap
     // Too low for a cover above the title (a phone on its side): beside it,
     // with the position and the transport under both. Set from outside: worked
@@ -96,6 +107,9 @@ Item {
     // The transport up between the position's times (SeekBar's `tight`): for a
     // screen that's wider than high.
     property bool tightTimes: false
+    // As large as the cover gets above the rest, whether the volume is there or not.
+    readonly property real largestSideAbove: compact ? _aboveSide
+        : Math.max(0, Math.min(width, _coverOnTop + _volumeHeight))
     readonly property real _compactRow: Math.max(0, height - _belowTitle)
     readonly property real _aboveSide: compact ? Math.min(_compactRow, width * 0.42)
                                                : Math.max(0, Math.min(width, _coverOnTop))
@@ -862,6 +876,49 @@ Item {
             Layout.topMargin: panel._loose
             implicitWidth: panel._rowWidth
             implicitHeight: Math.max(panel._playSize, Theme.touchLarge)
+        }
+
+        // Everyone's volume at once. Gone, it leaves neither height nor spacing.
+        Item {
+            objectName: "overallVolumeRow"
+            Layout.fillWidth: true
+            Layout.topMargin: -details.spacing * (1 - panel._volumeShare)
+            implicitHeight: Theme.touch * panel._volumeShare
+            opacity: panel._volumeShare * panel._fullOnly
+            enabled: panel._volumeShare > 0 && panel.collapse < 0.5
+            clip: panel._volumeShare < 1
+            RowLayout {
+                width: parent.width
+                height: Theme.touch
+                spacing: Theme.dp(8)
+                visible: parent.opacity > 0
+                component VolumeIcon: IconImage {
+                    sourceSize: Qt.size(Theme.dp(22), Theme.dp(22))
+                    color: panel.inkSecondaryColor
+                }
+                VolumeIcon { source: "qrc:/icons/volume_down.svg" }
+                AppSlider {
+                    id: overallVolume
+                    objectName: "overallVolume"
+                    Accessible.name: qsTr("Overall volume")
+                    enabled: !(panel.remote && panel.remote.calibration
+                               && panel.remote.calibration.state === "running")
+                    from: 0
+                    to: 100
+                    stepSize: 1
+                    bubbleText: qsTr("%1%").arg(Math.round(value))
+                    fillColor: panel.overAura ? Theme.accentOnAura : Theme.accent
+                    handleColor: panel.inkColor
+                    troughColor: panel.overAura ? "#40FFFFFF" : Theme.surface400
+                    onMoved: panel.nowPlaying.setVolume(Math.round(value))
+                    Binding on value {
+                        when: !overallVolume.pressed
+                        value: panel.nowPlaying && panel.nowPlaying.volume !== undefined ? panel.nowPlaying.volume : 100
+                        restoreMode: Binding.RestoreNone
+                    }
+                }
+                VolumeIcon { source: "qrc:/icons/volume_up.svg" }
+            }
         }
     }
 

@@ -10,8 +10,6 @@ ColumnLayout {
 
     property QtObject remote
     property QtObject platform
-    // The microphone is chosen once, in the settings.
-    property bool choosesMicrophone: false
     readonly property var state: remote && remote.calibration ? remote.calibration : ({})
     readonly property bool running: state.state === "running"
     // One has been started since this is up: its outcome is worth telling.
@@ -110,7 +108,7 @@ ColumnLayout {
             readonly property var found: calibration.remote && calibration.remote.microphones
                 ? calibration.remote.microphones : []
             Layout.fillWidth: true
-            active: calibration.choosesMicrophone && calibration.visible && found.length > 1
+            active: calibration.visible && found.length > 1
             sourceComponent: AppComboBox {
                 objectName: "speakerMicrophone"
                 Accessible.name: qsTr("Microphone")
@@ -128,7 +126,7 @@ ColumnLayout {
     onVisibleChanged: _refresh()
     Component.onCompleted: _refresh()
     function _refresh() {
-        if (visible && choosesMicrophone && remote)
+        if (visible && remote)
             remote.refreshMicrophones()
     }
 }

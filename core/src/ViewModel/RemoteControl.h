@@ -107,7 +107,6 @@ public slots:
     void setSpeakerPlace(QString id, QString place);
     void setSpeakerOffset(QString id, double ms);
     void setSpeakerVolume(QString id, int percent);
-    void stopSpeaker(QString id);
     void refreshMicrophones();
     void setMicrophone(QString id);
     void startCalibration();

@@ -265,7 +265,7 @@ private:
     QVariantMap signal_;
 };
 
-SpeakerRoom::SpeakerRoom(ViewModel::RemoteControl& remote, QWidget* parent, Where where)
+SpeakerRoom::SpeakerRoom(ViewModel::RemoteControl& remote, QWidget* parent)
     : QWidget(parent)
     , remote_(remote)
 {
@@ -307,7 +307,7 @@ SpeakerRoom::SpeakerRoom(ViewModel::RemoteControl& remote, QWidget* parent, Wher
     layout->addWidget(rowsBox_);
 
     if (remote_.calibrationAvailable())
-        layout->addWidget(makeCalibration(where));
+        layout->addWidget(makeCalibration());
 
     hint_ = new QLabel(this);
     hint_->setFont(Theme::font(Theme::TextStyle::BodySecondary));
@@ -389,7 +389,7 @@ void SpeakerRoom::rebuildRows(const QVariantList& speakers)
 {
     for (const Row& row : std::as_const(rows_)) {
         row.offsetSettled->flush();
-        for (QWidget* widget : std::initializer_list<QWidget*> { row.who, row.volume, row.offset, row.signal, row.stop }) {
+        for (QWidget* widget : std::initializer_list<QWidget*> { row.who, row.volume, row.offset, row.reset, row.signal, row.limited }) {
             if (!widget)
                 continue;
             rowsLayout_->removeWidget(widget);
@@ -443,22 +443,25 @@ void SpeakerRoom::rebuildRows(const QVariantList& speakers)
         row.offsetSettled = settled;
         connect(offset, &QSpinBox::valueChanged, settled, [settled]() { settled->trigger(); });
 
-        if (!own) {
-            row.stop = new QPushButton(rowsBox_);
-            row.stop->setObjectName(QStringLiteral("speakerStop"));
-            row.stop->setProperty("variant", "icon");
-            row.stop->setIcon(Theme::icon(QStringLiteral("close"), Theme::IconColor::InkSecondary, 16));
-            row.stop->setToolTip(tr("Stop"));
-            row.stop->setAccessibleName(tr("Stop"));
-            connect(row.stop, &QPushButton::clicked, this, [this, id]() { remote_.stopSpeaker(id); });
-            rowsLayout_->addWidget(row.stop, line, 5);
-        }
+        row.reset = new QPushButton(rowsBox_);
+        row.reset->setObjectName(QStringLiteral("speakerOffsetReset"));
+        row.reset->setProperty("variant", "icon");
+        row.reset->setIcon(Theme::icon(QStringLiteral("undo"), Theme::IconColor::InkSecondary, 16));
+        row.reset->setToolTip(tr("Reset the correction to zero"));
+        row.reset->setAccessibleName(tr("Reset the correction to zero"));
+        QPushButton* reset = row.reset;
+        connect(offset, &QSpinBox::valueChanged, reset, [reset](int value) { reset->setEnabled(value != 0); });
+        connect(reset, &QPushButton::clicked, offset, [offset, settled]() {
+            offset->setValue(0);
+            settled->flush();
+        });
         rowsLayout_->addWidget(row.who, line, 0, Qt::AlignLeft | Qt::AlignVCenter);
         rowsLayout_->addWidget(row.volume, line, 1);
         rowsLayout_->addWidget(row.offset, line, 2);
+        rowsLayout_->addWidget(row.reset, line, 3);
         if (calibrationBox_) {
             row.signal = new SignalWave(rowsBox_);
-            rowsLayout_->addWidget(row.signal, line, 3, Qt::AlignVCenter);
+            rowsLayout_->addWidget(row.signal, line, 4, Qt::AlignVCenter);
             row.limited = new QLabel(tr("max"), rowsBox_);
             row.limited->setObjectName(QStringLiteral("speakerLimited"));
             row.limited->setFont(Theme::font(Theme::TextStyle::Caption));
@@ -468,9 +471,9 @@ void SpeakerRoom::rebuildRows(const QVariantList& speakers)
             auto kept = row.limited->sizePolicy();
             kept.setRetainSizeWhenHidden(true);
             row.limited->setSizePolicy(kept);
-            rowsLayout_->addWidget(row.limited, line, 4, Qt::AlignVCenter);
+            rowsLayout_->addWidget(row.limited, line, 5, Qt::AlignVCenter);
         }
-        for (QWidget* widget : std::initializer_list<QWidget*> { row.who, row.volume, row.offset, row.signal, row.stop }) {
+        for (QWidget* widget : std::initializer_list<QWidget*> { row.who, row.volume, row.offset, row.reset, row.signal, row.limited }) {
             if (widget)
                 widget->show();
         }
@@ -515,6 +518,7 @@ void SpeakerRoom::refresh()
         }
         row.volume->setEnabled(!calibrating);
         row.offset->setEnabled(!calibrating);
+        row.reset->setEnabled(!calibrating && row.offset->value() != 0);
         if (row.signal)
             row.signal->setSignal(calibrationSeen_ ? measured.value(row.id).toMap() : QVariantMap());
         if (row.limited)
@@ -553,7 +557,7 @@ void SpeakerRoom::showEvent(QShowEvent* event)
         remote_.refreshMicrophones();
 }
 
-QWidget* SpeakerRoom::makeCalibration(Where where)
+QWidget* SpeakerRoom::makeCalibration()
 {
     calibrationBox_ = new QWidget(this);
     auto* row = new QHBoxLayout(calibrationBox_);
@@ -574,19 +578,17 @@ QWidget* SpeakerRoom::makeCalibration(Where where)
         refreshCalibration();
     });
     row->addWidget(calibrate_);
-    if (where == Where::Page) {
-        microphones_ = new QComboBox(calibrationBox_);
-        microphones_->setObjectName(QStringLiteral("speakerMicrophone"));
-        microphones_->setAccessibleName(tr("Microphone"));
-        microphones_->setFont(Theme::font(Theme::TextStyle::Body));
-        microphones_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-        microphones_->setMinimumContentsLength(12);
-        connect(microphones_, &QComboBox::activated, this,
-            [this](int index) { remote_.setMicrophone(microphones_->itemData(index).toString()); });
-        connect(&remote_, &ViewModel::RemoteControl::microphonesChanged, this, &SpeakerRoom::refreshMicrophones);
-        connect(&remote_, &ViewModel::RemoteControl::microphoneChanged, this, &SpeakerRoom::refreshMicrophones);
-        row->addWidget(microphones_, 1);
-    }
+    microphones_ = new QComboBox(calibrationBox_);
+    microphones_->setObjectName(QStringLiteral("speakerMicrophone"));
+    microphones_->setAccessibleName(tr("Microphone"));
+    microphones_->setFont(Theme::font(Theme::TextStyle::Body));
+    microphones_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    microphones_->setMinimumContentsLength(12);
+    connect(microphones_, &QComboBox::activated, this,
+        [this](int index) { remote_.setMicrophone(microphones_->itemData(index).toString()); });
+    connect(&remote_, &ViewModel::RemoteControl::microphonesChanged, this, &SpeakerRoom::refreshMicrophones);
+    connect(&remote_, &ViewModel::RemoteControl::microphoneChanged, this, &SpeakerRoom::refreshMicrophones);
+    row->addWidget(microphones_, 1);
     progress_ = new QProgressBar(calibrationBox_);
     progress_->setRange(0, 1000);
     progress_->setTextVisible(false);
@@ -616,8 +618,6 @@ QWidget* SpeakerRoom::makeCalibration(Where where)
     bars->addWidget(levelBox_);
     bars->addWidget(progress_);
     row->addLayout(bars, 1);
-    if (where == Where::InPopup)
-        row->addStretch();
     connect(&remote_, &ViewModel::RemoteControl::calibrationChanged, this, &SpeakerRoom::refreshCalibration);
     connect(&remote_, &ViewModel::RemoteControl::calibrationHintChanged, this, &SpeakerRoom::updateHint);
     refreshMicrophones();

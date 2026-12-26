@@ -477,7 +477,7 @@ private slots:
         QCOMPARE(changed.size(), 5);
         remote().setSpeakerOffset("speakerB", 1000);
         QCOMPARE(changed.size(), 5);
-        remote().stopSpeaker("speakerB");
+        QCOMPARE(request("POST", "/api/speaker", key(), R"({"on":false})", b).status(), 204);
         QTRY_COMPARE(speaker(eventsB), (QJsonObject { { "on", false } }));
         QVERIFY(!eventsB.closed());
         QCOMPARE(changed.size(), 6);

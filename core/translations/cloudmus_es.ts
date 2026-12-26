@@ -1638,6 +1638,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Los teléfonos y ordenadores con el mando abierto pueden reproducir la música junto con este dispositivo, cada uno como un altavoz de la habitación.</translation>
     </message>
     <message>
+        <source>Phones and computers with the remote open can play the music together with this device, each as a speaker in the room. They are set up from the speaker button in the player.</source>
+        <translation>Los teléfonos y ordenadores con el mando abierto pueden reproducir la música junto con este dispositivo, cada uno como un altavoz de la habitación. Se ajustan con el botón del altavoz en el reproductor.</translation>
+    </message>
+    <message>
         <source>Pick a source on the left and sign in</source>
         <translation>Elige una fuente a la izquierda e inicia sesión</translation>
     </message>
@@ -1920,6 +1924,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Reset</source>
         <translation>Restablecer</translation>
+    </message>
+    <message>
+        <source>Reset the correction to zero</source>
+        <translation>Restablecer la corrección a cero</translation>
     </message>
     <message>
         <source>Restore defaults</source>
@@ -2745,6 +2753,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Welcome to CloudMus</source>
         <translation>Te damos la bienvenida a CloudMus</translation>
+    </message>
+    <message>
+        <source>Who plays what in the room, how loud, and adjusting by microphone.</source>
+        <translation>Quién reproduce qué en la habitación, a qué volumen, y el ajuste con el micrófono.</translation>
     </message>
     <message>
         <source>With a code</source>

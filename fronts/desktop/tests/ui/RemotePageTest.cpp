@@ -203,14 +203,17 @@ private slots:
         setAddresses({ QStringLiteral("192.168.1.5") });
         openPage();
         enabledCheck()->setChecked(true);
-        auto* room = host_->findChild<Ui::SpeakerRoom*>();
         auto* allow = host_->findChild<QCheckBox*>(QStringLiteral("remoteSpeakers"));
-        QVERIFY(room != nullptr && allow != nullptr);
-        QVERIFY(!room->isVisible());
+        QVERIFY(allow != nullptr && host_->findChild<Ui::SpeakerRoom*>() == nullptr);
         allow->setChecked(true);
-        QVERIFY(room->isVisible());
+        QVERIFY(remote().speakersAllowed());
+        QWidget box;
+        auto* layout = new QVBoxLayout(&box);
+        auto* room = new Ui::SpeakerRoom(remote(), &box);
+        layout->addWidget(room);
+        box.show();
         const auto place = [&](const char* name) {
-            return host_->findChild<QAbstractButton*>(QStringLiteral("speakerPlace-") + QLatin1String(name));
+            return room->findChild<QAbstractButton*>(QStringLiteral("speakerPlace-") + QLatin1String(name));
         };
         // Of the rows there now, this device's first.
         const auto rows = [&]<typename Widget>(Widget*, const char* name) {
@@ -251,6 +254,13 @@ private slots:
         offsets().last()->setValue(-120);
         QTRY_COMPARE(guest().value(QStringLiteral("offsetMs")).toDouble(), -120.0);
         QCOMPARE(offsets().first()->value(), 0);
+        // Back to zero at a press; a zero has nothing to reset.
+        const auto resets = rows(static_cast<QPushButton*>(nullptr), "speakerOffsetReset");
+        QCOMPARE(resets.size(), 2);
+        QVERIFY(!resets.first()->isEnabled() && resets.last()->isEnabled());
+        resets.last()->click();
+        QCOMPARE(guest().value(QStringLiteral("offsetMs")).toDouble(), 0.0);
+        QVERIFY(!resets.last()->isEnabled());
 
         // The guest chosen, then the place.
         chips().last()->click();
@@ -273,31 +283,23 @@ private slots:
         saveThemeShots(QStringLiteral("speakers"));
 
         // Gone: back to this device alone.
-        rows(static_cast<QPushButton*>(nullptr), "speakerStop").last()->click();
+        QTcpSocket leave;
+        send(leave, "POST /api/speaker", R"({"on":false})");
         QTRY_COMPARE(remote().speakers().size(), 1);
         QTRY_COMPARE(chips().size(), 1);
         QVERIFY(place("center")->isChecked());
         QVERIFY(!volumes().first()->isVisible());
     }
 
-    // The player's button opens them, and the switch while they're off.
-    void speakersPanelFollowsTheSwitch()
+    void speakersPanelFollowsTheSpeakers()
     {
         setAddresses({ QStringLiteral("192.168.1.5") });
         remote().setEnabled(true);
+        remote().setSpeakersAllowed(true);
         QPointer<Ui::SpeakersPanel> panel = new Ui::SpeakersPanel(remote());
         QWidget button;
         button.show();
         panel->popup(&button);
-        auto* room = panel->findChild<Ui::SpeakerRoom*>();
-        auto* allow = panel->findChild<QCheckBox*>(QStringLiteral("speakersAllow"));
-        QVERIFY(room != nullptr && allow != nullptr);
-        QVERIFY(allow->isVisible() && !room->isVisible());
-        const int closedHeight = panel->height();
-        allow->click();
-        QVERIFY(remote().speakersAllowed());
-        QVERIFY(!allow->isVisible() && room->isVisible());
-        QVERIFY(panel->height() > closedHeight);
         const int aloneHeight = panel->height();
 
         QTcpSocket events;
@@ -307,7 +309,8 @@ private slots:
         send(join, "POST /api/speaker", R"({"on":true})");
         QTRY_VERIFY(panel->height() > aloneHeight);
         shoot(*panel, QStringLiteral("speakers-panel"));
-        panel->close();
+        // Not allowed any more: there's nothing to adjust.
+        remote().setSpeakersAllowed(false);
         QTRY_VERIFY(panel.isNull());
     }
 

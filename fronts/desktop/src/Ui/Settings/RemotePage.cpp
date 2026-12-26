@@ -17,7 +17,6 @@
 #include "RemoteControl.h"
 #include "Settings/PageWidgets.h"
 #include "Spacing.h"
-#include "SpeakerRoom.h"
 #include "Typography.h"
 
 namespace Ui::Settings {
@@ -155,13 +154,10 @@ QWidget* RemotePage::createWidget(QWidget* parent)
     connect(speakersCheck_, &QCheckBox::toggled, this, [this](bool on) { remote_.setSpeakersAllowed(on); });
     auto* speakersHint = makeHint(speakersSection_,
         tr("Phones and computers with the remote open can play the music together with this device, "
-           "each as a speaker in the room."));
+           "each as a speaker in the room. They are set up from the speaker button in the player."));
     speakersHint->setWordWrap(true);
     speakersLayout->addWidget(speakersCheck_);
     speakersLayout->addWidget(speakersHint);
-    speakerRoom_ = new SpeakerRoom(remote_, speakersSection_);
-    speakersLayout->addSpacing(Theme::Spacing::space2);
-    speakersLayout->addWidget(speakerRoom_);
 
     // --- activity notification duration (shown while the remote is enabled)
     activitySection_ = new QWidget(widget);
@@ -259,8 +255,6 @@ void RemotePage::refresh()
     }
     if (speakersSection_)
         speakersSection_->setVisible(remote_.enabled());
-    if (speakerRoom_)
-        speakerRoom_->setVisible(remote_.speakersAllowed());
     if (speakersCheck_ && speakersCheck_->isChecked() != remote_.speakersAllowed()) {
         const QSignalBlocker block(speakersCheck_);
         speakersCheck_->setChecked(remote_.speakersAllowed());

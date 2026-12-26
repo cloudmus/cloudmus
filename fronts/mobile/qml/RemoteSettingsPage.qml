@@ -7,6 +7,9 @@ SettingsSubpage {
     id: page
     title: qsTr("Web remote")
 
+    // To the sheet with the speakers.
+    signal speakersRequested()
+
     readonly property QtObject remote: backend ? backend.remoteControl : null
     readonly property bool remoteEnabled: remote !== null && remote.enabled === true
     readonly property bool running: remote !== null && remote.running === true
@@ -135,15 +138,13 @@ SettingsSubpage {
             checked: page.remote !== null && page.remote.speakersAllowed === true
             onToggled: (checked) => { if (page.remote) page.remote.setSpeakersAllowed(checked) }
         }
-        SettingsCell {
+        // The player's button leads there too, on a phone; a head unit has only this.
+        SettingsRow {
             objectName: "remoteSpeakerRoom"
             shown: page.remoteEnabled && page.remote.speakersAllowed === true
-            SpeakerRoom {
-                remote: page.remote
-                platform: page.platform
-                nowPlaying: page.backend ? page.backend.nowPlaying : null
-                choosesMicrophone: true
-            }
+            text: qsTr("Speakers")
+            subtitle: qsTr("Who plays what in the room, how loud, and adjusting by microphone.")
+            onClicked: page.speakersRequested()
         }
         SettingStepper {
             objectName: "remoteActivitySeconds"

@@ -1,6 +1,5 @@
 #include "SpeakersPanel.h"
 
-#include <QCheckBox>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
@@ -44,46 +43,28 @@ SpeakersPanel::SpeakersPanel(ViewModel::RemoteControl& remote, QWidget* parent)
     header->addWidget(heading);
     header->addStretch();
     header->addWidget(settings);
-    allow_ = new QCheckBox(tr("Let guests play the sound on their devices"), this);
-    allow_->setObjectName(QStringLiteral("speakersAllow"));
-    allow_->setFont(Theme::font(Theme::TextStyle::Body));
-    connect(allow_, &QCheckBox::clicked, this, [this](bool on) { remote_.setSpeakersAllowed(on); });
-    allowHint_ = new QLabel(tr("Phones and computers with the remote open can play the music together with this device, "
-                               "each as a speaker in the room."),
-        this);
-    allowHint_->setFont(Theme::font(Theme::TextStyle::BodySecondary));
-    allowHint_->setProperty("hint", true);
-    allowHint_->setWordWrap(true);
-    room_ = new SpeakerRoom(remote_, this, SpeakerRoom::Where::InPopup);
+    auto* room = new SpeakerRoom(remote_, this);
 
     auto* layout = new QVBoxLayout(this);
     const int margin = shadowMargin() + kPad;
     layout->setContentsMargins(margin, margin, margin, margin);
     layout->setSpacing(Theme::Spacing::space3);
     layout->addLayout(header);
-    layout->addWidget(allow_);
-    layout->addWidget(allowHint_);
-    layout->addWidget(room_);
+    layout->addWidget(room);
 
-    connect(&remote_, &ViewModel::RemoteControl::speakersAllowedChanged, this, &SpeakersPanel::refresh);
-    connect(room_, &SpeakerRoom::rowsChanged, this, &SpeakersPanel::fit);
-    refresh();
+    // Not allowed any more: there's nothing to adjust.
+    connect(&remote_, &ViewModel::RemoteControl::speakersAllowedChanged, this, [this]() {
+        if (!remote_.speakersAllowed())
+            close();
+    });
+    connect(room, &SpeakerRoom::rowsChanged, this, &SpeakersPanel::fit);
+    fit();
 }
 
 void SpeakersPanel::closed()
 {
     if (toSettings_)
         emit settingsRequested();
-}
-
-void SpeakersPanel::refresh()
-{
-    const bool allowed = remote_.speakersAllowed();
-    allow_->setChecked(allowed);
-    allow_->setVisible(!allowed);
-    allowHint_->setVisible(!allowed);
-    room_->setVisible(allowed);
-    fit();
 }
 
 void SpeakersPanel::fit()

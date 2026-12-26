@@ -1730,13 +1730,60 @@ private slots:
             QTRY_COMPARE(player->property("progress").toReal(), 1.0);
             auto* speakers = findItem(window->contentItem(), QStringLiteral("nowPlayingSpeakers"));
             QVERIFY(speakers);
+            // Not in the way until guests may play the sound.
+            if (round == 0) {
+                QVERIFY(!speakers->isVisible());
+                core.remoteControl().setSpeakersAllowed(true);
+            }
             QTRY_VERIFY(speakers->isVisible());
+            if (!shots.isEmpty() && round == 0) {
+                core.nowPlaying().setVolume(60);
+                QTest::qWait(1200);
+                window->grabWindow().save(shots + QStringLiteral("/player-volume.png"));
+                window->resize(900, 420);
+                QTest::qWait(1200);
+                window->grabWindow().save(shots + QStringLiteral("/player-volume-wide.png"));
+                window->resize(1280, 720);
+                QTest::qWait(1200);
+                window->grabWindow().save(shots + QStringLiteral("/player-volume-unit.png"));
+                window->resize(420, 900);
+                core.nowPlaying().setVolume(100);
+                QTRY_VERIFY(player->property("narrow").toBool());
+                QVERIFY(QMetaObject::invokeMethod(player, "open"));
+                QTRY_COMPARE(player->property("progress").toReal(), 1.0);
+                speakers = findItem(window->contentItem(), QStringLiteral("nowPlayingSpeakers"));
+            }
             QVERIFY(QMetaObject::invokeMethod(speakers, "clicked"));
             auto* sheet = window->findChild<QObject*>(QStringLiteral("speakerSheet"));
             QVERIFY(sheet);
             QTRY_VERIFY(sheet->property("opened").toBool());
             if (!shots.isEmpty() && round == 0)
                 window->grabWindow().save(shots + QStringLiteral("/speakers-sheet.png"));
+            if (round == 0) {
+                // Taken away by a swipe down, as the track's is; a finger that
+                // goes across, on a slider say, leaves it where it is.
+                std::unique_ptr<QPointingDevice> finger(QTest::createTouchDevice());
+                const QPoint from(200, int(window->height() - sheet->property("height").toReal()) + 60);
+                const auto swipe = [&](QPoint first, QPoint then) {
+                    QTest::touchEvent(window, finger.get()).press(0, from, window);
+                    for (int i = 1; i <= 20; ++i) {
+                        QTest::qWait(16);
+                        const QPoint at = i <= 10 ? from + first * i / 10 : from + first + then * (i - 10) / 10;
+                        QTest::touchEvent(window, finger.get()).move(0, at, window);
+                    }
+                    QTest::qWait(150);
+                    const qreal slid = sheet->property("slide").toReal();
+                    QTest::touchEvent(window, finger.get()).release(0, from + first + then, window);
+                    return slid;
+                };
+                QCOMPARE(swipe(QPoint(100, 0), QPoint(0, 100)), 0.0);
+                QVERIFY(sheet->property("opened").toBool());
+                QVERIFY(swipe(QPoint(0, 100), QPoint(0, 200)) > 0.3);
+                QTRY_VERIFY(!sheet->property("visible").toBool());
+                QCOMPARE(player->property("progress").toReal(), 1.0);
+                QVERIFY(QMetaObject::invokeMethod(speakers, "clicked"));
+                QTRY_VERIFY(sheet->property("opened").toBool());
+            }
             auto* settings = findItem(
                 sheet->property("contentItem").value<QQuickItem*>(), QStringLiteral("speakersSettings"));
             QVERIFY(settings);
@@ -7434,7 +7481,7 @@ private slots:
                     property int started: 0
                     property int cancelled: 0
                     property bool calibrationAvailable: true
-                    property string calibrationHint: "Keep quiet"
+                    property string calibrationHint: "Too loud: 🦊 & co"
                     property var calibration: ({ state: "idle" })
                     property int speakerOffsetMaxMs: 1000
                     property int speakerOffsetStepMs: 5
@@ -7454,7 +7501,6 @@ private slots:
                     x: 16; y: 16; width: 388
                     remote: remote
                     platform: platform
-                    choosesMicrophone: true
                 }
             }
         )", QUrl(QStringLiteral("qrc:/test/SpeakerRoomHost.qml")));
@@ -7496,7 +7542,11 @@ private slots:
         QVERIFY(findItem(room, QStringLiteral("speakerSignal"))->property("good").toBool());
         // The first row is this device's.
         QVERIFY(!findItem(room, QStringLiteral("speakerLimited"))->isVisible());
-        QCOMPARE(findItem(room, QStringLiteral("speakerHint"))->property("text").toString(), QStringLiteral("Keep quiet"));
+        QCOMPARE(findItem(room, QStringLiteral("speakerHint"))->property("content").toString(), QStringLiteral("Too loud: 🦊 & co"));
+        // Its emoji as a picture, the rest as it is.
+        const QString hint = findItem(room, QStringLiteral("speakerHint"))->property("text").toString();
+        QVERIFY2(hint.startsWith(QStringLiteral("Too loud: <img src=\"image://emoji/%F0%9F%A6%8A\"")), qPrintable(hint));
+        QVERIFY2(hint.endsWith(QStringLiteral("> &amp; co")), qPrintable(hint));
         if (const QString shots = qEnvironmentVariable("CLOUDMUS_MOBILE_SHOTS"); !shots.isEmpty()) {
             QTest::qWait(600);
             QVERIFY(window->grabWindow().save(QDir(shots).filePath(QStringLiteral("speaker-adjusting.png"))));
@@ -7525,6 +7575,7 @@ private slots:
             core.remoteControl().setEnabled(false);
             Config::Settings().setWebRemoteBlockedGuests({ });
         });
+        core.nowPlaying().setVolume(100);
         core.remoteControl().setAddressProvider([] { return QStringList { QStringLiteral("127.0.0.1") }; });
         core.remoteControl().setEnabled(true);
         QVERIFY(core.remoteControl().running());
@@ -7571,6 +7622,17 @@ private slots:
             "        remote: hostWin.backend.remoteControl\n"
             "        bubbleParent: overlay\n"
             "    }\n"
+            "    TrackPanel {\n"
+            "        objectName: 'panel'\n"
+            "        x: 16; y: 80; width: 388; height: 500\n"
+            "        nowPlaying: hostWin.backend.nowPlaying\n"
+            "        remote: hostWin.backend.remoteControl\n"
+            "    }\n"
+            "    SpeakerSheet {\n"
+            "        objectName: 'speakerSheet'\n"
+            "        remote: hostWin.backend.remoteControl\n"
+            "        platform: hostWin.platform\n"
+            "    }\n"
             "    RemoteSettingsPage {\n"
             "        objectName: 'remoteSettings'\n"
             "        visible: false\n"
@@ -7608,7 +7670,7 @@ private slots:
         QTRY_COMPARE(strip->property("guests").toList().size(), 3);
         QCOMPARE(strip->property("stacked").toBool(), false);
 
-        // Two of them become speakers; the settings place them in the room.
+        // Two of them become speakers. The settings only allow it and lead to them.
         auto* roomCell = findItem(settingsPage, QStringLiteral("remoteSpeakerRoom"));
         QVERIFY(roomCell);
         settingsPage->setSize(QSizeF(420, 720));
@@ -7617,6 +7679,12 @@ private slots:
         auto* allow = findItem(settingsPage, QStringLiteral("remoteSpeakers"));
         QVERIFY(allow && QMetaObject::invokeMethod(allow, "toggled", Q_ARG(bool, true)));
         QTRY_VERIFY(roomCell->isVisible());
+        QSignalSpy asked(settingsPage, SIGNAL(speakersRequested()));
+        QVERIFY(QMetaObject::invokeMethod(roomCell, "clicked"));
+        QCOMPARE(asked.size(), 1);
+        settingsPage->setVisible(false);
+        auto* overall = findItem(window->contentItem(), QStringLiteral("overallVolume"));
+        QVERIFY(overall && !overall->isVisible());
         std::vector<std::unique_ptr<QTcpSocket>> joins;
         for (const QByteArray& id : { "mobGuest_000001", "mobGuest_000003" }) {
             auto& sock = joins.emplace_back(std::make_unique<QTcpSocket>());
@@ -7629,7 +7697,10 @@ private slots:
             sock->connectToHost(QHostAddress::LocalHost, quint16(port));
             QTRY_COMPARE(core.remoteControl().speakers().size(), qsizetype(joins.size()) + 1);
         }
-        auto* room = roomCell->findChild<QQuickItem*>(QStringLiteral("speakerPlaces"));
+        auto* speakerSheet = window->findChild<QObject*>(QStringLiteral("speakerSheet"));
+        QVERIFY(speakerSheet && QMetaObject::invokeMethod(speakerSheet, "open"));
+        QTRY_VERIFY(speakerSheet->property("opened").toBool());
+        auto* room = findItem(speakerSheet->property("contentItem").value<QQuickItem*>(), QStringLiteral("speakerPlaces"));
         QVERIFY(room);
         room = room->parentItem();
         QTRY_COMPARE(room->property("speakers").toList().size(), 3);
@@ -7663,9 +7734,8 @@ private slots:
         core.remoteControl().setSpeakerVolume(QStringLiteral("mobGuest_000001"), 40);
         QTRY_VERIFY(inRow(1, "speakerVolume") && inRow(1, "speakerVolume")->property("value").toInt() == 40);
         QCOMPARE(inRow(2, "speakerVolume")->property("value").toInt(), 100);
-        // Everyone's.
-        auto* overall = findItem(room, QStringLiteral("speakersOverallVolume"));
-        QVERIFY(overall && overall->isVisible());
+        // Everyone's, in the player.
+        QTRY_VERIFY(overall->isVisible());
         core.nowPlaying().setVolume(80);
         QTRY_COMPARE(overall->property("value").toInt(), 80);
         QVERIFY(overall->setProperty("value", 50) && QMetaObject::invokeMethod(overall, "moved"));
@@ -7678,6 +7748,12 @@ private slots:
         QTRY_COMPARE(
             core.remoteControl().speakers().at(1).toMap().value(QStringLiteral("offsetMs")).toDouble(), 10.0);
         QTRY_COMPARE(offset->property("value").toInt(), -120);
+        // Back to zero in one tap; a zero has nothing to reset.
+        QVERIFY(!inRow(0, "speakerOffsetReset")->isEnabled());
+        QVERIFY(inRow(1, "speakerOffsetReset")->isEnabled());
+        QVERIFY(QMetaObject::invokeMethod(inRow(1, "speakerOffsetReset"), "clicked"));
+        QTRY_COMPARE(core.remoteControl().speakers().at(1).toMap().value(QStringLiteral("offsetMs")).toDouble(), 0.0);
+        QTRY_VERIFY(!inRow(1, "speakerOffsetReset")->isEnabled());
         if (const QString shots = qEnvironmentVariable("CLOUDMUS_MOBILE_SHOTS"); !shots.isEmpty()) {
             QTest::qWait(600);
             const auto grab = room->grabToImage();
@@ -7690,19 +7766,21 @@ private slots:
         auto* calibrate = findItem(room, QStringLiteral("speakerCalibrate"));
         auto* hint = findItem(room, QStringLiteral("speakerHint"));
         QVERIFY(calibrate && calibrate->isVisible() && hint);
-        const QString before = hint->property("text").toString();
+        const QString before = hint->property("content").toString();
         QVERIFY(QMetaObject::invokeMethod(calibrate, "clicked"));
         QTRY_COMPARE(core.remoteControl().calibration().value(QStringLiteral("error")).toString(),
             QStringLiteral("no_track"));
-        QTRY_COMPARE(hint->property("text").toString(), core.remoteControl().calibrationHint());
-        QVERIFY(hint->property("text").toString() != before);
+        QTRY_COMPARE(hint->property("content").toString(), core.remoteControl().calibrationHint());
+        QVERIFY(hint->property("content").toString() != before);
 
-        auto* stop = inRow(2, "speakerStop");
-        QVERIFY(stop && QMetaObject::invokeMethod(stop, "clicked"));
-        QTRY_COMPARE(core.remoteControl().speakers().size(), 2);
-        QTRY_COMPARE(room->property("guestChosen").toBool(), false);
         core.remoteControl().setSpeakersAllowed(false);
-        settingsPage->setVisible(false);
+        QTRY_COMPARE(core.remoteControl().speakers().size(), 1);
+        QTRY_COMPARE(room->property("guestChosen").toBool(), false);
+        // Nothing left to adjust: it goes. The volume stays while it's low.
+        QTRY_VERIFY(!speakerSheet->property("visible").toBool());
+        QVERIFY(overall->isVisible());
+        core.nowPlaying().setVolume(100);
+        QTRY_VERIFY(!overall->isVisible());
 
         // Activity signal propagates over local and QtRO split modes.
         QTcpSocket actSock;

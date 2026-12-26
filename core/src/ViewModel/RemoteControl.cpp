@@ -194,12 +194,6 @@ void RemoteControl::setSpeakerVolume(QString id, int percent)
         api_.setGuestSpeaker(id, { { "volume", volume } });
 }
 
-void RemoteControl::stopSpeaker(QString id)
-{
-    if (!id.isEmpty())
-        api_.stopSpeaker(id);
-}
-
 QString RemoteControl::microphone() const { return core_.settings().webRemoteMicrophone(); }
 
 void RemoteControl::setCalibrationCapture(std::unique_ptr<WebRemote::MicrophoneCapture> capture)

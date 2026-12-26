@@ -813,9 +813,11 @@ void MainWindow::bindNowPlaying()
             panel->popup(button);
         });
     const auto showSpeakers = [this]() {
-        nowPlayingBar_->setSpeakersState(remoteControl_.enabled(), remoteControl_.speakers().size() > 1);
+        nowPlayingBar_->setSpeakersState(remoteControl_.enabled() && remoteControl_.speakersAllowed(),
+             remoteControl_.speakers().size() > 1);
     };
     connect(&remoteControl_, &ViewModel::RemoteControl::enabledChanged, this, showSpeakers);
+    connect(&remoteControl_, &ViewModel::RemoteControl::speakersAllowedChanged, this, showSpeakers);
     connect(&remoteControl_, &ViewModel::RemoteControl::speakersChanged, this, showSpeakers);
     showSpeakers();
 

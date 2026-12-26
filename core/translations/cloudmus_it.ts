@@ -1638,6 +1638,10 @@ Puoi riprovare più tardi o scaricare tu stesso la nuova versione.</translation>
         <translation>I telefoni e i computer con il telecomando aperto possono riprodurre la musica insieme a questo dispositivo, ognuno come un altoparlante della stanza.</translation>
     </message>
     <message>
+        <source>Phones and computers with the remote open can play the music together with this device, each as a speaker in the room. They are set up from the speaker button in the player.</source>
+        <translation>I telefoni e i computer con il telecomando aperto possono riprodurre la musica insieme a questo dispositivo, ognuno come un altoparlante della stanza. Si regolano dal pulsante dell&apos;altoparlante nel lettore.</translation>
+    </message>
+    <message>
         <source>Pick a source on the left and sign in</source>
         <translation>Scegli una fonte a sinistra e accedi</translation>
     </message>
@@ -1920,6 +1924,10 @@ Accetti di usare i download solo in questo modo?</translation>
     <message>
         <source>Reset</source>
         <translation>Ripristina</translation>
+    </message>
+    <message>
+        <source>Reset the correction to zero</source>
+        <translation>Riporta la correzione a zero</translation>
     </message>
     <message>
         <source>Restore defaults</source>
@@ -2745,6 +2753,10 @@ Accetti di usare i download solo in questo modo?</translation>
     <message>
         <source>Welcome to CloudMus</source>
         <translation>Benvenuto in CloudMus</translation>
+    </message>
+    <message>
+        <source>Who plays what in the room, how loud, and adjusting by microphone.</source>
+        <translation>Chi riproduce cosa nella stanza, a che volume, e la regolazione con il microfono.</translation>
     </message>
     <message>
         <source>With a code</source>

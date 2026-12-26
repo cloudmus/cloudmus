@@ -24,7 +24,7 @@ Item {
     signal artistRequested()
     signal albumRequested()
     signal copyRequested(string text)
-    signal remoteSettingsRequested()
+    signal speakersRequested()
     // A finger moving it: where it'd be now (0 .. 1); let go, at what speed
     // upwards, and whether it had been open when it was taken.
     signal dragged(real progress)
@@ -224,20 +224,22 @@ Item {
                         font.pixelSize: Theme.fontBody
                         font.weight: Font.DemiBold
                     }
-                    // The track's menu, opposite the arrow: beside the title there's
-                    // no width to spare. No "stop and close" here: next to "collapse"
-                    // it read as closing the page, and a slip would cut the music
-                    // (it's in the notification and in Settings).
                     IconButton {
                         objectName: "nowPlayingSpeakers"
+                        // Rarely needed: only once the owner lets guests play the sound.
                         visible: page.backend.remoteControl !== null && page.backend.remoteControl.enabled === true
+                                 && page.backend.remoteControl.speakersAllowed === true
                         iconName: "speaker"
                         // Lit while somebody plays the sound along.
                         color: page.backend.remoteControl && page.backend.remoteControl.speakers
                                && page.backend.remoteControl.speakers.length > 1 ? Theme.accent : "#FFFFFF"
                         Accessible.name: qsTr("Speakers")
-                        onClicked: speakerSheet.open()
+                        onClicked: page.speakersRequested()
                     }
+                    // The track's menu, opposite the arrow: beside the title there's
+                    // no width to spare. No "stop and close" here: next to "collapse"
+                    // it read as closing the page, and a slip would cut the music
+                    // (it's in the notification and in Settings).
                     IconButton {
                         objectName: "nowPlayingMenu"
                         opacity: page.backend.trackScreen !== null && page.nowPlaying && page.nowPlaying.hasTrack === true ? 1 : 0
@@ -260,13 +262,14 @@ Item {
                 anchors.bottomMargin: Theme.padding * 1.5 + Theme.insetBottom
                 nowPlaying: page.nowPlaying
                 playlist: page.backend.playlist
+                remote: page.backend.remoteControl
                 collapse: 1 - page.progress
                 miniRightReserve: nowPlayingGuests.hasGuests ? nowPlayingGuests.implicitWidth + Theme.dp(8) : 0
                 // The bar, in the panel's coordinates: the page's width at its bottom.
                 miniRect: Qt.rect(-trackPanel.x, page.height - Theme.miniPlayerHeight - trackPanel.y, page.width, Theme.miniPlayerContent)
                 // The picture stays as large as it gets: scaled, not decoded anew
                 // at every size on the way.
-                coverMaxSide: Math.round(trackPanel._aboveSide)
+                coverMaxSide: Math.round(trackPanel.largestSideAbove)
                 overAura: true
                 // In the light theme there's only a light background until the
                 // picture is in.
@@ -306,14 +309,6 @@ Item {
                 bubbleParent: page
             }
         }
-    }
-
-    SpeakerSheet {
-        id: speakerSheet
-        remote: page.backend.remoteControl
-        platform: page.platform
-        nowPlaying: page.nowPlaying
-        onSettingsRequested: page.remoteSettingsRequested()
     }
 
     // Over the bar, outside what clips the surface: the time a seek would land

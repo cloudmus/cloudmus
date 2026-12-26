@@ -57,7 +57,6 @@ public:
     void setOwnSpeakerOffset(double ms) { speakers_.setOwnOffset(ms); }
     void setOwnSpeakerTrim(int percent) { speakers_.setOwnTrim(percent); }
     void setGuestSpeaker(const QString& clientId, const QJsonObject& settings);
-    void stopSpeaker(const QString& clientId) { speakers_.leave(clientId); }
     void clearSpeakers() { speakers_.clear(); }
     const QVariantMap& calibration() const { return speakers_.calibration(); }
     bool calibrationAvailable() const { return speakers_.calibrationAvailable(); }

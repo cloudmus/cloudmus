@@ -1638,6 +1638,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Telefone und Computer mit geöffneter Fernbedienung können die Musik zusammen mit diesem Gerät abspielen, jedes als Lautsprecher im Raum.</translation>
     </message>
     <message>
+        <source>Phones and computers with the remote open can play the music together with this device, each as a speaker in the room. They are set up from the speaker button in the player.</source>
+        <translation>Telefone und Computer mit geöffneter Fernbedienung können die Musik zusammen mit diesem Gerät abspielen, jedes als Lautsprecher im Raum. Eingerichtet werden sie über die Lautsprecher-Taste im Player.</translation>
+    </message>
+    <message>
         <source>Pick a source on the left and sign in</source>
         <translation>Wähle links eine Quelle und melde dich an</translation>
     </message>
@@ -1920,6 +1924,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>Reset</source>
         <translation>Zurücksetzen</translation>
+    </message>
+    <message>
+        <source>Reset the correction to zero</source>
+        <translation>Korrektur auf null zurücksetzen</translation>
     </message>
     <message>
         <source>Restore defaults</source>
@@ -2745,6 +2753,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>Welcome to CloudMus</source>
         <translation>Willkommen bei CloudMus</translation>
+    </message>
+    <message>
+        <source>Who plays what in the room, how loud, and adjusting by microphone.</source>
+        <translation>Wer was im Raum spielt, wie laut, und die Einstellung per Mikrofon.</translation>
     </message>
     <message>
         <source>With a code</source>

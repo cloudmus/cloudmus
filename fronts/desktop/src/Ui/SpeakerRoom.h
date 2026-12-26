@@ -33,9 +33,7 @@ class SpeakerRoom : public QWidget {
     Q_OBJECT
 
 public:
-    // InPopup: goes without what is set once, the microphone to use.
-    enum class Where { Page, InPopup };
-    explicit SpeakerRoom(ViewModel::RemoteControl& remote, QWidget* parent = nullptr, Where where = Where::Page);
+    explicit SpeakerRoom(ViewModel::RemoteControl& remote, QWidget* parent = nullptr);
     ~SpeakerRoom() override;
 
 signals:
@@ -57,7 +55,7 @@ private:
         Timing::Debounce* offsetSettled = nullptr;
         SignalWave* signal = nullptr;
         QLabel* limited = nullptr;
-        QPushButton* stop = nullptr;
+        QPushButton* reset = nullptr; // the correction, to zero
     };
 
     void refresh();
@@ -70,7 +68,7 @@ private:
 
     void refreshCalibration();
     void refreshMicrophones();
-    QWidget* makeCalibration(Where where);
+    QWidget* makeCalibration();
     // What the line at the bottom says: the calibration's outcome or how to
     // go about the corrections.
     void updateHint();

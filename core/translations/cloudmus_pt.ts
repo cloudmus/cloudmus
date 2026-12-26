@@ -1638,6 +1638,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Os telemóveis e computadores com o comando aberto podem reproduzir a música em conjunto com este dispositivo, cada um como uma coluna na sala.</translation>
     </message>
     <message>
+        <source>Phones and computers with the remote open can play the music together with this device, each as a speaker in the room. They are set up from the speaker button in the player.</source>
+        <translation>Os telemóveis e computadores com o comando aberto podem reproduzir a música em conjunto com este dispositivo, cada um como uma coluna na sala. São ajustados pelo botão das colunas no reprodutor.</translation>
+    </message>
+    <message>
         <source>Pick a source on the left and sign in</source>
         <translation>Escolha uma fonte à esquerda e inicie a sessão</translation>
     </message>
@@ -1920,6 +1924,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>Reset</source>
         <translation>Repor</translation>
+    </message>
+    <message>
+        <source>Reset the correction to zero</source>
+        <translation>Repor a correção a zero</translation>
     </message>
     <message>
         <source>Restore defaults</source>
@@ -2745,6 +2753,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>Welcome to CloudMus</source>
         <translation>Bem-vindo ao CloudMus</translation>
+    </message>
+    <message>
+        <source>Who plays what in the room, how loud, and adjusting by microphone.</source>
+        <translation>Quem reproduz o quê na sala, com que volume, e o ajuste pelo microfone.</translation>
     </message>
     <message>
         <source>With a code</source>

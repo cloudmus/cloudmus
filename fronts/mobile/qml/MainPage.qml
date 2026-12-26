@@ -455,6 +455,7 @@ Page {
                 // at every change of track.
                 nowPlaying: page.wide ? page.nowPlaying : null
                 playlist: page.playlist
+                remote: page.backend.remoteControl
                 overAura: true
                 swipeEnabled: page.gesturesEnabled
                 volumeSwipe: page.wide && page.gesturesEnabled

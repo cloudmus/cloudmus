@@ -1646,6 +1646,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Тэлефоны і камп&apos;ютары, на якіх адкрыты пульт, могуць іграць музыку разам з гэтай прыладай, кожны як калонка ў пакоі.</translation>
     </message>
     <message>
+        <source>Phones and computers with the remote open can play the music together with this device, each as a speaker in the room. They are set up from the speaker button in the player.</source>
+        <translation>Тэлефоны і камп&apos;ютары, на якіх адкрыты пульт, могуць іграць музыку разам з гэтай прыладай, кожны як калонка ў пакоі. Наладжваюцца яны кнопкай з калонкай у плэеры.</translation>
+    </message>
+    <message>
         <source>Pick a source on the left and sign in</source>
         <translation>Выберыце крыніцу злева і ўвайдзіце</translation>
     </message>
@@ -1928,6 +1932,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Reset</source>
         <translation>Скінуць</translation>
+    </message>
+    <message>
+        <source>Reset the correction to zero</source>
+        <translation>Скінуць папраўку ў нуль</translation>
     </message>
     <message>
         <source>Restore defaults</source>
@@ -2753,6 +2761,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Welcome to CloudMus</source>
         <translation>Вітаем у CloudMus</translation>
+    </message>
+    <message>
+        <source>Who plays what in the room, how loud, and adjusting by microphone.</source>
+        <translation>Хто што грае ў пакоі, як гучна, і наладка па мікрафоне.</translation>
     </message>
     <message>
         <source>With a code</source>
