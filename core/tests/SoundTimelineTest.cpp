@@ -14,6 +14,13 @@ SoundTimeline::Clock::time_point at(std::chrono::milliseconds elapsed)
     return SoundTimeline::Clock::time_point { } + elapsed;
 }
 
+// Steady readings each 10 ms, so that it has an anchor by `last`, inclusive.
+void settle(SoundTimeline& timeline, double position, std::chrono::milliseconds last)
+{
+    for (auto time = last - 400ms; time <= last; time += 10ms)
+        timeline.observe({ position + std::chrono::duration<double>(time - last).count(), at(time) });
+}
+
 } // namespace
 
 class SoundTimelineTest : public QObject {
@@ -45,7 +52,7 @@ private slots:
     void sustainedJumpReanchorsPromptly()
     {
         SoundTimeline timeline;
-        timeline.observe({ 3.0, at(0ms) });
+        settle(timeline, 3.0, 0ms);
         const auto before = timeline.revision();
         timeline.observe({ 2.930, at(50ms) });
         QCOMPARE(timeline.revision(), before);
@@ -59,7 +66,7 @@ private slots:
     void underrunFreezesUntilTheOutputMovesAgain()
     {
         SoundTimeline timeline;
-        timeline.observe({ 6.0, at(0ms) });
+        settle(timeline, 6.0, 0ms);
         timeline.observe({ 6.050, at(50ms) });
         const auto before = timeline.revision();
         timeline.observe({ 6.050, at(100ms) });
@@ -73,8 +80,9 @@ private slots:
 
         timeline.observe({ 6.070, at(2050ms) });
         QCOMPARE(timeline.revision(), before + 2);
-        QCOMPARE(timeline.anchor()->positionAt(at(2050ms)), 6.070);
-        timeline.observe({ 6.120, at(2100ms) });
+        QVERIFY(!timeline.anchor());
+        settle(timeline, 6.480, 2460ms);
+        QVERIFY(qAbs(timeline.anchor()->positionAt(at(2460ms)) - 6.480) < 0.0001);
         QCOMPARE(timeline.revision(), before + 2);
         QVERIFY(timeline.anchor()->rate > 0.99);
     }
@@ -82,26 +90,26 @@ private slots:
     void explicitSeekAndTrackChangeDiscardTheOldAnchor()
     {
         SoundTimeline timeline;
-        timeline.observe({ 4.0, at(1s) });
+        settle(timeline, 4.0, 1s);
         const auto before = timeline.revision();
         timeline.discontinuity();
         QVERIFY(!timeline.anchor());
         QCOMPARE(timeline.revision(), before + 1);
-        timeline.observe({ 4.010, at(1010ms) });
+        settle(timeline, 9.0, 1450ms);
         QCOMPARE(timeline.revision(), before + 1);
-        QCOMPARE(timeline.anchor()->at.positionSeconds, 4.010);
+        QVERIFY(qAbs(timeline.anchor()->positionAt(at(1450ms)) - 9.0) < 0.0001);
 
         timeline.discontinuity();
         QVERIFY(!timeline.anchor());
-        timeline.observe({ -0.010, at(2s) });
-        QCOMPARE(timeline.anchor()->at.positionSeconds, -0.010);
+        settle(timeline, 0.390, 2s); // from before its start
+        QVERIFY(qAbs(timeline.anchor()->positionAt(at(2s)) - 0.390) < 0.0001);
         QCOMPARE(timeline.revision(), before + 2);
     }
 
     void pauseAndResumeFollowExplicitPlaybackState()
     {
         SoundTimeline timeline;
-        timeline.observe({ 4.0, at(1s) });
+        settle(timeline, 4.0, 1s);
         const auto before = timeline.revision();
         timeline.setPaused(true, at(1100ms));
         QCOMPARE(timeline.revision(), before + 1);
@@ -109,14 +117,52 @@ private slots:
         timeline.observe({ 4.13, at(1200ms) });
         timeline.setPaused(true, at(1200ms));
         QCOMPARE(timeline.revision(), before + 1);
-        QCOMPARE(timeline.anchor()->positionAt(at(5s)), 4.1);
+        QVERIFY(qAbs(timeline.anchor()->positionAt(at(5s)) - 4.1) < 0.0001);
 
         timeline.setPaused(false, at(6s));
         QVERIFY(!timeline.anchor());
         QCOMPARE(timeline.revision(), before + 2);
-        timeline.observe({ 4.12, at(6100ms) });
+        settle(timeline, 4.42, 6400ms);
         QCOMPARE(timeline.revision(), before + 2);
-        QCOMPARE(timeline.anchor()->positionAt(at(6200ms)), 4.22);
+        QVERIFY(qAbs(timeline.anchor()->positionAt(at(6500ms)) - 4.52) < 0.0001);
+    }
+
+    // An output's first readings are off till its timestamps come in: no
+    // anchor by them, or if they looked steady, it's put right at once.
+    void aWrongStartIsPutRight_data()
+    {
+        QTest::addColumn<int>("wrongFor");
+        QTest::addColumn<int>("restarts");
+        QTest::newRow("at once") << 0 << 0;
+        QTest::newRow("before it settles") << 150 << 0;
+        QTest::newRow("after it settled") << 900 << 1;
+    }
+    void aWrongStartIsPutRight()
+    {
+        QFETCH(int, wrongFor);
+        QFETCH(int, restarts);
+        SoundTimeline timeline;
+        const auto before = timeline.revision();
+        constexpr double off = -0.060;
+        constexpr double jitter[] = { 0.002, -0.001, 0.0015, -0.002, 0, 0.001, -0.0015 };
+        for (int ms = 0; ms <= wrongFor + 400; ms += 10)
+            timeline.observe({ ms / 1000.0 + (ms < wrongFor ? off : 0) + jitter[ms / 10 % 7], at(std::chrono::milliseconds(ms)) });
+        QVERIFY(timeline.anchor());
+        const auto now = at(std::chrono::milliseconds(wrongFor + 400));
+        QVERIFY(qAbs(timeline.anchor()->positionAt(now) - (wrongFor + 400) / 1000.0) < 0.002);
+        QCOMPARE(int(timeline.revision() - before), restarts);
+    }
+
+    // Silent yet: a position that stands still isn't one to go by.
+    void waitsForTheSoundToMove()
+    {
+        SoundTimeline timeline;
+        for (int ms = 0; ms <= 3000; ms += 10)
+            timeline.observe({ 5.0, at(std::chrono::milliseconds(ms)) });
+        QVERIFY(!timeline.anchor());
+        settle(timeline, 5.4, 3410ms);
+        QVERIFY(timeline.anchor());
+        QVERIFY(qAbs(timeline.anchor()->positionAt(at(3410ms)) - 5.4) < 0.001);
     }
 };
 

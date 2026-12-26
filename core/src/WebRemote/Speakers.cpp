@@ -25,6 +25,8 @@ Q_LOGGING_CATEGORY(lcSpeakers, "cloudmus.webremote.speakers")
 using namespace std::chrono_literals;
 constexpr auto kPreviousLifetime = 3s;
 constexpr auto kAnchorRefresh = 3s;
+// Some 9 s of them.
+constexpr size_t kStartReadings = 900;
 constexpr auto kReplacementPoll = 250ms;
 constexpr double kAnchorErrorSeconds = 0.0005;
 constexpr auto kCalibrationStartup = 4s;
@@ -199,7 +201,7 @@ bool Speakers::configure(const QString& client, const QJsonObject& settings, boo
         startStream(player_.soundDecodeSource());
         if (canObserve_) {
             if (const auto reading = player_.audiblePosition())
-                timeline_.observe(*reading);
+                observe(*reading);
         }
         publish();
     } else if (contains(client)) {
@@ -322,6 +324,7 @@ void Speakers::resetTimeline()
     if (members_.isEmpty())
         return;
     timeline_.discontinuity();
+    startReadings_.clear();
     publish();
 }
 
@@ -338,13 +341,15 @@ void Speakers::playerChanged()
         }
         // Announce the new handle and discontinuity before starting mpv.
         timeline_.discontinuity();
+        startReadings_.clear();
         startStream(player_.soundDecodeSource());
         publish();
     } else if (wasObserving != canObserve_) {
         timeline_.discontinuity();
+        startReadings_.clear();
         if (canObserve_) {
             if (const auto reading = player_.audiblePosition())
-                timeline_.observe(*reading);
+                observe(*reading);
         }
         publish();
     }
@@ -402,10 +407,10 @@ void Speakers::tick()
     }
     if (canObserve_) {
         if (const auto reading = player_.audiblePosition())
-            timeline_.observe(*reading);
+            observe(*reading);
         // Changing to the chord's filter hides the position for a moment, but
         // the sound goes on: a new anchor would only be a rougher one.
-        else if (timeline_.anchor() && !(calibrationRun_ && calibrationRun_->chordAt))
+        else if (timeline_.hasReadings() && !(calibrationRun_ && calibrationRun_->chordAt))
             timeline_.discontinuity();
     }
     const auto current = anchor();
@@ -413,6 +418,38 @@ void Speakers::tick()
         || (current && std::abs(current->positionAt(now) - lastAnchor_->positionAt(now)) > kAnchorErrorSeconds)
         || now - lastEvent_ >= kAnchorRefresh)
         publish();
+}
+
+void Speakers::observe(Playback::AudiblePosition reading)
+{
+    const bool settled = timeline_.anchor().has_value();
+    const auto revision = timeline_.revision();
+    timeline_.observe(reading);
+    const auto& found = timeline_.anchor();
+
+    // How the output told its position after a start: against where the
+    // timeline has got to by the end of it.
+    if (!settled && startReadings_.size() == kStartReadings)
+        startReadings_.clear();
+    if (startReadings_.empty())
+        startRevision_ = revision;
+    if (startReadings_.size() < kStartReadings) {
+        startReadings_.push_back(reading);
+        if (startReadings_.size() == kStartReadings && found) {
+            QStringList off;
+            const auto first = startReadings_.front().time;
+            for (size_t index = 0; index < kStartReadings; index += index < 100 ? 10 : 50) {
+                const auto& one = startReadings_[index];
+                off.append(QStringLiteral("%1:%2")
+                        .arg(std::chrono::duration_cast<std::chrono::milliseconds>(one.time - first).count())
+                        .arg(1000 * (one.positionSeconds - found->positionAt(one.time)), 0, 'f', 1));
+            }
+            qCInfo(lcSpeakers).noquote() << "position after the start, ms:off by ms" << off.join(QLatin1Char(' '))
+                                         << "restarts" << timeline_.revision() - startRevision_;
+        }
+    }
+    if (settled && found && revision != timeline_.revision())
+        qCInfo(lcSpeakers) << "the timeline starts anew, the position was off";
 }
 
 std::optional<Speakers::Anchor> Speakers::anchor() const
@@ -789,8 +826,10 @@ void Speakers::updateCalibration()
                 interruptCalibration(true);
             return;
         }
-        run.origin = now - std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(position));
     }
+    // An output is off at first: the latest is the best till it's needed.
+    if (run.round == 0 && !detection_.valid())
+        run.origin = now - std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(position));
     if (detection_.valid() && detection_.wait_for(0s) == std::future_status::ready) {
         applyRound(detection_.get(), position);
         ++run.round;

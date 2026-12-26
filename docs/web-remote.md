@@ -83,7 +83,11 @@ While there is a member, the remote decodes the current track into temporary
 stereo PCM. It uses the track on disk or its growing download. The player
 leads: the remote samples mpv's audible position and sends an anchor on the
 player's monotonic clock. A pause, seek, stall, output change or track change
-updates that timeline independently of how much PCM has been decoded. The
+updates that timeline independently of how much PCM has been decoded. An output
+that has just started tells its position wrongly for a moment, Android's by tens
+of milliseconds: guests get no anchor until its readings agree, a third of a
+second or so, and in the first seconds one that was wrong is replaced at once
+(`Playback::SoundTimeline`). The log has the readings after each start. The
 browser can ask for decoded frames ahead of the player. The player itself
 keeps its timing.
 

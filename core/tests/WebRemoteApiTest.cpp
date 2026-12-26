@@ -770,7 +770,7 @@ private slots:
             }
             return peak / 32768.0;
         };
-        QVERIFY(speaker(events).contains("anchor"));
+        QTRY_VERIFY_WITH_TIMEOUT(speaker(events).contains("anchor"), 1000);
         QCOMPARE_GT(chordPeak(chord), 0.2);
         QCOMPARE(sound(chirps, 0, 1).status(), 410);
         QTRY_VERIFY_WITH_TIMEOUT(remote().calibration().value("state").toString() != "running", 7500);

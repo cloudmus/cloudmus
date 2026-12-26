@@ -133,6 +133,7 @@ private:
     void playerChanged();
     void resetTimeline();
     void startStream(const Playback::AudioPlayer::DecodeSource& source);
+    void observe(Playback::AudiblePosition reading);
     void publish();
     void publishMembers();
     void release();
@@ -152,6 +153,9 @@ private:
     quint64 timingRevision_ = 0;
     QTimer timer_;
     Playback::SoundTimeline timeline_;
+    // The readings since the last start, for the log: how the position was off.
+    std::vector<Playback::AudiblePosition> startReadings_;
+    quint64 startRevision_ = 0;
     quint64 generation_ = 0;
     Stream current_;
     Stream previous_;
