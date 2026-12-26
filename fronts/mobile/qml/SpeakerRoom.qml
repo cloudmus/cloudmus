@@ -241,14 +241,8 @@ ColumnLayout {
         }
     }
 
-    SpeakerCalibration {
-        id: calibration
-        Layout.fillWidth: true
-        remote: room.remote
-        platform: room.platform
-        visible: room.speakers.length > 1 && room.remote !== null && room.remote.calibrationAvailable === true
-    }
-
+    // Above the button: in a long sheet what is under it is out of sight, and
+    // a press that comes to nothing has to say why.
     EmojiText {
         objectName: "speakerHint"
         content: room.speakers.length < 2
@@ -260,5 +254,13 @@ ColumnLayout {
               : qsTr("If this speaker is heard late, move towards the minus until the echo is gone. Bluetooth speakers need it.")
         color: Theme.inkSecondary
         font.pixelSize: Theme.fontSmall
+    }
+
+    SpeakerCalibration {
+        id: calibration
+        Layout.fillWidth: true
+        remote: room.remote
+        platform: room.platform
+        visible: room.speakers.length > 1 && room.remote !== null && room.remote.calibrationAvailable === true
     }
 }

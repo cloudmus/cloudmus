@@ -7,6 +7,7 @@
 #include <utility>
 
 #include <QByteArray>
+#include <QDataStream>
 #include <QDir>
 #include <QFileInfo>
 #include <QLoggingCategory>
@@ -219,7 +220,7 @@ void AudioPlayer::handleEvent(const mpv_event& event)
                 fadeTo(1.0);
             soundReady_ = hasSoundInput();
             emit soundChanged();
-            if (std::exchange(trackStarting_, false))
+            if (std::exchange(trackStarting_, false) && !silence_)
                 emit started();
             break;
         }
@@ -236,7 +237,8 @@ void AudioPlayer::handleEvent(const mpv_event& event)
                 // Nothing heard until the next file (queued or not) restarts:
                 // a change now has no sound to fade out.
                 awaitingRestart_ = true;
-                emit endOfFile();
+                if (!silence_)
+                    emit endOfFile();
             } else if (data->reason == MPV_END_FILE_REASON_ERROR) {
                 awaitingRestart_ = true;
                 const QString message = QString::fromUtf8(mpv_error_string(data->error));
@@ -246,7 +248,8 @@ void AudioPlayer::handleEvent(const mpv_event& event)
                     failure = Failure::File;
                 else if (data->error == MPV_ERROR_AO_INIT_FAILED)
                     failure = Failure::Output;
-                emit failed(message, failure);
+                if (!silence_)
+                    emit failed(message, failure);
             }
             // STOP/QUIT/REDIRECT are our own doing (stop()/next loadfile) — no
             // signal, same as the old QMediaPlayer wrapper's stop() not firing
@@ -289,7 +292,8 @@ void AudioPlayer::handleEvent(const mpv_event& event)
                 // than a slider pixel anyway.
                 if ((ms < 0) != (lastBufferedMs_ < 0) || qAbs(ms - lastBufferedMs_) >= 250) {
                     lastBufferedMs_ = ms;
-                    emit bufferedChanged(ms);
+                    if (!silence_)
+                        emit bufferedChanged(ms);
                 }
                 break;
             }
@@ -302,7 +306,7 @@ void AudioPlayer::handleEvent(const mpv_event& event)
                 lastDurationMs_ = ms;
             else
                 break;
-            if (!calibrationRestorePosition_ && !calibrationRestoring_)
+            if (!calibrationRestorePosition_ && !calibrationRestoring_ && !silence_)
                 emit positionChanged(lastPositionMs_, lastDurationMs_);
             break;
         }
@@ -416,6 +420,7 @@ void AudioPlayer::play(const QString& url, const QString& title, const std::opti
     const QMap<QString, QString>& headers)
 {
     interruptCalibration(false);
+    unloadSilence();
     fadeOutFirst();
     clearPrepared();
     // Set before loadfile, not after, so the incoming file picks it up
@@ -446,6 +451,7 @@ void AudioPlayer::play(const QString& url, const QString& title, const std::opti
 void AudioPlayer::play(StreamDownload* download, const QString& title, DownloadReplacement replacement)
 {
     interruptCalibration(false);
+    unloadSilence();
     fadeOutFirst();
     clearPrepared();
     setProperty("force-media-title", title.toUtf8());
@@ -482,6 +488,7 @@ void AudioPlayer::clearPrepared()
 void AudioPlayer::usePrepared(bool manual)
 {
     interruptCalibration(false);
+    unloadSilence();
     pausedSeekPosition_.reset();
     if (manual)
         fadeOutFirst();
@@ -571,6 +578,7 @@ bool AudioPlayer::usesFilesUnder(const QString& directory) const
 void AudioPlayer::stop(bool immediate)
 {
     interruptCalibration(false);
+    unloadSilence();
     if (immediate) {
         // The system is about to unmount this file. A queued load or a
         // fade/settle must neither delay the stop nor open another file.
@@ -932,6 +940,53 @@ std::optional<AudioPlayer::CalibrationPosition> AudioPlayer::calibrationPosition
     // At a paused seek, mpv reports the target minus queued output latency.
     // The target itself is where audio will start on resume.
     return CalibrationPosition { pausedSeekPosition_.value_or(qRound64(position * 1000)), qRound64(duration * 1000) };
+}
+
+bool AudioPlayer::loadSilence(int seconds)
+{
+    if (loaded())
+        return false;
+    // A file, for the guests' decoder reads it as any other. Its zeros are left
+    // to the file system, which mostly doesn't even store them.
+    constexpr quint32 rate = 48000;
+    constexpr quint16 frameBytes = 4;
+    const quint32 bytes = quint32(seconds) * rate * frameBytes;
+    constexpr qint64 headerBytes = 44;
+    if (!silenceFile_ || silenceFile_->size() < headerBytes + bytes) {
+        auto file = std::make_unique<QTemporaryFile>(QDir::tempPath() + QStringLiteral("/cloudmus-silence-XXXXXX.wav"));
+        QByteArray header;
+        QDataStream out(&header, QIODevice::WriteOnly);
+        out.setByteOrder(QDataStream::LittleEndian);
+        out.writeRawData("RIFF", 4);
+        out << quint32(headerBytes - 8 + bytes);
+        out.writeRawData("WAVEfmt ", 8);
+        out << quint32(16) << quint16(1) << quint16(2) << rate << quint32(rate * frameBytes) << frameBytes << quint16(16);
+        out.writeRawData("data", 4);
+        out << bytes;
+        if (!file->open() || file->write(header) != headerBytes || !file->resize(headerBytes + bytes)) {
+            qCWarning(lcAudioPlayer) << "no silence to play:" << file->errorString();
+            return false;
+        }
+        file->close();
+        silenceFile_ = std::move(file);
+    }
+    silence_ = true;
+    setProperty("force-media-title", "CloudMus");
+    loadUrl(silenceFile_->fileName());
+    return true;
+}
+
+void AudioPlayer::unloadSilence()
+{
+    if (!std::exchange(silence_, false))
+        return;
+    stopped_ = true;
+    awaitingRestart_ = false;
+    calibrationRestoring_ = false;
+    currentInput_.clear();
+    runAtEdge([this] { setSoundInput({ }); });
+    command({ "stop" });
+    levelFeed_.clear();
 }
 
 bool AudioPlayer::beginCalibration(const QByteArray& filter, qint64 startMs, int volume)

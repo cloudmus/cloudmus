@@ -8,10 +8,12 @@
 #include <QObject>
 #include <QPointer>
 #include <QString>
+#include <QTemporaryFile>
 #include <QVector>
 
 #include <array>
 #include <functional>
+#include <memory>
 #include <optional>
 
 #include "LevelFeed.h"
@@ -139,6 +141,13 @@ public:
         qint64 durationMs;
     };
     std::optional<CalibrationPosition> calibrationPosition() const;
+    // Something is loaded, or on its way.
+    bool loaded() const { return !stopped_; }
+    // Loads so much silence for a calibration to play its notes in place of,
+    // when nothing else is loaded. It isn't a track: none of the signals about
+    // the track tell of it. Gone with unloadSilence() or anything played.
+    bool loadSilence(int seconds);
+    void unloadSilence();
     bool beginCalibration(const QByteArray& filter, qint64 startMs, int volume = 100);
     // From here on in place of the filter it was begun with.
     bool setCalibrationFilter(const QByteArray& filter);
@@ -280,6 +289,8 @@ private:
     LevelFeed levelFeed_;
     bool levelsEnabled_ = false;
     bool speakerFilter_ = false;
+    bool silence_ = false;
+    std::unique_ptr<QTemporaryFile> silenceFile_;
     std::optional<qint64> pausedSeekPosition_;
     std::optional<qint64> calibrationRestorePosition_;
     bool calibrationRestoring_ = false;

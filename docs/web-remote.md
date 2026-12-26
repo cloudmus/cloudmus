@@ -102,8 +102,9 @@ combine them to mono.
 The owner can calibrate the guest speakers with a microphone at
 the listening position. Choose an input or use the system default. When the
 default is Bluetooth, CloudMus prefers an available non-Bluetooth microphone
-to avoid switching the speaker into call mode. Start with a track loaded and
-enough of it available to play the test. Let newly joined speakers settle
+to avoid switching the speaker into call mode. The notes sound in place of
+the loaded track, which needs to have enough left to play the test; with none
+loaded, as after a start of the app, they sound in place of silence. Let newly joined speakers settle
 before starting. Three quiet notes wake the speakers, then they play in rounds: in each,
 every speaker strikes one note in turn, and the notes together make the sound
 logo's melody (A F E C D). A strike is a marimba's note with a short sweep

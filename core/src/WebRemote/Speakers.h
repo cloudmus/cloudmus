@@ -124,6 +124,9 @@ private:
     void applyRound(const CalibrationSignal::Detection& detection, double position);
     void interruptCalibration(bool restorePosition);
     void restoreCalibration(bool restorePosition);
+    void awaitTrack(const QString& microphone);
+    void failToCalibrate(const QString& error);
+    QList<CalibrationSignal::Speaker> calibrationSources() const;
     void openCalibration(const QString& microphone);
     bool startChord(double position);
     void finishCalibration(bool restorePosition = true);
@@ -183,6 +186,10 @@ private:
     QTimer calibrationTimer_;
     quint64 permissionRequest_ = 0;
     bool permissionPending_ = false;
+    // A calibration waits for what it plays in place of to load.
+    QTimer trackTimer_;
+    QString trackMicrophone_;
+    Clock::time_point trackDeadline_;
 };
 
 } // namespace WebRemote

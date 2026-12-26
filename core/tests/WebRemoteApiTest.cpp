@@ -637,8 +637,12 @@ private slots:
         QTRY_COMPARE(remote().clients(), 1);
         QCOMPARE(request("POST", "/api/speaker", key(), R"({"on":true,"place":"rear","offsetMs":91.75,"volume":0})", guest).status(),
             204);
+        // With nothing loaded it gets silence; called off before that is there.
         remote().startCalibration();
-        QCOMPARE(remote().calibration().value("error").toString(), QString("no_track"));
+        QCOMPARE(remote().calibration().value("state").toString(), QString("running"));
+        remote().cancelCalibration();
+        QCOMPARE(remote().calibration().value("error").toString(), QString("interrupted"));
+        QVERIFY(!playback.audioPlayer().loaded());
         const auto calibrateFromGuest
             = [&] { return request("POST", "/api/speaker/calibrate", key(), "{}", guest).status(); };
         QCOMPARE(calibrateFromGuest(), 403);
@@ -886,6 +890,40 @@ private slots:
         QTRY_VERIFY(playback.isPlaying());
         QCOMPARE(microphone->starts, 6);
         QCOMPARE(microphone->stops, 6);
+
+        // A track that isn't loaded yet is waited for, unless called off.
+        playback.previous();
+        QVERIFY(!playback.audioPlayer().calibrationPosition());
+        remote().startCalibration();
+        QCOMPARE(remote().calibration().value("state").toString(), QString("running"));
+        QCOMPARE(microphone->starts, 6);
+        remote().cancelCalibration();
+        QCOMPARE(remote().calibration().value("error").toString(), QString("interrupted"));
+        remote().startCalibration();
+        QTRY_COMPARE(microphone->starts, 7);
+        QCOMPARE(remote().calibration().value("state").toString(), QString("running"));
+        remote().cancelCalibration();
+        QCOMPARE(microphone->stops, 7);
+
+        // With none at all silence takes its place, and nobody hears of a track.
+        playback.audioPlayer().stop();
+        QSignalSpy startedSpy(&playback.audioPlayer(), &Playback::AudioPlayer::started);
+        QSignalSpy positionSpy(&playback.audioPlayer(), &Playback::AudioPlayer::positionChanged);
+        QSignalSpy endSpy(&playback.audioPlayer(), &Playback::AudioPlayer::endOfFile);
+        remote().startCalibration();
+        QTRY_COMPARE(microphone->starts, 8);
+        QTRY_VERIFY(speaker(events).contains("anchor"));
+        QTRY_VERIFY(remote().calibration().value("progress").toDouble() > 0);
+        remote().cancelCalibration();
+        QCOMPARE(microphone->stops, 8);
+        QVERIFY(!playback.audioPlayer().loaded());
+        QVERIFY(!playback.audioPlayer().hasSoundInput());
+        QTest::qWait(100);
+        QCOMPARE(startedSpy.size() + positionSpy.size() + endSpy.size(), 0);
+        // What is played then plays as ever.
+        playback.playAt(0);
+        QTRY_COMPARE(startedSpy.size(), 1);
+        QTRY_VERIFY(positionSpy.size() > 0);
     }
 
     void speakerFollowsPlaybackAndGaplessPromotion()

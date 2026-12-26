@@ -7788,14 +7788,24 @@ private slots:
             QVERIFY(ready.wait());
             QVERIFY(grab->saveToFile(QDir(shots).filePath(QStringLiteral("speaker-room.png"))));
         }
-        // Pressed with nothing playing: it says so, in the hint's place.
+        // Pressed with nothing playing it needs no track, but a microphone: it
+        // says so, in the hint's place.
+        class NoMicrophone : public WebRemote::MicrophoneCapture {
+            QVariantList devices() override { return { }; }
+            QString start(const QString&, double) override { return QStringLiteral("no_microphone"); }
+            bool interrupted() const override { return false; }
+            float takePeak() override { return 0; }
+            Recording recorded() const override { return { }; }
+            Recording stop() override { return { }; }
+        };
+        core.remoteControl().setCalibrationCapture(std::make_unique<NoMicrophone>());
         auto* calibrate = findItem(room, QStringLiteral("speakerCalibrate"));
         auto* hint = findItem(room, QStringLiteral("speakerHint"));
         QVERIFY(calibrate && calibrate->isVisible() && hint);
         const QString before = hint->property("content").toString();
         QVERIFY(QMetaObject::invokeMethod(calibrate, "clicked"));
         QTRY_COMPARE(core.remoteControl().calibration().value(QStringLiteral("error")).toString(),
-            QStringLiteral("no_track"));
+            QStringLiteral("no_microphone"));
         QTRY_COMPARE(hint->property("content").toString(), core.remoteControl().calibrationHint());
         QVERIFY(hint->property("content").toString() != before);
 

@@ -30,6 +30,8 @@ constexpr size_t kStartReadings = 900;
 constexpr auto kReplacementPoll = 250ms;
 constexpr double kAnchorErrorSeconds = 0.0005;
 constexpr auto kCalibrationStartup = 4s;
+constexpr auto kTrackPoll = 100ms;
+constexpr auto kTrackWait = 15s;
 // The test chirp is already quieter than music. A low master must not
 // leave it below the noise floor on otherwise audible speakers.
 constexpr int kCalibrationMinimumVolume = 60;
@@ -124,6 +126,17 @@ Speakers::Speakers(Playback::AudioPlayer& player)
     connect(&timer_, &QTimer::timeout, this, &Speakers::tick);
     calibrationTimer_.setInterval(100);
     connect(&calibrationTimer_, &QTimer::timeout, this, &Speakers::updateCalibration);
+    trackTimer_.setInterval(kTrackPoll);
+    connect(&trackTimer_, &QTimer::timeout, this, [this] {
+        const bool ready = player_.calibrationPosition().has_value();
+        if (!ready && Clock::now() < trackDeadline_)
+            return;
+        trackTimer_.stop();
+        if (ready)
+            startCalibration(trackMicrophone_);
+        else
+            failToCalibrate("no_track");
+    });
     connect(&player_, &Playback::AudioPlayer::calibrationInterrupted, this, &Speakers::interruptCalibration);
     connect(&player_, &Playback::AudioPlayer::soundChanged, this, &Speakers::playerChanged);
     connect(&player_, &Playback::AudioPlayer::soundDiscontinuity, this, &Speakers::resetTimeline);
@@ -582,13 +595,15 @@ void Speakers::setCalibration(const QString& state, double progress, const QStri
         { "sounding", state == QLatin1String("running") ? sounding_ : QStringList() } };
     if (calibration_ == value)
         return;
+    if (!error.isEmpty())
+        qCInfo(lcSpeakers) << "calibration" << state << error;
     calibration_ = value;
     emit calibrationChanged();
 }
 
 void Speakers::startCalibration(const QString& microphone)
 {
-    if (calibrationRun_ || permissionPending_)
+    if (calibrationRun_ || permissionPending_ || trackTimer_.isActive())
         return;
     if (detection_.valid()) {
         if (detection_.wait_for(0s) != std::future_status::ready)
@@ -599,12 +614,12 @@ void Speakers::startCalibration(const QString& microphone)
         setCalibration("failed", 0, "no_speakers");
         return;
     }
-    if (!player_.calibrationPosition()) {
-        setCalibration("failed", 0, "no_track");
-        return;
-    }
     if (!capture_) {
         setCalibration("failed", 0, "no_microphone");
+        return;
+    }
+    if (!player_.calibrationPosition()) {
+        awaitTrack(microphone);
         return;
     }
 #ifdef Q_OS_MACOS
@@ -635,19 +650,50 @@ void Speakers::startCalibration(const QString& microphone)
     openCalibration(microphone);
 }
 
+void Speakers::awaitTrack(const QString& microphone)
+{
+    trackMicrophone_ = microphone;
+    trackDeadline_ = Clock::now() + kTrackWait;
+    // With nothing loaded there is no need for a track: the notes sound in
+    // place of silence as well.
+    if (!player_.loaded()) {
+        const CalibrationSignal longest(calibrationSources(), CalibrationSignal::maxRounds);
+        const double seconds = longest.duration() + CalibrationSignal::marginMs / 1000.0 + kChordLeadSeconds
+            + CalibrationSignal::chordSeconds + kChordRestSeconds;
+        if (!player_.loadSilence(int(std::ceil(seconds)))) {
+            failToCalibrate("no_track");
+            return;
+        }
+    }
+    trackTimer_.start();
+    setCalibration("running");
+}
+
+void Speakers::failToCalibrate(const QString& error)
+{
+    player_.unloadSilence();
+    setCalibration("failed", 0, error);
+}
+
+QList<CalibrationSignal::Speaker> Speakers::calibrationSources() const
+{
+    QList<CalibrationSignal::Speaker> sources { CalibrationSignal::Speaker() };
+    for (const auto& member : members_)
+        sources.append(CalibrationSignal::Speaker { (ownOffsetMs_ - preferences_.value(member).offsetMs) / 1000 });
+    return sources;
+}
+
 void Speakers::openCalibration(const QString& microphone)
 {
     const auto position = player_.calibrationPosition();
     if (!position || members_.isEmpty()) {
-        setCalibration("failed", 0, members_.isEmpty() ? "no_speakers" : "no_track");
+        failToCalibrate(members_.isEmpty() ? "no_speakers" : "no_track");
         return;
     }
-    QList<CalibrationSignal::Speaker> sources { CalibrationSignal::Speaker() };
+    const auto sources = calibrationSources();
     QList<QString> speakers { QString() };
     QHash<QString, QString> handles;
     for (const auto& member : members_) {
-        const double offset = preferences_.value(member).offsetMs;
-        sources.append(CalibrationSignal::Speaker { (ownOffsetMs_ - offset) / 1000 });
         speakers.append(member);
         handles.insert(member, newKey());
     }
@@ -660,13 +706,13 @@ void Speakers::openCalibration(const QString& microphone)
         signal = CalibrationSignal(sources, --rounds);
     const auto needed = required(signal);
     if (position->durationMs < needed) {
-        setCalibration("failed", 0, "no_track");
+        failToCalibrate("no_track");
         return;
     }
     const auto start = std::clamp(position->positionMs, qint64(0), position->durationMs - needed);
     const QString error = capture_->start(microphone, signal.duration() + 2 * kCalibrationStartup.count());
     if (!error.isEmpty()) {
-        setCalibration("failed", 0, error);
+        failToCalibrate(error);
         return;
     }
     microphoneLevel_ = 0;
@@ -698,6 +744,11 @@ void Speakers::openCalibration(const QString& microphone)
 
 void Speakers::cancelCalibration()
 {
+    if (trackTimer_.isActive()) {
+        trackTimer_.stop();
+        failToCalibrate("interrupted");
+        return;
+    }
     interruptCalibration(true);
 }
 
@@ -727,6 +778,7 @@ void Speakers::restoreCalibration(bool restorePosition)
         return;
     ++timingRevision_;
     player_.endCalibration(restorePosition);
+    player_.unloadSilence();
     publishedMasterVolume_ = masterVolume_;
     applyOwnPlace();
     resetTimeline();
