@@ -241,6 +241,13 @@ ColumnLayout {
         }
     }
 
+    SpeakerNetwork {
+        objectName: "speakerNetwork"
+        Layout.fillWidth: true
+        remote: room.remote
+        visible: room.speakers.length > 1
+    }
+
     // Above the button: in a long sheet what is under it is out of sight, and
     // a press that comes to nothing has to say why.
     EmojiText {
@@ -249,6 +256,8 @@ ColumnLayout {
               ? qsTr("No speakers yet. Open the remote on another device, then its player, and tap the speaker icon at the top.")
               : calibration.seen && room.remote.calibrationHint
               ? room.remote.calibrationHint
+              : room.remote.speakerNetwork && room.remote.speakerNetwork.hint
+              ? room.remote.speakerNetwork.hint
               : !room.guestChosen
               ? qsTr("The others keep in step with this device. If its own sound is heard late, as with a Bluetooth speaker, move towards the minus.")
               : qsTr("If this speaker is heard late, move towards the minus until the echo is gone. Bluetooth speakers need it.")

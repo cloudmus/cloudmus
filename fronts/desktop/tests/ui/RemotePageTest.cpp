@@ -1,6 +1,7 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QClipboard>
+#include <QComboBox>
 #include <QDialog>
 #include <QDir>
 #include <QFile>
@@ -22,6 +23,7 @@
 #include <QUrl>
 #include <QVBoxLayout>
 
+#include <algorithm>
 #include <memory>
 #include <random>
 
@@ -314,6 +316,80 @@ private slots:
         QTRY_VERIFY(panel.isNull());
     }
 
+    void speakersPanelShowsHowBusyTheNetworkIs()
+    {
+        setAddresses({ QStringLiteral("192.168.1.5") });
+        remote().setEnabled(true);
+        remote().setSpeakersAllowed(true);
+        QWidget button;
+        button.show();
+        auto* panel = new Ui::SpeakersPanel(remote());
+        panel->popup(&button);
+        auto* meter = panel->findChild<QProgressBar*>(QStringLiteral("speakerNetworkMeter"));
+        auto* total = panel->findChild<QLabel*>(QStringLiteral("speakerNetworkText"));
+        auto* each = panel->findChild<QLabel*>(QStringLiteral("speakerLoads"));
+        QVERIFY(meter && total && each);
+        QVERIFY(!meter->isVisible());
+
+        QTcpSocket fox, panda, foxJoins, pandaJoins;
+        const QByteArray events = "GET /api/events?manual=1&animal=";
+        send(fox, events + QUrl::toPercentEncoding(QStringLiteral("🦊")), { });
+        send(panda, events + QUrl::toPercentEncoding(QStringLiteral("🐼")), { }, "speakerClient_02");
+        QTRY_COMPARE(remote().clients(), 2);
+        send(foxJoins, "POST /api/speaker", R"({"on":true})");
+        send(pandaJoins, "POST /api/speaker", R"({"on":true})", "speakerClient_02");
+        QTRY_COMPARE(remote().speakers().size(), 3);
+        QVERIFY(meter->isVisible() && each->isVisible());
+        QVERIFY(remote().speakerNetwork().isEmpty());
+
+        // What the pages say with their requests, whether there's a sound or not.
+        const auto report = [](int took) {
+            return "GET /api/sound/none?format=opus&from=0&got=48000&size=36000&buffer=5000&misses=0&took="
+                + QByteArray::number(took);
+        };
+        QTcpSocket quick, slow;
+        send(quick, report(120), { });
+        send(slow, report(350), { }, "speakerClient_02");
+        QTRY_COMPARE(remote().speakerLoads().size(), 2);
+        QCOMPARE(meter->value(), 35);
+        QVERIFY(total->text().contains(QStringLiteral("35%")));
+        QVERIFY(each->text().contains(QStringLiteral("12%")) && each->text().contains(QStringLiteral("35%")));
+        QVERIFY(remote().speakerNetwork().value(QStringLiteral("hint")).toString().isEmpty());
+        shoot(*panel, QStringLiteral("speakers-network"));
+
+        const int height = panel->height();
+        QTcpSocket choking;
+        send(choking, report(2500), { }, "speakerClient_02");
+        QTRY_VERIFY(remote().speakerNetwork().value(QStringLiteral("strained")).toBool());
+        QCOMPARE(meter->value(), 100);
+        const QString hint = remote().speakerNetwork().value(QStringLiteral("hint")).toString();
+        QVERIFY(!hint.isEmpty());
+        const auto labels = panel->findChildren<QLabel*>();
+        QVERIFY(std::ranges::any_of(labels, [&](const QLabel* label) { return label->text() == hint; }));
+        // It says so without jumping under the mouse.
+        QCOMPARE(panel->height(), height);
+        shoot(*panel, QStringLiteral("speakers-network-strained"));
+        panel->close();
+    }
+
+    void speakerFormatIsChosenWhileSpeakersAreAllowed()
+    {
+        setAddresses({ QStringLiteral("192.168.1.5") });
+        openPage();
+        auto* format = host_->findChild<QComboBox*>(QStringLiteral("remoteSpeakerFormat"));
+        QVERIFY(format && !format->isVisible());
+        enabledCheck()->setChecked(true);
+        remote().setSpeakersAllowed(true);
+        QTRY_VERIFY(format->isVisible());
+        QCOMPARE(format->currentData().toString(), QStringLiteral("opus"));
+        format->setCurrentIndex(1);
+        emit format->activated(1);
+        QCOMPARE(remote().speakerFormat(), QStringLiteral("flac"));
+        saveThemeShots(QStringLiteral("remote-format"));
+        remote().setSpeakerFormat(QStringLiteral("opus"));
+        QCOMPARE(format->currentIndex(), 0);
+    }
+
     void speakersPanelLeadsToTheSettings()
     {
         remote().setEnabled(true);
@@ -446,12 +522,13 @@ private:
     QVariantMap guest() { return remote().speakers().value(1).toMap(); }
 
     // A guest's request; the reply isn't read.
-    void send(QTcpSocket& socket, const QByteArray& request, const QByteArray& body)
+    void send(QTcpSocket& socket, const QByteArray& request, const QByteArray& body,
+        const QByteArray& client = "speakerClient_01")
     {
         socket.setProxy(QNetworkProxy::NoProxy);
         const QByteArray bytes = request + " HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer "
             + core_->settings().webRemoteKey().toLatin1()
-            + "\r\nX-CloudMus-Client: speakerClient_01\r\nContent-Type: application/json\r\nContent-Length: "
+            + "\r\nX-CloudMus-Client: " + client + "\r\nContent-Type: application/json\r\nContent-Length: "
             + QByteArray::number(body.size()) + "\r\n\r\n" + body;
         connect(&socket, &QTcpSocket::connected, &socket, [&socket, bytes]() { socket.write(bytes); });
         socket.connectToHost(QHostAddress::LocalHost, quint16(remote().port()));

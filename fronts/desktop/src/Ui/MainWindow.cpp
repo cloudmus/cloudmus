@@ -814,11 +814,13 @@ void MainWindow::bindNowPlaying()
         });
     const auto showSpeakers = [this]() {
         nowPlayingBar_->setSpeakersState(remoteControl_.enabled() && remoteControl_.speakersAllowed(),
-             remoteControl_.speakers().size() > 1);
+            remoteControl_.speakers().size() > 1,
+            remoteControl_.speakerNetwork().value(QStringLiteral("strained")).toBool());
     };
     connect(&remoteControl_, &ViewModel::RemoteControl::enabledChanged, this, showSpeakers);
     connect(&remoteControl_, &ViewModel::RemoteControl::speakersAllowedChanged, this, showSpeakers);
     connect(&remoteControl_, &ViewModel::RemoteControl::speakersChanged, this, showSpeakers);
+    connect(&remoteControl_, &ViewModel::RemoteControl::speakerLoadsChanged, this, showSpeakers);
     showSpeakers();
 
     // ...and what it says is shown: the toolbar, the hero panel (the

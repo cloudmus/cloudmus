@@ -137,7 +137,10 @@ public final class CmLog {
     // `priority`: android.util.Log's.
     public static void write(int priority, String tag, String message) {
         Log.println(priority, tag, message);
-        Crashes.breadcrumb(priority, tag, message);
+        // Not what the guests' devices tell of themselves (Speakers.cpp): it isn't
+        // the owner's to send, and would push the rest out.
+        if (!"cloudmus.webremote.telemetry".equals(tag))
+            Crashes.breadcrumb(priority, tag, message);
         if (writer == null)
             return;
         String line = format(priority, tag, message);

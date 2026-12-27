@@ -28,7 +28,16 @@ class RemoteControl : public QObject {
     // The setting; off by default. running: it is on and listening.
     Q_PROPERTY(bool enabled READ enabled NOTIFY enabledChanged)
     Q_PROPERTY(bool speakersAllowed READ speakersAllowed NOTIFY speakersAllowedChanged)
+    Q_PROPERTY(QString speakerFormat READ speakerFormat WRITE setSpeakerFormat NOTIFY speakerFormatChanged)
+    // [{id, name}]: what it can be.
+    Q_PROPERTY(QVariantList speakerFormats READ speakerFormats NOTIFY speakerFormatsChanged)
     Q_PROPERTY(QVariantList speakers READ speakers NOTIFY speakersChanged)
+    // How busy the network is with each guest's sound, by id: {percent,
+    // strained, text}. Those that haven't fetched anything lately aren't in it.
+    Q_PROPERTY(QVariantMap speakerLoads READ speakerLoads NOTIFY speakerLoadsChanged)
+    // The worst of them and what all take together: {percent, strained, text,
+    // hint}; `hint`, what to do about it, only while strained. Empty: unknown.
+    Q_PROPERTY(QVariantMap speakerNetwork READ speakerNetwork NOTIFY speakerLoadsChanged)
     Q_PROPERTY(QVariantMap calibration READ calibration NOTIFY calibrationChanged)
     // Its outcome, or what to do meanwhile, in words; empty before the first.
     Q_PROPERTY(QString calibrationHint READ calibrationHint NOTIFY calibrationHintChanged)
@@ -70,7 +79,11 @@ public:
 
     bool enabled() const;
     bool speakersAllowed() const;
+    QString speakerFormat() const;
+    QVariantList speakerFormats() const;
     const QVariantList& speakers() const { return speakers_; }
+    QVariantMap speakerLoads() const;
+    QVariantMap speakerNetwork() const;
     QVariantList speakerPlaces() const;
     const QVariantMap& calibration() const { return api_.calibration(); }
     const QString& calibrationHint() const { return calibrationHint_; }
@@ -104,9 +117,12 @@ public:
 public slots:
     void setEnabled(bool on);
     void setSpeakersAllowed(bool allowed);
+    void setSpeakerFormat(QString format);
     void setSpeakerPlace(QString id, QString place);
     void setSpeakerOffset(QString id, double ms);
     void setSpeakerVolume(QString id, int percent);
+    // Whether a guest's device plays the sound along.
+    void setGuestIsSpeaker(QString id, bool on);
     void refreshMicrophones();
     void setMicrophone(QString id);
     void startCalibration();
@@ -125,6 +141,9 @@ public slots:
 signals:
     void enabledChanged();
     void speakersAllowedChanged();
+    void speakerFormatChanged();
+    void speakerFormatsChanged();
+    void speakerLoadsChanged();
     void speakersChanged();
     void calibrationChanged();
     void calibrationHintChanged();

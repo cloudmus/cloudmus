@@ -1,5 +1,6 @@
 #include <QBuffer>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QImage>
@@ -16,8 +17,9 @@
 #include <QTemporaryDir>
 #include <QtEndian>
 
-#include <cmath>
 #include <QTest>
+#include <cmath>
+#include <numbers>
 
 #ifdef Q_OS_LINUX
 #include <fcntl.h>
@@ -30,8 +32,9 @@
 #include "FakeUpstream.h"
 #include "Guests.h"
 #include "Paths.h"
-#include "Speakers.h"
+#include "PcmDecoder.h"
 #include "ProxyRouting.h"
+#include "Speakers.h"
 #include "TestSupport.h"
 #include "Texts.h"
 #include "TrackCache.h"
@@ -48,6 +51,12 @@ struct Reply {
     QByteArray head() const { return raw.left(raw.indexOf("\r\n\r\n")); }
     QByteArray body() const { return raw.mid(raw.indexOf("\r\n\r\n") + 4); }
     QJsonObject object() const { return QJsonDocument::fromJson(body()).object(); }
+    int soundFrames() const
+    {
+        const QByteArray name = "\r\nX-Sound-Frames: ";
+        const auto start = head().indexOf(name);
+        return start < 0 ? -1 : head().sliced(start + name.size()).split('\r').first().toInt();
+    }
 };
 
 class Client : public QObject {
@@ -224,6 +233,7 @@ private slots:
             "/style.css",
             "/sync/awake.js",
             "/sync/clock.js",
+            "/sync/decode.js",
             "/sync/pcm.js",
             "/sync/speaker.js",
             "/fonts/Manrope-Regular.ttf",
@@ -370,6 +380,19 @@ private slots:
         QVERIFY(speaker(spectator).isEmpty());
         QCOMPARE(request("GET", "/api/sound/missing?from=0&frames=1", key(), { }, other).status(), 403);
         QCOMPARE(request("GET", "/api/sound/missing?from=0&frames=1", key(), { }, guest).status(), 410);
+        const auto tell = [&](const QByteArray& body, const QByteArray& client) {
+            return request("POST", "/api/speaker/telemetry", key(), body, client).status();
+        };
+        QCOMPARE(tell("{}", other), 403);
+        QCOMPARE(tell("[]", guest), 400);
+        QCOMPARE(tell("{\"events\":\"" + QByteArray(9000, 'a') + "\"}", guest), 400);
+        // It can't break out of its line of the log.
+        QTest::ignoreMessage(QtInfoMsg, R"(speake {"status":"a\nb"})");
+        QCOMPARE(tell(R"({"status":"a\nb"})", guest), 204);
+        int accepted = 1;
+        while (accepted < 100 && tell("{}", guest) == 204)
+            ++accepted;
+        QCOMPARE(accepted, 30);
         QCOMPARE(configure(R"({"on":false})").status(), 204);
         QTRY_COMPARE(speaker(events), (QJsonObject { { "on", false } }));
         QCOMPARE(configure(R"({"on":true})").status(), 204);
@@ -403,6 +426,39 @@ private slots:
         remote().newCode();
         QTRY_VERIFY(spectator.closed());
         QCOMPARE(request("GET", "/api/sound/missing?from=0&frames=1", key(), { }, other).status(), 403);
+    }
+
+    void theOwnerSwitchesAGuestOnAndOffAsASpeaker()
+    {
+        start();
+        const QByteArray guest = "X-CloudMus-Client: speakerA\r\n";
+        Client first(remote().port(), "GET", "/api/events", key(), guest);
+        QTRY_COMPARE(remote().clients(), 1);
+        Client second(remote().port(), "GET", "/api/events", key(), guest);
+        QTRY_VERIFY(second.reply.raw.contains("event: player\n"));
+        const QString id = QStringLiteral("speakerA");
+        const auto asked = [](const Client& client) { return client.reply.raw.count("event: speaker-ask\n"); };
+        remote().setGuestIsSpeaker(id, true);
+        remote().setSpeakersAllowed(true);
+        remote().setGuestIsSpeaker(QStringLiteral("nobody"), true);
+        QCOMPARE(asked(second), 0);
+        remote().setGuestIsSpeaker(id, true);
+        QTRY_COMPARE(asked(second), 1);
+        QCOMPARE(asked(first), 0);
+
+        QSignalSpy told(&remote(), &ViewModel::RemoteControl::guestActivity);
+        QCOMPARE(request("POST", "/api/speaker", key(), R"({"waiting":true})", guest).status(), 204);
+        QCOMPARE(told.size(), 1);
+        QCOMPARE(told[0][0].toString(), id);
+        QCOMPARE(remote().speakers().size(), 1);
+
+        QCOMPARE(request("POST", "/api/speaker", key(), R"({"on":true})", guest).status(), 204);
+        QCOMPARE(remote().speakers().size(), 2);
+        remote().setGuestIsSpeaker(id, true);
+        remote().setGuestIsSpeaker(id, false);
+        QCOMPARE(remote().speakers().size(), 1);
+        QTRY_COMPARE(speaker(second), (QJsonObject { { "on", false } }));
+        QCOMPARE(asked(second), 1);
     }
 
     void speakerRecipesStayWithinFullScale()
@@ -491,6 +547,188 @@ private slots:
         config.setValue("webRemote/speakerPlace", "unknown");
         config.sync();
         QCOMPARE(Config::Settings().webRemoteSpeakerPlace(), QStringLiteral("stereo"));
+    }
+
+    void compressedSpeakerChunks()
+    {
+        using Playback::PcmDecoder;
+        using WebRemote::SoundFormat;
+        start();
+        auto& playback = core_->playback();
+        playback.setOutput("null", 0);
+        playback.setVolume(0);
+        const auto& opus = WebRemote::soundFormat(SoundFormat::Opus);
+        const auto& flac = WebRemote::soundFormat(SoundFormat::Flac);
+        // A single FLAC block decodes in FFmpeg, but libmpv's initial
+        // refresh seek can skip it. Keep the short last chunk two blocks long.
+        const int total = 2 * opus.chunk + 5400;
+        constexpr int rate = PcmDecoder::sampleRate;
+        constexpr int stride = PcmDecoder::bytesPerFrame;
+        auto wav = FakeUpstream::silence(0, rate, 2);
+        const auto headerSize = wav.size();
+        wav.resize(headerSize + total * stride);
+        qToLittleEndian(quint32(wav.size() - 8), wav.data() + 4);
+        qToLittleEndian(quint32(total * stride), wav.data() + headerSize - 4);
+        for (int frame = 0; frame < total; ++frame) {
+            const double t = double(frame) / rate;
+            const auto left = qint16(9500 * std::sin(2 * std::numbers::pi * (265 * t + 870 * t * t))
+                + 7500 * std::sin(2 * std::numbers::pi * (1100 * t + 300 * t * t)));
+            const auto right = qint16(9000 * std::sin(2 * std::numbers::pi * (420 * t + 545 * t * t))
+                + 7000 * std::sin(2 * std::numbers::pi * (1350 * t + 478 * t * t)));
+            auto* sample = wav.data() + headerSize + frame * stride;
+            qToLittleEndian(left, sample);
+            qToLittleEndian(right, sample + 2);
+        }
+        const auto pcm = wav.sliced(headerSize);
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const auto path = directory.filePath("speaker.wav");
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        QCOMPARE(file.write(wav), wav.size());
+        file.close();
+        auto track = privateTrack(0);
+        track.durationMs = total * 1000 / rate;
+        playback.loadQueue({ { kSource, track, false, path } }, 0);
+        QTRY_VERIFY(playback.isPlaying());
+        playback.togglePause();
+
+        const QByteArray guest = "X-CloudMus-Client: speaker-formats\r\n";
+        Client events(remote().port(), "GET", "/api/events", key(), guest);
+        QTRY_COMPARE(remote().clients(), 1);
+        remote().setSpeakersAllowed(true);
+        const auto configure
+            = [&](const QByteArray& body) { return request("POST", "/api/speaker", key(), body, guest).status(); };
+        const auto format = [&] { return speaker(events).value("format").toObject(); };
+        const auto advertised = [&] { return format().value("name").toString(); };
+        QCOMPARE(remote().speakerFormat(), QStringLiteral("opus"));
+        QSettings config(configPath_, QSettings::IniFormat);
+        config.setValue("webRemote/speakerFormat", "unknown");
+        config.sync();
+        QCOMPARE(remote().speakerFormat(), QStringLiteral("opus"));
+        QCOMPARE(configure(R"({"on":true})"), 204);
+        QTRY_COMPARE(advertised(), QStringLiteral("pcm"));
+        QCOMPARE(configure(R"({"formats":["unknown"]})"), 204);
+        QTRY_COMPARE(advertised(), QStringLiteral("pcm"));
+        QCOMPARE(configure(R"({"formats":["unknown","flac"]})"), 204);
+        QTRY_COMPARE(advertised(), QStringLiteral("flac"));
+        QCOMPARE(configure(R"({"formats":["unknown","opus","flac"]})"), 204);
+        QTRY_COMPARE(advertised(), QStringLiteral("opus"));
+        QCOMPARE(format().value("chunk").toInt(), opus.chunk);
+        QCOMPARE(format().value("lead").toInt(), opus.lead);
+        QTRY_COMPARE(speaker(events).value("totalFrames").toInt(), total);
+        const auto handle = speaker(events).value("stream");
+        QVERIFY(handle.isString());
+        const auto base = "/api/sound/" + handle.toString().toLatin1();
+        const auto getSound = [&](const QByteArray& query) { return request("GET", base + query, key(), { }, guest); };
+
+        QCOMPARE(getSound("?from=1&format=opus").status(), 400);
+        QCOMPARE(getSound("?from=1&format=flac").status(), 400);
+        const auto unknown = getSound("?from=0&format=unknown");
+        QCOMPARE(unknown.status(), 415);
+        QCOMPARE(unknown.object().value("error"), QJsonValue("format"));
+        QCOMPARE(request("GET", "/api/sound/missing?from=0&format=opus", key(), { }, guest).status(), 410);
+        QCOMPARE(getSound("?from=0&frames=2&format=pcm").body(), pcm.first(2 * stride));
+
+        QSignalSpy changed(&remote(), &ViewModel::RemoteControl::speakerFormatChanged);
+        remote().setSpeakerFormat("flac");
+        QCOMPARE(changed.size(), 1);
+        QCOMPARE(Config::Settings().webRemoteSpeakerFormat(), QStringLiteral("flac"));
+        QTRY_COMPARE(advertised(), QStringLiteral("flac"));
+        QCOMPARE(format().value("chunk").toInt(), flac.chunk);
+        QCOMPARE(format().value("lead").toInt(), 0);
+        QCOMPARE(speaker(events).value("stream"), handle);
+        QCOMPARE(remote().speakers().first().toMap().value("format").toString(), QString());
+        QCOMPARE(remote().speakers().at(1).toMap().value("format").toString(), QStringLiteral("flac"));
+        QCOMPARE(configure(R"({"offsetMs":5})"), 204);
+        QTRY_COMPARE(speaker(events).value("offsetMs").toInt(), 5);
+        QCOMPARE(advertised(), QStringLiteral("flac"));
+        QCOMPARE(configure(R"({"formats":[]})"), 204);
+        QTRY_COMPARE(advertised(), QStringLiteral("pcm"));
+
+        for (const auto* codec : { &opus, &flac }) {
+            const auto name = QString(codec->name).toLatin1();
+            const auto url = [&](int first) {
+                return "?format=" + name + "&from=" + QByteArray::number(first)
+                    + "&frames=ignored&took=invalid&got=-1&size=overflow&buffer=250&misses=0";
+            };
+            const int last = total / codec->chunk * codec->chunk;
+            for (const int first : { 0, codec->chunk, last }) {
+                const auto reply = getSound(url(first));
+                const int valid = std::min(total - first, codec->chunk);
+                QCOMPARE(reply.status(), 200);
+                QCOMPARE(reply.soundFrames(), valid);
+                const int decodedFrames
+                    = codec->format == SoundFormat::Flac ? valid : codec->lead + codec->chunk + codec->tail;
+                QByteArray decoded;
+                decodeSound(directory.path(), *codec, reply.body(), decodedFrames, &decoded);
+                const auto original = pcm.mid(first * stride, valid * stride);
+                if (codec->format == SoundFormat::Flac) {
+                    QCOMPARE(decoded, original);
+                    continue;
+                }
+                const auto chunk = decoded.mid(codec->lead * stride, valid * stride);
+                QCOMPARE(chunk.size(), original.size());
+                const auto sample = [](const QByteArray& bytes, int frame, int channel = 0) {
+                    return double(qFromLittleEndian<qint16>(bytes.constData() + frame * stride + channel * 2));
+                };
+                int peak = 0;
+                double best = -1;
+                const int span = std::min(valid / 4, 600);
+                for (int lag = -span; lag <= span; ++lag) {
+                    double xy = 0, xx = 0, yy = 0;
+                    for (int frame = span; frame < valid - span; frame += 3) {
+                        const auto x = sample(original, frame);
+                        const auto y = sample(chunk, frame + lag);
+                        xy += x * y;
+                        xx += x * x;
+                        yy += y * y;
+                    }
+                    const auto correlation = xy / std::sqrt(xx * yy);
+                    if (correlation > best) {
+                        best = correlation;
+                        peak = lag;
+                    }
+                }
+                QCOMPARE(peak, 0);
+                QCOMPARE_GT(best, 0.98);
+                constexpr int edge = rate / 200;
+                for (const int begin : { 0, valid - edge }) {
+                    double error = 0, power = 0;
+                    for (int frame = begin; frame < begin + edge; ++frame) {
+                        for (int channel = 0; channel < 2; ++channel) {
+                            const auto expect = sample(original, frame, channel);
+                            const auto delta = sample(chunk, frame, channel) - expect;
+                            error += delta * delta;
+                            power += expect * expect;
+                        }
+                    }
+                    QCOMPARE_LT(std::sqrt(error / power), 0.15);
+                }
+            }
+            const auto past = getSound(url(last + codec->chunk));
+            QCOMPARE(past.status(), 200);
+            QCOMPARE(past.soundFrames(), 0);
+            QVERIFY(past.body().isEmpty());
+
+            QByteArray window;
+            if (codec->tail) {
+                window = QByteArray(codec->lead * stride, char(0));
+                window.append(pcm.first((codec->chunk + codec->tail) * stride));
+            } else {
+                window = pcm.first(codec->chunk * stride);
+            }
+            QList<qint64> times;
+            QElapsedTimer elapsed;
+            for (int repeat = 0; repeat < 7; ++repeat) {
+                elapsed.start();
+                const auto bytes = WebRemote::encodeSound(codec->format, window);
+                times.append(elapsed.nsecsElapsed());
+                QVERIFY(!bytes.isEmpty());
+            }
+            std::ranges::sort(times);
+            qInfo() << name << "median encode, ms:" << times.at(times.size() / 2) / 1e6;
+        }
     }
 
     void speakerVolumeDoesNotChangeStreamOrTiming()
@@ -607,6 +845,44 @@ private slots:
         start();
         QCOMPARE(remote().speakers().first().toMap().value("volume").toInt(), 30);
         QCOMPARE(core_->nowPlaying().volume(), 70);
+    }
+
+    void calibrationStreamCanBeReadAsFlac()
+    {
+        start();
+        remote().setCalibrationCapture(std::make_unique<FakeCalibrationCapture>());
+        remote().setMicrophone("synthetic");
+        auto& playback = core_->playback();
+        playback.setOutput("null", 0);
+        remote().setSpeakersAllowed(true);
+        const QByteArray guest = "X-CloudMus-Client: speakerA\r\n";
+        Client events(remote().port(), "GET", "/api/events", key(), guest);
+        QTRY_COMPARE(remote().clients(), 1);
+        QCOMPARE(
+            request("POST", "/api/speaker", key(), R"({"on":true,"formats":["opus","flac"]})", guest).status(), 204);
+        QTRY_COMPARE(speaker(events).value("format").toObject().value("name").toString(), QStringLiteral("opus"));
+
+        remote().startCalibration();
+        QTRY_VERIFY(speaker(events).value("calibrating").toBool() && speaker(events).contains("stream")
+            && speaker(events).contains("anchor"));
+        QCOMPARE(speaker(events).value("format").toObject().value("name").toString(), QStringLiteral("flac"));
+        const auto& flac = WebRemote::soundFormat(WebRemote::SoundFormat::Flac);
+        const auto frame = qint64(speaker(events).value("anchor").toObject().value("frame").toDouble());
+        const auto from = (frame / flac.chunk + 3) * flac.chunk;
+        const auto url = "/api/sound/" + speaker(events).value("stream").toString().toLatin1()
+            + "?from=" + QByteArray::number(from);
+        const auto plain = request("GET", url + "&frames=" + QByteArray::number(flac.chunk), key(), { }, guest);
+        const auto compressed = request("GET", url + "&format=flac", key(), { }, guest);
+        QCOMPARE(plain.status(), 200);
+        QVERIFY(plain.body() != QByteArray(flac.chunk * Playback::PcmDecoder::bytesPerFrame, char(0)));
+        QCOMPARE(compressed.status(), 200);
+        QCOMPARE(compressed.soundFrames(), flac.chunk);
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        QByteArray decoded;
+        decodeSound(directory.path(), flac, compressed.body(), flac.chunk, &decoded);
+        QCOMPARE(decoded, plain.body());
+        remote().cancelCalibration();
     }
 
     void micCalibrationFeedsGuestPcmAndRestoresPlayback()
@@ -919,7 +1195,9 @@ private slots:
         QVERIFY(!playback.audioPlayer().loaded());
         QVERIFY(!playback.audioPlayer().hasSoundInput());
         QTest::qWait(100);
-        QCOMPARE(startedSpy.size() + positionSpy.size() + endSpy.size(), 0);
+        QCOMPARE(startedSpy.size(), 0);
+        QCOMPARE(positionSpy.size(), 0);
+        QCOMPARE(endSpy.size(), 0);
         // What is played then plays as ever.
         playback.playAt(0);
         QTRY_COMPARE(startedSpy.size(), 1);
@@ -1036,8 +1314,10 @@ private slots:
         playback.setOutput("null", 0);
         QTRY_VERIFY(revision() > beforeOutput && isAudible());
         QCOMPARE(stream(), first);
+        const auto beforeManual = revision();
         playback.playAt(1);
         QTRY_VERIFY(isAudible() && stream() != first && !stream().isEmpty());
+        QVERIFY(revision() > beforeManual);
         QCOMPARE(getSound(first, "?from=0&frames=1").status(), 200);
 
         const auto second = stream();
@@ -1054,6 +1334,101 @@ private slots:
         QCOMPARE(getSound(third, "?from=0&frames=1").status(), 200);
         QCOMPARE(request("POST", "/api/speaker", key(), R"({"on":false})", guest).status(), 204);
         QTRY_COMPARE(scratch(), initialScratch);
+    }
+
+    void preparedStreamBecomesCurrentWithoutLosingItsAnchor()
+    {
+        start();
+        auto& playback = core_->playback();
+        playback.setOutput("null", 0);
+        playback.setVolume(0);
+        playback.setEdges(0, 0);
+        playback.setRepeatMode(Playback::RepeatMode::Off);
+        const QByteArray guest = "X-CloudMus-Client: speakerA\r\n";
+        Client events(remote().port(), "GET", "/api/events", key(), guest);
+        QTRY_COMPARE(remote().clients(), 1);
+        remote().setSpeakersAllowed(true);
+        QCOMPARE(request("POST", "/api/speaker", key(), R"({"on":true})", guest).status(), 204);
+
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        QVector<Playback::QueueEntry> queue;
+        constexpr auto rate = Playback::PcmDecoder::sampleRate;
+        constexpr int duration = 4;
+        for (int index = 0; index < 2; ++index) {
+            const auto path = directory.filePath(QStringLiteral("track-%1.wav").arg(index));
+            const auto pcm = FakeUpstream::silence(duration, rate, 2);
+            QFile file(path);
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            QCOMPARE(file.write(pcm), pcm.size());
+            auto track = privateTrack(index);
+            track.durationMs = duration * 1000;
+            queue.append({ kSource, track, false, path });
+        }
+        playback.loadQueue(queue, 0);
+        const auto next = [&] { return speaker(events).value("next").toObject(); };
+        const auto stream = [&] { return speaker(events).value("stream").toString(); };
+        QTRY_COMPARE(next().value("totalFrames").toInt(), duration * rate);
+        QTRY_VERIFY(speaker(events).contains("anchor"));
+        const auto oldStream = stream();
+        const auto removed = next().value("stream").toString();
+        QVERIFY(playback.removeFromQueue(playback.queue().at(1).uid));
+        QTRY_VERIFY(next().isEmpty());
+        const auto sound = [&](const QString& handle, const QByteArray& query) {
+            return request("GET", "/api/sound/" + handle.toLatin1() + query, key(), { }, guest);
+        };
+        QCOMPARE(sound(removed, "?from=0&frames=1").status(), 410);
+        playback.insertQueueEntry(queue.at(1), 0);
+        QTRY_COMPARE(next().value("totalFrames").toInt(), duration * rate);
+        const auto following = next().value("stream").toString();
+        QVERIFY(following != removed && following != oldStream);
+        QCOMPARE(sound(following, "?from=0&frames=1").body(), QByteArray(4, char(0)));
+        QCOMPARE(sound(following, "?from=0&format=flac").soundFrames(), rate / 2);
+
+        const auto saved = speaker(events);
+        const auto start = events.reply.raw.size();
+        QTRY_COMPARE_WITH_TIMEOUT(stream(), following, 6500);
+        const auto anchorOrigin = [](const QJsonObject& state) {
+            const auto anchor = state.value("anchor").toObject();
+            return anchor.value("time").toDouble()
+                - anchor.value("frame").toDouble() / (rate / 1000.0 * anchor.value("rate").toDouble());
+        };
+        auto before = saved;
+        QJsonObject after;
+        const QByteArray marker = "event: speaker\ndata: ";
+        const auto raw = events.reply.raw.sliced(start);
+        for (auto index = raw.indexOf(marker); index >= 0; index = raw.indexOf(marker, index + marker.size())) {
+            const auto first = index + marker.size();
+            const auto end = raw.indexOf("\n\n", first);
+            if (end < 0)
+                break;
+            const auto state = QJsonDocument::fromJson(raw.mid(first, end - first)).object();
+            QVERIFY2(state.contains("anchor"), QJsonDocument(state).toJson(QJsonDocument::Compact).constData());
+            if (state.value("stream").toString() == following) {
+                after = state;
+                break;
+            }
+            before = state;
+        }
+        QVERIFY(!after.isEmpty());
+        QCOMPARE(after.value("revision"), before.value("revision"));
+        const double oldRate = before.value("anchor").toObject().value("rate").toDouble();
+        QVERIFY(qAbs(anchorOrigin(after) - anchorOrigin(before) - duration * 1000 / oldRate) < 2.0);
+        QCOMPARE(sound(oldStream, "?from=0&frames=1").status(), 200);
+        QCOMPARE(after.value("totalFrames").toInt(), duration * rate);
+
+        // Compare the first track's extrapolated boundary with the player's
+        // new timestamp after its queue has started reporting it.
+        QTest::qWait(250);
+        QVERIFY(playback.audioPlayer().outputHasBeenContinuous());
+        const auto heard = playback.audioPlayer().audiblePosition();
+        QVERIFY(heard);
+        const double predicted = (WebRemote::steadyMilliseconds(heard->time) - anchorOrigin(after))
+            * after.value("anchor").toObject().value("rate").toDouble() / 1000.0;
+        const double difference = heard->positionSeconds - predicted;
+        qInfo() << "null output border offset, ms" << 1000 * difference;
+        QVERIFY(qAbs(difference) < 0.08);
+        QCOMPARE(speaker(events).value("revision"), after.value("revision"));
     }
 
     void speakerSoundCanBeReadBeforeTheDownloadFinishes()
@@ -1092,6 +1467,12 @@ private slots:
         QCOMPARE(early.status(), 200);
         QVERIFY(early.body().isEmpty());
         QVERIFY(!speaker(events).contains("totalFrames"));
+        for (const QByteArray& format : { QByteArray("opus"), QByteArray("flac") }) {
+            const auto compressed = request("GET", url + "&format=" + format, key(), { }, guest);
+            QCOMPARE(compressed.status(), 200);
+            QCOMPARE(compressed.soundFrames(), 0);
+            QVERIFY(compressed.body().isEmpty());
+        }
         upstream.release(path);
         QTRY_COMPARE(speaker(events).value("totalFrames").toInteger(), 1440000);
         const auto decoded = request("GET", url, key(), { }, guest);
@@ -1775,6 +2156,23 @@ private slots:
     }
 
 private:
+    static void decodeSound(const QString& directory, const WebRemote::SoundFormatInfo& codec, const QByteArray& bytes,
+        qint64 frames, QByteArray* decoded)
+    {
+        const auto path = QDir(directory).filePath(QStringLiteral("encoded.") + codec.name);
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        QCOMPARE(file.write(bytes), bytes.size());
+        file.close();
+        Playback::PcmDecoder decoder(directory);
+        QSignalSpy failed(&decoder, &Playback::PcmDecoder::failed);
+        decoder.decodeFile(path);
+        QTRY_VERIFY(decoder.totalFrames() || !failed.isEmpty());
+        QVERIFY2(failed.isEmpty(), qPrintable(failed.isEmpty() ? QString() : failed.first().first().toString()));
+        QCOMPARE(decoder.totalFrames(), std::optional<qint64>(frames));
+        *decoded = decoder.readFrames(0, frames);
+    }
+
     void start()
     {
         core_ = std::make_unique<App::Core>();

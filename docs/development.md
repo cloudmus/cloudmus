@@ -383,6 +383,7 @@ reaches the backends too (docs/protocol.md §7.8).
 |---|---|
 | `CLOUDMUS_DEV_BACKENDS=1` | Discover backends from this checkout |
 | `CLOUDMUS_QT_DEBUG=1` | Write `debug.log` in the [desktop log directory](../README.md#file-locations), same as `--debug` |
+| `CLOUDMUS_CALIBRATION_DIR=<dir>` | Keep what the microphone records while the speakers are adjusted, as raw 32-bit float mono; the log tells where the notes were expected |
 | `CLOUDMUS_UPDATE_CONNECTIONS=N` | Qt front: download an update over N connections at once (1–6) instead of 5 |
 | `CLOUDMUS_HOTKEYS_BACKEND=kglobalaccel\|portal\|x11\|none` | Qt front: use one global-hotkeys mechanism whatever the desktop (to try the portal on KDE, say) |
 | `CLOUDMUS_TUI_DEBUG=1` | TUI debug log, `./cloudmus-tui-debug.log` |

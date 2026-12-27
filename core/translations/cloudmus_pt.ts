@@ -148,6 +148,11 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>%1%</translation>
     </message>
     <message>
+        <source>%1% · %2 Mbit/s</source>
+        <extracomment>How busy the network is, and how much goes through it: &quot;35% · 0.9 Mbit/s&quot;</extracomment>
+        <translation>%1% · %2 Mbit/s</translation>
+    </message>
+    <message>
         <source>%1: %2</source>
         <translation>%1: %2</translation>
     </message>
@@ -980,6 +985,11 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Conclua o início de sessão na janela que se abriu.</translation>
     </message>
     <message>
+        <source>FLAC: lossless</source>
+        <extracomment>How the sound goes to the speakers; Opus and FLAC are names</extracomment>
+        <translation>FLAC: sem perdas</translation>
+    </message>
+    <message>
         <source>For blur on GNOME, add &quot;cloudmus-qt&quot; to the Blur my Shell extension&apos;s applications.</source>
         <translation>Para o desfoque no GNOME, adicione «cloudmus-qt» às aplicações da extensão Blur my Shell.</translation>
     </message>
@@ -1614,6 +1624,15 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Opcional</translation>
     </message>
     <message>
+        <source>Opus sounds the same to most ears and takes a third of the network FLAC does.</source>
+        <translation>O Opus soa igual para a maioria dos ouvidos e ocupa um terço da rede do FLAC.</translation>
+    </message>
+    <message>
+        <source>Opus: light</source>
+        <extracomment>How the sound goes to the speakers; Opus and FLAC are names</extracomment>
+        <translation>Opus: leve</translation>
+    </message>
+    <message>
         <source>Or days</source>
         <translation>Ou dias</translation>
     </message>
@@ -1732,6 +1751,14 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>Plays a sound saying what it did</source>
         <translation>Toca um som a dizer o que fez</translation>
+    </message>
+    <message>
+        <source>Play as a speaker</source>
+        <translation>Reproduzir como coluna</translation>
+    </message>
+    <message>
+        <source>Stop playing as a speaker</source>
+        <translation>Deixar de reproduzir como coluna</translation>
     </message>
     <message>
         <source>Plays next: %1</source>
@@ -2227,6 +2254,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
         <translation>Som</translation>
     </message>
     <message>
+        <source>Sound for the speakers</source>
+        <translation>Som para as colunas</translation>
+    </message>
+    <message>
         <source>Source</source>
         <translation>Fonte</translation>
     </message>
@@ -2241,6 +2272,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>Speakers</source>
         <translation>Colunas</translation>
+    </message>
+    <message>
+        <source>Speakers: the network doesn&apos;t keep up</source>
+        <translation>Colunas: a rede não dá conta</translation>
     </message>
     <message>
         <source>Star on GitHub</source>
@@ -2407,6 +2442,14 @@ Concorda em usar as transferências apenas desta forma?</translation>
         <translation>Os backends dos serviços de música</translation>
     </message>
     <message>
+        <source>The network doesn&apos;t keep up: the sound may break off. Choose Opus in the settings, or move this device to 5 GHz Wi-Fi or a cable.</source>
+        <translation>A rede não dá conta: o som pode falhar. Escolha Opus nas definições ou ligue este dispositivo a um Wi-Fi de 5 GHz ou por cabo.</translation>
+    </message>
+    <message>
+        <source>The network doesn&apos;t keep up: the sound may break off. Move this device to 5 GHz Wi-Fi or a cable, or the speakers closer to the router.</source>
+        <translation>A rede não dá conta: o som pode falhar. Ligue este dispositivo a um Wi-Fi de 5 GHz ou por cabo, ou aproxime as colunas do router.</translation>
+    </message>
+    <message>
         <source>The others keep in step with this device. If its own sound is heard late, as with a Bluetooth speaker, move towards the minus.</source>
         <translation>Os outros acompanham este dispositivo. Se o som dele se ouvir atrasado, como com uma coluna Bluetooth, mova para o menos.</translation>
     </message>
@@ -2513,6 +2556,14 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>This device as a speaker</source>
         <translation>Este dispositivo como coluna</translation>
+    </message>
+    <message>
+        <source>Tap “Play on this device” on its screen</source>
+        <translation>Toque em «Reproduzir neste dispositivo» no ecrã dele</translation>
+    </message>
+    <message>
+        <source>The player asks this device to play the music too. The browser needs a tap for that.</source>
+        <translation>O leitor pede a este dispositivo que também reproduza a música. O navegador precisa de um toque para isso.</translation>
     </message>
     <message>
         <source>This device is no longer a speaker</source>

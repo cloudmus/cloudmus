@@ -29,6 +29,13 @@ export class Awake {
         for (const track of session.videoTracks) track.stop();
     }
 
+    // What keeps the screen on now, for the log.
+    holding() {
+        const session = this.session;
+        if (session?.lock && !session.lock.released) return "lock";
+        return session?.video && !session.video.paused ? "video" : "nothing";
+    }
+
     keepAwake() {
         const session = this.session;
         if (!session) return;
@@ -164,6 +171,10 @@ export class SpeakerMedia {
                 // Browsers can expose a subset of the action handlers.
             }
         }
+    }
+
+    playing() {
+        return this.element ? !this.element.paused : undefined;
     }
 
     update(status, title) {

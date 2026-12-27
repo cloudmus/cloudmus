@@ -304,6 +304,20 @@ let
     # manifest a user put there for their own backend stays untouched.
     install -m644 "$out"/share/cloudmus/backends.d/*.json "$dir"/ || exit 0
   '';
+
+  # The same releases core/CMakeLists.txt pins: a nix build runs without network.
+  opusRelease = pkgs.fetchurl {
+    url = "https://downloads.xiph.org/releases/opus/opus-1.5.2.tar.gz";
+    sha256 = "65c1d2f78b9f2fb20082c38cbe47c951ad5839345876e46941612ee87f9a7ce1";
+  };
+  flacRelease = pkgs.fetchurl {
+    url = "https://downloads.xiph.org/releases/flac/flac-1.5.0.tar.xz";
+    sha256 = "f2c1c76592a82ffff8413ba3c4a1299b6c7ab06c734dee03fd88630485c2b920";
+  };
+  unpacked = archive: pkgs.runCommand "source" { } ''
+    mkdir $out
+    tar xf ${archive} -C $out --strip-components=1
+  '';
 in
 pkgs.stdenv.mkDerivation {
   pname = "cloudmus";
@@ -364,6 +378,9 @@ pkgs.stdenv.mkDerivation {
     # ends up in the `debug` output below rather than in the closure.
     "-DCMAKE_C_FLAGS=-g1"
     "-DCMAKE_CXX_FLAGS=-g1"
+    # The guest speakers' codecs, which core/CMakeLists.txt downloads elsewhere.
+    "-DFETCHCONTENT_SOURCE_DIR_OPUS=${unpacked opusRelease}"
+    "-DFETCHCONTENT_SOURCE_DIR_FLAC=${unpacked flacRelease}"
   ];
 
   # The project declares no install() rules at all, so (with CMake 4) there is

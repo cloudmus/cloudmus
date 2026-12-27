@@ -283,6 +283,9 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/SourceBar.qml
         qml/SpeakerRoom.qml
         qml/SpeakerCalibration.qml
+        qml/SpeakerMark.qml
+        qml/SpeakerNetwork.qml
+        qml/Meter.qml
         qml/SpeakerSheet.qml
         qml/SpeakerWave.qml
         qml/SourceLogo.qml

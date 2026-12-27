@@ -96,6 +96,13 @@ public:
         refreshIcon();
     }
 
+    // Red, whatever else its state says.
+    void setAlert(bool alert)
+    {
+        if (std::exchange(alert_, alert) != alert)
+            refreshIcon();
+    }
+
 protected:
     void enterEvent(QEnterEvent* event) override
     {
@@ -137,6 +144,10 @@ private:
     void refreshIcon()
     {
         const int side = Theme::Metrics::iconGlyphSize;
+        if (alert_) {
+            setIcon(Theme::iconWithColor(iconName_, Theme::palette().danger, side));
+            return;
+        }
         // Theme::icon() carries the disabled look itself, whatever the
         // hover/checked state here.
         setIcon(Theme::icon(iconName_, underMouse() ? hoverColor() : restColor(), side));
@@ -144,6 +155,7 @@ private:
 
     QString iconName_;
     Scheme scheme_;
+    bool alert_ = false;
     CircularLoader* loader_ = nullptr;
 };
 
@@ -573,10 +585,12 @@ void NowPlayingBar::refreshToolTips()
     downloadButton_->setToolTip(downloadsActive_ ? tr("Downloads") : tip(tr("Save to downloads"), Action::Download));
 }
 
-void NowPlayingBar::setSpeakersState(bool visible, bool playing)
+void NowPlayingBar::setSpeakersState(bool visible, bool playing, bool strained)
 {
     speakersButton_->setVisible(visible);
     speakersButton_->setChecked(playing);
+    static_cast<IconHoverButton*>(speakersButton_)->setAlert(strained);
+    speakersButton_->setToolTip(strained ? tr("Speakers: the network doesn't keep up") : tr("Speakers"));
 }
 
 void NowPlayingBar::updatePlayPauseIcon()

@@ -17,6 +17,7 @@ QObject* makeCalibrationSignalTest();
 QObject* makeCalibrationTuningTest();
 QObject* makeConnectivityTest();
 QObject* makeCoverArtCacheTest();
+QObject* makeDeliveryLoadTest();
 QObject* makeDownloadsTest();
 QObject* makeI18nTest();
 QObject* makeImageCaptionTest();
@@ -80,6 +81,7 @@ int main(int argc, char** argv)
              Tests::makeCalibrationTuningTest,
              Tests::makeConnectivityTest,
              Tests::makeCoverArtCacheTest,
+             Tests::makeDeliveryLoadTest,
              Tests::makeDownloadsTest,
              Tests::makeI18nTest,
              Tests::makeImageCaptionTest,

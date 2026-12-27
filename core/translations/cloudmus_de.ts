@@ -148,6 +148,11 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>%1 %</translation>
     </message>
     <message>
+        <source>%1% · %2 Mbit/s</source>
+        <extracomment>How busy the network is, and how much goes through it: &quot;35% · 0.9 Mbit/s&quot;</extracomment>
+        <translation>%1% · %2 Mbit/s</translation>
+    </message>
+    <message>
         <source>%1: %2</source>
         <translation>%1: %2</translation>
     </message>
@@ -980,6 +985,11 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Schließen Sie die Anmeldung im geöffneten Fenster ab.</translation>
     </message>
     <message>
+        <source>FLAC: lossless</source>
+        <extracomment>How the sound goes to the speakers; Opus and FLAC are names</extracomment>
+        <translation>FLAC: verlustfrei</translation>
+    </message>
+    <message>
         <source>For blur on GNOME, add &quot;cloudmus-qt&quot; to the Blur my Shell extension&apos;s applications.</source>
         <translation>Für Unschärfe unter GNOME fügen Sie „cloudmus-qt“ zu den Anwendungen der Erweiterung Blur my Shell hinzu.</translation>
     </message>
@@ -1614,6 +1624,15 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Optional</translation>
     </message>
     <message>
+        <source>Opus sounds the same to most ears and takes a third of the network FLAC does.</source>
+        <translation>Opus klingt für die meisten Ohren gleich und belastet das Netz nur ein Drittel so stark wie FLAC.</translation>
+    </message>
+    <message>
+        <source>Opus: light</source>
+        <extracomment>How the sound goes to the speakers; Opus and FLAC are names</extracomment>
+        <translation>Opus: sparsam</translation>
+    </message>
+    <message>
         <source>Or days</source>
         <translation>Oder Tage</translation>
     </message>
@@ -1732,6 +1751,14 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>Plays a sound saying what it did</source>
         <translation>Spielt einen Ton ab, der sagt, was getan wurde</translation>
+    </message>
+    <message>
+        <source>Play as a speaker</source>
+        <translation>Als Lautsprecher spielen</translation>
+    </message>
+    <message>
+        <source>Stop playing as a speaker</source>
+        <translation>Nicht mehr als Lautsprecher spielen</translation>
     </message>
     <message>
         <source>Plays next: %1</source>
@@ -2227,6 +2254,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Ton</translation>
     </message>
     <message>
+        <source>Sound for the speakers</source>
+        <translation>Ton für die Lautsprecher</translation>
+    </message>
+    <message>
         <source>Source</source>
         <translation>Quelle</translation>
     </message>
@@ -2241,6 +2272,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>Speakers</source>
         <translation>Lautsprecher</translation>
+    </message>
+    <message>
+        <source>Speakers: the network doesn&apos;t keep up</source>
+        <translation>Lautsprecher: Das Netz kommt nicht mit</translation>
     </message>
     <message>
         <source>Star on GitHub</source>
@@ -2407,6 +2442,14 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Die Backends der Musikdienste</translation>
     </message>
     <message>
+        <source>The network doesn&apos;t keep up: the sound may break off. Choose Opus in the settings, or move this device to 5 GHz Wi-Fi or a cable.</source>
+        <translation>Das Netz kommt nicht mit: Der Ton kann aussetzen. Wähle in den Einstellungen Opus oder verbinde dieses Gerät mit 5-GHz-WLAN oder per Kabel.</translation>
+    </message>
+    <message>
+        <source>The network doesn&apos;t keep up: the sound may break off. Move this device to 5 GHz Wi-Fi or a cable, or the speakers closer to the router.</source>
+        <translation>Das Netz kommt nicht mit: Der Ton kann aussetzen. Verbinde dieses Gerät mit 5-GHz-WLAN oder per Kabel oder stelle die Lautsprecher näher an den Router.</translation>
+    </message>
+    <message>
         <source>The others keep in step with this device. If its own sound is heard late, as with a Bluetooth speaker, move towards the minus.</source>
         <translation>Die anderen richten sich nach diesem Gerät. Wenn sein eigener Ton zu spät zu hören ist, etwa über einen Bluetooth-Lautsprecher, Richtung Minus schieben.</translation>
     </message>
@@ -2513,6 +2556,14 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>This device as a speaker</source>
         <translation>Dieses Gerät als Lautsprecher</translation>
+    </message>
+    <message>
+        <source>Tap “Play on this device” on its screen</source>
+        <translation>Tippen Sie auf seinem Bildschirm auf „Auf diesem Gerät abspielen“</translation>
+    </message>
+    <message>
+        <source>The player asks this device to play the music too. The browser needs a tap for that.</source>
+        <translation>Der Player bittet dieses Gerät, die Musik mitzuspielen. Der Browser braucht dafür ein Tippen.</translation>
     </message>
     <message>
         <source>This device is no longer a speaker</source>

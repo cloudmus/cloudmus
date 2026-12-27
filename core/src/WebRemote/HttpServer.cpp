@@ -76,6 +76,8 @@ const char* reason(int status)
             return "Gone";
         case 413:
             return "Content Too Large";
+        case 429:
+            return "Too Many Requests";
         case 431:
             return "Request Header Fields Too Large";
         case 500:

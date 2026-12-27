@@ -1,6 +1,7 @@
 #include "Settings/RemotePage.h"
 
 #include <QCheckBox>
+#include <QComboBox>
 #include <QEvent>
 #include <QFont>
 #include <QHBoxLayout>
@@ -158,6 +159,33 @@ QWidget* RemotePage::createWidget(QWidget* parent)
     speakersHint->setWordWrap(true);
     speakersLayout->addWidget(speakersCheck_);
     speakersLayout->addWidget(speakersHint);
+    formatBox_ = new QWidget(speakersSection_);
+    auto* formatLayout = new QVBoxLayout(formatBox_);
+    formatLayout->setContentsMargins(0, Theme::Spacing::space2, 0, 0);
+    formatLayout->setSpacing(Theme::Spacing::space1);
+    auto* formatRow = new QHBoxLayout;
+    formatRow->setSpacing(Theme::Spacing::space3);
+    auto* formatLabel = new QLabel(tr("Sound for the speakers"), formatBox_);
+    formatLabel->setFont(Theme::font(Theme::TextStyle::Body));
+    formatCombo_ = new QComboBox(formatBox_);
+    formatCombo_->setObjectName(QStringLiteral("remoteSpeakerFormat"));
+    formatCombo_->setFont(Theme::font(Theme::TextStyle::Body));
+    const QVariantList formats = remote_.speakerFormats();
+    for (const QVariant& item : formats) {
+        const QVariantMap format = item.toMap();
+        formatCombo_->addItem(format.value(QStringLiteral("name")).toString(), format.value(QStringLiteral("id")));
+    }
+    connect(formatCombo_, &QComboBox::activated, this,
+        [this](int index) { remote_.setSpeakerFormat(formatCombo_->itemData(index).toString()); });
+    formatRow->addWidget(formatLabel);
+    formatRow->addWidget(formatCombo_);
+    formatRow->addStretch(1);
+    auto* formatHint = makeHint(
+        formatBox_, tr("Opus sounds the same to most ears and takes a third of the network FLAC does."));
+    formatHint->setWordWrap(true);
+    formatLayout->addLayout(formatRow);
+    formatLayout->addWidget(formatHint);
+    speakersLayout->addWidget(formatBox_);
 
     // --- activity notification duration (shown while the remote is enabled)
     activitySection_ = new QWidget(widget);
@@ -214,6 +242,7 @@ QWidget* RemotePage::createWidget(QWidget* parent)
     const auto onChange = [this]() { refresh(); };
     connect(&remote_, &ViewModel::RemoteControl::enabledChanged, widget, onChange);
     connect(&remote_, &ViewModel::RemoteControl::speakersAllowedChanged, widget, onChange);
+    connect(&remote_, &ViewModel::RemoteControl::speakerFormatChanged, widget, onChange);
     connect(&remote_, &ViewModel::RemoteControl::runningChanged, widget, onChange);
     connect(&remote_, &ViewModel::RemoteControl::linksChanged, widget, onChange);
     connect(&remote_, &ViewModel::RemoteControl::shownLinkChanged, widget, onChange);
@@ -255,6 +284,10 @@ void RemotePage::refresh()
     }
     if (speakersSection_)
         speakersSection_->setVisible(remote_.enabled());
+    if (formatBox_) {
+        formatBox_->setVisible(remote_.speakersAllowed());
+        formatCombo_->setCurrentIndex(qMax(0, formatCombo_->findData(remote_.speakerFormat())));
+    }
     if (speakersCheck_ && speakersCheck_->isChecked() != remote_.speakersAllowed()) {
         const QSignalBlocker block(speakersCheck_);
         speakersCheck_->setChecked(remote_.speakersAllowed());

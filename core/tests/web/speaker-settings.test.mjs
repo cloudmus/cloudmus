@@ -23,6 +23,7 @@ function setup() {
     const { onSpeaker, setSpeaker, joinSpeakers } = runInNewContext(join + handlers + "\n({ onSpeaker, setSpeaker, joinSpeakers });", {
         speaking,
         SPEAKER_STORE: "speaker-settings-test",
+        decoder: { supported: async () => ["opus", "flac"] },
         t: (text) => text,
         toast: (text) => asked.push(text),
         sheet: { open: false },
@@ -99,7 +100,8 @@ test("remembers the owner's latest volume and sends it on rejoin", async () => {
         page.event("rear", -17, level);
     assert.deepEqual(page.stored(), { place: "rear", offsetMs: -17, volume: 38 });
     const joined = page.joinSpeakers();
-    assert.deepEqual({ ...page.requests[0].change }, { on: true, place: "rear", offsetMs: -17, volume: 38 });
+    await flush();
+    assert.deepEqual({ ...page.requests[0].change }, { on: true, place: "rear", offsetMs: -17, volume: 38, formats: ["opus", "flac"] });
     page.requests[0].answer(true);
     await joined;
 });
@@ -125,4 +127,37 @@ test("doesn't remember what a calibration tries out, only what it ends with", ()
     assert.equal(page.heard.at(-1).offsetMs, -740);
     event(-735, false);
     assert.equal(page.stored().offsetMs, -735);
+});
+
+test("app getSound builds format and report params and reads X-Sound-Frames", async () => {
+    const start = app.indexOf("getSound: async");
+    const end = app.indexOf("onState:", start);
+    const snippet = `({ ${app.slice(start, end)} })`;
+    const urls = [];
+    const { getSound } = runInNewContext(snippet, {
+        URLSearchParams,
+        ask: async (url) => {
+            urls.push(url);
+            const isPcm = url.includes("format=pcm");
+            return {
+                headers: { get: (name) => (name === "X-Sound-Frames" && !isPcm ? "48000" : null) },
+                arrayBuffer: async () => new ArrayBuffer(isPcm ? 400 : 1234),
+            };
+        },
+    });
+    const opus = await getSound({
+        stream: "abc", format: "opus", from: 96000,
+        report: { took: 42, got: 48000, size: 16000, buffer: 5100, misses: 0 },
+    });
+    assert.equal(urls[0], "/api/sound/abc?format=opus&from=96000&took=42&got=48000&size=16000&buffer=5100&misses=0");
+    assert.equal(opus.bytes.byteLength, 1234);
+    assert.equal(opus.frames, 48000);
+
+    const raw = await getSound({
+        stream: "abc", format: "pcm", from: 100, frames: 100,
+        report: { buffer: 0, misses: 1 },
+    });
+    assert.equal(urls[1], "/api/sound/abc?format=pcm&from=100&frames=100&buffer=0&misses=1");
+    assert.equal(raw.bytes.byteLength, 400);
+    assert.equal(raw.frames, 100);
 });

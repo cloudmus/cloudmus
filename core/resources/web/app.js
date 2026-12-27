@@ -1,6 +1,7 @@
 // The web remote's page (docs/web-remote.md). No framework and no build step:
 // the app embeds these files as they are.
 
+import { SoundDecoder } from "/sync/decode.js";
 import { Speaker } from "/sync/speaker.js";
 
 const ROW = 64;
@@ -19,6 +20,7 @@ const KEY_STORE = "cloudmus-key";
 const CLIENT_STORE = "cloudmus-client-id";
 const ANIMAL_STORE = "cloudmus-animal";
 const SPEAKER_STORE = "cloudmus-speaker";
+const LATENCY_STORE = "cloudmus-speaker-latency";
 let animals = [
   "🦊", "🐱", "🐶", "🐻", "🐼", "🐨", "🐯", "🦁", "🐮", "🐷", "🐸", "🐵", "🐰", "🐹",
   "🐭", "🐺", "🦝", "🦔", "🦉", "🐧", "🦆", "🐢", "🐙", "🐳", "🐝", "🦋", "🦄", "🦕",
@@ -1416,7 +1418,10 @@ function buildPlayer() {
       act("player/repeat", { mode: modes[(modes.indexOf(player.state.repeat) + 1) % modes.length] });
     }),
     volume: slider(t("Volume"), sendVolume, sendVolume),
-    speaker: iconButton("speaker", t("This device as a speaker"), speakerSheet),
+    speaker: iconButton("speaker", t("This device as a speaker"), () => {
+      speaking.invited = false;
+      speakerSheet();
+    }),
     more: iconButton("more_vert", t("More"), () => trackSheet(player.state.track, { entry: { fixed: true } })),
     plays: [0, 1].map(() => iconButton("play_arrow", t("Play"), toggle, ".play")),
     moves: [],
@@ -1457,8 +1462,11 @@ function showPlayer() {
   if (up || wide.matches || !player.state.track) return;
   up = true;
   folds += 1;
-  playerBox.classList.add("open");
-  void playerBox.offsetHeight; // folded first, to slide up from there
+  // Folded first, to slide up from there, and at once: getting there would be
+  // a transition too, one that starts from the top.
+  playerBox.classList.add("open", "pulled");
+  void playerBox.offsetHeight;
+  playerBox.classList.remove("pulled");
   playerBox.classList.add("up");
   behind(true);
   parts.fold.focus({ preventScroll: true });
@@ -1558,10 +1566,33 @@ function drawPosition() {
 const speaking = { wanted: false, event: null, state: { status: "stopped" }, saved: { place: "stereo", offsetMs: 0, volume: 100 }, draw: () => {} };
 try { Object.assign(speaking.saved, JSON.parse(localStorage.getItem(SPEAKER_STORE) || "{}")); } catch { /* as it is */ }
 const OFFSET_MAX = 1000;
+const decoder = new SoundDecoder();
+let knownLatencyMs = 0;
+try { knownLatencyMs = Number(localStorage.getItem(LATENCY_STORE)); } catch { /* measured anew */ }
 const speaker = new Speaker({
+  decoder,
+  knownLatencyMs,
+  onLatency: (ms) => { try { localStorage.setItem(LATENCY_STORE, ms); } catch { /* for this time only */ } },
   getTime: (signal) => get("/api/time", signal),
-  getSound: async (handle, from, frames, signal) =>
-    (await ask(`/api/sound/${handle}?from=${from}&frames=${frames}`, { signal })).arrayBuffer(),
+  getSound: async ({ stream, format, from, frames, report }, signal) => {
+    const params = new URLSearchParams({ format, from });
+    if (frames !== undefined) params.set("frames", frames);
+    if (report) {
+      for (const [name, value] of Object.entries(report)) {
+        if (value !== undefined) params.set(name, value);
+      }
+    }
+    const response = await ask(`/api/sound/${stream}?${params}`, { signal });
+    const bytes = await response.arrayBuffer();
+    const header = response.headers.get("X-Sound-Frames");
+    return {
+      bytes,
+      frames: format === "pcm" ? bytes.byteLength / 4 : (/^\d+$/.test(header ?? "") ? Number(header) : NaN),
+    };
+  },
+  sendTelemetry: (report) => ask("/api/speaker/telemetry", {
+    method: "POST", body: JSON.stringify(report), keepalive: true, signal: AbortSignal.timeout(5000),
+  }),
   onState: (state) => {
     speaking.state = state;
     speaking.draw();
@@ -1578,15 +1609,22 @@ const placeName = (place) => ({
 }[place]);
 const ROOM = ["frontLeft", "center", "frontRight", "front", "stereo", "subwoofer", "rearLeft", "rear", "rearRight"];
 
-const joinSpeakers = () => act("speaker", { on: true, ...speaking.saved });
+const joinSpeakers = async () => {
+  const formats = await decoder.supported();
+  return speaking.wanted && act("speaker", { on: true, ...speaking.saved, formats });
+};
 async function startSpeaker() {
   speaking.wanted = true;
+  speaking.invited = false;
   drawSpeakerButton();
   speaking.draw();
   try {
     // Before anything is waited for: a browser starts sound only from a tap.
-    await speaker.start();
+    const started = speaker.start();
+    void decoder.supported();
+    await started;
   } catch {
+    if (!speaking.wanted) return; // stopped meanwhile
     stopSpeaker();
     toast(t("This browser can't play the sound"));
     return;
@@ -1601,6 +1639,26 @@ function stopSpeaker(tell = true) {
   if (tell) act("speaker", { on: false });
   drawSpeakerButton();
   speaking.draw();
+}
+// Switched on at the player. A browser lets a page start the sound by itself
+// only once it has been tapped, some only from the tap.
+function onSpeakerAsk() {
+  if (speaking.wanted) return;
+  const invite = () => {
+    speaking.invited = true;
+    speakerSheet();
+    act("speaker", { waiting: true });
+  };
+  if (!navigator.userActivation?.hasBeenActive) {
+    invite();
+    return;
+  }
+  startSpeaker();
+  setTimeout(() => {
+    if (!speaking.wanted || speaker.context?.state === "running") return;
+    stopSpeaker();
+    invite();
+  }, 1500);
 }
 let speakerEdits = Promise.resolve();
 let pendingSpeakerEdits = 0;
@@ -1664,6 +1722,7 @@ function setSpeaker(change) {
 
 function drawSpeakerButton() {
   parts.speaker.hidden = !player.state.speakers;
+  if (player.state.speakers) void decoder.supported();
   parts.speaker.classList.toggle("on", speaking.wanted);
   parts.speaker.classList.toggle("asks", !!speaking.event?.tooQuiet);
   parts.speaker.setAttribute("aria-pressed", String(speaking.wanted));
@@ -1695,7 +1754,8 @@ function speakerSheet() {
     if (!sheet.contains(toggle)) return;
     toggle.textContent = speaking.wanted ? t("Stop") : t("Play on this device");
     status.textContent = !speaking.wanted
-      ? t("The music plays here too, together with the player. Keep this page open.")
+      ? speaking.invited ? t("The player asks this device to play the music too. The browser needs a tap for that.")
+        : t("The music plays here too, together with the player. Keep this page open.")
       : { playing: t("Playing together with the player"), silent: t("Nothing is playing") }[speaking.state.status] || t("Getting in step…");
     const { tooQuiet = false, calibrating = false } = speaking.event || {};
     toldQuiet = speaking.wanted && (toldQuiet || tooQuiet);
@@ -1745,6 +1805,8 @@ function onEvent(name, data) {
     queue.update(data);
   } else if (name === "speaker") {
     onSpeaker(data);
+  } else if (name === "speaker-ask") {
+    onSpeakerAsk();
   } else if (name === "kicked") {
     if (data.reason === "blocked") blocked();
     else disconnected();
@@ -1788,6 +1850,7 @@ async function listen(manual = false) {
   // Another one took its place already.
   if (stream !== abort || over) return;
   failures += 1;
+  if (failures === 1) speaker.telemetry.event("connection-lost");
   if (failures > 1) offline();
   if (failures > 1) findElsewhere();
   retry = setTimeout(() => listen(false), RETRY_MS[Math.min(failures, RETRY_MS.length) - 1]);
@@ -1796,6 +1859,7 @@ async function listen(manual = false) {
 function online() {
   const was = failures;
   failures = 0;
+  if (was) speaker.telemetry.event("connected");
   $("offline").hidden = true;
   if (was) queue.reload();
   // Leaving goes with the connection; the sound here goes on meanwhile.

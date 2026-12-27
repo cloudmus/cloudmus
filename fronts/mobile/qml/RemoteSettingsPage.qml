@@ -138,6 +138,28 @@ SettingsSubpage {
             checked: page.remote !== null && page.remote.speakersAllowed === true
             onToggled: (checked) => { if (page.remote) page.remote.setSpeakersAllowed(checked) }
         }
+        SettingsCell {
+            shown: page.remoteEnabled && page.remote.speakersAllowed === true
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.padding
+                SettingText {
+                    title: qsTr("Sound for the speakers")
+                    description: qsTr("Opus sounds the same to most ears and takes a third of the network FLAC does.")
+                }
+                AppComboBox {
+                    objectName: "remoteSpeakerFormat"
+                    Layout.fillWidth: false
+                    Layout.preferredWidth: Math.min(Theme.dp(180), page.width * 0.45)
+                    readonly property var choices: page.remote && page.remote.speakerFormats ? page.remote.speakerFormats : []
+                    model: choices
+                    textRole: "name"
+                    valueRole: "id"
+                    currentIndex: Math.max(0, choices.findIndex((choice) => choice.id === page.remote.speakerFormat))
+                    onActivated: (index) => page.remote.setSpeakerFormat(choices[index].id)
+                }
+            }
+        }
         // The player's button leads there too, on a phone; a head unit has only this.
         SettingsRow {
             objectName: "remoteSpeakerRoom"

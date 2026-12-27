@@ -165,10 +165,12 @@ add_library(cloudmus-core STATIC
 
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/CalibrationSignal.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/CalibrationTuning.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/DeliveryLoad.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/MicrophoneCapture.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Addresses.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Api.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Guests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/SoundEncoder.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Speakers.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Handles.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/HttpServer.cpp
@@ -214,8 +216,10 @@ set(webRemoteFiles
     web/style.css
     web/sync/awake.js
     web/sync/clock.js
+    web/sync/decode.js
     web/sync/pcm.js
     web/sync/speaker.js
+    web/sync/telemetry.js
     fonts/Manrope-Regular.ttf
     fonts/Manrope-SemiBold.ttf
     fonts/Manrope-Bold.ttf
@@ -335,6 +339,59 @@ else()
     target_link_libraries(cloudmus-core PUBLIC tag)
 endif()
 
+# Keep the guest codecs the same across platforms, even if libmpv has its
+# own copies. The third-party options are local to this function.
+function(cloudmus_add_speaker_codecs)
+    include(FetchContent)
+    set(BUILD_SHARED_LIBS OFF)
+    set(BUILD_TESTING OFF)
+    set(CMAKE_AUTOMOC OFF)
+    set(CMAKE_AUTORCC OFF)
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+    set(CMAKE_C_VISIBILITY_PRESET hidden)
+    set(OPUS_BUILD_SHARED_LIBRARY OFF)
+    set(OPUS_BUILD_TESTING OFF)
+    set(OPUS_BUILD_PROGRAMS OFF)
+    set(BUILD_PROGRAMS OFF)
+    set(BUILD_EXAMPLES OFF)
+    set(BUILD_DOCS OFF)
+    set(BUILD_CXXLIBS OFF)
+    set(WITH_OGG OFF)
+    set(INSTALL_MANPAGES OFF)
+    set(ENABLE_MULTITHREADING OFF)
+    # GitHub first: the AppImage's Debian 11 doesn't trust xiph.org's certificate.
+    FetchContent_Declare(opus
+        URL https://github.com/xiph/opus/releases/download/v1.5.2/opus-1.5.2.tar.gz
+            https://downloads.xiph.org/releases/opus/opus-1.5.2.tar.gz
+        URL_HASH SHA256=65c1d2f78b9f2fb20082c38cbe47c951ad5839345876e46941612ee87f9a7ce1
+        DOWNLOAD_EXTRACT_TIMESTAMP ON)
+    set(flac_release flac-1.5.0)
+    if(CMAKE_HOST_WIN32)
+        # CMake under Wine cannot extract the Unicode names in FLAC's test
+        # fixtures. Extract the sources and CMake support files we build.
+        set(flac_extract DOWNLOAD_NO_EXTRACT ON
+            PATCH_COMMAND "${CMAKE_COMMAND}" -E tar xf "<DOWNLOADED_FILE>" --
+                "${flac_release}/CMakeLists.txt" "${flac_release}/cmake"
+                "${flac_release}/config.cmake.h.in" "${flac_release}/flac-config.cmake.in"
+                "${flac_release}/include" "${flac_release}/src" "${flac_release}/COPYING.Xiph"
+            COMMAND "${CMAKE_COMMAND}" -E copy_directory "${flac_release}" .
+            COMMAND "${CMAKE_COMMAND}" -E rm -r "${flac_release}")
+    else()
+        set(flac_extract DOWNLOAD_EXTRACT_TIMESTAMP ON)
+    endif()
+    FetchContent_Declare(flac
+        URL https://github.com/xiph/flac/releases/download/1.5.0/${flac_release}.tar.xz
+            https://downloads.xiph.org/releases/flac/${flac_release}.tar.xz
+        URL_HASH SHA256=f2c1c76592a82ffff8413ba3c4a1299b6c7ab06c734dee03fd88630485c2b920
+        ${flac_extract})
+    FetchContent_MakeAvailable(opus flac)
+    set_property(DIRECTORY "${opus_SOURCE_DIR}" PROPERTY EXCLUDE_FROM_ALL TRUE)
+    set_property(DIRECTORY "${flac_SOURCE_DIR}" PROPERTY EXCLUDE_FROM_ALL TRUE)
+    target_compile_definitions(opus PRIVATE OPUS_EXPORT=)
+    target_link_libraries(cloudmus-core PRIVATE Opus::opus FLAC::FLAC)
+endfunction()
+cloudmus_add_speaker_codecs()
+
 # --- tests (QtTest). cloudmus-core-test-support — the fake backend and the
 # helpers — is for the fronts' own tests too. cloudmus-core-tests, the core's
 # own, are built when the including project asks (the desktop front does):
@@ -363,6 +420,7 @@ if(BUILD_TESTING AND NOT ANDROID)
             tests/CalibrationTuningTest.cpp
             tests/ConnectivityTest.cpp
             tests/CoverArtCacheTest.cpp
+            tests/DeliveryLoadTest.cpp
             tests/DownloadsTest.cpp
             tests/I18nTest.cpp
             tests/ImageCaptionTest.cpp

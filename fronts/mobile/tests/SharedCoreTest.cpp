@@ -7780,14 +7780,43 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(inRow(1, "speakerOffsetReset"), "clicked"));
         QTRY_COMPARE(core.remoteControl().speakers().at(1).toMap().value(QStringLiteral("offsetMs")).toDouble(), 0.0);
         QTRY_VERIFY(!inRow(1, "speakerOffsetReset")->isEnabled());
-        if (const QString shots = qEnvironmentVariable("CLOUDMUS_MOBILE_SHOTS"); !shots.isEmpty()) {
+        // How busy the network is with them, by what their pages say.
+        const auto report = [&](const QByteArray& id, int took) {
+            auto& sock = joins.emplace_back(std::make_unique<QTcpSocket>());
+            sock->setProxy(QNetworkProxy::NoProxy);
+            const QByteArray bytes = "GET /api/sound/none?format=opus&from=0&got=48000&size=36000&buffer=5000&misses=0&took="
+                + QByteArray::number(took) + " HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer " + key
+                + "\r\nX-CloudMus-Client: " + id + "\r\n\r\n";
+            QObject::connect(sock.get(), &QTcpSocket::connected, sock.get(), [s = sock.get(), bytes]() { s->write(bytes); });
+            sock->connectToHost(QHostAddress::LocalHost, quint16(port));
+        };
+        auto* networkText = findItem(room, QStringLiteral("speakerNetworkText"));
+        QVERIFY(networkText && networkText->isVisible());
+        report("mobGuest_000001", 120);
+        report("mobGuest_000003", 350);
+        QTRY_VERIFY(networkText->property("text").toString().startsWith(QStringLiteral("35%")));
+        const auto shoot = [&](QQuickItem* item, const char* name) {
+            const QString shots = qEnvironmentVariable("CLOUDMUS_MOBILE_SHOTS");
+            if (shots.isEmpty())
+                return;
             QTest::qWait(600);
-            const auto grab = room->grabToImage();
+            const auto grab = item->grabToImage();
             QVERIFY(grab);
             QSignalSpy ready(grab.get(), &QQuickItemGrabResult::ready);
             QVERIFY(ready.wait());
-            QVERIFY(grab->saveToFile(QDir(shots).filePath(QStringLiteral("speaker-room.png"))));
-        }
+            QVERIFY(grab->saveToFile(QDir(shots).filePath(QLatin1String(name))));
+        };
+        shoot(room, "speaker-room.png");
+        shoot(strip, "guests-speakers.png");
+        report("mobGuest_000003", 2500);
+        const auto networkHint
+            = [&]() { return core.remoteControl().speakerNetwork().value(QStringLiteral("hint")).toString(); };
+        QTRY_VERIFY(!networkHint().isEmpty());
+        QTRY_COMPARE(findItem(room, QStringLiteral("speakerHint"))->property("content").toString(), networkHint());
+        // On their animals too: two play along, one of them chokes.
+        QTRY_COMPARE(strip->property("_speakerIds").toList().size(), 2);
+        shoot(room, "speaker-room-strained.png");
+        shoot(strip, "guests-speakers-strained.png");
         // Pressed with nothing playing it needs no track, but a microphone: it
         // says so, in the hint's place.
         class NoMicrophone : public WebRemote::MicrophoneCapture {

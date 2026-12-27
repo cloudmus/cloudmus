@@ -454,6 +454,9 @@ fi
 # --- 7. Package the final AppImage ---
 echo "==> Running appimagetool"
 appimage="${DIST_DIR}/CloudMus-${version}-x86_64.AppImage"
+# A build of the same version may be running: its file can be replaced, but not
+# written over.
+rm -f "${appimage}"
 # zstd: see the Dockerfile's appimagetool. The runtime is the one the image
 # downloaded, so packaging needs no network.
 "${APPIMAGE_TOOLS_DIR}/appimagetool/AppRun" \

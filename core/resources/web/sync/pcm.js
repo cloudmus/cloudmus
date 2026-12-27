@@ -1,6 +1,7 @@
 export const pcmRate = 48000;
 const wing = 16;
 const phases = 256;
+const int16Scale = 1 / 32768;
 
 // Convert onto the context's sample grid before creating AudioBuffers. The
 // reader spans HTTP chunks and the same fractional input cursor continues
@@ -30,10 +31,34 @@ export class PcmReader {
         const frames = bytes.byteLength / 4;
         if (frames === 0) return;
         const view = new DataView(bytes);
-        const samples = new Int16Array(frames * 2);
-        for (let i = 0; i < samples.length; ++i) samples[i] = view.getInt16(i * 2, true);
-        this.chunks.push({first: this.end, end: this.end + frames, samples});
+        const left = new Int16Array(frames);
+        const right = new Int16Array(frames);
+        for (let i = 0; i < frames; ++i) {
+            left[i] = view.getInt16(i * 4, true);
+            right[i] = view.getInt16(i * 4 + 2, true);
+        }
+        this.chunks.push({first: this.end, end: this.end + frames, left, right, scale: int16Scale});
         this.end += frames;
+    }
+
+    appendChannels(left, right, offset = 0, count = left.length - offset) {
+        if (count <= 0) return;
+        this.chunks.push({
+            first: this.end,
+            end: this.end + count,
+            left: left.slice(offset, offset + count),
+            right: right.slice(offset, offset + count),
+            scale: 1,
+        });
+        this.end += count;
+    }
+
+    truncate(end) {
+        if (end >= this.end) return;
+        while (this.chunks.at(-1)?.first >= end) this.chunks.pop();
+        const last = this.chunks.at(-1);
+        if (last?.end > end) last.end = end;
+        this.end = end;
     }
 
     discard(cursor) {
@@ -61,18 +86,35 @@ export class PcmReader {
             while (this.chunks[chunkIndex]?.end <= first) ++chunkIndex;
             let l = 0;
             let r = 0;
+            const whole = this.chunks[chunkIndex];
+            if (whole && first >= whole.first && first + weights.length <= whole.end) {
+                // Nearly always: all in one chunk. An old phone spends most
+                // of its time here, so nothing is looked up twice.
+                const {left: fromLeft, right: fromRight, scale} = whole;
+                const taps = weights.length;
+                for (let tap = 0, index = first - whole.first; tap < taps; ++tap, ++index) {
+                    const weight = weights[tap];
+                    l += weight * fromLeft[index];
+                    r += weight * fromRight[index];
+                }
+                left[i] = l * scale;
+                right[i] = r * scale;
+                cursor += step;
+                continue;
+            }
             let j = chunkIndex;
             for (let tap = 0; tap < weights.length; ++tap) {
                 const frame = first + tap;
                 if (this.chunks[j]?.end <= frame) ++j;
                 const chunk = this.chunks[j];
                 if (!chunk || frame < chunk.first) continue;
-                const index = (frame - chunk.first) * 2;
-                l += weights[tap] * chunk.samples[index];
-                r += weights[tap] * chunk.samples[index + 1];
+                const index = frame - chunk.first;
+                const weight = weights[tap] * chunk.scale;
+                l += weight * chunk.left[index];
+                r += weight * chunk.right[index];
             }
-            left[i] = l / 32768;
-            right[i] = r / 32768;
+            left[i] = l;
+            right[i] = r;
             cursor += step;
         }
         return cursor;

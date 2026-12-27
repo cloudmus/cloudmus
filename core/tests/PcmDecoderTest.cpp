@@ -2,8 +2,9 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
-#include <QSignalSpy>
+#include <QJsonArray>
 #include <QScopeGuard>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QtEndian>
@@ -288,6 +289,9 @@ private slots:
             if (trim != 100)
                 player.setVolume(83);
             QVERIFY(speakers.configure("test-client", { { "on", true } }, true));
+            // Into a file, the silence after the end would go on until the
+            // disk is full.
+            player.setContinuousOutput(false);
             if (trim != 100)
                 QTest::qWait(65);
             if (leave) {
@@ -451,6 +455,220 @@ private slots:
         }
         QCOMPARE_LT(worst, 0.01);
         QCOMPARE_GT(peak, 0.2);
+    }
+
+    void compressedRequestsShareOneEncoding()
+    {
+        using Status = WebRemote::Speakers::SoundStatus;
+        struct Reply {
+            std::optional<Status> status;
+            QByteArray bytes;
+            int frames = 0;
+
+            auto callback()
+            {
+                return [this](Status result, const QByteArray& body, int count) {
+                    status = result;
+                    bytes = body;
+                    frames = count;
+                };
+            }
+        };
+        Reply first, second, cached, leaving, staying, destroyed;
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const auto& opus = WebRemote::soundFormat(WebRemote::SoundFormat::Opus);
+        const auto path = directory.filePath("speaker.wav");
+        QVERIFY(writeFile(path, wave(stereoPcm(4 * opus.chunk), PcmDecoder::sampleRate)));
+        Playback::AudioPlayer player(nullptr, "null");
+        player.setVolume(0);
+        auto speakers = std::make_unique<WebRemote::Speakers>(player);
+        speakers->setAllowed(true);
+        const QJsonObject join { { "on", true }, { "formats", QJsonArray { "opus" } } };
+        QVERIFY(speakers->configure("one", join, true));
+        QVERIFY(speakers->configure("two", join, true));
+        player.play(path, "Speaker chunks");
+        QTRY_COMPARE(speakers->state("one").value("totalFrames").toInt(), 4 * opus.chunk);
+        const auto handle = speakers->state("one").value("stream").toString();
+
+        speakers->compressedSound("one", handle, 0, opus, first.callback());
+        speakers->compressedSound("two", handle, 0, opus, second.callback());
+        QVERIFY(!first.status && !second.status);
+        QTRY_COMPARE(first.status, std::optional(Status::Ready));
+        QCOMPARE(second.status, first.status);
+        QCOMPARE(first.frames, opus.chunk);
+        QCOMPARE(second.frames, first.frames);
+        QVERIFY(!first.bytes.isEmpty());
+        QCOMPARE(second.bytes, first.bytes);
+        // Both replies share the allocation made by the encoder.
+        QVERIFY(second.bytes.constData() == first.bytes.constData());
+        speakers->compressedSound("one", handle, 0, opus, cached.callback());
+        QCOMPARE(cached.status, first.status);
+        QVERIFY(cached.bytes.constData() == first.bytes.constData());
+
+        speakers->compressedSound("one", handle, opus.chunk, opus, leaving.callback());
+        speakers->compressedSound("two", handle, opus.chunk, opus, staying.callback());
+        speakers->leave("one");
+        QCOMPARE(leaving.status, std::optional(Status::Left));
+        QTRY_COMPARE(staying.status, std::optional(Status::Ready));
+        QCOMPARE(staying.frames, opus.chunk);
+        QCOMPARE(leaving.status, std::optional(Status::Left));
+
+        speakers->compressedSound("two", handle, 2 * opus.chunk, opus, destroyed.callback());
+        speakers.reset();
+        QCOMPARE(destroyed.status, std::optional(Status::Gone));
+    }
+
+    void continuousOutputReloadsOnceAndKeepsAPausedPosition()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const auto path = directory.filePath("continuous.wav");
+        QVERIFY(writeFile(path, wave(stereoPcm(PcmDecoder::sampleRate * 4), PcmDecoder::sampleRate)));
+        const auto output = qgetenv("CLOUDMUS_TEST_GUEST_AO");
+        Playback::AudioPlayer player(nullptr, output.isEmpty() ? QByteArray("null") : output);
+        player.setVolume(0);
+        QSignalSpy resets(&player, &Playback::AudioPlayer::soundDiscontinuity);
+        player.setContinuousOutput(true);
+        QVERIFY(player.continuousOutput());
+        QCOMPARE(resets.size(), 0);
+        player.play(path, "Continuous output");
+        QTRY_VERIFY(player.audiblePosition());
+
+        resets.clear();
+        player.setContinuousOutput(false);
+        QCOMPARE(resets.size(), 1);
+        QTRY_VERIFY(player.audiblePosition());
+        resets.clear();
+        player.setContinuousOutput(true);
+        player.setContinuousOutput(true);
+        QCOMPARE(resets.size(), 1);
+        QTRY_VERIFY(player.audiblePosition());
+        QTRY_VERIFY(player.audiblePosition().value_or(Playback::AudiblePosition { }).positionSeconds > 1.0);
+        player.pause();
+        QVERIFY(player.soundPaused());
+        QVERIFY(!player.audiblePosition());
+        const auto paused = player.calibrationPosition();
+        QVERIFY(paused);
+        resets.clear();
+        player.setContinuousOutput(false);
+        QCOMPARE(resets.size(), 1);
+        QVERIFY(player.soundPaused());
+        QVERIFY(!player.audiblePosition());
+        QTRY_VERIFY(player.calibrationPosition());
+        QCOMPARE(player.calibrationPosition()->positionMs, paused->positionMs);
+
+        player.setContinuousOutput(true);
+        QVERIFY(player.soundPaused());
+        QTRY_VERIFY(player.calibrationPosition());
+        QCOMPARE(player.calibrationPosition()->positionMs, paused->positionMs);
+        player.resume();
+        QTRY_VERIFY_WITH_TIMEOUT(player.audiblePosition().value_or(Playback::AudiblePosition { }).positionSeconds
+                >= (paused->positionMs - 65) / 1000.0,
+            650);
+    }
+
+    // It's a closed output that makes outputHasBeenContinuous() start over.
+    void continuousOutputStaysOpenUntilSwitchedOff()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const auto file = [&](const char* name, double seconds) {
+            const auto path = directory.filePath(name);
+            return writeFile(path, wave(stereoPcm(int(PcmDecoder::sampleRate * seconds)), PcmDecoder::sampleRate))
+                ? path
+                : QString();
+        };
+        const auto lengthy = file("long.wav", 20);
+        const auto brief = file("short.wav", 0.6);
+        const auto next = file("next.wav", 0.8);
+        QVERIFY(!lengthy.isEmpty() && !brief.isEmpty() && !next.isEmpty());
+
+        const auto output = qgetenv("CLOUDMUS_TEST_GUEST_AO");
+        Playback::AudioPlayer player(nullptr, output.isEmpty() ? QByteArray("null") : output);
+        player.setVolume(0);
+        QSignalSpy started(&player, &Playback::AudioPlayer::started);
+        QSignalSpy ended(&player, &Playback::AudioPlayer::endOfFile);
+        QSignalSpy failed(&player, &Playback::AudioPlayer::failed);
+        QSignalSpy positions(&player, &Playback::AudioPlayer::positionChanged);
+        const auto stayedOpen = [&] {
+            QTest::qWait(400);
+            return player.outputHasBeenContinuous();
+        };
+
+        // With nothing played yet, and none of it told as a track.
+        player.setContinuousOutput(true);
+        QTRY_VERIFY_WITH_TIMEOUT(player.outputHasBeenContinuous(), 5000);
+        QVERIFY(started.isEmpty() && ended.isEmpty() && positions.isEmpty());
+        QVERIFY(!player.loaded() && !player.audiblePosition());
+
+        player.setStartPosition(5000);
+        player.play(lengthy, "Long");
+        QTRY_VERIFY(player.audiblePosition());
+        // What the output still has queued counts as before the start.
+        const double at = player.audiblePosition()->positionSeconds;
+        QVERIFY2(at > 4.5 && at < 6, qPrintable(QString::number(at)));
+        QCOMPARE(started.size(), 1);
+        QVERIFY(stayedOpen());
+
+        player.pause();
+        QVERIFY(stayedOpen());
+        player.stop();
+        positions.clear();
+        QVERIFY(stayedOpen());
+        QVERIFY(positions.isEmpty());
+        QVERIFY(!player.audiblePosition());
+
+        // The start asked for was the other track's.
+        player.play(lengthy, "Long");
+        QTRY_VERIFY(player.audiblePosition());
+        QVERIFY(player.audiblePosition()->positionSeconds < 2);
+        QVERIFY(stayedOpen());
+
+        // From one track to the prepared one, and on into the end of the queue.
+        player.play(brief, "Short");
+        QTRY_COMPARE(started.size(), 3);
+        player.prepare(next, "Next");
+        // At once, as the controller does.
+        connect(&player, &Playback::AudioPlayer::endOfFile, this, [&player] { player.usePrepared(false); },
+            Qt::SingleShotConnection);
+        QTRY_COMPARE(ended.size(), 1);
+        QTRY_COMPARE(started.size(), 4);
+        QTRY_COMPARE(ended.size(), 2);
+        QVERIFY(stayedOpen());
+        QCOMPARE(started.size(), 4);
+        QCOMPARE(ended.size(), 2);
+        QVERIFY(!player.audiblePosition());
+
+        // Changed by hand to the prepared one.
+        player.play(lengthy, "Long");
+        QTRY_COMPARE(started.size(), 5);
+        player.prepare(next, "Next");
+        player.usePrepared(true);
+        QTRY_COMPARE(started.size(), 6);
+        QTRY_COMPARE(ended.size(), 3);
+        QVERIFY(stayedOpen());
+
+        player.play(directory.filePath("missing.wav"), "Missing");
+        QTRY_COMPARE(failed.size(), 1);
+        QVERIFY(stayedOpen());
+        QCOMPARE(started.size(), 6);
+
+        // Nobody listens any more: the output is let go, also at the end of
+        // a track that was playing then.
+        player.setContinuousOutput(false);
+        QTest::qWait(300);
+        QVERIFY(!player.outputHasBeenContinuous());
+        player.setContinuousOutput(true);
+        player.play(brief, "Short");
+        QTRY_COMPARE(started.size(), 7);
+        player.setContinuousOutput(false);
+        QTRY_COMPARE(ended.size(), 4);
+        QTest::qWait(3300);
+        QVERIFY(!player.outputHasBeenContinuous());
+        player.play(brief, "Short");
+        QTRY_COMPARE(started.size(), 8);
+        QTRY_COMPARE(ended.size(), 5);
     }
 
     void readsThePlayerClockOnDemand()

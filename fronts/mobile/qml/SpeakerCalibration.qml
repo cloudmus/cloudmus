@@ -53,22 +53,6 @@ ColumnLayout {
         }
     }
 
-    component Meter: Rectangle {
-        property real value: 0
-        property color fill: Theme.accent
-        Layout.fillWidth: true
-        implicitHeight: Theme.dp(6)
-        radius: height / 2
-        color: Theme.surface400
-        Rectangle {
-            width: Math.max(parent.value > 0 ? height : 0, parent.width * Math.min(1, parent.value))
-            height: parent.height
-            radius: parent.radius
-            color: parent.fill
-            Behavior on width { NumberAnimation { duration: 100 } }
-        }
-    }
-
     TextButton {
         objectName: "speakerCalibrate"
         Layout.fillWidth: true

@@ -13,6 +13,7 @@
 #include <QSignalBlocker>
 #include <QSpinBox>
 #include <QStringList>
+#include <QStyle>
 #include <QVBoxLayout>
 #include <QVariantAnimation>
 
@@ -341,6 +342,7 @@ SpeakerRoom::SpeakerRoom(ViewModel::RemoteControl& remote, QWidget* parent)
     addHeading(tr("Volume"), 1);
     addHeading(tr("Correction"), 2);
     layout->addWidget(rowsBox_);
+    layout->addWidget(makeNetwork());
 
     if (remote_.calibrationAvailable())
         layout->addWidget(makeCalibration());
@@ -356,6 +358,7 @@ SpeakerRoom::SpeakerRoom(ViewModel::RemoteControl& remote, QWidget* parent)
     layout->addWidget(hint_);
 
     connect(&remote_, &ViewModel::RemoteControl::speakersChanged, this, &SpeakerRoom::refresh);
+    connect(&remote_, &ViewModel::RemoteControl::speakerLoadsChanged, this, &SpeakerRoom::refreshNetwork);
     refresh();
 }
 
@@ -584,9 +587,11 @@ void SpeakerRoom::refresh()
 
     const bool guests = speakers.size() > 1;
     rowsBox_->setVisible(guests);
+    networkBox_->setVisible(guests);
+    loads_->setVisible(speakers.size() > 2); // a single one's is the total
     if (calibrationBox_)
         calibrationBox_->setVisible(guests);
-    updateHint();
+    refreshNetwork();
     if (!sameRows)
         emit rowsChanged();
 }
@@ -596,6 +601,79 @@ void SpeakerRoom::showEvent(QShowEvent* event)
     QWidget::showEvent(event);
     if (microphones_)
         remote_.refreshMicrophones();
+}
+
+QWidget* SpeakerRoom::makeNetwork()
+{
+    networkBox_ = new QWidget(this);
+    auto* layout = new QVBoxLayout(networkBox_);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(Theme::Spacing::space1);
+    auto* row = new QHBoxLayout;
+    row->setSpacing(Theme::Spacing::space3);
+    auto* name = new QLabel(tr("Network"), networkBox_);
+    name->setFont(Theme::font(Theme::TextStyle::Caption));
+    name->setProperty("hint", true);
+    row->addWidget(name);
+    network_ = new QProgressBar(networkBox_);
+    network_->setObjectName(QStringLiteral("speakerNetworkMeter"));
+    network_->setAccessibleName(tr("Network"));
+    network_->setRange(0, 100);
+    network_->setTextVisible(false);
+    network_->setProperty("themed", true); // see StyleSheet.cpp's progressBarBlock()
+    network_->setProperty("meter", true);
+    network_->setProperty("level", true); // the accent is too close to the red
+    network_->setFixedHeight(Theme::Metrics::meterHeight);
+    row->addWidget(network_, 1);
+    networkText_ = new QLabel(networkBox_);
+    networkText_->setObjectName(QStringLiteral("speakerNetworkText"));
+    networkText_->setFont(Theme::font(Theme::TextStyle::Caption));
+    row->addWidget(networkText_);
+    layout->addLayout(row);
+    loads_ = new QLabel(networkBox_);
+    loads_->setObjectName(QStringLiteral("speakerLoads"));
+    loads_->setFont(Theme::font(Theme::TextStyle::Caption));
+    loads_->setTextFormat(Qt::RichText);
+    loads_->setWordWrap(true);
+    layout->addWidget(loads_);
+    Theme::followTheme(this, [this]() { refreshNetwork(); });
+    return networkBox_;
+}
+
+void SpeakerRoom::refreshNetwork()
+{
+    // Not in a style sheet: the text changes its color with what it says.
+    const auto colored = [](const QString& text, bool strained) {
+        const QColor color = strained ? Theme::palette().danger : Theme::palette().inkSecondary;
+        return QStringLiteral("<span style=\"color:%1\">%2</span>").arg(color.name(), text.toHtmlEscaped());
+    };
+    const QString unknown = QStringLiteral("–");
+    const QVariantMap total = remote_.speakerNetwork();
+    const bool strained = total.value(QStringLiteral("strained")).toBool();
+    network_->setValue(total.value(QStringLiteral("percent")).toInt());
+    if (network_->property("nearlyFull").toBool() != strained) {
+        network_->setProperty("nearlyFull", strained);
+        network_->setProperty("level", !strained);
+        network_->style()->unpolish(network_);
+        network_->style()->polish(network_);
+    }
+    networkText_->setText(colored(total.value(QStringLiteral("text"), unknown).toString(), strained));
+
+    QStringList each;
+    const QVariantMap loads = remote_.speakerLoads();
+    const QVariantList speakers = remote_.speakers();
+    for (const QVariant& item : speakers) {
+        const QVariantMap speaker = item.toMap();
+        if (speaker.value(QStringLiteral("own")).toBool())
+            continue;
+        const QVariantMap load = loads.value(speaker.value(QStringLiteral("id")).toString()).toMap();
+        each.append(speaker.value(QStringLiteral("emoji")).toString() + QStringLiteral("&nbsp;")
+            + colored(load.value(QStringLiteral("text"), unknown).toString(),
+                load.value(QStringLiteral("strained")).toBool()));
+    }
+    loads_->setText(each.join(QStringLiteral(" &nbsp; ")));
+    if (hint_)
+        updateHint();
 }
 
 QWidget* SpeakerRoom::makeCalibration()
@@ -706,6 +784,9 @@ void SpeakerRoom::updateHint()
                           "at the top."));
     else if (!calibrated.isEmpty())
         hint_->setText(calibrated);
+    else if (const QString network = remote_.speakerNetwork().value(QStringLiteral("hint")).toString();
+        !network.isEmpty())
+        hint_->setText(network);
     else if (chosen_.isEmpty())
         hint_->setText(tr("The others keep in step with this device. If its own sound is heard late, as with a Bluetooth "
                           "speaker, move towards the minus."));

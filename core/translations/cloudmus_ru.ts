@@ -148,6 +148,11 @@ You can try again later or download the new version yourself.</source>
         <translation>%1%</translation>
     </message>
     <message>
+        <source>%1% · %2 Mbit/s</source>
+        <extracomment>How busy the network is, and how much goes through it: &quot;35% · 0.9 Mbit/s&quot;</extracomment>
+        <translation>%1% · %2 Мбит/с</translation>
+    </message>
+    <message>
         <source>%1: %2</source>
         <translation>%1: %2</translation>
     </message>
@@ -988,6 +993,11 @@ You can try again later or download the new version yourself.</source>
         <translation>Завершите вход в открывшемся окне.</translation>
     </message>
     <message>
+        <source>FLAC: lossless</source>
+        <extracomment>How the sound goes to the speakers; Opus and FLAC are names</extracomment>
+        <translation>FLAC: без потерь</translation>
+    </message>
+    <message>
         <source>For blur on GNOME, add &quot;cloudmus-qt&quot; to the Blur my Shell extension&apos;s applications.</source>
         <translation>Для размытия в GNOME добавьте «cloudmus-qt» в список приложений расширения Blur my Shell.</translation>
     </message>
@@ -1622,6 +1632,15 @@ You can try again later or download the new version yourself.</source>
         <translation>Необязательно</translation>
     </message>
     <message>
+        <source>Opus sounds the same to most ears and takes a third of the network FLAC does.</source>
+        <translation>На слух Opus обычно не отличить, а сеть он занимает втрое меньше, чем FLAC.</translation>
+    </message>
+    <message>
+        <source>Opus: light</source>
+        <extracomment>How the sound goes to the speakers; Opus and FLAC are names</extracomment>
+        <translation>Opus: экономный</translation>
+    </message>
+    <message>
         <source>Or days</source>
         <translation>Или дней</translation>
     </message>
@@ -1740,6 +1759,14 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Plays a sound saying what it did</source>
         <translation>Проигрывает звук о сделанном</translation>
+    </message>
+    <message>
+        <source>Play as a speaker</source>
+        <translation>Играть как колонка</translation>
+    </message>
+    <message>
+        <source>Stop playing as a speaker</source>
+        <translation>Больше не играть как колонка</translation>
     </message>
     <message>
         <source>Plays next: %1</source>
@@ -2235,6 +2262,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Звук</translation>
     </message>
     <message>
+        <source>Sound for the speakers</source>
+        <translation>Звук для колонок</translation>
+    </message>
+    <message>
         <source>Source</source>
         <translation>Источник</translation>
     </message>
@@ -2249,6 +2280,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Speakers</source>
         <translation>Колонки</translation>
+    </message>
+    <message>
+        <source>Speakers: the network doesn&apos;t keep up</source>
+        <translation>Колонки: сеть не успевает</translation>
     </message>
     <message>
         <source>Star on GitHub</source>
@@ -2415,6 +2450,14 @@ Do you agree to use downloads only this way?</source>
         <translation>Бэкенды музыкальных сервисов</translation>
     </message>
     <message>
+        <source>The network doesn&apos;t keep up: the sound may break off. Choose Opus in the settings, or move this device to 5 GHz Wi-Fi or a cable.</source>
+        <translation>Сеть не успевает: звук может прерываться. Выберите в настройках Opus или подключите это устройство к Wi-Fi 5 ГГц или кабелем.</translation>
+    </message>
+    <message>
+        <source>The network doesn&apos;t keep up: the sound may break off. Move this device to 5 GHz Wi-Fi or a cable, or the speakers closer to the router.</source>
+        <translation>Сеть не успевает: звук может прерываться. Подключите это устройство к Wi-Fi 5 ГГц или кабелем либо перенесите колонки ближе к роутеру.</translation>
+    </message>
+    <message>
         <source>The others keep in step with this device. If its own sound is heard late, as with a Bluetooth speaker, move towards the minus.</source>
         <translation>Остальные подстраиваются под это устройство. Если его собственный звук запаздывает, например через Bluetooth-колонку, сдвигайте к минусу.</translation>
     </message>
@@ -2521,6 +2564,14 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>This device as a speaker</source>
         <translation>Это устройство как колонка</translation>
+    </message>
+    <message>
+        <source>Tap “Play on this device” on its screen</source>
+        <translation>Нажмите «Играть на этом устройстве» на его экране</translation>
+    </message>
+    <message>
+        <source>The player asks this device to play the music too. The browser needs a tap for that.</source>
+        <translation>Плеер просит это устройство тоже играть музыку. Для этого браузеру нужно нажатие.</translation>
     </message>
     <message>
         <source>This device is no longer a speaker</source>

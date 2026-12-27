@@ -44,6 +44,10 @@ Item {
     property string _menuGuestId: ""
     property bool trayOpen: false
 
+    // Those of the guests who play the sound along.
+    readonly property var _speakerIds: (remote && remote.speakers ? remote.speakers : [])
+        .filter((speaker) => !speaker.own).map((speaker) => speaker.id)
+    readonly property var _loads: remote && remote.speakerLoads ? remote.speakerLoads : ({})
     readonly property var _inlineGuests: guests.slice(0, inlineLimit)
 
     visible: hasGuests || trayOverlay.visible
@@ -72,6 +76,10 @@ Item {
         }
         if (trayOpen)
             trayOverlay.recomputeLayout()
+    }
+
+    function _isStrained(id) {
+        return _loads[id] !== undefined && _loads[id].strained === true
     }
 
     function _openMenuFor(guestId, anchorItem) {
@@ -220,6 +228,11 @@ Item {
                         mipmap: true
                         fillMode: Image.PreserveAspectFit
                     }
+                    SpeakerMark {
+                        objectName: "remoteGuestSpeaker"
+                        shown: strip._speakerIds.includes(badge.modelData.id)
+                        strained: strip._isStrained(badge.modelData.id)
+                    }
                 }
             }
         }
@@ -294,6 +307,12 @@ Item {
                             easing.type: groupButton.active ? Easing.OutBack : Easing.OutCubic
                         }
                     }
+                }
+                // Whether any of them does.
+                SpeakerMark {
+                    objectName: "remoteGuestSpeaker"
+                    shown: !groupButton.active && strip._speakerIds.length > 0
+                    strained: strip._speakerIds.some((id) => strip._isStrained(id))
                 }
             }
         }
@@ -473,6 +492,11 @@ Item {
                                 mipmap: true
                                 fillMode: Image.PreserveAspectFit
                             }
+                            SpeakerMark {
+                                objectName: "remoteGuestSpeaker"
+                                shown: strip._speakerIds.includes(trayBadge.modelData.id)
+                                strained: strip._isStrained(trayBadge.modelData.id)
+                            }
                         }
                     }
                 }
@@ -496,6 +520,14 @@ Item {
         id: guestMenu
         objectName: "remoteGuestMenu"
         upwards: true
+        DropMenuItem {
+            objectName: "remoteGuestIsSpeaker"
+            readonly property bool speaker: strip._speakerIds.includes(strip._menuGuestId)
+            available: strip.remote ? strip.remote.speakersAllowed : false
+            iconName: "speaker"
+            text: speaker ? qsTr("Stop playing as a speaker") : qsTr("Play as a speaker")
+            onTriggered: if (strip.remote) strip.remote.setGuestIsSpeaker(strip._menuGuestId, !speaker)
+        }
         DropMenuItem {
             objectName: "remoteGuestDisconnect"
             iconName: "logout"

@@ -1,7 +1,10 @@
 #include "Speakers.h"
 
+#include <QDateTime>
 #include <QDir>
+#include <QFile>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QLoggingCategory>
 #include <QVariantMap>
 #ifdef Q_OS_MACOS
@@ -21,12 +24,18 @@ namespace WebRemote {
 
 namespace {
 Q_LOGGING_CATEGORY(lcSpeakers, "cloudmus.webremote.speakers")
+Q_LOGGING_CATEGORY(lcTelemetry, "cloudmus.webremote.telemetry")
 
 using namespace std::chrono_literals;
 constexpr auto kPreviousLifetime = 3s;
 constexpr auto kAnchorRefresh = 3s;
+constexpr auto kPromotionReadingTimeout = 2s;
+constexpr auto kMissingReadingTimeout = 100ms;
+constexpr double kPromotionPositionTolerance = 0.25;
 // Some 9 s of them.
 constexpr size_t kStartReadings = 900;
+// A page sends one every 10 s, or 5 s when something happens.
+constexpr int kTelemetryPerMinute = 30;
 constexpr auto kReplacementPoll = 250ms;
 constexpr double kAnchorErrorSeconds = 0.0005;
 constexpr auto kCalibrationStartup = 4s;
@@ -51,6 +60,8 @@ constexpr double kMeterFall = 0.12;
 constexpr float kSilentPeak = 1e-4f;
 constexpr auto kSilentAfter = 1500ms;
 constexpr int kMasterVolumeIntervalMs = 50;
+constexpr int kCachedChunks = 12;
+constexpr int kLoadIntervalMs = 1000;
 
 SpeakerPlace mono(
     const char* id, const char* name, double l, double r, int highpass = 0, int lowpass = 0, int delay = 0)
@@ -121,9 +132,12 @@ Speakers::Speakers(Playback::AudioPlayer& player)
             publishMembers();
     })
 {
+    soundWorker_.setMaxThreadCount(1);
     timer_.setInterval(10);
     timer_.setTimerType(Qt::PreciseTimer);
     connect(&timer_, &QTimer::timeout, this, &Speakers::tick);
+    loadTimer_.setInterval(kLoadIntervalMs);
+    connect(&loadTimer_, &QTimer::timeout, this, &Speakers::updateLoads);
     calibrationTimer_.setInterval(100);
     connect(&calibrationTimer_, &QTimer::timeout, this, &Speakers::updateCalibration);
     trackTimer_.setInterval(kTrackPoll);
@@ -140,10 +154,14 @@ Speakers::Speakers(Playback::AudioPlayer& player)
     connect(&player_, &Playback::AudioPlayer::calibrationInterrupted, this, &Speakers::interruptCalibration);
     connect(&player_, &Playback::AudioPlayer::soundChanged, this, &Speakers::playerChanged);
     connect(&player_, &Playback::AudioPlayer::soundDiscontinuity, this, &Speakers::resetTimeline);
+    connect(&player_, &Playback::AudioPlayer::preparedSoundChanged, this, &Speakers::updateNext);
 }
 
 Speakers::~Speakers()
 {
+    soundWorker_.clear();
+    soundWorker_.waitForDone();
+    dropSoundRequests();
     disconnect(&player_, nullptr, this, nullptr);
     if (calibrationRun_) {
         capture_->stop();
@@ -151,6 +169,7 @@ Speakers::~Speakers()
             player_.endCalibration(true);
         }
     if (!members_.isEmpty()) {
+        player_.setContinuousOutput(false);
         player_.setSpeakerMix(std::nullopt);
         player_.setSpeakerTrim(100);
     }
@@ -176,11 +195,14 @@ bool Speakers::configure(const QString& client, const QJsonObject& settings, boo
     const auto place = settings.value("place");
     const auto offset = settings.value("offsetMs");
     const auto volume = settings.value("volume");
+    const auto formats = settings.value("formats");
     const auto level = volume.toDouble();
     if ((!on.isUndefined() && !on.isBool()) || (on.toBool() && !connected)
         || (!offset.isUndefined() && (!offset.isDouble() || !std::isfinite(offset.toDouble())))
         || (!volume.isUndefined() && (!volume.isDouble() || !std::isfinite(level) || std::trunc(level) != level))
+        || (!formats.isUndefined() && !formats.isArray())
         || int(!on.isUndefined()) + int(!place.isUndefined()) + int(!offset.isUndefined()) + int(!volume.isUndefined())
+                + int(!formats.isUndefined())
             != settings.size())
         return false;
     if (!place.isUndefined()) {
@@ -192,10 +214,22 @@ bool Speakers::configure(const QString& client, const QJsonObject& settings, boo
         preference.offsetMs = clampedSpeakerOffset(offset.toDouble());
     if (volume.isDouble())
         preference.volume = int(std::clamp(level, 0.0, 100.0));
+    if (formats.isArray()) {
+        preference.formats.clear();
+        const auto names = formats.toArray();
+        for (const auto& name : names) {
+            if (const auto* format = soundFormat(name.toString());
+                format && !preference.formats.contains(format->format))
+                preference.formats.append(format->format);
+        }
+    }
     const bool joining = on.toBool() && !contains(client);
     const bool timingChanged = preference.place != previous.place || preference.offsetMs != previous.offsetMs;
     if (joining || (contains(client) && timingChanged))
         cancelCalibration();
+    if (preference.offsetMs != previous.offsetMs)
+        qCInfo(lcSpeakers) << "correction of" << client.left(6) << "from ms" << previous.offsetMs << "to"
+                           << preference.offsetMs;
     if (preference != previous)
         preferences_.insert(client, preference);
 
@@ -208,7 +242,9 @@ bool Speakers::configure(const QString& client, const QJsonObject& settings, boo
     if (joining && members_.size() == 1) {
         player_.setSpeakerTrim(ownTrim_);
         applyOwnPlace();
+        player_.setContinuousOutput(true);
         timer_.start();
+        loadTimer_.start();
         generation_ = player_.soundGeneration();
         canObserve_ = player_.soundReady() && !player_.soundPaused();
         startStream(player_.soundDecodeSource());
@@ -223,6 +259,25 @@ bool Speakers::configure(const QString& client, const QJsonObject& settings, boo
     if (joining || (contains(client) && preference != previous))
         emit membersChanged();
     return true;
+}
+
+void Speakers::setFormat(const QString& name)
+{
+    const auto* format = soundFormat(name);
+    if (!format || format->format == SoundFormat::Pcm || format_ == format->format)
+        return;
+    format_ = format->format;
+    publishMembers();
+    emit membersChanged();
+}
+
+const SoundFormatInfo& Speakers::formatFor(const Preference& preference) const
+{
+    if (!calibrationRun_ && preference.formats.contains(format_))
+        return soundFormat(format_);
+    if (preference.formats.contains(SoundFormat::Flac))
+        return soundFormat(SoundFormat::Flac);
+    return soundFormat(SoundFormat::Pcm);
 }
 
 void Speakers::setOwnPlace(const QString& id)
@@ -245,6 +300,7 @@ void Speakers::setOwnOffset(double ms)
     if (ownOffsetMs_ == offset)
         return;
     cancelCalibration();
+    qCInfo(lcSpeakers) << "correction of the player from ms" << ownOffsetMs_ << "to" << offset;
     ownOffsetMs_ = offset;
     if (!members_.isEmpty()) {
         ++timingRevision_;
@@ -272,12 +328,13 @@ void Speakers::setMasterVolume(int percent)
 QVariantList Speakers::members() const
 {
     QVariantList rows { QVariantMap { { "id", QString() }, { "own", true }, { "emoji", QString() },
-        { "place", QString::fromLatin1(ownPlace_->id) }, { "offsetMs", ownOffsetMs_ }, { "volume", ownTrim_ } } };
+        { "place", QString::fromLatin1(ownPlace_->id) }, { "offsetMs", ownOffsetMs_ }, { "volume", ownTrim_ },
+        { "format", QString() } } };
     for (const auto& client : members_) {
         const auto preference = preferences_.value(client);
         rows.append(QVariantMap { { "id", client }, { "own", false }, { "emoji", QString() },
             { "place", QString::fromLatin1(preference.place->id) }, { "offsetMs", preference.offsetMs },
-            { "volume", preference.volume } });
+            { "volume", preference.volume }, { "format", QString(formatFor(preference).name) } });
     }
     if (calibrationRun_) {
         // What is being tried, as it would be kept.
@@ -313,6 +370,10 @@ void Speakers::leave(const QString& client)
         return;
     cancelCalibration();
     members_.removeOne(client);
+    deliveries_.remove(client);
+    telemetry_.remove(client);
+    updateLoads();
+    dropSoundRequests(client);
     tooQuiet_.removeOne(client);
     if (members_.isEmpty())
         release();
@@ -324,6 +385,9 @@ void Speakers::clear()
 {
     cancelCalibration();
     tooQuiet_.clear();
+    deliveries_.clear();
+    telemetry_.clear();
+    updateLoads();
     const auto members = std::exchange(members_, { });
     if (members.isEmpty())
         return;
@@ -335,11 +399,18 @@ void Speakers::clear()
 
 void Speakers::release()
 {
+    soundWorker_.clear();
+    dropSoundRequests();
+    encodedChunks_.clear();
     timer_.stop();
+    loadTimer_.stop();
+    player_.setContinuousOutput(false);
     player_.setSpeakerTrim(100);
     applyOwnPlace();
     canObserve_ = false;
     current_ = { };
+    discardNext();
+    promotionUntil_.reset();
     previous_ = { };
     decodeFailed_ = false;
     decodeSource_ = { };
@@ -352,7 +423,10 @@ void Speakers::resetTimeline()
 {
     if (members_.isEmpty())
         return;
-    timeline_.discontinuity();
+    promotionUntil_.reset();
+    missingReadingSince_.reset();
+    startContinuous_ = player_.outputHasBeenContinuous();
+    timeline_.discontinuity(startContinuous_);
     startReadings_.clear();
     publish();
 }
@@ -364,23 +438,41 @@ void Speakers::playerChanged()
     const bool wasObserving = std::exchange(canObserve_, player_.soundReady() && !player_.soundPaused());
     if (generation_ != player_.soundGeneration()) {
         generation_ = player_.soundGeneration();
+        const auto source = player_.soundDecodeSource();
+        const auto total = current_.decoder ? current_.decoder->totalFrames() : std::nullopt;
+        const bool promotion = player_.soundPromoted() && next_.decoder && nextInput_ == source.input;
         if (!current_.handle.isEmpty()) {
-            previous_ = std::move(current_);
+            previous_ = std::exchange(current_, { });
             previousExpires_ = Clock::now() + kPreviousLifetime;
         }
-        // Announce the new handle and discontinuity before starting mpv.
-        timeline_.discontinuity();
-        startReadings_.clear();
-        startStream(player_.soundDecodeSource());
-        publish();
-    } else if (wasObserving != canObserve_) {
-        timeline_.discontinuity();
-        startReadings_.clear();
+        if (promotion) {
+            current_ = std::exchange(next_, { });
+            nextInput_.clear();
+            decodeSource_ = source;
+            decodeFailed_ = false;
+            if (total && timeline_.anchor() && timeline_.anchor()->rate > 0 && !calibrationRun_) {
+                timeline_.advanceTrack(double(*total) / Playback::PcmDecoder::sampleRate);
+                promotionUntil_ = Clock::now() + kPromotionReadingTimeout;
+                publish();
+            } else {
+                resetTimeline();
+            }
+        } else {
+            discardNext();
+            startStream(source);
+            resetTimeline();
+        }
+    } else if (promotionUntil_ && !player_.soundPaused()) {
+        // Restart and the first new timestamp can arrive in separate events.
+        // Keep the old clock through both, unless the player buffers or pauses.
+        if (player_.soundBuffering())
+            resetTimeline();
+    } else if (wasObserving != canObserve_ || promotionUntil_) {
+        resetTimeline();
         if (canObserve_) {
             if (const auto reading = player_.audiblePosition())
                 observe(*reading);
         }
-        publish();
     }
 }
 
@@ -388,15 +480,21 @@ void Speakers::startStream(const Playback::AudioPlayer::DecodeSource& source)
 {
     decodeFailed_ = false;
     decodeSource_ = source;
-    if (!player_.hasSoundInput())
-        return;
-    current_.handle = newKey();
-    current_.decoder = std::make_unique<Playback::PcmDecoder>(QDir::tempPath());
-    auto* decoder = current_.decoder.get();
+    if (player_.hasSoundInput())
+        startDecoder(current_, source);
+}
+
+void Speakers::startDecoder(Stream& stream, const Playback::AudioPlayer::DecodeSource& source)
+{
+    stream.handle = newKey();
+    stream.decoder = std::make_unique<Playback::PcmDecoder>(QDir::tempPath());
+    auto* decoder = stream.decoder.get();
     connect(
         decoder, &Playback::PcmDecoder::completed, decoder,
         [this, decoder] {
             if (decoder == current_.decoder.get())
+                updateNext();
+            else if (decoder == next_.decoder.get())
                 publish();
         },
         Qt::QueuedConnection);
@@ -405,17 +503,49 @@ void Speakers::startStream(const Playback::AudioPlayer::DecodeSource& source)
         if (decoder == current_.decoder.get() && player_.soundUsesDownload()) {
             decodeFailed_ = true;
             retryAt_ = Clock::now();
+        } else if (decoder == next_.decoder.get()) {
+            // Discard outside the decoder's error signal.
+            QMetaObject::invokeMethod(
+                this,
+                [this, decoder = QPointer(decoder)] {
+                    if (decoder && decoder == next_.decoder.get()) {
+                        next_ = { };
+                        publish();
+                    }
+                },
+                Qt::QueuedConnection);
         }
     });
-    // Let an anchor go out even when decoder setup is slow. The handle can
-    // already be read, yielding zero frames until the decoder writes some.
+    // Publish the handle before setting up mpv. It can already be read,
+    // yielding zero frames until the decoder writes some.
     QMetaObject::invokeMethod(
         decoder,
         [this, decoder, source] {
-            if (decoder == current_.decoder.get())
+            if (decoder == current_.decoder.get() || decoder == next_.decoder.get())
                 player_.decodeSound(*decoder, source);
         },
         Qt::QueuedConnection);
+}
+
+void Speakers::discardNext()
+{
+    next_ = { };
+    nextInput_.clear();
+}
+
+void Speakers::updateNext()
+{
+    if (members_.isEmpty())
+        return;
+    const auto& input = player_.preparedSound();
+    if (nextInput_ != input) {
+        discardNext();
+        if (!input.isEmpty() && current_.decoder && current_.decoder->totalFrames()) {
+            nextInput_ = input;
+            startDecoder(next_, { input, { } });
+        }
+    }
+    publish();
 }
 
 void Speakers::tick()
@@ -434,13 +564,21 @@ void Speakers::tick()
             publish();
         }
     }
+    if (promotionUntil_ && now >= *promotionUntil_)
+        resetTimeline();
     if (canObserve_) {
-        if (const auto reading = player_.audiblePosition())
+        if (const auto reading = player_.audiblePosition()) {
+            missingReadingSince_.reset();
             observe(*reading);
-        // Changing to the chord's filter hides the position for a moment, but
-        // the sound goes on: a new anchor would only be a rougher one.
-        else if (timeline_.hasReadings() && !(calibrationRun_ && calibrationRun_->chordAt))
-            timeline_.discontinuity();
+        } else if (!promotionUntil_ && !nearPreparedBorder(now) && timeline_.hasReadings()
+            && !(calibrationRun_ && calibrationRun_->chordAt)) {
+            // A file can change between property reads. Give its queued
+            // events time to promote the prepared stream before resetting.
+            if (!missingReadingSince_)
+                missingReadingSince_ = now;
+            else if (now - *missingReadingSince_ >= kMissingReadingTimeout)
+                resetTimeline();
+        }
     }
     const auto current = anchor();
     if (timeline_.revision() != lastRevision_ || current.has_value() != lastAnchor_.has_value()
@@ -449,8 +587,30 @@ void Speakers::tick()
         publish();
 }
 
+bool Speakers::nearPreparedBorder(Clock::time_point time) const
+{
+    const auto& anchor = timeline_.anchor();
+    if (!next_.decoder || !current_.decoder || !anchor || anchor->rate <= 0 || calibrationRun_)
+        return false;
+    const auto total = current_.decoder->totalFrames();
+    return total
+        && std::abs(anchor->positionAt(time) - double(*total) / Playback::PcmDecoder::sampleRate)
+        < kPromotionPositionTolerance;
+}
+
 void Speakers::observe(Playback::AudiblePosition reading)
 {
+    if (promotionUntil_) {
+        const auto expected = timeline_.anchor()->positionAt(reading.time);
+        if (std::abs(reading.positionSeconds - expected) > kPromotionPositionTolerance)
+            return;
+        qCInfo(lcSpeakers) << "prepared track position offset ms" << (reading.positionSeconds - expected) * 1000;
+        promotionUntil_.reset();
+    }
+    // During mpv's handoff, the old file can stop reporting new audio PTS
+    // while its last buffer is still playing. Carry its clock across.
+    if (nearPreparedBorder(reading.time))
+        return;
     const bool settled = timeline_.anchor().has_value();
     const auto revision = timeline_.revision();
     timeline_.observe(reading);
@@ -474,7 +634,8 @@ void Speakers::observe(Playback::AudiblePosition reading)
                         .arg(1000 * (one.positionSeconds - found->positionAt(one.time)), 0, 'f', 1));
             }
             qCInfo(lcSpeakers).noquote() << "position after the start, ms:off by ms" << off.join(QLatin1Char(' '))
-                                         << "restarts" << timeline_.revision() - startRevision_;
+                                         << "restarts" << timeline_.revision() - startRevision_ << "continuous output"
+                                         << startContinuous_;
         }
     }
     if (settled && found && revision != timeline_.revision())
@@ -484,7 +645,7 @@ void Speakers::observe(Playback::AudiblePosition reading)
 std::optional<Speakers::Anchor> Speakers::anchor() const
 {
     const auto current = timeline_.anchor();
-    return canObserve_ && current && current->rate > 0 ? current : std::nullopt;
+    return (canObserve_ || promotionUntil_) && current && current->rate > 0 ? current : std::nullopt;
 }
 
 void Speakers::publish()
@@ -523,6 +684,9 @@ QJsonObject Speakers::state(const QString& client) const
         { "calibrating", bool(calibrationRun_) },
         { "tooQuiet", tooQuiet(client) },
     };
+    const auto& format = formatFor(preference);
+    object.insert(
+        "format", QJsonObject { { "name", QString(format.name) }, { "chunk", format.chunk }, { "lead", format.lead } });
     const bool calibrating = calibrationRun_ && calibrationRun_->playback;
     if (calibrating) {
         const auto& run = *calibrationRun_;
@@ -538,6 +702,12 @@ QJsonObject Speakers::state(const QString& client) const
         if (const auto total = current_.decoder->totalFrames())
             object.insert("totalFrames", *total);
     }
+    if (!calibrationRun_ && object.contains("totalFrames") && next_.decoder) {
+        QJsonObject next { { "stream", next_.handle } };
+        if (const auto total = next_.decoder->totalFrames())
+            next.insert("totalFrames", *total);
+        object.insert("next", next);
+    }
     if (lastAnchor_) {
         object.insert("anchor",
             QJsonObject {
@@ -551,27 +721,209 @@ QJsonObject Speakers::state(const QString& client) const
     return object;
 }
 
+Playback::PcmDecoder* Speakers::decoderFor(const QString& handle) const
+{
+    if (current_.decoder && handle == current_.handle)
+        return current_.decoder.get();
+    if (next_.decoder && handle == next_.handle)
+        return next_.decoder.get();
+    if (previous_.decoder && handle == previous_.handle && Clock::now() < previousExpires_)
+        return previous_.decoder.get();
+    return nullptr;
+}
+
+int Speakers::calibrationSpeaker(const QString& client, const QString& handle) const
+{
+    if (!calibrationRun_ || !calibrationRun_->playback)
+        return -1;
+    const auto& run = *calibrationRun_;
+    const auto found = run.handles.constFind(client);
+    return found != run.handles.cend() && *found == handle ? run.speakers.indexOf(client) : -1;
+}
+
+qint64 Speakers::calibrationEndFrame() const
+{
+    const auto& run = *calibrationRun_;
+    const double end = run.chordAt ? *run.chordAt + CalibrationSignal::chordSeconds + 1 : run.signal.duration();
+    return qint64(std::ceil((run.startMs / 1000.0 + end) * Playback::PcmDecoder::sampleRate));
+}
+
 std::optional<QByteArray> Speakers::sound(
     const QString& client, const QString& handle, qint64 firstFrame, qint64 frames) const
 {
     if (calibrationRun_ && calibrationRun_->playback) {
-        const auto& run = *calibrationRun_;
-        if (!run.handles.contains(client) || handle != run.handles.value(client))
+        const auto speaker = calibrationSpeaker(client, handle);
+        if (speaker < 0)
             return std::nullopt;
-        const double end = run.chordAt ? *run.chordAt + CalibrationSignal::chordSeconds + 1 : run.signal.duration();
-        const auto endFrame = qint64(std::ceil((run.startMs / 1000.0 + end)
-            * Playback::PcmDecoder::sampleRate));
-        const auto count = std::clamp(endFrame - firstFrame, qint64(0), frames);
-        return run.signal.pcm(run.speakers.indexOf(client),
-            run.startMs * Playback::PcmDecoder::sampleRate / 1000, firstFrame, count, run.chordAt);
+        const auto& run = *calibrationRun_;
+        const auto count = std::clamp(calibrationEndFrame() - firstFrame, qint64(0), frames);
+        return run.signal.pcm(
+            speaker, run.startMs * Playback::PcmDecoder::sampleRate / 1000, firstFrame, count, run.chordAt);
     }
-    if (current_.decoder && handle == current_.handle)
-        return current_.decoder->readFrames(firstFrame, frames);
-    if (previous_.decoder && handle == previous_.handle && Clock::now() < previousExpires_)
-        return previous_.decoder->readFrames(firstFrame, frames);
+    if (auto* decoder = decoderFor(handle))
+        return decoder->readFrames(firstFrame, frames);
     return std::nullopt;
 }
 
+void Speakers::report(const QString& client, const DeliveryReport& report)
+{
+    if (!contains(client))
+        return;
+    deliveries_[client].report(report, Clock::now());
+}
+
+bool Speakers::logTelemetry(const QString& client, const QJsonObject& report)
+{
+    const auto now = Clock::now();
+    auto& count = telemetry_[client];
+    if (now - count.since > 1min)
+        count = { now, 0 };
+    if (++count.reports > kTelemetryPerMinute)
+        return false;
+    // Compact JSON escapes line breaks: a guest can't forge a line of the log.
+    qCInfo(lcTelemetry).noquote() << client.left(6) << QJsonDocument(report).toJson(QJsonDocument::Compact);
+    return true;
+}
+
+void Speakers::updateLoads()
+{
+    const auto now = Clock::now();
+    QHash<QString, DeliveryLoad::State> loads;
+    QStringList strained;
+    for (auto it = deliveries_.begin(); it != deliveries_.end(); ++it) {
+        const auto state = it->state(now);
+        if (!state)
+            continue;
+        loads.insert(it.key(), *state);
+        if (state->strained)
+            strained.append(QStringLiteral("%1 %2% %3 Mbit/s buffer %4 ms missed %5")
+                    .arg(it.key().left(6))
+                    .arg(state->percent)
+                    .arg(state->mbps, 0, 'f', 2)
+                    .arg(state->bufferMs)
+                    .arg(state->missed));
+    }
+    if (!strained.isEmpty() && now - loadLogged_ >= DeliveryLoad::window) {
+        loadLogged_ = now;
+        qCInfo(lcSpeakers).noquote() << "the network doesn't keep up," << loads.size()
+                                     << "guests:" << strained.join(QStringLiteral("; "));
+    }
+    if (loads_ == loads)
+        return;
+    loads_ = std::move(loads);
+    emit loadsChanged();
+}
+
+void Speakers::compressedSound(
+    const QString& client, const QString& handle, qint64 firstFrame, const SoundFormatInfo& format, SoundReply reply)
+{
+    const bool calibrating = calibrationRun_ && calibrationRun_->playback;
+    auto* decoder = calibrating ? nullptr : decoderFor(handle);
+    if (!decoder && calibrationSpeaker(client, handle) < 0) {
+        reply(SoundStatus::Gone, { }, 0);
+        return;
+    }
+    const ChunkKey key { handle, format.format, firstFrame };
+    // Not std::ranges: the AppImage's libstdc++ 10 doesn't take a QList.
+    const auto cached = std::find_if(
+        encodedChunks_.begin(), encodedChunks_.end(), [&key](const EncodedChunk& chunk) { return chunk.key == key; });
+    if (cached != encodedChunks_.end()) {
+        const auto chunk = *cached;
+        encodedChunks_.erase(cached);
+        encodedChunks_.append(chunk);
+        reply(SoundStatus::Ready, chunk.bytes, chunk.frames);
+        return;
+    }
+    const auto pending = waitingForSound_.find(key);
+    if (pending != waitingForSound_.end()) {
+        pending->append({ client, std::move(reply) });
+        return;
+    }
+
+    const auto total = decoder ? decoder->totalFrames() : std::optional(calibrationEndFrame());
+    const auto available = decoder ? decoder->availableFrames() : *total;
+    const auto frames = total ? std::clamp(*total - firstFrame, qint64(0), qint64(format.chunk)) : format.chunk;
+    // When EOF is unknown, wait for the real tail. Padding a short read
+    // would change the sound under the same handle once decoding catches up.
+    const auto needed
+        = total ? std::min(*total - firstFrame, qint64(format.chunk + format.tail)) : format.chunk + format.tail;
+    if (!frames || available - firstFrame < needed) {
+        reply(SoundStatus::Ready, { }, 0);
+        return;
+    }
+    const auto start = std::max(qint64(0), firstFrame - format.lead);
+    const auto count = firstFrame - start + needed;
+    auto pcm = sound(client, handle, start, count);
+    if (!pcm || pcm->size() != count * Playback::PcmDecoder::bytesPerFrame) {
+        reply(SoundStatus::Ready, { }, 0);
+        return;
+    }
+    if (format.lead)
+        pcm->prepend(QByteArray((format.lead - firstFrame + start) * Playback::PcmDecoder::bytesPerFrame, char(0)));
+    const auto window = format.lead + format.chunk + format.tail;
+    if (format.tail)
+        pcm->append(window * Playback::PcmDecoder::bytesPerFrame - pcm->size(), char(0));
+
+    waitingForSound_.insert(key, { WaitingGuest { client, std::move(reply) } });
+    soundWorker_.start([this, key, pcm = std::move(*pcm), frames = int(frames)] {
+        auto bytes = encodeSound(key.format, pcm);
+        QMetaObject::invokeMethod(
+            this,
+            [this, key, bytes = std::move(bytes), frames]() mutable { finishSound(key, std::move(bytes), frames); },
+            Qt::QueuedConnection);
+    });
+}
+
+void Speakers::finishSound(const ChunkKey& key, QByteArray bytes, int frames)
+{
+    const auto guests = waitingForSound_.take(key);
+    auto status = bytes.isEmpty() ? SoundStatus::Failed : SoundStatus::Ready;
+    const bool ordinary = !(calibrationRun_ && calibrationRun_->playback) && decoderFor(key.handle);
+    const bool valid = ordinary || std::any_of(guests.cbegin(), guests.cend(), [this, &key](const WaitingGuest& guest) {
+        return calibrationSpeaker(guest.client, key.handle) >= 0;
+    });
+    if (!valid)
+        status = SoundStatus::Gone;
+    if (status == SoundStatus::Ready) {
+        encodedChunks_.removeIf([this](const EncodedChunk& chunk) {
+            const auto& handle = chunk.key.handle;
+            return !decoderFor(handle)
+                && !(calibrationRun_
+                    && std::ranges::find(calibrationRun_->handles, handle) != calibrationRun_->handles.cend());
+        });
+        int count = 0;
+        for (auto iter = encodedChunks_.rbegin(); iter != encodedChunks_.rend(); ++iter) {
+            if (iter->key.handle == key.handle && iter->key.format == key.format && ++count == kCachedChunks) {
+                encodedChunks_.erase(std::next(iter).base());
+                break;
+            }
+        }
+        encodedChunks_.append({ key, bytes, frames });
+    }
+    for (const auto& guest : guests)
+        guest.reply(status, bytes, frames);
+}
+
+void Speakers::dropSoundRequests(const QString& client)
+{
+    QList<WaitingGuest> dropped;
+    if (client.isEmpty()) {
+        const auto waiting = std::exchange(waitingForSound_, { });
+        for (const auto& guests : waiting)
+            dropped.append(guests);
+    } else {
+        for (auto& guests : waitingForSound_) {
+            guests.removeIf([&](const WaitingGuest& guest) {
+                if (guest.client != client)
+                    return false;
+                dropped.append(guest);
+                return true;
+            });
+        }
+    }
+    for (const auto& guest : dropped)
+        guest.reply(client.isEmpty() ? SoundStatus::Gone : SoundStatus::Left, { }, 0);
+}
 
 QVariantList Speakers::microphones() const
 {
@@ -762,7 +1114,7 @@ void Speakers::interruptCalibration(bool restorePosition)
     }
     permissionPending_ = false;
     if (calibrationRun_) {
-        capture_->stop();
+        stopCapture();
         restoreCalibration(restorePosition);
         calibrationRun_.reset();
         publishMembers();
@@ -770,6 +1122,42 @@ void Speakers::interruptCalibration(bool restorePosition)
     }
     calibrationTimer_.stop();
     setCalibration("failed", 0, "interrupted");
+}
+
+// For finding out why a strike wasn't heard: with CLOUDMUS_CALIBRATION_DIR set,
+// what the microphone recorded is kept there, and where the strikes were
+// expected goes to the log.
+MicrophoneCapture::Recording Speakers::stopCapture()
+{
+    auto recording = capture_->stop();
+    const QString directory = qEnvironmentVariable("CLOUDMUS_CALIBRATION_DIR");
+    if (directory.isEmpty() || recording.samples.empty())
+        return recording;
+    const auto& run = *calibrationRun_;
+    QFile file(QDir(directory).filePath(
+        QDateTime::currentDateTime().toString(QStringLiteral("'calibration-'yyyyMMdd-HHmmss'.f32'"))));
+    if (!QDir().mkpath(directory) || !file.open(QIODevice::WriteOnly)
+        || file.write(reinterpret_cast<const char*>(recording.samples.data()),
+               qint64(recording.samples.size() * sizeof(float)))
+            < 0) {
+        qCWarning(lcSpeakers) << "can't keep the recording:" << file.errorString();
+        return recording;
+    }
+    const double start = run.origin ? std::chrono::duration<double>(*run.origin - recording.firstSample).count() : 0;
+    qCInfo(lcSpeakers) << "calibration recording" << file.fileName() << "rate" << recording.sampleRate << "starts at"
+                       << start << "interrupted" << recording.interrupted;
+    for (qsizetype index = 0; index < run.speakers.size(); ++index) {
+        QStringList expected;
+        for (int round = 0; round < run.signal.rounds(); ++round) {
+            const auto correction = run.corrections[index][round];
+            expected.append(correction
+                    ? QString::number(start + run.signal.slot(index, round) + *correction / 1000, 'f', 3)
+                    : QStringLiteral("-"));
+        }
+        qCInfo(lcSpeakers).noquote() << "  strikes expected at s" << expected.join(QLatin1Char(' ')) << "of"
+                                     << (index ? run.speakers[index] : QStringLiteral("player"));
+    }
+    return recording;
 }
 
 void Speakers::restoreCalibration(bool restorePosition)
@@ -943,7 +1331,7 @@ bool Speakers::startChord(double position)
         || at + CalibrationSignal::chordSeconds + kChordRestSeconds > run.lastSecond || capture_->interrupted()
         || !player_.setCalibrationFilter(CalibrationSignal::playerChordFilter(run.startMs / 1000.0 + at)))
         return false;
-    capture_->stop();
+    stopCapture();
     microphoneLevel_ = 0;
     sounding_.clear();
     run.chordAt = at;
@@ -960,7 +1348,7 @@ bool Speakers::startChord(double position)
 void Speakers::finishCalibration(bool restorePosition)
 {
     calibrationTimer_.stop();
-    if (!calibrationRun_->chordAt && capture_->stop().interrupted) {
+    if (!calibrationRun_->chordAt && stopCapture().interrupted) {
         restoreCalibration(restorePosition);
         calibrationRun_.reset();
         publishMembers();

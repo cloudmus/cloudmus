@@ -37,6 +37,9 @@ RemoteControl::RemoteControl(App::Core& core, QObject* parent)
     });
     connect(&api_, &WebRemote::Api::calibrationRequested, this, &RemoteControl::startCalibration);
     connect(&core_.translator(), &I18n::Translator::languageChanged, this, &RemoteControl::speakerPlacesChanged);
+    connect(&core_.translator(), &I18n::Translator::languageChanged, this, &RemoteControl::speakerFormatsChanged);
+    connect(&core_.translator(), &I18n::Translator::languageChanged, this, &RemoteControl::speakerLoadsChanged);
+    connect(&api_, &WebRemote::Api::speakerLoadsChanged, this, &RemoteControl::speakerLoadsChanged);
     connect(&core_.translator(), &I18n::Translator::languageChanged, this, &RemoteControl::updateCalibrationHint);
     api_.setBlockedGuests(core_.settings().webRemoteBlockedGuests());
     connect(&api_, &WebRemote::Api::clientsChanged, this, &RemoteControl::clientsChanged);
@@ -61,6 +64,7 @@ RemoteControl::~RemoteControl()
 }
 
 bool RemoteControl::enabled() const { return core_.settings().webRemoteEnabled(); }
+QString RemoteControl::speakerFormat() const { return core_.settings().webRemoteSpeakerFormat(); }
 bool RemoteControl::speakersAllowed() const { return core_.settings().webRemoteSpeakersAllowed(); }
 
 QVariantList RemoteControl::speakerPlaces() const
@@ -71,6 +75,55 @@ QVariantList RemoteControl::speakerPlaces() const
             { "name", QCoreApplication::translate("WebRemote", place.name) } });
     }
     return places;
+}
+
+QVariantList RemoteControl::speakerFormats() const
+{
+    const auto format = [](WebRemote::SoundFormat format, const QString& name) {
+        return QVariantMap { { "id", QString(WebRemote::soundFormat(format).name) }, { "name", name } };
+    };
+    //: How the sound goes to the speakers; Opus and FLAC are names
+    return { format(WebRemote::SoundFormat::Opus, tr("Opus: light")),
+        //: How the sound goes to the speakers; Opus and FLAC are names
+        format(WebRemote::SoundFormat::Flac, tr("FLAC: lossless")) };
+}
+
+QVariantMap RemoteControl::speakerLoads() const
+{
+    QVariantMap loads;
+    const auto& states = api_.speakerLoads();
+    for (auto it = states.cbegin(); it != states.cend(); ++it) {
+        loads.insert(it.key(),
+            QVariantMap { { "percent", it->percent }, { "strained", it->strained },
+                { "text", tr("%1%").arg(it->percent) } });
+    }
+    return loads;
+}
+
+QVariantMap RemoteControl::speakerNetwork() const
+{
+    const auto& states = api_.speakerLoads();
+    if (states.isEmpty())
+        return { };
+    int percent = 0;
+    double mbps = 0;
+    bool strained = false;
+    for (const auto& state : states) {
+        percent = std::max(percent, state.percent);
+        mbps += state.mbps;
+        strained |= state.strained;
+    }
+    QString hint;
+    if (strained) {
+        hint = speakerFormat() == WebRemote::soundFormat(WebRemote::SoundFormat::Opus).name
+            ? tr("The network doesn't keep up: the sound may break off. Move this device to 5 GHz Wi-Fi or a cable, or "
+                 "the speakers closer to the router.")
+            : tr("The network doesn't keep up: the sound may break off. Choose Opus in the settings, or move this device "
+                 "to 5 GHz Wi-Fi or a cable.");
+    }
+    return { { "percent", percent }, { "strained", strained },
+        //: How busy the network is, and how much goes through it: "35% · 0.9 Mbit/s"
+        { "text", tr("%1% · %2 Mbit/s").arg(percent).arg(QLocale().toString(mbps, 'f', 1)) }, { "hint", hint } };
 }
 
 void RemoteControl::updateSpeakers()
@@ -161,6 +214,15 @@ QString RemoteControl::describeCalibration() const
     return { };
 }
 
+void RemoteControl::setSpeakerFormat(QString format)
+{
+    if (!WebRemote::isSpeakerFormat(format) || speakerFormat() == format)
+        return;
+    core_.settings().setWebRemoteSpeakerFormat(format);
+    api_.setSpeakerFormat(format);
+    emit speakerFormatChanged();
+}
+
 void RemoteControl::setSpeakerPlace(QString id, QString place)
 {
     if (id.isEmpty()) {
@@ -193,6 +255,8 @@ void RemoteControl::setSpeakerVolume(QString id, int percent)
     else
         api_.setGuestSpeaker(id, { { "volume", volume } });
 }
+
+void RemoteControl::setGuestIsSpeaker(QString id, bool on) { api_.setGuestIsSpeaker(id, on); }
 
 QString RemoteControl::microphone() const { return core_.settings().webRemoteMicrophone(); }
 

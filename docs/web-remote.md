@@ -82,14 +82,79 @@ The app remembers this correction.
 While there is a member, the remote decodes the current track into temporary
 stereo PCM. It uses the track on disk or its growing download. The player
 leads: the remote samples mpv's audible position and sends an anchor on the
-player's monotonic clock. A pause, seek, stall, output change or track change
-updates that timeline independently of how much PCM has been decoded. An output
-that has just started tells its position wrongly for a moment, Android's by tens
-of milliseconds: guests get no anchor until its readings agree, a third of a
-second or so, and in the first seconds one that was wrong is replaced at once
-(`Playback::SoundTimeline`). The log has the readings after each start. The
-browser can ask for decoded frames ahead of the player. The player itself
-keeps its timing.
+player's monotonic clock. The guest session keeps mpv's audio output running
+with silence across pauses, seeks, stops, track changes (however long the next
+track loads) and the end of the queue: an endless silent file stands behind
+every track and in place of a stopped one, for mpv closes its output as soon
+as it has nothing to play. Reopening it would give a Bluetooth speaker another
+delay than the one it was tuned with. The last guest leaving restores ordinary
+output behavior; until then a paused phone keeps its audio hardware awake.
+
+A pause, seek, stall or output change updates the timeline independently of how
+much PCM has been decoded. A fresh output's position takes about 0.3 s to
+settle. Seeks and manual track changes can use a 0.12 s window when the output
+has been running continuously for at least three seconds. In the first eight
+seconds an anchor that turns out to be wrong can still be corrected at once.
+The log includes whether the output was already continuous.
+
+When mpv has queued a file for gapless playback, the remote begins decoding
+it after the current track finishes decoding. Guests can fetch into that
+prepared stream, and the browser's resampler uses samples on both sides of
+the boundary. On automatic promotion the player keeps the prepared handle
+and carries its old anchor over by subtracting the decoded length of the old
+track. Manual skips and seeks start a new revision. Withdrawing a prepared
+stream cancels any of its buffered or scheduled audio.
+
+The sound goes out as Opus (256 kbit/s, 0.3 Mbit/s with its container) or as FLAC,
+lossless and about three times as much; the owner chooses in the settings. It is
+cut into chunks (Opus 1 s, FLAC 0.5 s), each a file of its own that the browser's
+`decodeAudioData` takes, so any can be the first. An Opus chunk brings 80 ms of the
+sound before it and 20 ms after it, for the codec to settle; the page cuts them
+off. `WebRemote::encodeSound` makes a chunk on a thread of its own, once for all
+who ask for it, and `Speakers` keeps the last dozen. The page first decodes a tiny
+file of each kind and tells in `formats` which came out exact to the sample. One that
+has no Opus gets FLAC, and one with neither, raw PCM.
+
+How busy the network is shows in the speakers' panel: the share of the time the
+sound takes to arrive, over the last 10 s, for each guest and the worst of them,
+and the Mbit/s of all. The page measures it and says so with its next request: the
+system takes a reply off the server's hands long before it has arrived. From 70%,
+or once the sound has broken off, the panel, the player's speaker button and the
+mark on that guest's animal turn red, and the log gets a line every 10 s
+(`WebRemote::DeliveryLoad`).
+
+A guest's output can slip at once by tens of milliseconds, as an old phone's does when
+its screen goes off. The page notices within a quarter of a second by the output's own
+timestamps and starts anew from the sound in hand: a gap of some 0.1 s instead of an echo
+of several seconds. A slip under 30 ms is slewed away instead, without a gap. Browsers without such timestamps catch up slowly.
+
+Chrome on Android can claim a delay of minutes after the page is reloaded, counting
+down to the truth in real time. The page takes nothing above 2 s: until the claim makes
+sense again it goes by the delay it last measured, which it keeps across reloads.
+
+For finding out afterwards why a speaker went out of step, its page also reports on
+itself (`sync/telemetry.js`): every 10 s, and within a second when something happens,
+though never more often than every 5 s. The app only writes it to its own log, as JSON
+under `cloudmus.webremote.telemetry` after the start of the guest's id (on the desktop
+with `--debug`), and keeps it out of crash reports. Durations are in milliseconds;
+`error`, `buffer`, `fetch`, `decode` and `tick` are `{n, min, avg, max}` since the last
+report, which covers `ms`.
+
+| Field | What it tells |
+|---|---|
+| `error` | how far this speaker is from the player, by its own reckoning |
+| `late`, `underruns` | times the sound came too late, and times it broke off, since joining |
+| `buffer`, `fetch` | the sound in hand at each request, and how long the reply took |
+| `decode`, `decodeLoad` | time to decode a chunk, and that as a percentage of the sound in it: near 100 the device can't keep up |
+| `tick`, `busy` | time between runs of the 20 ms timer (1 s when hidden), and the percentage of real time the runs take. A browser doesn't tell the processor's load; late timers give it away |
+| `latency`, `reported`, `stamped` | the output's delay in use, what the browser says, and what its presentation timestamps come to |
+| `correction` | the speaker's own, set by the owner or the microphone |
+| `rendered`, `heard` | how far the sound handed to the output, and the sound it says is heard, lag behind the page's clock since joining. A stumble of the output stays in both; one further on, in Bluetooth, shows in neither |
+| `trace` | `[ms ago, rendered, heard, reported]` five times a second, from 3 s before to 8 s after the page was hidden or shown, or its output stumbled |
+| `audioPpm`, `clock` | how the audio device's clock runs against the page's, and the page's against the player's |
+| `context`, `awake`, `media` | the audio context's state, what keeps the screen on, whether the silent file that keeps the page alive plays |
+| `events` | `[ms ago, name, …]`: `hidden`, `visible`, `freeze`, `thaw`, `late-timer`, `context`, `audio-jump`, `latency` and `slip` (from, to), `latency-lost` (in use, claimed), `timeline` (revision, state, correction), `next-track`, `status`, `realign` (error), `underrun`, `late-sound`, `fetch-failed`, `clock-lost`, `connection-lost`, `connected`, `online`, `offline`. Those of a lost connection come with the first report after it |
+| `device` | browser, cores, memory and the output's sample rate; in the first report |
 
 Stereo plays both channels as they are. The front mixes them, and front
 left and right each take one channel. The rear takes the difference with the
@@ -125,6 +190,9 @@ After each round (`CalibrationTuning`):
 - the others go up or down to a common level: their average, but no more than
   the weakest gives at its loudest, and below what overloads the microphone. If
   one is poorly heard over the noise, the level goes up;
+- a strike over 0.3 of the microphone's full scale brings everyone down. Louder
+  ones are held back by a limiter in a speaker or the microphone, so they all come
+  alike, and raising the one that seems quiet would change nothing but the noise;
 - a delay two rounds agree on (within 4 ms) is corrected at once.
 
 The next round then checks it all, and the calibration ends as soon as nothing
@@ -175,7 +243,9 @@ the screen. The phone's own volume stays as it is.
 The page's part: the speaker button in its player opens a sheet with the switch,
 the place in the room and the correction, which that browser remembers.
 `resources/web/sync/` plays the sound: `clock.js` keeps the common clock and maps
-it to the audio clock, `pcm.js` resamples, `speaker.js` fetches ahead and schedules.
+it to the audio clock, `decode.js` decodes, `pcm.js` resamples, `speaker.js` fetches ahead (6 s of
+Opus, 4 s of FLAC) and schedules. While it has sound in hand it waits for a slow
+reply that long, up to 8 s, rather than asking for the same again.
 The page is plain HTTP, so it goes without AudioWorklet, WebCodecs and the wake lock:
 `awake.js` keeps the screen on with a tiny silent video instead, and offers play,
 pause and stop to the system's media controls. It also plays a looped silent file,
@@ -262,8 +332,11 @@ failed or can't be reached). Actions answer 204. `null` fields are left out.
 | `GET /api/hello` | `{"name": "CloudMus", "hosts": ["192.168.1.5:8787", …], "animals": ["🦊", …]}`. The only one another origin may read: CORS (and its `OPTIONS`) for this device's own addresses |
 | `GET /api/events?animal=…&manual=1` | `text/event-stream`: `player` and `queue` at once, then as they change; `speaker` for members; `kicked` on disconnect or block |
 | `GET /api/time` | `{"serverReceive": ms, "serverSend": ms}` at request read and response write, on the same monotonic clock as the anchors. Ordinary HTTP/1.1 requests can reuse their connection. |
-| `POST /api/speaker` | Any of `{"on": true, "place": "rearLeft", "offsetMs": -100, "volume": 60}`. Joining needs an open event stream. `on: false` leaves. 403 `speakers_off` if the owner hasn't allowed speakers. |
+| `POST /api/speaker` | Any of `{"on": true, "place": "rearLeft", "offsetMs": -100, "volume": 60, "formats": ["opus", "flac"]}`. Joining needs an open event stream. `on: false` leaves. 403 `speakers_off` if the owner hasn't allowed speakers. |
+| `POST /api/speaker` | `{"waiting": true}`: asked to play (see `speaker-ask`), the page needs a tap first. The owner is told by a bubble at the guest's badge. |
+| `POST /api/speaker/telemetry` | An object of up to 8 KB for the log (see above). 403 `speaker` without membership, 429 for more than 30 a minute. |
 | `GET /api/sound/<stream>?from=0&frames=48000` | `application/octet-stream`, signed 16-bit little-endian stereo at 48 kHz (4 bytes a frame). Up to 48,000 frames per request. Can be short or empty while decoding, or at the end. 403 `speakers_off` when disabled or `speaker` without membership. 410 `gone` for an expired or unknown handle. |
+| `GET /api/sound/<stream>?format=opus&from=48000` | `audio/ogg` (`opus`) or `audio/flac` (`flac`): the chunk that starts there, `from` a multiple of the event's `format.chunk`. `X-Sound-Frames` is how many of its frames are valid: fewer at the end of the track; 0 with an empty body while that much isn't decoded yet, or past the end. 400 for another `from`, 415 `format` for an unknown one. Any sound request may tell of the last one: `took` (ms), `got` (frames, 0 if it failed), `size` (bytes), with `buffer` (ms of sound in hand) and `misses` (times the sound broke off so far) |
 | `POST /api/guest` | `{"animal": "🐼"}` — updates the guest's animal emoji |
 | `GET /api/queue?offset=0&limit=100` | `Queue`; `limit` up to 200 |
 | `POST /api/player/play`, `pause`, `next`, `previous` | |
@@ -305,6 +378,10 @@ The three speaker paths require a valid `X-CloudMus-Client` header. The
 `speaker` event goes to that client's event streams. It arrives on joining
 and as the member's settings or the timeline change.
 
+`speaker-ask`, with an empty object, asks the page to join: the owner has switched the
+guest on as a speaker from the menu of its badge. A page tapped before starts the sound by
+itself, others show a button. Switching off sends `speaker` with `"on": false`.
+
 ```
 event: speaker
 data: {"on": true, "place": "rearLeft",
@@ -315,7 +392,9 @@ data: {"on": true, "place": "rearLeft",
                   "highpassHz": 150, "delayMs": 15},
        "stream": "<handle>", "revision": 7,
        "anchor": {"frame": 48000, "time": 146377.25, "rate": 1.0},
-       "totalFrames": 960000}
+       "format": {"name": "opus", "chunk": 48000, "lead": 3840},
+       "totalFrames": 960000,
+       "next": {"stream": "<prepared-handle>", "totalFrames": 912000}}
 ```
 
 - Each recipe output gives the gains for the stereo input's left and right
@@ -326,10 +405,19 @@ data: {"on": true, "place": "rearLeft",
   `delayMs`: a positive result plays later, a negative result plays earlier.
 - The anchor names the frame heard at `time` in fractional milliseconds.
   `rate` is the ratio to 48,000 frames per second. An absent anchor means
-  silence. Reschedule on a new revision or stream; use a gentle speed
-  correction for a new anchor in the same revision.
+  silence. Reschedule on a new revision. In the same revision, a promotion
+  to the advertised `next.stream` changes frame zero to the end of the former
+  current stream. Keep the queued samples and use a gentle speed correction
+  for subsequent anchor changes.
+- `format` is what to ask the sound in: `opus`, `flac` or `pcm`; `chunk` and `lead`
+  (what comes before the chunk in a decoded file) in frames. It can change in the
+  middle of a stream, whose frames stay the same.
 - There is no `stream` when no track is loaded. `totalFrames` arrives once
-  decoding has reached the end. A final `{"on": false}` ends membership.
+  decoding has reached the end. `next` is optional and appears only when the
+  current `totalFrames` is known. It contains its own `stream` and optional
+  `totalFrames`. Its requests use frame zero of the prepared file. Dropping
+  or replacing `next` withdraws the previous preparation. A final
+  `{"on": false}` ends membership.
 
 ```
 Track  {"id": handle, "title", "artists": [{"name", "id"?: handle}],

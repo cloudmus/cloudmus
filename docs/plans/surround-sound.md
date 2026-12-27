@@ -87,16 +87,18 @@ and no difference in the silence decoders leave at the start.
 
 | Format | Stereo, 48 kHz | |
 |---|---|---|
-| PCM, 16 bit | 1.5 Mbit/s | for the prototype: nothing to get in the way |
-| **QOA** | about 0.3 Mbit/s | **the default later** |
-| FLAC | about 0.7–1 Mbit/s | lossless; possibly an option |
-| Opus | about 0.15 Mbit/s | needs a WebAssembly decoder over plain HTTP |
+| PCM, 16 bit | 1.5 Mbit/s | the prototype; three guests were too much for the Wi-Fi |
+| **Opus**, 256 kbit/s | 0.3 Mbit/s | **the default** |
+| FLAC | 0.8–1.2 Mbit/s | lossless, by choice |
 
-QOA (Quite OK Audio) is a small C header and a short JavaScript decoder. Its
-frames of 5120 samples stand alone and keep the exact number of samples, so one
-can join or seek at any of them. Compare it blind with the original first:
-most sources are compressed already. The stream names its format, so that
-another can be added.
+Built: [`../web-remote.md`](../web-remote.md), "Guest speakers". Neither needs a
+decoder of ours: `decodeAudioData` is there over plain HTTP too, exact to the
+sample in Chrome 156 (desktop), 159 (Android) and Firefox 158. Safari is
+*unverified*; the page checks for itself and takes what works.
+
+Measured on eight MP3s (2026-12-27): Opus's error is 22–26 dB under the sound, no
+more at the joints of its chunks, and 12–20 dB under it in the difference of the
+channels, which the rear places play.
 
 ### What has to be built
 
@@ -218,7 +220,7 @@ better.
 2. **Microphone calibration** (written, on the desktop and in the Android app), and
    remembering its results (not yet).
 3. **The feature**: layouts and places, volumes, pause, seek and track changes,
-   QOA, the settings of both fronts, `docs/web-remote.md`.
+   the settings of both fronts, `docs/web-remote.md`.
 4. **More**: centre, subwoofer and separate left/right if the measurements allow
    it; the Android app as a speaker; the same music in every room.
 

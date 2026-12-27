@@ -70,6 +70,10 @@ private:
     void drop(const QString& id, const QPoint& pos);
     Place* placeAt(const QPoint& pos) const;
 
+    // How busy the network is with the sound: the worst of the guests on the
+    // bar, each one's under it.
+    QWidget* makeNetwork();
+    void refreshNetwork();
     void refreshCalibration();
     void refreshMicrophones();
     QWidget* makeCalibration();
@@ -84,6 +88,10 @@ private:
     QWidget* rowsBox_ = nullptr;
     QGridLayout* rowsLayout_ = nullptr;
     QList<Row> rows_;
+    QWidget* networkBox_ = nullptr;
+    QProgressBar* network_ = nullptr;
+    QLabel* networkText_ = nullptr;
+    QLabel* loads_ = nullptr;
     QWidget* calibrationBox_ = nullptr; // null: no microphone here
     QPushButton* calibrate_ = nullptr;
     QProgressBar* progress_ = nullptr;

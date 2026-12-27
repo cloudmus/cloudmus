@@ -53,10 +53,15 @@ public:
     void setKey(const QString& key);
     void setSpeakersAllowed(bool allowed);
     QVariantList speakerMembers() const;
+    const QHash<QString, DeliveryLoad::State>& speakerLoads() const { return speakers_.loads(); }
+    void setSpeakerFormat(const QString& format) { speakers_.setFormat(format); }
     void setOwnSpeakerPlace(const QString& place) { speakers_.setOwnPlace(place); }
     void setOwnSpeakerOffset(double ms) { speakers_.setOwnOffset(ms); }
     void setOwnSpeakerTrim(int percent) { speakers_.setOwnTrim(percent); }
     void setGuestSpeaker(const QString& clientId, const QJsonObject& settings);
+    // Switches the guest's part as a speaker. Only its page can start the sound,
+    // so to switch it on is to ask the page.
+    void setGuestIsSpeaker(const QString& clientId, bool on);
     void clearSpeakers() { speakers_.clear(); }
     const QVariantMap& calibration() const { return speakers_.calibration(); }
     bool calibrationAvailable() const { return speakers_.calibrationAvailable(); }
@@ -90,6 +95,7 @@ signals:
     void clientsChanged();
     void guestsChanged();
     void speakerMembersChanged();
+    void speakerLoadsChanged();
     void calibrationChanged();
     // A guest found too quiet has turned its volume up.
     void calibrationRequested();

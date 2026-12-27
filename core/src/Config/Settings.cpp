@@ -186,6 +186,18 @@ QString Settings::sidebarSelection() const { return settings_.value(QStringLiter
 
 void Settings::setSidebarSelection(const QString& key) { settings_.setValue(QStringLiteral("sidebar/selection"), key); }
 
+QString Settings::webRemoteSpeakerFormat() const
+{
+    const auto name = settings_.value(QStringLiteral("webRemote/speakerFormat")).toString();
+    return WebRemote::isSpeakerFormat(name) ? name : QString(WebRemote::soundFormat(WebRemote::defaultSpeakerFormat).name);
+}
+
+void Settings::setWebRemoteSpeakerFormat(const QString& name)
+{
+    if (WebRemote::isSpeakerFormat(name))
+        settings_.setValue(QStringLiteral("webRemote/speakerFormat"), name);
+}
+
 QString Settings::webRemoteSpeakerPlace() const
 {
     const QString place = settings_.value(QStringLiteral("webRemote/speakerPlace")).toString();

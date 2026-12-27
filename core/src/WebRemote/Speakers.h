@@ -4,6 +4,7 @@
 #include <QJsonObject>
 #include <QList>
 #include <QObject>
+#include <QThreadPool>
 #include <QTimer>
 #include <QVariantList>
 
@@ -15,7 +16,9 @@
 #include "AudioPlayer.h"
 #include "CalibrationSignal.h"
 #include "CalibrationTuning.h"
+#include "DeliveryLoad.h"
 #include "MicrophoneCapture.h"
+#include "SoundEncoder.h"
 #include "Throttle.h"
 
 namespace Playback {
@@ -53,6 +56,7 @@ public:
     // The last measured loudness was too low to be evened out by the trims.
     bool tooQuiet(const QString& client) const { return tooQuiet_.contains(client); }
     bool configure(const QString& client, const QJsonObject& settings, bool connected);
+    void setFormat(const QString& name);
     void setOwnPlace(const QString& id);
     void setOwnOffset(double ms);
     void setOwnTrim(int percent);
@@ -73,8 +77,27 @@ public:
     // Null means there is no such handle. A valid empty body is a value.
     std::optional<QByteArray> sound(const QString& client, const QString& handle, qint64 firstFrame, qint64 frames) const;
 
+    void report(const QString& client, const DeliveryReport& report);
+    // By guest; without those that haven't fetched anything lately.
+    const QHash<QString, DeliveryLoad::State>& loads() const { return loads_; }
+
+    // Writes down what a guest's page tells of itself, for finding out later
+    // why it went out of step. False if it tells too much.
+    bool logTelemetry(const QString& client, const QJsonObject& report);
+
+    enum class SoundStatus {
+        Ready,
+        Gone,
+        Left,
+        Failed
+    };
+    using SoundReply = std::function<void(SoundStatus, const QByteArray&, int frames)>;
+    void compressedSound(const QString& client, const QString& handle, qint64 firstFrame, const SoundFormatInfo& format,
+        SoundReply reply);
+
 signals:
     void membersChanged();
+    void loadsChanged();
     void calibrationChanged();
     void ownTrimChanged(int percent);
     void changed(const QString& client, const QJsonObject& state);
@@ -87,11 +110,32 @@ private:
         const SpeakerPlace* place = speakerPlace(QStringLiteral("stereo"));
         double offsetMs = 0;
         int volume = 100;
+        QList<SoundFormat> formats;
         bool operator==(const Preference&) const = default;
     };
     struct Stream {
         QString handle;
         std::unique_ptr<Playback::PcmDecoder> decoder;
+    };
+
+    struct ChunkKey {
+        QString handle;
+        SoundFormat format;
+        qint64 firstFrame;
+        bool operator==(const ChunkKey&) const = default;
+        friend size_t qHash(const ChunkKey& key, size_t seed) noexcept
+        {
+            return qHashMulti(seed, key.handle, key.format, key.firstFrame);
+        }
+    };
+    struct EncodedChunk {
+        ChunkKey key;
+        QByteArray bytes;
+        int frames;
+    };
+    struct WaitingGuest {
+        QString client;
+        SoundReply reply;
     };
 
     struct CalibrationRun {
@@ -117,13 +161,22 @@ private:
         std::optional<double> chordAt = std::nullopt;
     };
 
+    const SoundFormatInfo& formatFor(const Preference& preference) const;
+    Playback::PcmDecoder* decoderFor(const QString& handle) const;
+    int calibrationSpeaker(const QString& client, const QString& handle) const;
+    qint64 calibrationEndFrame() const;
+    void finishSound(const ChunkKey& key, QByteArray bytes, int frames);
+    void dropSoundRequests(const QString& client = { });
+
     void tick();
+    void updateLoads();
     void updateCalibration();
     void updateMicrophoneLevel();
     void updateSounding(double position);
     void applyRound(const CalibrationSignal::Detection& detection, double position);
     void interruptCalibration(bool restorePosition);
     void restoreCalibration(bool restorePosition);
+    MicrophoneCapture::Recording stopCapture();
     void awaitTrack(const QString& microphone);
     void failToCalibrate(const QString& error);
     QList<CalibrationSignal::Speaker> calibrationSources() const;
@@ -136,7 +189,11 @@ private:
     void playerChanged();
     void resetTimeline();
     void startStream(const Playback::AudioPlayer::DecodeSource& source);
+    void startDecoder(Stream& stream, const Playback::AudioPlayer::DecodeSource& source);
+    void updateNext();
+    void discardNext();
     void observe(Playback::AudiblePosition reading);
+    bool nearPreparedBorder(Clock::time_point time) const;
     void publish();
     void publishMembers();
     void release();
@@ -146,6 +203,19 @@ private:
     Playback::AudioPlayer& player_;
     QHash<QString, Preference> preferences_;
     QList<QString> members_;
+    QHash<QString, DeliveryLoad> deliveries_;
+    struct TelemetryCount {
+        Clock::time_point since;
+        int reports = 0;
+    };
+    QHash<QString, TelemetryCount> telemetry_;
+    QHash<QString, DeliveryLoad::State> loads_;
+    QTimer loadTimer_;
+    Clock::time_point loadLogged_;
+    SoundFormat format_ = defaultSpeakerFormat;
+    QThreadPool soundWorker_;
+    QHash<ChunkKey, QList<WaitingGuest>> waitingForSound_;
+    QList<EncodedChunk> encodedChunks_;
     const SpeakerPlace* ownPlace_ = speakerPlace(QStringLiteral("stereo"));
     int ownDelayMs_ = 0;
     double ownOffsetMs_ = 0;
@@ -161,6 +231,11 @@ private:
     quint64 startRevision_ = 0;
     quint64 generation_ = 0;
     Stream current_;
+    Stream next_;
+    QString nextInput_;
+    std::optional<Clock::time_point> promotionUntil_;
+    std::optional<Clock::time_point> missingReadingSince_;
+    bool startContinuous_ = false;
     Stream previous_;
     Clock::time_point previousExpires_;
     Clock::time_point lastEvent_;

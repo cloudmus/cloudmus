@@ -109,7 +109,7 @@ public:
     void setDownloadActivity(bool active, double progress);
     // The speakers' button, there while the web remote is on; lit while
     // somebody plays the sound along with this device.
-    void setSpeakersState(bool visible, bool playing);
+    void setSpeakersState(bool visible, bool playing, bool strained);
     // The "playlists" button (add to / remove from the user's playlists):
     // enabled iff the current track's source declares browse.editPlaylists.
     void setPlaylistsState(bool capabilitySupported);
