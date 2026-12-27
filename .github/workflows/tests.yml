@@ -47,6 +47,9 @@ jobs:
       - name: Backends
         run: pytest backends/
 
+      - name: Highlight slides
+        run: pytest highlights/tests
+
       # Off for now: python-mpv wants libmpv, which the runner lacks (apt
       # install libmpv2), and the front isn't kept up.
       # - name: TUI

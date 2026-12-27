@@ -1,0 +1,104 @@
+# CloudMus Highlights Builder
+
+This folder builds Lottie JSON animations (360×360, 60 fps, endless loop) and
+release slide bundles for `cloudmus.app` and the CloudMus intro.
+
+## Adding a release slide
+
+Create `highlights/<x.y.z>/` with `texts.json` and one `<slide_id>.py` per
+slide (replace dashes `-` in the slide ID with underscores `_` in the filename):
+
+```
+highlights/0.9.0/
+  texts.json
+  queue_reorder.py
+```
+
+### `texts.json`
+
+```json
+{
+  "order": ["queue-reorder"],
+  "slides": {
+    "queue-reorder": {
+      "en": {
+        "title": "Reorder the queue",
+        "text": "Drag tracks or move them with the keyboard.",
+        "textPhone": "Drag tracks to reorder them."
+      },
+      "ru": { "title": "…", "text": "…" }
+    }
+  }
+}
+```
+
+Rules checked at build time:
+- Every language from `core/src/I18n/Languages.cpp` must be present; unknown
+  codes are rejected.
+- `title` (≤ 60 chars) and `text` / optional `textPhone` (≤ 240 chars) must be
+  non-empty and contain no `<` or `>` markup characters.
+- Every ID in `order` must have a matching `<slide_id>.py` and `slides` entry,
+  and vice versa.
+
+### Scene script (`<slide_id>.py`)
+
+Define `SEED = "CloudMus · …"` and either:
+- `scene() -> Scene` for one animation shared by desktop and mobile, or
+- `computer() -> Scene` and/or `phone() -> Scene` for device-specific art.
+
+Units are canvas pixels (360×360) with the origin `(0, 0)` at the canvas
+centre and `y` pointing down. All times are in milliseconds. Shapes, groups, and
+layers draw in painter's order (later calls draw on top).
+
+```python
+from lib.lottie import Scene, keys
+from lib.parts import ACCENT, WHITE, floating, glass_panel, track_row
+
+SEED = "CloudMus · Queue"
+
+def scene() -> Scene:
+    s = Scene(3200)
+    layer = s.layer(clip=(-140, -140, 280, 280, 16))
+    root = layer.group(y=floating(4, 3200))
+    glass_panel(root, -120, -90, 240, 180, radius=16)
+    track_row(root, -104, -50, 208, 44, cover=ACCENT, playing=True)
+    return s
+```
+
+Useful helpers:
+- `lib.lottie`: `Scene`, `Group` (`group`, `rect`, `circle`, `arc`, `path`,
+  `polyline`, `icon`), `keys((t_ms, val[, easing]), ..., jump=False)`,
+  `loop(fn, period_ms, steps)`, `Linear`, `Radial`.
+  Easings: `linear`, `in_out_sine`, `in_out_quad`, `in_out_cubic`, `out_cubic`,
+  `in_cubic`, `out_back`, `hold`.
+- `lib.parts`: `ACCENT`, `WHITE`, `GLASS`, `GLASS_EDGE`, `glass_panel`,
+  `phone_frame`, `window_frame`, `badge`, `track_row`, `pointer`, `finger`,
+  `tap_ripple`, `floating`.
+- `lib.svgpath`: `load_svg`, `parse_svg_path` (icons live in
+  `core/resources/icons/symbols/<name>.svg`, plus `logo`, `cloud`,
+  `yandex-music`, `youtube-music`, `local-folder`).
+
+Each exported Lottie file must be at most 512 KB and loop cleanly (`state(0) ==
+state(duration)` unless `jump=True` is passed to `keys`).
+
+## Intro pictures
+
+Place scripts in `highlights/intro/*.py` defining `scene()`, or `computer()` /
+`phone()` (no `texts.json` or `SEED` needed).
+
+## Building and previewing
+
+```bash
+python3 highlights/build.py --out dist/highlights --preview
+python3 highlights/build.py --out dist/highlights --only 0.9.0
+python3 highlights/build.py --intro-out dist/intro
+```
+
+`--preview` writes `preview.html` alongside `index.json` for local viewing via
+`file://` (never deploy `preview.html`).
+
+## Running tests
+
+```bash
+python3 -m pytest highlights/tests -q
+```
