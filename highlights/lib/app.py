@@ -280,14 +280,14 @@ def hand(g: Group, x: Any, y: Any, pressed: Any = 1.0) -> Group:
     skin, shade, line = "#FFD9BF", "#E5A587", "#5A3426"
     # The sleeve and its cuff, then the hand in one outline: the pointing
     # finger, the three folded ones, the palm's edge, the thumb.
-    at.rect(1, 88, 29, 36, radius=5, fill=ACCENT, stroke=line, width=1.6)
+    at.rect(1, 79, 29, 36, radius=5, fill=ACCENT, stroke=line, width=1.6)
     at.path(
-        "M-5 0A5 5 0 0 1 5 0L6 33C7 28 15 28.5 15.5 34C17 30 24.5 31 25 37C26.5 34 33 35.5 33 41"
-        "L33 58C33 69 29 75 28 86L3 86C2 77 -3 73 -7 66L-18.5 49C-21.5 43.5 -15.5 39.5 -11.5 43.5L-4 52Z",
+        "M-5 0A5 5 0 0 1 5 0L6 24C7 19 15 19.5 15.5 25C17 21 24.5 22 25 28C26.5 25 33 26.5 33 32"
+        "L33 49C33 60 29 66 28 77L3 77C2 68 -3 64 -7 57L-18.5 40C-21.5 34.5 -15.5 30.5 -11.5 34.5L-4 43Z",
         fill=skin, stroke=line, width=1.6)
-    at.rect(-1, 83, 33, 8, radius=3.5, fill="#FFFFFF", stroke=line, width=1.6)
+    at.rect(-1, 74, 33, 8, radius=3.5, fill="#FFFFFF", stroke=line, width=1.6)
     # Folds between the fingers, the thumb's, the nail.
-    for fold in ("M6 34L6.3 48", "M15.5 35L15.7 49", "M25 38L25 50", "M-4 52C-2 55 -1 58 -1 62"):
+    for fold in ("M6 25L6.3 39", "M15.5 26L15.7 40", "M25 29L25 41", "M-4 43C-2 46 -1 49 -1 53"):
         at.path(fold, stroke=shade, width=1.5)
     at.rect(-2.9, -3, 5.8, 7.5, radius=2.7, fill="#FFF1E6")
     return at
