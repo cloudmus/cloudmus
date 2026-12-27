@@ -318,16 +318,3 @@ def source(g: Group, cx: float, cy: float, d: float, index: int) -> None:
     g.circle(cx, cy, d, fill=SURFACE0, stroke=BORDER, width=1.2)
     # The folder is square, the services are round.
     g.icon(name, cx, cy, d * (0.52 if name == "local-folder" else 0.7), fill=colour)
-
-
-def source_row(g: Group, x: float, y: float, w: float, h: float, index: int, *, lit: bool = False) -> None:
-    """A source in the Library or the sidebar; ``lit``: the one picked."""
-    if lit:
-        g.rect(x, y, w, h, radius=8, fill=SURFACE4)
-        g.rect(x, y + 6, 3, h - 12, radius=1.5, fill=ACCENT)
-    d = h - 10
-    source(g, x + 9 + d / 2, y + h / 2, d, index)
-    left = x + 9 + d + 9
-    room = x + w - 10 - left
-    g.rect(left, y + h / 2 - 7.5, room * (0.86, 0.96, 0.7)[index], 5.5, radius=2.75, fill=ACCENT if lit else INK)
-    g.rect(left, y + h / 2 + 3, room * (0.5, 0.42, 0.56)[index], 4.5, radius=2.25, fill=INK3)
