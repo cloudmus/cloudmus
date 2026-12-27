@@ -14,6 +14,8 @@ from typing import Any, Callable
 
 WIDTH = 360
 HEIGHT = 360
+# Percent; the same limit as in core/src/Lottie/Animation.cpp.
+MAX_SCALE = 200
 FPS = 60
 LOTTIE_VERSION = "5.7.4"
 
@@ -272,6 +274,15 @@ def _check_alpha(val: Any, name: str) -> float:
     if f < -_TOL or f > 1.0 + _TOL:
         raise SceneError(f"{name}: alpha {f:g} is outside 0..1")
     return min(1.0, max(0.0, f))
+
+
+def _check_size(name: str, *props: Any) -> None:
+    """The app's player refuses a file with anything scaled past ``MAX_SCALE``."""
+    for prop in props:
+        for value in [kf.value for kf in prop.keyframes] if isinstance(prop, Keys) else [prop]:
+            for v in value if isinstance(value, (list, tuple)) else [value]:
+                if abs(v) > MAX_SCALE + _TOL:
+                    raise SceneError(f"{name}: scale {v:g}% is over {MAX_SCALE}%, the most the app plays")
 
 
 def _scale_keys(
@@ -1095,6 +1106,7 @@ class Group:
             sv = _check_scalar(self.scale, f"{self._name}.scale") * 100.0
             scale_prop = [sv, sv]
             scale_split = None
+        _check_size(f"{self._name}.scale", *(scale_split or (scale_prop,)))
 
         if isinstance(self.anchor, AnimValue):
             anc_resolved = _resolve_anim(self.anchor, duration_ms, f"{self._name}.anchor", _check_pair)

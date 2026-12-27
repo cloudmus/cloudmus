@@ -38,5 +38,5 @@ def scene() -> Scene:
         at.rect(-side / 2 + 1, -side / 2 + 5, side, side, radius=side * 0.2, fill=("#000000", 0.28))
         app.cover(at, -side / 2, -side / 2, side, i)
     front = s.layer().group(y=_drift(3, 3200, 0.1))
-    front.icon("logo", 0, 0, 132)
+    front.icon("logo", 0, 0, 128)
     return s

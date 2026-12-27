@@ -352,3 +352,11 @@ def test_layer_opacity_is_the_whole_layers():
     assert [frame["s"] for frame in built["ks"]["o"]["k"]] == [[0], [100], [0]]
     # Not a second time in its shapes.
     assert all(item["o"] == {"a": 0, "k": 100} for item in built["shapes"][0]["it"] if item["ty"] == "tr")
+
+
+@pytest.mark.parametrize("scale", [2.01, (1, -2.01), keys((0, 1), (500, 2.5), (1000, 1))])
+def test_scale_the_app_refuses(scale):
+    s = Scene(1000)
+    s.layer().group(scale=scale).circle(0, 0, 10, fill="#FFFFFF")
+    with pytest.raises(SceneError, match="scale"):
+        s.to_json()
