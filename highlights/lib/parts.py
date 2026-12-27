@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from .lottie import AnimValue, Group, Keys, Loop, Radial, keys, loop
+from .lottie import AnimValue, Group, Keys, Linear, Loop, Radial, keys, loop
 
 ACCENT = "#FF6A45"
 WHITE = "#FFFFFF"
@@ -17,6 +17,8 @@ GLASS = (WHITE, 0.16)
 GLASS_EDGE = (WHITE, 0.38)
 
 _BLACK = "#000000"
+# What a row gives to its grip at the right end.
+GRIP_ROOM = 34.0
 _POINTER_POLY = (
     (0.0, 0.0),
     (0.0, 17.0),
@@ -87,6 +89,7 @@ def window_frame(
     *,
     sidebar: bool = True,
     transport: bool = True,
+    playing: bool = False,
 ) -> Group:
     """Draw a translucent desktop player window matching ``paintStart``."""
     wx = -w / 2.0 if x is None else x
@@ -105,7 +108,7 @@ def window_frame(
         play_cx = wx + w * 0.5
         play_cy = bar_y + bar_h * 0.5
         frame.circle(play_cx, play_cy, 24.0 * unit, fill=WHITE)
-        frame.icon("play_arrow", play_cx, play_cy, 16.0 * unit, fill=ACCENT)
+        frame.icon("pause" if playing else "play_arrow", play_cx, play_cy, 16.0 * unit, fill=ACCENT)
         frame.icon("skip_previous", play_cx - 28.0 * unit, play_cy, 16.0 * unit, fill=WHITE)
         frame.icon("skip_next", play_cx + 28.0 * unit, play_cy, 16.0 * unit, fill=WHITE)
 
@@ -131,6 +134,32 @@ def badge(g: Group, icon: str, cx: Any, cy: Any, d: Any) -> Group:
     return holder
 
 
+# Album covers, told apart by their colours: pairs for a diagonal gradient.
+_COVERS = (
+    ("#FF8A5C", "#D93E1B"),
+    ("#8C7BFF", "#4B34C9"),
+    ("#4FD1C5", "#1F7A8C"),
+    ("#FFD166", "#E07A1F"),
+    ("#F78FB3", "#B23A6E"),
+    ("#7FC8FF", "#2C5FB8"),
+)
+
+
+def _draw_cover(g: Group, x: float, y: float, side: float, index: int, radius: float | None = None) -> None:
+    """Draw album cover number ``index``: a gradient with a note on it."""
+    top, bottom = _COVERS[index % len(_COVERS)]
+    g.rect(
+        x, y, side, side,
+        radius=side * 0.2 if radius is None else radius,
+        fill=Linear(x, y, x + side, y + side, [(0, top), (1, bottom)]),
+    )
+    g.icon("music_note", x + side / 2, y + side / 2, side * 0.56, fill=(WHITE, 0.9))
+
+
+# Outside track_row(), whose `cover` hides the name.
+cover = _draw_cover
+
+
 def track_row(
     g: Group,
     x: float,
@@ -139,8 +168,17 @@ def track_row(
     h: float,
     cover: Any,
     playing: bool = False,
+    *,
+    title: float = 0.82,
+    artist: float = 0.55,
+    grip: bool = False,
 ) -> Group:
-    """Draw a track list row with rounded cover and title/artist bars (no text)."""
+    """Draw a track list row with rounded cover and title/artist bars (no text).
+
+    ``cover``: a cover's number, a fill, or an icon's name. ``title`` and
+    ``artist`` are the bars' lengths, a share of the room there is; ``grip``
+    adds the mobile front's handle the row is moved by.
+    """
     row = g.group()
     row.rect(x, y, w, h, radius=8.0, fill=(WHITE, 0.95 if playing else 0.12))
 
@@ -149,20 +187,25 @@ def track_row(
     cy = y + h * 0.5
     cover_r = min(6.0, side * 0.25)
 
-    # Allow passing either a fill colour/gradient or an icon name for the cover art.
-    if isinstance(cover, str) and not cover.startswith("#"):
+    if isinstance(cover, int):
+        _draw_cover(row, x + 8.0, cy - side * 0.5, side, cover, cover_r)
+    elif isinstance(cover, str) and not cover.startswith("#"):
         row.rect(x + 8.0, cy - side * 0.5, side, side, radius=cover_r, fill=ACCENT if playing else (WHITE, 0.22))
         row.icon(cover, cx, cy, side * 0.56, fill=WHITE)
     else:
         row.rect(x + 8.0, cy - side * 0.5, side, side, radius=cover_r, fill=cover)
 
     left = x + 8.0 + side + 8.0
-    avail = max(4.0, (x + w - 8.0) - left)
+    right = x + w - (GRIP_ROOM if grip else 8.0)
+    avail = max(4.0, right - left)
     title_fill = (ACCENT, 1.0) if playing else (WHITE, 0.75)
     artist_fill = (ACCENT, 0.5) if playing else (WHITE, 0.4)
 
-    row.rect(left, cy - 8.0, avail * 0.82, 6.0, radius=3.0, fill=title_fill)
-    row.rect(left, cy + 4.0, avail * 0.55, 5.0, radius=2.5, fill=artist_fill)
+    row.rect(left, cy - 8.0, avail * title, 6.0, radius=3.0, fill=title_fill)
+    row.rect(left, cy + 4.0, avail * artist, 5.0, radius=2.5, fill=artist_fill)
+    if grip:
+        for dy in (-5.0, 0.0, 5.0):
+            row.rect(x + w - 24.0, cy + dy - 1.0, 14.0, 2.0, radius=1.0, fill=title_fill)
     return row
 
 
@@ -206,7 +249,8 @@ def finger(g: Group, x: Any, y: Any, pressed: Any = False) -> Group:
         34.0,
         fill=Radial(0, 0, 17.0, [(0.0, WHITE, 0.9), (0.5, WHITE, 0.45), (1.0, WHITE, 0.0)]),
     )
-    touch.circle(0, 0, 16.0, fill=(WHITE, 0.85))
+    # The thin dark edge tells it from a white row.
+    touch.circle(0, 0, 18.0, fill=(WHITE, 0.9), stroke=(_BLACK, 0.4), width=1.2)
     return touch
 
 
