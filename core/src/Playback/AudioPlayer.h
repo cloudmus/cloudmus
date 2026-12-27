@@ -119,6 +119,13 @@ public:
     // it hands over at a time (0: mpv's default, the whole 250 ms buffer).
     // Reopens the output.
     void setOutput(const QByteArray& output, int openslesFramesPerEnqueue);
+    // Keeps the output open and running, with silence whenever no music goes
+    // to it: over a pause, a seek, a stop, a change of track however long it
+    // loads, the end of the queue. Closing it lets a Bluetooth speaker come
+    // back with another delay.
+    void setContinuousOutput(bool enabled);
+    bool outputHasBeenContinuous() const;
+    bool continuousOutput() const { return continuous_; }
 #ifdef Q_OS_ANDROID
     // The Android audio session the output plays in (AudioManager's
     // generateAudioSessionId()). Equalizers such as Poweramp's attach their
@@ -162,9 +169,12 @@ public:
     std::optional<AudiblePosition> audiblePosition() const;
 
     quint64 soundGeneration() const { return soundGeneration_; }
+    bool soundPromoted() const { return soundPromoted_; }
+    const QString& preparedSound() const { return preparedInput_; }
     bool hasSoundInput() const { return !soundInput_.isEmpty(); }
     bool soundPaused() const { return soundPaused_; }
     bool soundReady() const { return soundReady_ && !soundBuffering_; }
+    bool soundBuffering() const { return soundBuffering_; }
     bool soundUsesDownload() const { return soundIsDownload_; }
     DecodeSource soundDecodeSource() const;
     void decodeSound(PcmDecoder& decoder, const DecodeSource& source) const;
@@ -191,6 +201,7 @@ signals:
     // mpv doesn't cache this stream (a local file).
     void bufferedChanged(qint64 bufferedMs);
     void prepared();
+    void preparedSoundChanged();
 
 private:
     // Drains libmpv's event queue on the GUI thread. Invoked (via
@@ -205,8 +216,10 @@ private:
     static void mpvWakeup(void* ctx);
 
     void loadUrl(const QString& url, StreamDownload* download = nullptr, DownloadReplacement replacement = { });
-    void setSoundInput(QString input, QPointer<StreamDownload> download = { }, DownloadReplacement replacement = { });
+    void setSoundInput(QString input, QPointer<StreamDownload> download = { }, DownloadReplacement replacement = { },
+        bool promoted = false);
     void waitForSound();
+    qint64 playingEntry() const;
     void interruptCalibration(bool restorePosition = true);
     bool seekForCalibration(qint64 positionMs);
     void runAtEdge(std::function<void()> run);
@@ -214,16 +227,35 @@ private:
     QPointer<StreamDownload> soundDownload_;
     DownloadReplacement soundReplacement_;
     quint64 soundGeneration_ = 0;
+    qint64 soundEntry_ = -1;
     bool soundIsDownload_ = false;
     bool soundPaused_ = false;
     bool soundReady_ = false;
+    bool soundPromoted_ = false;
+    bool continuous_ = false;
+    std::optional<AudiblePosition::Clock::time_point> continuousSince_;
+    // mpv closes its output once it has nothing to play, so with a continuous
+    // output it always has: an endless silence stands behind every track, and
+    // in place of one that was stopped. None of the signals tell of it.
+    bool holding() const { return holdEntries_.contains(soundEntry_); }
+    bool loadHold(const QByteArray& mode);
+    void unloadToSilence();
+    // Moves mpv on from that silence, if it's in it and shouldn't be.
+    bool leaveHold();
+    std::unique_ptr<QTemporaryFile> holdFile_;
+    QList<qint64> holdEntries_;
+    void reloadOutput(bool immediate = false);
+    bool seekExactly(qint64 positionMs);
     bool trackStarting_ = false;
     bool soundBuffering_ = false;
-    bool startPositionSet_ = false;
+    std::optional<qint64> startPositionMs_;
 
     // mpv commands and property changes go through these: while the sound
     // fades out they queue up, in order, until it's silent (see setEdges()).
     void command(QList<QByteArray> args);
+    void runCommand(const QList<QByteArray>& args, quint64 reply = 0);
+    static QList<QByteArray> loadCommand(
+        const QByteArray& file, const QByteArray& mode, const QByteArray& options);
     void setProperty(const QByteArray& name, const QByteArray& value);
     void setPaused(bool paused);
     // Before something that cuts the sound: fade out first if it's heard.
@@ -291,6 +323,7 @@ private:
     bool speakerFilter_ = false;
     bool silence_ = false;
     std::unique_ptr<QTemporaryFile> silenceFile_;
+    int silenceSeconds_ = 0;
     std::optional<qint64> pausedSeekPosition_;
     std::optional<qint64> calibrationRestorePosition_;
     bool calibrationRestoring_ = false;

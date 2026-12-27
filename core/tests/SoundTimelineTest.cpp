@@ -106,6 +106,25 @@ private slots:
         QCOMPARE(timeline.revision(), before + 2);
     }
 
+    void continuousOutputSettlesSoonerAndKeepsItsClockAtTheBorder()
+    {
+        SoundTimeline timeline;
+        timeline.discontinuity(true);
+        for (int elapsed = 0; elapsed <= 120; elapsed += 10)
+            timeline.observe({ elapsed / 1000.0, at(std::chrono::milliseconds(elapsed)) });
+        QVERIFY(timeline.anchor());
+        const auto revision = timeline.revision();
+        const auto boundary = at(300ms);
+        QVERIFY(qAbs(timeline.anchor()->positionAt(boundary) - 0.3) < 1e-9);
+        timeline.advanceTrack(0.3);
+        QCOMPARE(timeline.revision(), revision);
+        QVERIFY(qAbs(timeline.anchor()->positionAt(boundary)) < 1e-9);
+        for (int elapsed = 130; elapsed <= 400; elapsed += 10)
+            timeline.observe({ (elapsed - 300) / 1000.0, at(std::chrono::milliseconds(elapsed)) });
+        QCOMPARE(timeline.revision(), revision);
+        QVERIFY(qAbs(timeline.anchor()->positionAt(at(400ms)) - 0.1) < 1e-9);
+    }
+
     void pauseAndResumeFollowExplicitPlaybackState()
     {
         SoundTimeline timeline;

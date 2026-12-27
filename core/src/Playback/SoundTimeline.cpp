@@ -16,6 +16,7 @@ constexpr double kStationaryTolerance = 0.002;
 
 // Readings are compared over this much time, one half of it with the other.
 constexpr double kSettleWindow = 0.3;
+constexpr double kContinuousSettleWindow = 0.12;
 constexpr double kSettleTolerance = 0.004;
 // Never quite steady: good enough then, unless it doesn't advance as it should.
 constexpr double kSettleTimeout = 1.2;
@@ -66,10 +67,11 @@ void SoundTimeline::clearObservationHistory()
 
 std::optional<SoundTimeline::Agreement> SoundTimeline::agreement(AudiblePosition reading)
 {
+    const double window = continuousOutput_ ? kContinuousSettleWindow : kSettleWindow;
     recent_.push_back(reading);
-    while (seconds(reading.time - recent_.front().time) > kSettleWindow)
+    while (seconds(reading.time - recent_.front().time) > window)
         recent_.pop_front();
-    if (recent_.size() < 6 || seconds(reading.time - recent_.front().time) < kSettleWindow * 0.8)
+    if (recent_.size() < 6 || seconds(reading.time - recent_.front().time) < window * 0.8)
         return std::nullopt;
     // Relative to this reading, for the numbers to stay small.
     std::vector<double> offsets;
@@ -94,12 +96,20 @@ void SoundTimeline::settle(AudiblePosition reading)
     }
 }
 
-void SoundTimeline::discontinuity()
+void SoundTimeline::discontinuity(bool continuousOutput)
 {
+    continuousOutput_ = continuousOutput;
     anchor_.reset();
     clearObservationHistory();
     rate_ = 1.0;
     ++revision_;
+}
+
+void SoundTimeline::advanceTrack(double trackSeconds)
+{
+    if (anchor_)
+        anchor_->at.positionSeconds -= trackSeconds;
+    clearObservationHistory();
 }
 
 void SoundTimeline::setPaused(bool paused, Clock::time_point time)
@@ -136,6 +146,12 @@ void SoundTimeline::observe(AudiblePosition reading)
             ++revision_;
             settle(reading);
         }
+        return;
+    }
+
+    if (!last_) {
+        last_ = reading;
+        stationarySince_ = reading;
         return;
     }
 

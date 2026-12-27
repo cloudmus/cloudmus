@@ -40,7 +40,9 @@ public:
     void setPaused(bool paused, Clock::time_point time);
     // Call on a seek, track change or output reset, then supply the next
     // valid readings once the change actually takes effect.
-    void discontinuity();
+    void discontinuity(bool continuousOutput = false);
+    // Keep the clock and revision at a prepared track boundary.
+    void advanceTrack(double trackSeconds);
 
     // None until the readings after a start have settled.
     const std::optional<Anchor>& anchor() const { return anchor_; }
@@ -71,6 +73,7 @@ private:
     double rate_ = 1.0;
     bool paused_ = false;
     bool stalled_ = false;
+    bool continuousOutput_ = false;
 };
 
 } // namespace Playback
