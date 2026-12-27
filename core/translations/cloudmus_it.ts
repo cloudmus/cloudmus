@@ -667,6 +667,10 @@ Puoi riprovare più tardi o scaricare tu stesso la nuova versione.</translation>
         <translation>Impossibile caricare</translation>
     </message>
     <message>
+        <source>Couldn&apos;t load what&apos;s new.</source>
+        <translation>Impossibile caricare le novità.</translation>
+    </message>
+    <message>
         <source>Couldn&apos;t open %1 in a browser</source>
         <translation>Impossibile aprire %1 nel browser</translation>
     </message>
@@ -794,6 +798,10 @@ Puoi riprovare più tardi o scaricare tu stesso la nuova versione.</translation>
     <message>
         <source>Dislikes</source>
         <translation>Non mi piace</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Fine</translation>
     </message>
     <message>
         <source>Download</source>
@@ -2529,6 +2537,14 @@ Accetti di usare i download solo in questo modo?</translation>
     <message>
         <source>Welcome to CloudMus</source>
         <translation>Benvenuto in CloudMus</translation>
+    </message>
+    <message>
+        <source>What&apos;s New</source>
+        <translation>Novità</translation>
+    </message>
+    <message>
+        <source>What&apos;s New in CloudMus %1</source>
+        <translation>Novità di CloudMus %1</translation>
     </message>
     <message>
         <source>With a code</source>

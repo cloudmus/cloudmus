@@ -672,6 +672,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Не ўдалося загрузіць</translation>
     </message>
     <message>
+        <source>Couldn&apos;t load what&apos;s new.</source>
+        <translation>Не атрымалася загрузіць спіс змяненняў.</translation>
+    </message>
+    <message>
         <source>Couldn&apos;t open %1 in a browser</source>
         <translation>Не атрымалася адкрыць %1 у браўзеры</translation>
     </message>
@@ -802,6 +806,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Dislikes</source>
         <translation>Дызлайкі</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Гатова</translation>
     </message>
     <message>
         <source>Download</source>
@@ -2537,6 +2545,14 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Welcome to CloudMus</source>
         <translation>Вітаем у CloudMus</translation>
+    </message>
+    <message>
+        <source>What&apos;s New</source>
+        <translation>Што новага</translation>
+    </message>
+    <message>
+        <source>What&apos;s New in CloudMus %1</source>
+        <translation>Што новага ў CloudMus %1</translation>
     </message>
     <message>
         <source>With a code</source>

@@ -87,6 +87,13 @@ Useful helpers:
 Each exported Lottie file must be at most 512 KB and loop cleanly (`state(0) ==
 state(duration)` unless `jump=True` is passed to `keys`).
 
+### Fading
+
+Fade what comes and goes with its layer: `s.layer(opacity=keys(...))`. A
+group's opacity goes to each of its shapes by itself, as Lottie has it, so
+whatever they cover shows through them while it changes; a layer's is the
+finished picture's. A group will do for shapes that don't overlap.
+
 ## Intro pictures
 
 Place scripts in `highlights/intro/*.py` defining `scene()`, or `computer()` /

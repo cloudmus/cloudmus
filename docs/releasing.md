@@ -125,7 +125,20 @@ keep the original newest-first order.
    git commit -am "Release <x.y.z>"
    ```
 
-6. Create an annotated tag on that commit whose message is the version
+6. If this release has highlight slides (`highlights/<x.y.z>/`), build and
+   publish them to the site **before** pushing the tag, so users upgrading
+   right after the release already see them (`docs/highlights.md`). A release
+   without slides is fine — the dialogs then show the release notes alone.
+   Publishing to `cloudmus-site` (a separate repository) is manual:
+
+   ```bash
+   python highlights/build.py --out <cloudmus-site>/highlights/v1
+   ```
+
+   Make sure `cloudmus-site`'s build copies `highlights/` into its output
+   before deploying.
+
+7. Create an annotated tag on that commit whose message is the version
    followed by that release's changelog bullets, merge the branch into
    `master` and `develop`, and push all three:
 
