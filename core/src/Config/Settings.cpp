@@ -444,6 +444,16 @@ void Settings::setSkippedUpdateVersion(const QString& version)
     settings_.setValue(QStringLiteral("updates/skippedVersion"), version);
 }
 
+QString Settings::highlightsSeenVersion() const
+{
+    return settings_.value(QStringLiteral("highlights/seenVersion")).toString();
+}
+
+void Settings::setHighlightsSeenVersion(const QString& version)
+{
+    settings_.setValue(QStringLiteral("highlights/seenVersion"), version);
+}
+
 bool Settings::closeMinimizesToTray() const
 {
     return settings_.value(QStringLiteral("window/closeMinimizesToTray"), true).toBool();

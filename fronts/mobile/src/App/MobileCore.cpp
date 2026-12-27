@@ -35,7 +35,9 @@ MobileCore::MobileCore(const Paths& paths, QObject* parent)
     , pulseScreen_(core_.audioPulse(), core_.logoSound())
 #endif
     , updates_(core_.settings())
+    , highlightsFeed_(*updates_.network(), Intro::Device::Phone, Highlights::Feed::defaultCacheDir())
     , updateScreen_(updates_)
+    , highlightsScreen_(highlightsFeed_, updates_, core_.settings())
     , signInHelper_(updates_)
     , viewSession_(core_)
 {
@@ -60,7 +62,20 @@ void MobileCore::setUpUpdates(const QString& updatesDir)
     // update-feed.txt in the app's external files).
     const QString from = qEnvironmentVariable("CLOUDMUS_UPDATE_FROM");
     const QUrl testFeed(qEnvironmentVariable("CLOUDMUS_UPDATE_FEED"));
+    const QUrl testHighlightsFeed(qEnvironmentVariable("CLOUDMUS_HIGHLIGHTS_FEED"));
     const QString version = from.isEmpty() ? QStringLiteral(CLOUDMUS_MOBILE_VERSION) : from;
+    highlightsFeed_.setVersion(version);
+    if (testHighlightsFeed.isValid() && !testHighlightsFeed.isEmpty())
+        highlightsFeed_.setUrl(testHighlightsFeed);
+    updateScreen_.setHighlights(&highlightsFeed_, core_.settings(), &core_.translator());
+    highlightsScreen_.setTranslator(&core_.translator());
+    highlightsScreen_.setCheckDevBuildsProvider([this] { return updateScreen_.checkDevBuilds(); });
+    connect(
+        &highlightsScreen_, &ViewModel::HighlightsScreen::stepTaken, &core_.analytics(), &Analytics::recordHighlights);
+    connect(&updateScreen_, &ViewModel::UpdateScreen::stepTaken, &core_.analytics(),
+        [this](const QString& step) { core_.analytics().recordUpdate(step); });
+    connect(&updateScreen_, &ViewModel::UpdateScreen::offered, &core_.analytics(),
+        [this](bool manual) { core_.analytics().recordUpdate(QStringLiteral("offered"), manual); });
     // Developer tools' update server, if any (PlatformSettings::updateServer).
     auto configure = [this, version, testFeed] {
         QUrl feed = testFeed;

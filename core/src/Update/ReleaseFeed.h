@@ -72,4 +72,13 @@ std::optional<Release> releaseOf(const QList<Release>& releases, const Version& 
 // The releases newer than `current`, if any.
 std::optional<PendingUpdate> pendingUpdate(const QList<Release>& releases, const Version& current);
 
+// User-Agent header shared by update and highlights requests.
+QString userAgent(const QString& currentVersion);
+
+// "3 October 2026".
+QString releaseDate(const QDate& date);
+
+// Release notes as Markdown, newest first.
+QString formatReleaseNotes(const QList<Release>& releases);
+
 } // namespace Update

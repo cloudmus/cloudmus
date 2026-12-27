@@ -1,9 +1,11 @@
 #include "ReleaseFeed.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLocale>
 #include <QRegularExpression>
 
 #include <algorithm>
@@ -121,6 +123,32 @@ std::optional<PendingUpdate> pendingUpdate(const QList<Release>& releases, const
     if (update.releases.isEmpty())
         return std::nullopt;
     return update;
+}
+
+QString userAgent(const QString& currentVersion)
+{
+    return currentVersion.isEmpty() ? QStringLiteral("CloudMus") : QStringLiteral("CloudMus/%1").arg(currentVersion);
+}
+
+QString releaseDate(const QDate& date)
+{
+    // QLocale::LongFormat would add the weekday.
+    return QLocale().toString(date, QStringLiteral("d MMMM yyyy"));
+}
+
+QString formatReleaseNotes(const QList<Release>& releases)
+{
+    QString notes;
+    for (const Release& release : releases) {
+        notes += QStringLiteral("**%1**").arg(release.name);
+        if (release.published.isValid())
+            notes += QStringLiteral(" · %1").arg(releaseDate(release.published));
+        notes += QStringLiteral("\n\n");
+        notes
+            += release.notes.isEmpty() ? QCoreApplication::translate("UpdateScreen", "No description.") : release.notes;
+        notes += QStringLiteral("\n\n");
+    }
+    return notes;
 }
 
 } // namespace Update

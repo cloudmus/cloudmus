@@ -280,18 +280,25 @@ int main(int argc, char** argv)
     // otherwise is neither checked at startup nor older than any release.
     // --update-feed=<url>: from a feed of one's own (GitHub's releases
     // JSON), with a package not released yet.
+    // --highlights-feed=<url>: release highlights index from a URL of one's own.
     QString updateVersion = QStringLiteral(CLOUDMUS_VERSION);
     QUrl updateFeed;
+    QUrl highlightsFeed;
     for (const QString& argument : app.arguments()) {
         if (argument.startsWith(QLatin1String("--update-from=")))
             updateVersion = argument.mid(QLatin1String("--update-from=").size());
         else if (argument.startsWith(QLatin1String("--update-feed=")))
             updateFeed = QUrl(argument.mid(QLatin1String("--update-feed=").size()));
+        else if (argument.startsWith(QLatin1String("--highlights-feed=")))
+            highlightsFeed = QUrl(argument.mid(QLatin1String("--highlights-feed=").size()));
     }
     if (updateFeed.isValid())
         core.updates().configure(updateVersion, updateFeed);
     else
         core.updates().configure(updateVersion);
+    core.highlightsFeed().setVersion(updateVersion);
+    if (highlightsFeed.isValid())
+        core.highlightsFeed().setUrl(highlightsFeed);
     Config::Settings& settings = core.settings();
     Rpc::SourceManager& sourceManager = core.sourceManager();
     Playback::PlaybackController& playback = core.playback();

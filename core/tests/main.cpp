@@ -16,6 +16,8 @@ QObject* makeCachingTest();
 QObject* makeConnectivityTest();
 QObject* makeCoverArtCacheTest();
 QObject* makeDownloadsTest();
+QObject* makeHighlightsFeedTest();
+QObject* makeHighlightsScreenTest();
 QObject* makeI18nTest();
 QObject* makeImageCaptionTest();
 QObject* makeIntroArtTest();
@@ -76,6 +78,8 @@ int main(int argc, char** argv)
              Tests::makeConnectivityTest,
              Tests::makeCoverArtCacheTest,
              Tests::makeDownloadsTest,
+             Tests::makeHighlightsFeedTest,
+             Tests::makeHighlightsScreenTest,
              Tests::makeI18nTest,
              Tests::makeImageCaptionTest,
              Tests::makeIntroArtTest,

@@ -37,6 +37,7 @@
 #include <memory>
 
 #include <QClipboard>
+#include <QCryptographicHash>
 
 #include "AmbientClock.h"
 #include "AuraImageProvider.h"
@@ -44,12 +45,14 @@
 #include "CoverImageProvider.h"
 #include "EmojiImageProvider.h"
 #include "FakeBackend.h"
+#include "FakeUpstream.h"
 #include "FolderModel.h"
 #include "ImitatedMusic.h"
 #include "Host.h"
 #include "Localizer.h"
 #include "LogoSound.h"
 #include "LogModel.h"
+#include "LottieSample.h"
 #include "MobileCore.h"
 #include "HostMedia.h"
 #include "Platform.h"
@@ -8171,6 +8174,115 @@ private slots:
         QVERIFY(theme->setProperty("scale", 1.0));
     }
 
+    void highlightsScreenOverRemoteObjectsAndReconnect()
+    {
+        const auto forget = [] {
+            Config::Settings s;
+            s.setHighlightsSeenVersion(QString());
+            s.setLanguage(QString());
+            QSettings().remove(QStringLiteral("ui/language"));
+            qunsetenv("CLOUDMUS_UPDATE_FROM");
+            qunsetenv("CLOUDMUS_UPDATE_FEED");
+            qunsetenv("CLOUDMUS_HIGHLIGHTS_FEED");
+        };
+        forget();
+        const auto guard = qScopeGuard(forget);
+
+        Tests::FakeUpstream upstream;
+        const QString h8 = QString::fromLatin1(
+            QCryptographicHash::hash(Tests::kLottieSample, QCryptographicHash::Sha256).toHex().left(8));
+        const QString artRel = QStringLiteral("0.9.2/mobile-hl-%1.json").arg(h8);
+        upstream.bodies.insert(QStringLiteral("/") + artRel, Tests::kLottieSample);
+        upstream.bodies.insert(QStringLiteral("/index.json"),
+            QJsonDocument(QJsonObject { { QStringLiteral("releases"),
+                              QJsonArray { QJsonObject {
+                                  { QStringLiteral("version"), QStringLiteral("0.9.2") },
+                                  { QStringLiteral("slides"),
+                                      QJsonArray { QJsonObject {
+                                          { QStringLiteral("id"), QStringLiteral("m1") },
+                                          { QStringLiteral("seed"), QStringLiteral("CloudMus · M") },
+                                          { QStringLiteral("art"), artRel },
+                                          { QStringLiteral("texts"),
+                                              QJsonObject {
+                                                  { QStringLiteral("en"),
+                                                      QJsonObject {
+                                                          { QStringLiteral("title"), QStringLiteral("Mobile EN") },
+                                                          { QStringLiteral("text"), QStringLiteral("Desktop text") },
+                                                          { QStringLiteral("textPhone"), QStringLiteral("Phone text") },
+                                                      } },
+                                                  { QStringLiteral("ru"),
+                                                      QJsonObject {
+                                                          { QStringLiteral("title"), QStringLiteral("Мобильный RU") },
+                                                          { QStringLiteral("text"), QStringLiteral("Текст RU") },
+                                                      } },
+                                              } },
+                                      } } },
+                              } } } })
+                .toJson());
+        const QString apkName = QStringLiteral("CloudMus-0.9.2%1").arg(Update::platformAssetSuffix());
+        upstream.bodies.insert(QStringLiteral("/releases.json"),
+            QJsonDocument(QJsonArray { QJsonObject {
+                              { QStringLiteral("tag_name"), QStringLiteral("0.9.2") },
+                              { QStringLiteral("body"), QStringLiteral("- mobile notes") },
+                              { QStringLiteral("html_url"), QStringLiteral("https://example.org/releases/0.9.2") },
+                              { QStringLiteral("published_at"), QStringLiteral("2026-09-10T12:00:00Z") },
+                              { QStringLiteral("draft"), false },
+                              { QStringLiteral("prerelease"), false },
+                              { QStringLiteral("assets"),
+                                  QJsonArray { QJsonObject {
+                                      { QStringLiteral("name"), apkName },
+                                      { QStringLiteral("browser_download_url"), upstream.url(QStringLiteral("/pkg")) },
+                                      { QStringLiteral("size"), 1024 },
+                                  } } },
+                          } })
+                .toJson());
+
+        qputenv("CLOUDMUS_UPDATE_FROM", "0.9.2");
+        qputenv("CLOUDMUS_UPDATE_FEED", upstream.url(QStringLiteral("/releases.json")).toUtf8());
+        qputenv("CLOUDMUS_HIGHLIGHTS_FEED", upstream.url(QStringLiteral("/index.json")).toUtf8());
+
+        QTemporaryDir dir;
+        App::MobileCore core({ dir.filePath("core.ini") });
+        auto host = std::make_unique<Remote::Host>(core, dir.filePath("core.sock"));
+        Ui::Backend backend(dir.filePath("core.sock"));
+        QTRY_VERIFY_WITH_TIMEOUT(backend.ready(), 5000);
+
+        QQmlEngine engine;
+        Ui::Localizer localizer(backend, engine);
+        localizer.setSetting(QStringLiteral("en"));
+        QTRY_COMPARE(core.core().translator().language(), QStringLiteral("en"));
+
+        QObject* hl = backend.highlightsScreen();
+        QVERIFY(hl != nullptr);
+        QCOMPARE(hl->property("open").toBool(), false);
+
+        QMetaObject::invokeMethod(hl, "show");
+        QTRY_VERIFY_WITH_TIMEOUT(hl->property("open").toBool() && !hl->property("loading").toBool(), 5000);
+        QCOMPARE(hl->property("version").toString(), QStringLiteral("0.9.2"));
+        QVERIFY(hl->property("notes").toString().contains(QStringLiteral("- mobile notes")));
+        const QVariantList enSlides = hl->property("slides").toList();
+        QCOMPARE(enSlides.size(), 1);
+        QCOMPARE(enSlides.first().toMap().value(QStringLiteral("title")).toString(), QStringLiteral("Mobile EN"));
+        QCOMPARE(enSlides.first().toMap().value(QStringLiteral("text")).toString(), QStringLiteral("Phone text"));
+
+        // UI language change propagates to MobileCore and retranslates slides on the replica.
+        localizer.setSetting(QStringLiteral("ru"));
+        QTRY_COMPARE(hl->property("slides").toList().first().toMap().value(QStringLiteral("title")).toString(),
+            QStringLiteral("Мобильный RU"));
+
+        QMetaObject::invokeMethod(hl, "slidesSeen");
+        QTRY_COMPARE(core.core().settings().highlightsSeenVersion(), QStringLiteral("0.9.2"));
+        QMetaObject::invokeMethod(hl, "close");
+        QTRY_COMPARE(hl->property("open").toBool(), false);
+
+        // Reconnect: host goes down and comes back; highlightsScreen stays wired.
+        host.reset();
+        QTRY_VERIFY(!backend.ready());
+        host = std::make_unique<Remote::Host>(core, dir.filePath("core.sock"));
+        QTRY_VERIFY_WITH_TIMEOUT(backend.ready(), 10000);
+        QCOMPARE(backend.highlightsScreen(), hl);
+        QCOMPARE(hl->property("open").toBool(), false);
+    }
 };
 
 int main(int argc, char** argv)

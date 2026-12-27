@@ -12,7 +12,9 @@ DesktopCore::DesktopCore(QObject* parent)
     , hotkeys_(settings())
     , hotkeyDispatcher_(nowPlaying(), hotkeys_)
     , updates_(settings())
+    , highlightsFeed_(*updates_.network(), Intro::Device::Computer, Highlights::Feed::defaultCacheDir())
     , updateScreen_(updates_)
+    , highlightsScreen_(highlightsFeed_, updates_, settings())
     , browserSignIn_(settings(), authStates(), sourceManager(), sourcePage())
     , starPrompt_(settings(), analytics())
     , introduction_(settings())
@@ -29,6 +31,10 @@ DesktopCore::DesktopCore(QObject* parent)
     updateScreen_.setDownloadPath(&Update::Installer::downloadPath);
     if (const QString reason = Update::Installer::unavailableReason(); !reason.isEmpty())
         updateScreen_.setInstallUnavailable(reason);
+    updateScreen_.setHighlights(&highlightsFeed_, settings(), &translator());
+    highlightsScreen_.setTranslator(&translator());
+    highlightsScreen_.setCheckDevBuildsProvider([this] { return updateScreen_.checkDevBuilds(); });
+    connect(&highlightsScreen_, &ViewModel::HighlightsScreen::stepTaken, &analytics(), &Analytics::recordHighlights);
     connect(&trackDeletion(), &TrackDeletion::deleted, &browse_, &ViewModel::Browse::dropTracks);
     connect(&hotkeyDispatcher_, &Hotkeys::Dispatcher::cueRequested, &cuePlayer_, &Playback::CuePlayer::play);
     connect(&playback(), &Playback::PlaybackController::trackChanged, &starPrompt_,

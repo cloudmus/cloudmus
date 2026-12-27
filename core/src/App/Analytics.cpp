@@ -267,6 +267,11 @@ void Analytics::recordUpdate(const QString& action, bool manual)
     record(QStringLiteral("update"), params);
 }
 
+void Analytics::recordHighlights(const QString& action)
+{
+    record(QStringLiteral("highlights"), { { QStringLiteral("action"), action } });
+}
+
 void Analytics::recordTrackFeedback(const QString& sourceId, const QString& action)
 {
     record(QStringLiteral("track_feedback"),

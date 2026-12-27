@@ -98,9 +98,10 @@ public final class CoreBridge {
 
     // To try an update: update-feed.txt in the app's external files
     // (Android/data/app.cloudmus.mobile/files, which adb can write) holds a
-    // feed's URL (GitHub's releases JSON), and optionally on a second line the
-    // version to pretend to be. App::MobileCore reads them from the
-    // environment, as the desktop's --update-feed and --update-from.
+    // feed's URL (GitHub's releases JSON), optionally on a second line the
+    // version to pretend to be, and optionally on a third line a release
+    // highlights index URL. App::MobileCore reads them from the environment,
+    // as the desktop's --update-feed, --update-from and --highlights-feed.
     private static void useTestUpdateFeed(Context context) {
         File dir = context.getExternalFilesDir(null);
         File file = dir != null ? new File(dir, "update-feed.txt") : null;
@@ -112,6 +113,8 @@ public final class CoreBridge {
                 android.system.Os.setenv("CLOUDMUS_UPDATE_FEED", lines.get(0).trim(), true);
             if (lines.size() > 1 && !lines.get(1).trim().isEmpty())
                 android.system.Os.setenv("CLOUDMUS_UPDATE_FROM", lines.get(1).trim(), true);
+            if (lines.size() > 2 && !lines.get(2).trim().isEmpty())
+                android.system.Os.setenv("CLOUDMUS_HIGHLIGHTS_FEED", lines.get(2).trim(), true);
             CmLog.i("CoreBridge", "update feed for trying: " + lines);
         } catch (Exception error) {
             CmLog.e("CoreBridge", "read " + file, error);

@@ -6,6 +6,8 @@
 
 #include "Core.h"
 #include "DownloadsScreen.h"
+#include "Feed.h"
+#include "HighlightsScreen.h"
 #include "ImitatedMusic.h"
 #include "LibraryScreen.h"
 #include "MainScreen.h"
@@ -67,6 +69,7 @@ public:
     ViewModel::SourceSettingsScreen& sourceSettingsScreen() { return sourceSettingsScreen_; }
     ViewModel::PulseScreen& pulseScreen() { return pulseScreen_; }
     ViewModel::UpdateScreen& updateScreen() { return updateScreen_; }
+    ViewModel::HighlightsScreen& highlightsScreen() { return highlightsScreen_; }
     ViewModel::SignInHelperDownload& signInHelper() { return signInHelper_; }
     ViewModel::RemoteControl& remoteControl() { return core_.remoteControl(); }
     ViewModel::ViewSession& viewSession() { return viewSession_; }
@@ -119,7 +122,9 @@ private:
 #endif
     ViewModel::PulseScreen pulseScreen_;
     Update::UpdateChecker updates_;
+    Highlights::Feed highlightsFeed_;
     ViewModel::UpdateScreen updateScreen_;
+    ViewModel::HighlightsScreen highlightsScreen_;
     ViewModel::SignInHelperDownload signInHelper_;
     ViewModel::ViewSession viewSession_;
 };
