@@ -6052,7 +6052,7 @@ private slots:
                 QTRY_COMPARE(item->property("status").toInt(), 1); // Image.Ready
             }
         });
-        QCOMPARE(logos, 5);
+        QCOMPARE(logos, 6);
         QCOMPARE(mascots.size(), 2);
         for (QQuickItem* mascot : mascots) {
             QVERIFY(mascot->property("running").toBool());

@@ -20,6 +20,7 @@ QObject* makeI18nTest();
 QObject* makeImageCaptionTest();
 QObject* makeIntroArtTest();
 QObject* makeIntroSlidesTest();
+QObject* makeLottieAnimationTest();
 QObject* makeNowPlayingTest();
 QObject* makeOutboxTest();
 QObject* makeParallelDownloadTest();
@@ -79,6 +80,7 @@ int main(int argc, char** argv)
              Tests::makeImageCaptionTest,
              Tests::makeIntroArtTest,
              Tests::makeIntroSlidesTest,
+             Tests::makeLottieAnimationTest,
              Tests::makeNowPlayingTest,
              Tests::makeOutboxTest,
              Tests::makeParallelDownloadTest,

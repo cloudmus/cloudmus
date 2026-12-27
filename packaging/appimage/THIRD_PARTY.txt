@@ -1,0 +1,4 @@
+ThorVG 0.15.16 (Lottie rendering) and its bundled RapidJSON parser are
+statically linked under the MIT License. Their notices are in About →
+License and the CloudMus source tree, under core/third_party/thorvg/.
+https://github.com/thorvg/thorvg/releases/tag/v0.15.16

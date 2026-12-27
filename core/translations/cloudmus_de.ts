@@ -1594,6 +1594,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Spielt einen Ton ab, der sagt, was getan wurde</translation>
     </message>
     <message>
+        <source>Plays Lottie animations</source>
+        <translation>Spielt Lottie-Animationen ab</translation>
+    </message>
+    <message>
         <source>Plays next: %1</source>
         <translation>Als Nächstes: %1</translation>
     </message>

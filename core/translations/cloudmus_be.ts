@@ -1602,6 +1602,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Прайгравае гук пра зробленае</translation>
     </message>
     <message>
+        <source>Plays Lottie animations</source>
+        <translation>Прайграе анімацыі Lottie</translation>
+    </message>
+    <message>
         <source>Plays next: %1</source>
         <translation>Іграе наступным: %1</translation>
     </message>

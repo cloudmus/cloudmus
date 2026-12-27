@@ -342,6 +342,7 @@ if(BUILD_TESTING AND NOT ANDROID)
             tests/ImageCaptionTest.cpp
             tests/IntroArtTest.cpp
             tests/IntroSlidesTest.cpp
+            tests/LottieAnimationTest.cpp
             tests/NowPlayingTest.cpp
             tests/OutboxTest.cpp
             tests/ParallelDownloadTest.cpp

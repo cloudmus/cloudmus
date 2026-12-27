@@ -1594,6 +1594,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
         <translation>Toca um som a dizer o que fez</translation>
     </message>
     <message>
+        <source>Plays Lottie animations</source>
+        <translation>Reproduz animações Lottie</translation>
+    </message>
+    <message>
         <source>Plays next: %1</source>
         <translation>A seguir: %1</translation>
     </message>

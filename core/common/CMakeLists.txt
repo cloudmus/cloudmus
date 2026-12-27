@@ -4,7 +4,11 @@
 # its own, which has none of the core.
 # Expects from the including project: C++20, AUTOMOC, the Qt6 Core and Gui
 # targets.
+add_subdirectory(../third_party/thorvg thorvg)
+
 add_library(cloudmus-common STATIC
+    ../src/Lottie/Animation.h
+    ../src/Lottie/Animation.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Power/PowerSaver.h
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Power/PowerSaver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Power/AmbientClock.h
@@ -25,6 +29,7 @@ add_library(cloudmus-common STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Covers/ImageCaption.h
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Covers/MeshAura.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Covers/MeshAura.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/About/Licenses.h
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/About/People.h
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Intro/Art.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Intro/Art.h
@@ -37,6 +42,7 @@ add_library(cloudmus-common STATIC
 target_include_directories(cloudmus-common PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Power
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Loader
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Lottie
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Files
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/I18n
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Covers
@@ -45,7 +51,7 @@ target_include_directories(cloudmus-common PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Qr
 )
 target_include_directories(cloudmus-common PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/qrcodegen)
-target_link_libraries(cloudmus-common PUBLIC Qt6::Core Qt6::Gui)
+target_link_libraries(cloudmus-common PUBLIC Qt6::Core Qt6::Gui PRIVATE cloudmus-thorvg)
 set_target_properties(cloudmus-common PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 

@@ -1594,6 +1594,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
         <translation>Joue un son indiquant ce qui a été fait</translation>
     </message>
     <message>
+        <source>Plays Lottie animations</source>
+        <translation>Lit les animations Lottie</translation>
+    </message>
+    <message>
         <source>Plays next: %1</source>
         <translation>À suivre : %1</translation>
     </message>

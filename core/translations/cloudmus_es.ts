@@ -1594,6 +1594,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Reproduce un sonido que indica lo que hizo</translation>
     </message>
     <message>
+        <source>Plays Lottie animations</source>
+        <translation>Reproduce animaciones Lottie</translation>
+    </message>
+    <message>
         <source>Plays next: %1</source>
         <translation>Sonará a continuación: %1</translation>
     </message>

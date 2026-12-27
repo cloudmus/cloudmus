@@ -337,6 +337,8 @@ Page {
                               what: qsTr("The interface, on the desktop and on phones") },
                             { logo: "qrc:/about/mpv.svg", name: "mpv", url: "https://mpv.io",
                               what: qsTr("Plays the music") },
+                            { logo: "qrc:/about/thorvg.svg", tinted: true, name: "ThorVG", url: "https://www.thorvg.org",
+                              what: qsTr("Plays Lottie animations") },
                             { logo: "qrc:/about/cpp.svg", name: "C++", url: "https://isocpp.org",
                               what: qsTr("The app itself") },
                             // Black: the text's color, for the dark theme.
