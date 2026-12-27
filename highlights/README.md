@@ -75,7 +75,8 @@ Useful helpers:
   `in_cubic`, `out_back`, `hold`.
 - `lib.app`: the app drawn simply, in its dark palette: `window`, `hero`,
   `list_header`, `phone`, `phone_status`, `phone_header`, `mini_player`, `row`,
-  `cover`, `aura`, `controls`, `seek`, and `hand`, a pointing finger. Titles are
+  `cover`, `aura`, `controls`, `seek`, `source`, `source_row`, and `hand`, a
+  pointing finger. Titles are
   bars: a picture has no words, they'd need translating.
 - `lib.parts`: `ACCENT`, `WHITE`, `GLASS`, `GLASS_EDGE`, `glass_panel`, `badge`,
   `pointer`, `tap_ripple`, `floating`.
@@ -89,7 +90,8 @@ state(duration)` unless `jump=True` is passed to `keys`).
 ## Intro pictures
 
 Place scripts in `highlights/intro/*.py` defining `scene()`, or `computer()` /
-`phone()` (no `texts.json` or `SEED` needed).
+`phone()` (no `texts.json` or `SEED` needed). The words and the background's
+seeds are in `core/src/Intro/Slides.cpp`; a picture is named after its `art`.
 
 ## Building and previewing
 
