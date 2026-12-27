@@ -227,6 +227,9 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     auto* introductionAction = new QAction(tr("Introduction"), this);
     introductionAction->setMenuRole(QAction::ApplicationSpecificRole);
     connect(introductionAction, &QAction::triggered, &core.introduction(), &App::Introduction::open);
+    auto* whatsNewAction = new QAction(tr("What's New"), this);
+    whatsNewAction->setMenuRole(QAction::ApplicationSpecificRole);
+    connect(whatsNewAction, &QAction::triggered, &core.highlightsScreen(), &ViewModel::HighlightsScreen::show);
     auto* aboutAction = new QAction(tr("About CloudMus"), this);
     aboutAction->setMenuRole(QAction::AboutRole);
     connect(aboutAction, &QAction::triggered, this, &MainWindow::showAboutDialog);
@@ -249,6 +252,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
         settingsAction->setIcon(glyph("tune"));
         updatesAction->setIcon(glyph("upgrade"));
         introductionAction->setIcon(glyph("info"));
+        whatsNewAction->setIcon(glyph("star_border"));
         aboutAction->setIcon(glyph("cloudmus"));
         quitAction->setIcon(glyph("logout"));
     });
@@ -271,6 +275,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
         appMenu->addAction(settingsAction);
         appMenu->addAction(updatesAction);
         appMenu->addAction(introductionAction);
+        appMenu->addAction(whatsNewAction);
         appMenu->addAction(aboutAction);
         appMenu->addSeparator();
         appMenu->addAction(quitAction);
@@ -286,6 +291,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
         appMenu->addAction(settingsAction);
         appMenu->addAction(updatesAction);
         appMenu->addAction(introductionAction);
+        appMenu->addAction(whatsNewAction);
         appMenu->addAction(aboutAction);
         appMenu->addSeparator();
         appMenu->addAction(quitAction);
@@ -318,6 +324,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
         menu->addAction(settingsAction);
         menu->addAction(updatesAction);
         menu->addAction(introductionAction);
+        menu->addAction(whatsNewAction);
         menu->addAction(aboutAction);
         menu->addSeparator();
         menu->addAction(quitAction);

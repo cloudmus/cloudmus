@@ -354,11 +354,15 @@ int main(int argc, char** argv)
     QApplication::setQuitOnLastWindowClosed(false); // closing to tray must not exit the app
 
     // --introduction: show the first launch's slides, to try them. Before the
-    // window, which opens with them.
-    if (app.arguments().contains(QLatin1String("--introduction")))
+    // window, which opens with them. That's no new install; one that is has
+    // them open by itself.
+    bool newInstall = false;
+    if (app.arguments().contains(QLatin1String("--introduction"))) {
         core.introduction().open();
-    else
+    } else {
         core.introduction().openIfNew();
+        newInstall = core.introduction().isOpen();
+    }
     Ui::WindowHost windowHost(core);
     // A later launch brings this window up; a duplicate start at login
     // mustn't. Its arguments (a track file to queue, say) are not acted on
@@ -560,7 +564,7 @@ int main(int argc, char** argv)
         });
 #endif
 
-    Ui::UpdateFlow updateFlow(core.updateScreen(), windowHost, core.analytics());
+    Ui::UpdateFlow updateFlow(core.updateScreen(), core.highlightsScreen(), windowHost, core.analytics());
     // --star-prompt: show the GitHub star prompt right away, to try it,
     // without counting days or remembering it was shown.
     Ui::StarPromptFlow starPromptFlow(
@@ -618,6 +622,7 @@ int main(int argc, char** argv)
     } else {
         windowHost.show();
     }
+    updateFlow.showWhatsNewAfterUpdate(newInstall);
     updateFlow.checkAtStartup();
 
     return QApplication::exec();
