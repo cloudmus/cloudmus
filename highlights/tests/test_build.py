@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from build import build_intro, build_releases, main, read_supported_languages
+from build import HIGHLIGHTS_DIR, build_intro, build_releases, main, read_supported_languages
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 LANGUAGES_CPP = REPO_ROOT / "core" / "src" / "I18n" / "Languages.cpp"
@@ -338,3 +338,8 @@ def phone():
     assert (intro_out / "start-page-computer.json").is_file()
     assert (intro_out / "start-page-phone.json").is_file()
     assert not (intro_out / "index.json").exists()
+
+
+def test_the_slides_of_this_checkout_build(tmp_path: Path) -> None:
+    assert build_releases(HIGHLIGHTS_DIR, tmp_path / "out") == []
+    assert build_intro(HIGHLIGHTS_DIR, tmp_path / "intro") == []

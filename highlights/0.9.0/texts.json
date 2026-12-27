@@ -2,7 +2,8 @@
   "order": [
     "queue-reorder",
     "queue-remove",
-    "web-remote"
+    "web-remote",
+    "room-speakers"
   ],
   "slides": {
     "queue-reorder": {
@@ -121,6 +122,40 @@
       "ru": {
         "title": "Пульт на любом телефоне",
         "text": "Включите веб-пульт в настройках и покажите QR-код. Музыку сможет выбирать каждый в вашей сети Wi-Fi, устанавливать ничего не нужно."
+      }
+    },
+    "room-speakers": {
+      "en": {
+        "title": "Surround sound from your phones",
+        "text": "Connect phones to the remote and set them around the room: front, center, rear, subwoofer. Each plays its own channel, as in a 5.1 system, and a microphone evens them out."
+      },
+      "be": {
+        "title": "Аб'ёмны гук з вашых тэлефонаў",
+        "text": "Падключыце тэлефоны да пульта і расстаўце іх па пакоі: спераду, у цэнтры, ззаду, сабвуфер. Кожны грае свой канал, як у сістэме 5.1, а мікрафон іх падладзіць."
+      },
+      "de": {
+        "title": "Raumklang aus Ihren Handys",
+        "text": "Verbinden Sie Handys mit der Fernbedienung und verteilen Sie sie im Raum: vorn, Mitte, hinten, Subwoofer. Jedes spielt seinen eigenen Kanal wie in einem 5.1-System, das Mikrofon gleicht sie ab."
+      },
+      "es": {
+        "title": "Sonido envolvente con tus móviles",
+        "text": "Conecta móviles al mando y repártelos por la sala: delante, centro, detrás, subwoofer. Cada uno reproduce su canal, como en un sistema 5.1, y el micrófono los iguala."
+      },
+      "fr": {
+        "title": "Un son surround avec vos téléphones",
+        "text": "Connectez des téléphones à la télécommande et placez-les dans la pièce : avant, centre, arrière, caisson. Chacun joue son canal, comme un système 5.1, et le micro les accorde."
+      },
+      "it": {
+        "title": "Audio surround dai tuoi telefoni",
+        "text": "Collega i telefoni al telecomando e disponili nella stanza: davanti, centro, dietro, subwoofer. Ognuno riproduce il suo canale, come in un sistema 5.1, e il microfono li allinea."
+      },
+      "pt": {
+        "title": "Som surround com os seus telemóveis",
+        "text": "Ligue telemóveis ao comando e distribua-os pela sala: frente, centro, trás, subwoofer. Cada um toca o seu canal, como num sistema 5.1, e o microfone acerta-os."
+      },
+      "ru": {
+        "title": "Объёмный звук из ваших телефонов",
+        "text": "Подключите телефоны к пульту и расставьте по комнате: спереди, в центре, сзади, сабвуфер. Каждый играет свой канал, как в системе 5.1, а микрофон их подстроит."
       }
     }
   }

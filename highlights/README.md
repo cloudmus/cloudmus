@@ -51,17 +51,19 @@ centre and `y` pointing down. All times are in milliseconds. Shapes, groups, and
 layers draw in painter's order (later calls draw on top).
 
 ```python
-from lib.lottie import Scene, keys
-from lib.parts import ACCENT, WHITE, floating, glass_panel, track_row
+from lib import app
+from lib.lottie import Scene
+from lib.parts import floating
 
 SEED = "CloudMus · Queue"
 
 def scene() -> Scene:
     s = Scene(3200)
-    layer = s.layer(clip=(-140, -140, 280, 280, 16))
-    root = layer.group(y=floating(4, 3200))
-    glass_panel(root, -120, -90, 240, 180, radius=16)
-    track_row(root, -104, -50, 208, 44, cover=ACCENT, playing=True)
+    window = s.layer().group(y=floating(4, 3200))
+    app.window(window)
+    app.hero(window, 0)
+    for i in range(5):
+        app.row(window, app.LIST_X, app.LIST_Y + 24 + i * 32, app.LIST_W, 32, i, current=i == 0)
     return s
 ```
 
@@ -71,9 +73,12 @@ Useful helpers:
   `loop(fn, period_ms, steps)`, `Linear`, `Radial`.
   Easings: `linear`, `in_out_sine`, `in_out_quad`, `in_out_cubic`, `out_cubic`,
   `in_cubic`, `out_back`, `hold`.
-- `lib.parts`: `ACCENT`, `WHITE`, `GLASS`, `GLASS_EDGE`, `glass_panel`,
-  `phone_frame`, `window_frame`, `badge`, `track_row`, `pointer`, `finger`,
-  `tap_ripple`, `floating`.
+- `lib.app`: the app drawn simply, in its dark palette: `window`, `hero`,
+  `list_header`, `phone`, `phone_status`, `phone_header`, `mini_player`, `row`,
+  `cover`, `aura`, `controls`, `seek`, and `hand`, a pointing finger. Titles are
+  bars: a picture has no words, they'd need translating.
+- `lib.parts`: `ACCENT`, `WHITE`, `GLASS`, `GLASS_EDGE`, `glass_panel`, `badge`,
+  `pointer`, `tap_ripple`, `floating`.
 - `lib.svgpath`: `load_svg`, `parse_svg_path` (icons live in
   `core/resources/icons/symbols/<name>.svg`, plus `logo`, `cloud`,
   `yandex-music`, `youtube-music`, `local-folder`).

@@ -1,7 +1,8 @@
 """A track is dragged up the queue, and the others make way."""
 
+from lib import app
 from lib.lottie import Group, Scene, keys
-from lib.parts import finger, floating, phone_frame, pointer, tap_ripple, track_row, window_frame
+from lib.parts import pointer, tap_ripple
 
 SEED = "CloudMus · Queue"
 
@@ -9,75 +10,78 @@ DURATION = 5600
 GRAB, LIFT, FIRST, SECOND, DROP = 900, 1050, 1700, 2300, 2700
 # The list goes and comes back in its first order.
 FADE_OUT, HIDDEN, BACK = 4500, 4850, 5200
+PLAYING, MOVED = 0, 4
 
 
-def _queue(scene: Scene, x: float, top: float, w: float, h: float, step: float, count: int, grip: bool) -> Group:
-    """``count`` rows; the one at 3 goes to 1. Returns the layer, for what's over it."""
-    layer = scene.layer()
-    listing = layer.group(
-        y=floating(3, 2800),
-        opacity=keys((0, 1), (FADE_OUT, 1), (HIDDEN, 0), (BACK, 1), (DURATION, 1)),
-    )
-    lengths = ((0.62, 0.4), (0.78, 0.5), (0.5, 0.34), (0.7, 0.42), (0.58, 0.46), (0.74, 0.36))
+def _queue(listing: Group, x: float, top: float, w: float, h: float, count: int, grip: bool) -> float:
+    """``count`` rows, MOVED going up by two. Returns where it was, its middle."""
     for i in range(count):
-        if i == 3:
+        if i == MOVED:
             continue
-        # Rows 1 and 2 step down as the dragged one passes each.
-        passed = {2: LIFT + 250, 1: FIRST + 200}.get(i)
+        # Each steps down as the dragged one passes it.
+        passed = {MOVED - 1: LIFT + 250, MOVED - 2: FIRST + 200}.get(i)
         y = 0 if passed is None else keys(
-            (0, 0), (passed, 0), (passed + 260, step, "in_out_cubic"), (HIDDEN, step), (HIDDEN + 1, 0), (DURATION, 0)
-        )
-        title, artist = lengths[i]
-        track_row(listing.group(y=y), x, top + i * step, w, h, i, title=title, artist=artist, grip=grip)
-    # On top of the others, a little larger while it's held.
-    y3 = top + 3 * step + h / 2
+            (0, 0), (passed, 0), (passed + 260, h, "in_out_cubic"), (HIDDEN, h), (HIDDEN + 1, 0), (DURATION, 0))
+        app.row(listing.group(y=y), x, top + i * h, w, h, i, current=i == PLAYING, grip=grip)
+    was = top + MOVED * h + h / 2
     lifted = listing.group(
         x=x + w / 2,
-        y=keys(
-            (0, y3), (LIFT, y3), (FIRST, y3 - step, "in_out_sine"), (SECOND, y3 - 2 * step - 4, "in_out_sine"),
-            (DROP, y3 - 2 * step, "out_cubic"), (HIDDEN, y3 - 2 * step), (HIDDEN + 1, y3), (DURATION, y3),
-        ),
-        scale=keys((0, 1), (GRAB, 1), (LIFT + 100, 1.05, "out_cubic"), (SECOND, 1.05), (DROP, 1, "out_cubic"), (DURATION, 1)),
+        y=keys((0, was), (LIFT, was), (FIRST, was - h, "in_out_sine"), (SECOND, was - 2 * h - 4, "in_out_sine"),
+               (DROP, was - 2 * h, "out_cubic"), (HIDDEN, was - 2 * h), (HIDDEN + 1, was), (DURATION, was)),
+        scale=keys((0, 1), (GRAB, 1), (LIFT + 100, 1.04, "out_cubic"), (SECOND, 1.04), (DROP, 1, "out_cubic"), (DURATION, 1)),
     )
-    title, artist = lengths[3]
-    track_row(lifted, -w / 2, -h / 2, w, h, 3, playing=True, title=title, artist=artist, grip=grip)
-    return layer
+    # Held, it's off the list; put down, a row like the rest.
+    app.row(lifted, -w / 2, -h / 2, w, h, MOVED, grip=grip)
+    app.row(lifted.group(opacity=keys((0, 0), (GRAB, 0), (LIFT, 1), (SECOND + 100, 1), (DROP, 0), (DURATION, 0))),
+            -w / 2, -h / 2, w, h, MOVED, held=True, grip=grip)
+    return was
+
+
+def _shown():
+    return keys((0, 1), (FADE_OUT, 1), (HIDDEN, 0), (BACK, 1), (DURATION, 1))
 
 
 def _hand_y(row: float, step: float, away: float):
     return keys(
         (0, row + away), (GRAB - 100, row, "in_out_cubic"), (LIFT, row), (FIRST, row - step, "in_out_sine"),
-        (SECOND, row - 2 * step - 4, "in_out_sine"), (DROP + 300, row - 2 * step - 4),
-        (DROP + 1200, row + away, "in_out_cubic"), (DURATION, row + away),
-    )
+        (SECOND, row - 2 * step - 4, "in_out_sine"), (DROP + 250, row - 2 * step - 4),
+        (DROP + 1100, row + away, "in_out_cubic"), (DURATION, row + away))
 
 
 def computer() -> Scene:
     s = Scene(DURATION)
-    window_frame(s.layer().group(y=floating(3, 2800)), w=344, h=262, sidebar=False)
-    x, top, w, h, step = -162, -121, 324, 34, 40
-    _queue(s, x, top, w, h, step, 5, grip=False)
-    row = top + 3 * step + h / 2
+    g = s.layer()
+    app.window(g)
+    app.hero(g, PLAYING)
+    app.list_header(g)
+    h = 32
+    row = _queue(s.layer().group(opacity=_shown()), app.LIST_X, app.LIST_Y + 24, app.LIST_W, h, 5, False)
     over = s.layer()
-    tap_ripple(over, 40, row, GRAB, 54)
-    pointer(
-        over,
-        keys((0, 120), (GRAB - 100, 40, "in_out_cubic"), (DROP + 300, 40), (DROP + 1200, 120, "in_out_cubic"), (DURATION, 120)),
-        _hand_y(row, step, 90),
-    )
+    tap_ripple(over, 84, row, GRAB, 50)
+    pointer(over,
+            keys((0, 120), (GRAB - 100, 84, "in_out_cubic"), (DROP + 250, 84), (DROP + 1100, 120, "in_out_cubic"), (DURATION, 120)),
+            _hand_y(row, h, 66))
     return s
 
 
 def phone() -> Scene:
     s = Scene(DURATION)
-    phone_frame(s.layer().group(y=floating(3, 2800)))
-    x, top, w, h, step = -98, -128, 196, 42, 48
-    _queue(s, x, top, w, h, step, 6, grip=True)
-    row = top + 3 * step + h / 2
+    w, h, step = 196, 350, 37
+    g = s.layer().group(x=-22)
+    app.phone(g, w, h)
+    app.phone_status(g, w, h)
+    app.phone_header(g, w, -140)
+    row = _queue(s.layer().group(x=-22, opacity=_shown()), -w / 2 + 4, -120, w - 8, step, 6, True)
+    front = s.layer().group(x=-22)
+    app.mini_player(front, w, h, 66, PLAYING)
+    front.rect(-w * 0.14, h / 2 - 9, w * 0.28, 2, radius=1, fill=app.INK)
     over = s.layer()
-    tap_ripple(over, x + w - 17, row, GRAB, 60)
-    held = keys((0, 0), (GRAB - 100, 0), (GRAB + 50, 1), (SECOND, 1), (DROP, 0), (DURATION, 0))
-    # Comes and goes with the touch.
-    shown = keys((0, 0), (300, 0), (GRAB - 100, 1), (DROP, 1), (DROP + 400, 0), (DURATION, 0))
-    finger(over.group(opacity=shown), x + w - 17, _hand_y(row, step, 40), held)
+    x = -22 + w / 2 - 18
+    tap_ripple(over, x, row, GRAB, 60)
+    # Comes and goes at the picture's edge.
+    shown = keys((0, 0), (200, 0), (450, 1), (DROP + 800, 1), (DROP + 1050, 0), (DURATION, 0))
+    app.hand(over.group(opacity=shown),
+             keys((0, x + 30), (GRAB - 100, x, "in_out_cubic"), (DROP + 250, x), (DROP + 1100, x + 30, "in_out_cubic"), (DURATION, x + 30)),
+             _hand_y(row, step, 14),
+             keys((0, 1.06), (GRAB - 100, 1.06), (GRAB + 50, 1), (SECOND, 1), (DROP + 100, 1.06), (DURATION, 1.06)))
     return s

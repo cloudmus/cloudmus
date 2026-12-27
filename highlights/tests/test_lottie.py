@@ -5,19 +5,16 @@ import math
 
 import pytest
 
+from lib import app
 from lib.lottie import EASINGS, Linear, Radial, Scene, SceneError, keys, loop
 from lib.parts import (
     ACCENT,
     WHITE,
     badge,
-    finger,
     floating,
     glass_panel,
-    phone_frame,
     pointer,
     tap_ripple,
-    track_row,
-    window_frame,
 )
 
 ALLOWED_SHAPE_TYPES = {"gr", "sh", "rc", "el", "fl", "st", "gf", "tm", "tr"}
@@ -298,10 +295,10 @@ def test_full_sample_scene_all_features() -> None:
         fill=Linear(-168, -168, 168, 168, [(0, "#FFFFFF", 0.08), (1, "#FF6A45", 0.14)]),
     )
     win = bg.group(y=floating(4, 4000))
-    window_frame(win, w=310, h=217)
+    app.window(win)
     glass_panel(win, -140, -90, 110, 120, radius=10)
-    track_row(win, -134, -80, 98, 34, cover=ACCENT, playing=True)
-    track_row(win, -134, -40, 98, 34, cover="music_note", playing=False)
+    app.row(win, -134, -80, 160, 34, 0, current=True)
+    app.row(win, -134, -40, 160, 34, 1, held=True)
 
     # Middle layer with path, polyline, circle, arc, radial gradient, and all easings.
     fg = s.layer()
@@ -337,9 +334,9 @@ def test_full_sample_scene_all_features() -> None:
         keys((0, 40), (1000, -80, "in_out_cubic"), (3000, -80), (4000, 40, "in_out_cubic")),
         keys((0, 80), (1200, -60, "out_cubic"), (2800, -60), (4000, 80, "in_cubic")),
     )
-    finger(fg, 0, 0, pressed=keys((0, 0), (500, 1), (1000, 0)))
+    app.hand(fg, 0, 0, keys((0, 1), (500, 0.9), (1000, 1)))
     tap_ripple(fg, -80, -60, at_ms=1000, d=60)
-    phone_frame(s.layer(), w=120, h=190)
+    app.phone(s.layer(), 120, 190)
 
     raw = s.to_json()
     data = json.loads(raw)
