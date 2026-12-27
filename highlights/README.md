@@ -90,15 +90,24 @@ state(duration)` unless `jump=True` is passed to `keys`).
 ## Intro pictures
 
 Place scripts in `highlights/intro/*.py` defining `scene()`, or `computer()` /
-`phone()` (no `texts.json` or `SEED` needed). The words and the background's
-seeds are in `core/src/Intro/Slides.cpp`; a picture is named after its `art`.
+`phone()` (no `texts.json` or `SEED` needed). The words, resource paths and the
+background's seeds are in `core/src/Intro/Slides.cpp`; a built file is named
+`<slide_id>[-computer|-phone].json`.
+
+The built JSON files in `core/resources/intro/` are committed to the repository
+so that no build needs Python for them. After editing `highlights/intro/*.py`,
+regenerate them with:
+
+```bash
+python3 highlights/build.py --intro-out core/resources/intro
+```
 
 ## Building and previewing
 
 ```bash
 python3 highlights/build.py --out dist/highlights --preview
 python3 highlights/build.py --out dist/highlights --only 0.9.0
-python3 highlights/build.py --intro-out dist/intro
+python3 highlights/build.py --intro-out core/resources/intro
 ```
 
 `--preview` writes `preview.html` alongside `index.json` for local viewing via

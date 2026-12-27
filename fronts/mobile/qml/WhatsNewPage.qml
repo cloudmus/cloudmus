@@ -62,7 +62,7 @@ Page {
                 width: parent.width
                 height: Theme.touchLarge
                 tint: deck.onLast ? Theme.accentOnAura : Qt.rgba(1, 1, 1, 0.22)
-                text: deck.onLast ? qsTr("Done") : qsTr("Next")
+                text: deck.onLast ? qsTr("Done") : qsTr("Next", "introduction")
                 onClicked: deck.onLast ? page.closeRequested() : deck.goTo(deck.current + 1)
             }
         }

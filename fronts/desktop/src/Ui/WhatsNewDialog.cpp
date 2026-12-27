@@ -10,9 +10,9 @@
 #include "Debounce.h"
 #include "DialogButtons.h"
 #include "HighlightsScreen.h"
+#include "LottieSlideDeck.h"
 #include "Radius.h"
 #include "ReleaseNotesView.h"
-#include "ReleaseSlideDeck.h"
 #include "Spacing.h"
 #include "Tokens.h"
 #include "Typography.h"
@@ -47,7 +47,7 @@ WhatsNewDialog::WhatsNewDialog(ViewModel::HighlightsScreen& screen, QWidget* par
     message_->setWordWrap(true);
     message_->setAlignment(Qt::AlignCenter);
 
-    deck_ = new ReleaseSlideDeck(this);
+    deck_ = new LottieSlideDeck(this);
     deck_->setMargin(Theme::Spacing::space5);
     deck_->setCornerRadius(Theme::Radius::md);
     connect(deck_, &SlideDeck::lastPageReached, &screen_, &ViewModel::HighlightsScreen::slidesSeen);
@@ -129,7 +129,7 @@ void WhatsNewDialog::sync()
         const QString notes = screen_.notes();
         const bool slides = !screen_.slides().isEmpty();
         if (slides)
-            deck_->setReleaseSlides(screen_.slides());
+            deck_->setLottieSlides(screen_.slides());
         showNotesInDeck(slides && !notes.isEmpty());
         if (notes != shownNotes_) {
             shownNotes_ = notes;

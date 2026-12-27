@@ -271,7 +271,7 @@ add_library(cloudmus-ui STATIC
     src/Ui/PulsingLogo.cpp
     src/Ui/InfoDialog.cpp
     src/Ui/SlideDeck.cpp
-    src/Ui/ReleaseSlideDeck.cpp
+    src/Ui/LottieSlideDeck.cpp
     src/Ui/ReleaseNotesView.cpp
     src/Ui/IntroductionOverlay.cpp
     src/Ui/UpdateDialog.cpp

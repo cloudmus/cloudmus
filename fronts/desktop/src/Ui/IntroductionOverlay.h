@@ -1,11 +1,6 @@
 #pragma once
 
-#include <QStringList>
 #include <QWidget>
-
-#include <functional>
-
-#include "Slides.h"
 
 class QPushButton;
 
@@ -16,17 +11,16 @@ class Introduction;
 namespace Ui {
 
 class AnimatedPresenter;
-class SlideDeck;
+class LottieSlideDeck;
 
 // The introduction (App::Introduction): its slides over the whole window, as
-// on the mobile front. The deck of slides (SlideDeck) with the introduction's
-// own pictures (Intro::paintArt()), and its two buttons over it.
+// on the mobile front. The deck of slides (LottieSlideDeck) with the
+// introduction's Lottie pictures, and its two buttons over it.
 class IntroductionOverlay : public QWidget {
     Q_OBJECT
 
 public:
-    // `sourceIcons`: the sources' icon files, as they are now.
-    IntroductionOverlay(App::Introduction& introduction, std::function<QStringList()> sourceIcons, QWidget* window);
+    IntroductionOverlay(App::Introduction& introduction, QWidget* window);
 
     // Up, or on the way; the owner keeps it filling the window.
     bool isPresented() const;
@@ -56,10 +50,8 @@ private:
     void relayout();
 
     App::Introduction& introduction_;
-    std::function<QStringList()> sourceIcons_;
-    QList<Intro::Slide> slides_;
     AnimatedPresenter* presenter_;
-    SlideDeck* deck_;
+    LottieSlideDeck* deck_;
     QPushButton* skip_;
     QPushButton* next_;
 };

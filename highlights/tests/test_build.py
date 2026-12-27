@@ -343,3 +343,23 @@ def phone():
 def test_the_slides_of_this_checkout_build(tmp_path: Path) -> None:
     assert build_releases(HIGHLIGHTS_DIR, tmp_path / "out") == []
     assert build_intro(HIGHLIGHTS_DIR, tmp_path / "intro") == []
+
+
+def test_committed_intro_matches_build(tmp_path: Path) -> None:
+    built_dir = tmp_path / "intro"
+    assert build_intro(HIGHLIGHTS_DIR, built_dir) == []
+
+    committed_dir = REPO_ROOT / "core" / "resources" / "intro"
+    regen_cmd = "python highlights/build.py --intro-out core/resources/intro"
+    assert committed_dir.is_dir(), f"Missing {committed_dir}; run: {regen_cmd}"
+
+    built_files = sorted(p.name for p in built_dir.iterdir() if p.is_file())
+    committed_files = sorted(p.name for p in committed_dir.iterdir() if p.is_file())
+    assert committed_files == built_files, (
+        f"core/resources/intro file list mismatch (expected {built_files}, got {committed_files}); "
+        f"run: {regen_cmd}"
+    )
+    for name in built_files:
+        assert (committed_dir / name).read_bytes() == (built_dir / name).read_bytes(), (
+            f"core/resources/intro/{name} is out of date; run: {regen_cmd}"
+        )

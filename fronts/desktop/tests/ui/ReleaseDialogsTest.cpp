@@ -7,10 +7,10 @@
 #include <QTest>
 
 #include "Fonts.h"
+#include "LottieSlideDeck.h"
 #include "MainWindow.h"
 #include "ReleaseNotesView.h"
 #include "ReleaseSite.h"
-#include "ReleaseSlideDeck.h"
 #include "StyleSheet.h"
 #include "Tokens.h"
 #include "UpdateDialog.h"
@@ -104,7 +104,7 @@ private slots:
         QSignalSpy steps(&core.updateScreen(), &ViewModel::UpdateScreen::stepTaken);
         dialog.show();
         QVERIFY(QTest::qWaitForWindowExposed(&dialog));
-        auto* deck = dialog.findChild<Ui::ReleaseSlideDeck*>();
+        auto* deck = dialog.findChild<Ui::LottieSlideDeck*>();
         auto* notes = dialog.findChild<Ui::ReleaseNotesView*>();
         QVERIFY(deck->isVisibleTo(&dialog));
         QVERIFY(deck->isAncestorOf(notes));
@@ -151,7 +151,7 @@ private slots:
         Ui::UpdateDialog& dialog = *held;
         dialog.show();
         QVERIFY(QTest::qWaitForWindowExposed(&dialog));
-        auto* deck = dialog.findChild<Ui::ReleaseSlideDeck*>();
+        auto* deck = dialog.findChild<Ui::LottieSlideDeck*>();
         dialog.resize(1, 1);
         QVERIFY(deck->width() >= Ui::SlideDeck::minimumDeckSize().width());
         QVERIFY(deck->height() >= Ui::SlideDeck::minimumDeckSize().height());
@@ -206,7 +206,7 @@ private slots:
         QSignalSpy steps(&core.updateScreen(), &ViewModel::UpdateScreen::stepTaken);
         dialog.show();
         QVERIFY(QTest::qWaitForWindowExposed(&dialog));
-        auto* deck = dialog.findChild<Ui::ReleaseSlideDeck*>();
+        auto* deck = dialog.findChild<Ui::LottieSlideDeck*>();
         auto* notes = dialog.findChild<Ui::ReleaseNotesView*>();
         QVERIFY(!deck->isVisibleTo(&dialog));
         QVERIFY(notes->isVisibleTo(&dialog));
@@ -229,7 +229,7 @@ private slots:
         Ui::WhatsNewDialog& dialog = *held;
         dialog.show();
         QVERIFY(QTest::qWaitForWindowExposed(&dialog));
-        auto* deck = dialog.findChild<Ui::ReleaseSlideDeck*>();
+        auto* deck = dialog.findChild<Ui::LottieSlideDeck*>();
         QPushButton* back = button(&dialog, "whatsNewBack");
         QPushButton* primary = button(&dialog, "whatsNewPrimary");
         // Loading first: nothing to go through.
@@ -279,7 +279,7 @@ private slots:
         Held<Ui::WhatsNewDialog> held(core.highlightsScreen());
         Ui::WhatsNewDialog& dialog = *held;
         dialog.show();
-        auto* deck = dialog.findChild<Ui::ReleaseSlideDeck*>();
+        auto* deck = dialog.findChild<Ui::LottieSlideDeck*>();
         QTRY_VERIFY_WITH_TIMEOUT(deck->isVisibleTo(&dialog), kWaitMs);
         dialog.resize(1, 1);
         deck->goTo(1, /*animate=*/false);
@@ -326,7 +326,7 @@ private slots:
         dialog.show();
         QCOMPARE(button(&dialog, "whatsNewPrimary")->text(), QStringLiteral("Close"));
         QVERIFY(!core.highlightsScreen().error().isEmpty());
-        QVERIFY(!dialog.findChild<Ui::ReleaseSlideDeck*>()->isVisibleTo(&dialog));
+        QVERIFY(!dialog.findChild<Ui::LottieSlideDeck*>()->isVisibleTo(&dialog));
     }
 
     void whatsNewAfterAnUpdateIsShownOnceWhenTheWindowIsUp()
@@ -346,7 +346,7 @@ private slots:
 
         host.show();
         QTRY_VERIFY_WITH_TIMEOUT(whatsNewOf(host) != nullptr && whatsNewOf(host)->isVisible(), kWaitMs);
-        QTRY_VERIFY_WITH_TIMEOUT(whatsNewOf(host)->findChild<Ui::ReleaseSlideDeck*>()->isVisible(), kWaitMs);
+        QTRY_VERIFY_WITH_TIMEOUT(whatsNewOf(host)->findChild<Ui::LottieSlideDeck*>()->isVisible(), kWaitMs);
         whatsNewOf(host)->reject();
         QTRY_VERIFY(!whatsNewOf(host));
         QVERIFY(!core.highlightsScreen().open());
@@ -404,8 +404,8 @@ private slots:
 
         core.highlightsScreen().show();
         QTRY_VERIFY_WITH_TIMEOUT(whatsNewOf(host) != nullptr, kWaitMs);
-        QTRY_VERIFY_WITH_TIMEOUT(whatsNewOf(host)->findChild<Ui::ReleaseSlideDeck*>()->isVisible(), kWaitMs);
-        whatsNewOf(host)->findChild<Ui::ReleaseSlideDeck*>()->goTo(2, /*animate=*/false);
+        QTRY_VERIFY_WITH_TIMEOUT(whatsNewOf(host)->findChild<Ui::LottieSlideDeck*>()->isVisible(), kWaitMs);
+        whatsNewOf(host)->findChild<Ui::LottieSlideDeck*>()->goTo(2, /*animate=*/false);
         QSignalSpy created(&host, &Ui::WindowHost::windowCreated);
         host.recreate();
         QVERIFY(created.wait(5000));
@@ -418,7 +418,7 @@ private slots:
         site.use(core, QStringLiteral("0.8.0"));
         offer(core);
         QTRY_VERIFY_WITH_TIMEOUT(updateOf(host) != nullptr && updateOf(host)->isVisible(), kWaitMs);
-        updateOf(host)->findChild<Ui::ReleaseSlideDeck*>()->goTo(1, /*animate=*/false);
+        updateOf(host)->findChild<Ui::LottieSlideDeck*>()->goTo(1, /*animate=*/false);
         host.recreate();
         QVERIFY(created.wait(5000));
         QTRY_VERIFY_WITH_TIMEOUT(updateOf(host) != nullptr && updateOf(host)->isVisible(), kWaitMs);
@@ -439,7 +439,7 @@ private slots:
         ReleaseSite site(QStringLiteral("0.9.0"), QStringLiteral("0.9.1"));
         core.translator().setLanguage(QStringLiteral("en"));
 
-        const auto shoot = [&](QDialog& dialog, Ui::ReleaseSlideDeck* deck, const QString& name) {
+        const auto shoot = [&](QDialog& dialog, Ui::LottieSlideDeck* deck, const QString& name) {
             QTest::qWait(700); // the glide, the background, a moment of the pictures' motion
             QVERIFY(dialog.grab().save(QStringLiteral("%1/%2.png").arg(shots, name)));
             Q_UNUSED(deck);
@@ -466,7 +466,7 @@ private slots:
                     Held<Ui::UpdateDialog> held(core.updateScreen());
                     Ui::UpdateDialog& dialog = *held;
                     place(dialog);
-                    auto* deck = dialog.findChild<Ui::ReleaseSlideDeck*>();
+                    auto* deck = dialog.findChild<Ui::LottieSlideDeck*>();
                     QVERIFY(QTest::qWaitForWindowExposed(&dialog));
                     for (int page = 0; page < deck->pageCount(); ++page) {
                         deck->goTo(page, /*animate=*/false);
@@ -482,7 +482,7 @@ private slots:
                     Held<Ui::WhatsNewDialog> held(core.highlightsScreen());
                     Ui::WhatsNewDialog& dialog = *held;
                     place(dialog);
-                    auto* deck = dialog.findChild<Ui::ReleaseSlideDeck*>();
+                    auto* deck = dialog.findChild<Ui::LottieSlideDeck*>();
                     QTRY_VERIFY_WITH_TIMEOUT(deck->isVisibleTo(&dialog), kWaitMs);
                     QVERIFY(QTest::qWaitForWindowExposed(&dialog));
                     for (int page = 0; page < deck->pageCount(); ++page) {

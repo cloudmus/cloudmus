@@ -20,7 +20,6 @@ QObject* makeHighlightsFeedTest();
 QObject* makeHighlightsScreenTest();
 QObject* makeI18nTest();
 QObject* makeImageCaptionTest();
-QObject* makeIntroArtTest();
 QObject* makeIntroSlidesTest();
 QObject* makeLottieAnimationTest();
 QObject* makeNowPlayingTest();
@@ -82,7 +81,6 @@ int main(int argc, char** argv)
              Tests::makeHighlightsScreenTest,
              Tests::makeI18nTest,
              Tests::makeImageCaptionTest,
-             Tests::makeIntroArtTest,
              Tests::makeIntroSlidesTest,
              Tests::makeLottieAnimationTest,
              Tests::makeNowPlayingTest,

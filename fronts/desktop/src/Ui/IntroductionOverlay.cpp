@@ -1,17 +1,15 @@
 #include "IntroductionOverlay.h"
 
 #include <QKeyEvent>
-#include <QPainter>
 #include <QPushButton>
 #include <QStyle>
 
 #include <algorithm>
 
 #include "AnimatedPresenter.h"
-#include "Art.h"
-#include "Icons.h"
 #include "Introduction.h"
-#include "SlideDeck.h"
+#include "LottieSlideDeck.h"
+#include "Slides.h"
 #include "Spacing.h"
 #include "Tokens.h"
 #include "Typography.h"
@@ -26,29 +24,11 @@ const TransitionEffect kExit { 250, QEasingCurve::InCubic, { 0.0, 1.04 } };
 constexpr int kMargin = Theme::Spacing::space6;
 constexpr int kMaxButtonWidth = 320;
 
-// Intro::ArtContext::icon: the app's own icons, cached by Theme.
-QImage artIcon(const QString& name, const QColor& color, int pixels)
-{
-    // Theme's sizes are logical, and the primary screen's ratio on top of
-    // them: what comes out is at least as large as asked for.
-    const auto image = [pixels](const QIcon& icon) { return icon.pixmap(QSize(pixels, pixels), 1.0).toImage(); };
-    if (name == QLatin1String("logo"))
-        return image(Theme::logoFromFile(QStringLiteral(":/icons/icons/logo.svg"), pixels));
-    if (name == QLatin1String("cloud"))
-        return image(Theme::iconFromFile(QStringLiteral(":/icons/icons/cloud.svg"), color, pixels));
-    if (name.contains(QLatin1Char('/')))
-        return image(Theme::iconFromFile(name, color, pixels));
-    return image(Theme::iconWithColor(name, color, pixels));
-}
-
 } // namespace
 
-IntroductionOverlay::IntroductionOverlay(
-    App::Introduction& introduction, std::function<QStringList()> sourceIcons, QWidget* window)
+IntroductionOverlay::IntroductionOverlay(App::Introduction& introduction, QWidget* window)
     : QWidget(window)
     , introduction_(introduction)
-    , sourceIcons_(std::move(sourceIcons))
-    , slides_(Intro::slides(Intro::Device::Computer))
 {
     // Here, with every member made: it hides this widget, and hideEvent() uses them.
     presenter_ = new AnimatedPresenter(this, kEnter, kExit);
@@ -56,21 +36,18 @@ IntroductionOverlay::IntroductionOverlay(
     setGeometry(window->rect());
     setAttribute(Qt::WA_OpaquePaintEvent);
 
-    deck_ = new SlideDeck(this);
+    deck_ = new LottieSlideDeck(this);
     deck_->setMargin(kMargin);
-    QList<SlideDeck::Slide> slides;
-    for (const Intro::Slide& slide : slides_)
-        slides.append({ slide.seed, slide.title, slide.text });
-    deck_->setSlides(slides);
-    deck_->setArtPainter([this](QPainter& painter, int slide, qreal side, qint64 ms) {
-        Intro::ArtContext art;
-        art.device = Intro::Device::Computer;
-        // The dark scheme's in either: the background is dark.
-        art.accent = Theme::palette(Theme::Mode::Dark).accent;
-        art.sourceIcons = sourceIcons_();
-        art.icon = artIcon;
-        Intro::paintArt(painter, slides_[slide].art, side, ms, art);
-    });
+    QVariantList slides;
+    for (const Intro::Slide& slide : Intro::slides(Intro::Device::Computer)) {
+        slides.append(QVariantMap {
+            { QStringLiteral("seed"), slide.seed },
+            { QStringLiteral("title"), slide.title },
+            { QStringLiteral("text"), slide.text },
+            { QStringLiteral("art"), slide.art },
+        });
+    }
+    deck_->setLottieSlides(slides);
 
     next_ = new QPushButton(this);
     next_->setObjectName(QStringLiteral("introductionNext"));

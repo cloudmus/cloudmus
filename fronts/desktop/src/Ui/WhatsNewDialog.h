@@ -17,7 +17,7 @@ namespace Ui {
 
 class CircularLoader;
 class ReleaseNotesView;
-class ReleaseSlideDeck;
+class LottieSlideDeck;
 
 // What's new in this version of CloudMus (ViewModel::HighlightsScreen): the
 // slides of its release, then its notes, or whichever there is. Not modal:
@@ -56,7 +56,7 @@ private:
     QWidget* loadingPage_;
     CircularLoader* loader_;
     QLabel* message_;
-    ReleaseSlideDeck* deck_;
+    LottieSlideDeck* deck_;
     ReleaseNotesView* notes_;
     bool notesInDeck_ = false;
     QString shownNotes_;

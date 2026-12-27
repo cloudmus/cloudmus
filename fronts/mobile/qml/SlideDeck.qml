@@ -2,24 +2,18 @@ import QtQuick
 import Cloudmus.Mobile
 
 // Slides over the generated background (AuraBackground), its colors flowing
-// from slide to slide: a picture, a title and the words, with the dots below.
-// Wide (a phone on its side, a head unit) the picture is in the left half and
-// the words in the right one with the dots under them. The slides glide with
-// the finger or to a dot tapped; only the slide in view moves.
+// from slide to slide: a Lottie picture (SlideArt), a title and the words, with
+// the dots below. Wide (a phone on its side, a head unit) the picture is in
+// the left half and the words in the right one with the dots under them. The
+// slides glide with the finger or to a dot tapped; only the slide in view moves.
 //
-// What each slide's picture is, and what a button under the dots does, is the
-// deck user's: see `artFor`, `artLoaded` and the default property. The
-// introduction (OnboardingPage) and a release's slides (ReleaseDeck) use it.
+// What a button under the dots does is the deck user's (the default property).
+// The introduction (OnboardingPage) and a release's slides (ReleaseDeck) use it.
 Item {
     id: deck
 
-    // [{ seed, title, text, ... }], at least one.
+    // [{ seed, title, text, art }], at least one.
     property var slides: []
-    // The slide's picture, as a Component whose item has `side` (its size) and
-    // `running` (it moves): called as a slide comes near, and told to
-    // artLoaded() once there.
-    property var artFor: (slide) => null
-    signal artLoaded(var item, var slide)
     // A page after the slides, over their room: the release's notes.
     property Component lastPage
     // The beginning of the objectNames inside, for tests.
@@ -221,12 +215,11 @@ Item {
                                  : area.y + (slide.artRoom - height) / 2
                     opacity: Math.max(0, 1 - Math.abs(slide.offset) * 1.4)
                     scale: 1 - Math.abs(slide.offset) * 0.15
-                    sourceComponent: deck.artFor(slide.modelData)
-                    onLoaded: {
-                        item.side = Qt.binding(() => slide.artSide)
-                        item.running = Qt.binding(() => slide.index === deck.current && deck.visible
-                                                         && Qt.application.state === Qt.ApplicationActive)
-                        deck.artLoaded(item, slide.modelData)
+                    sourceComponent: SlideArt {
+                        source: slide.modelData.art
+                        side: slide.artSide
+                        running: slide.index === deck.current && deck.visible
+                                 && Qt.application.state === Qt.ApplicationActive
                     }
                 }
 
@@ -340,7 +333,7 @@ Item {
                 objectName: deck.prefix + "StepNext"
                 anchors.right: parent.right
                 visible: deck.stepButtons && !deck.onLast
-                text: qsTr("Next")
+                text: qsTr("Next", "introduction")
                 onClicked: deck.goTo(deck.current + 1)
             }
         }

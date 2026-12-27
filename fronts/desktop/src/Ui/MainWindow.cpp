@@ -681,17 +681,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     bindActivePlaylist();
     bindBrowse();
 
-    introductionOverlay_ = new IntroductionOverlay(
-        core.introduction(),
-        [this]() {
-            QStringList paths;
-            for (const Rpc::RpcClient* client : sourceManager_.clients()) {
-                if (const QString path = sources_.iconPath(client->sourceId()); !path.isEmpty())
-                    paths.append(path);
-            }
-            return paths;
-        },
-        this);
+    introductionOverlay_ = new IntroductionOverlay(core.introduction(), this);
     // On to the sources: the sidebar, with nothing of an open page over the rest.
     connect(introductionOverlay_, &IntroductionOverlay::started, &browse_, &ViewModel::Browse::close);
     connect(introductionOverlay_, &IntroductionOverlay::dismissed, sidebarView_, qOverload<>(&QWidget::setFocus));

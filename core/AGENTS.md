@@ -12,13 +12,14 @@ it, and neither's sources may be reached into from here.
   (`ViewModel`), the web remote's server and API (`WebRemote`,
   `docs/web-remote.md`), and the rest of what sits below the view.
 - `common/` — `cloudmus-common`: the little that needs Qt Core/Gui alone
-  (`I18n`, `Covers/CoverPicture`, `Covers/MeshAura`, `About/People.h`, `Intro`, `Qr`, `Power`, `Files`),
+  (`I18n`, `Covers/CoverPicture`, `Covers/MeshAura`, `About/People.h`, `Intro`, `Lottie`, `Qr`, `Power`, `Files`),
   which the mobile front's UI process links without the rest of the core.
 - `third_party/` — sources copied into the tree unchanged (`qrcodegen`); don't
   format or edit them.
 - `resources/` — what both fronts embed: fonts, the icon symbols, the logo
   and cloud, the About data (`people.json`, agents, technologies), the sound
-  logo. Each front lists what it needs in its own `.qrc` or CMake file.
+  logo, the intro Lottie files (`intro/`). Each front lists what it needs in its
+  own `.qrc` or CMake file; `intro/` is embedded in `cloudmus-common`.
   `resources/web/` is the web remote's page, which the core itself embeds and
   serves; plain files, no build step. Its texts are listed in
   `WebRemote/Texts.cpp` for the translations (a test holds the two together).

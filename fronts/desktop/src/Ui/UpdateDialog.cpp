@@ -14,9 +14,9 @@
 
 #include "DialogButtons.h"
 #include "Installer.h"
+#include "LottieSlideDeck.h"
 #include "Radius.h"
 #include "ReleaseNotesView.h"
-#include "ReleaseSlideDeck.h"
 #include "Spacing.h"
 #include "Tokens.h"
 #include "Typography.h"
@@ -56,7 +56,7 @@ UpdateDialog::UpdateDialog(ViewModel::UpdateScreen& screen, QWidget* parent)
 
     notes_ = new ReleaseNotesView(this);
 
-    deck_ = new ReleaseSlideDeck(this);
+    deck_ = new LottieSlideDeck(this);
     deck_->setNavigationButtons(true);
     deck_->setMargin(Theme::Spacing::space5);
     deck_->setCornerRadius(Theme::Radius::md);
@@ -267,7 +267,7 @@ void UpdateDialog::syncSlides()
 {
     const bool slides = step_ == Step::Offer && !screen_.slides().isEmpty();
     if (slides)
-        deck_->setReleaseSlides(screen_.slides());
+        deck_->setLottieSlides(screen_.slides());
     showNotesInDeck(slides);
     const bool changed = deck_->isVisibleTo(this) != slides;
     deck_->setVisible(slides);

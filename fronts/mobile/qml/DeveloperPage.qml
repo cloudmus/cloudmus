@@ -452,30 +452,8 @@ Page {
                 }
             }
 
-            // To compare: the same pictures out of QML items, and drawn whole
-            // by the core as on the desktop (IntroArt).
             SettingsGroup {
                 title: qsTr("Introduction")
-                SettingsCell {
-                    SettingText {
-                        title: qsTr("How its pictures are drawn")
-                        description: qsTr("QML: by the GPU, an item at a time. C++: by the CPU, as on the desktop.")
-                    }
-                    Flow {
-                        Layout.fillWidth: true
-                        spacing: Theme.spacing
-                        Repeater {
-                            model: [{ t: "QML", v: false }, { t: "C++", v: true }]
-                            Chip {
-                                required property var modelData
-                                objectName: "paintedIntroduction" + modelData.v
-                                text: modelData.t
-                                checked: page.ui.paintedIntroduction === modelData.v
-                                onClicked: page.ui.paintedIntroduction = modelData.v
-                            }
-                        }
-                    }
-                }
                 SettingsRow {
                     objectName: "showIntroduction"
                     text: qsTr("Show the introduction")

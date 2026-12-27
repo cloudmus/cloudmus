@@ -163,8 +163,6 @@ qt_add_library(cloudmus-mobile-ui STATIC
     src/Ui/CoverImageProvider.h
     src/Ui/EmojiImageProvider.cpp
     src/Ui/EmojiImageProvider.h
-    src/Ui/IntroArt.cpp
-    src/Ui/IntroArt.h
     src/Ui/IntroSlides.h
     src/Ui/LottieArt.cpp
     src/Ui/LottieArt.h

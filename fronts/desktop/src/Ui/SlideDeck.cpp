@@ -12,7 +12,6 @@
 #include <algorithm>
 #include <cmath>
 
-#include "Art.h"
 #include "Debounce.h"
 #include "GeneratedCoverArt.h"
 #include "Spacing.h"
@@ -366,8 +365,8 @@ QRect SlideDeck::column() const { return QRect(columnX_, 0, columnWidth_, height
 
 QRect SlideDeck::artRect() const
 {
-    const qreal reach = artSide_ * Intro::kArtReach;
-    return QRectF(artCenter_.x() - reach, artCenter_.y() - reach, 2 * reach, 2 * reach).toAlignedRect();
+    const qreal reach = artSide_ / 2.0;
+    return QRectF(artCenter_.x() - reach, artCenter_.y() - reach, artSide_, artSide_).toAlignedRect();
 }
 
 QRectF SlideDeck::dotRect(int index) const

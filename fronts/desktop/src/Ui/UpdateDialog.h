@@ -15,7 +15,7 @@ class UpdateScreen;
 namespace Ui {
 
 class ReleaseNotesView;
-class ReleaseSlideDeck;
+class LottieSlideDeck;
 
 // The whole of installing an update, one step after another in the same
 // window, as ViewModel::UpdateScreen takes them: what's new (Install / Skip
@@ -71,7 +71,7 @@ private:
     QVBoxLayout* root_ = nullptr;
     QLabel* heading_ = nullptr;
     QLabel* text_ = nullptr;
-    ReleaseSlideDeck* deck_ = nullptr;
+    LottieSlideDeck* deck_ = nullptr;
     ReleaseNotesView* notes_ = nullptr;
     bool notesInDeck_ = false;
     QProgressBar* progressBar_ = nullptr;

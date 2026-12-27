@@ -46,8 +46,6 @@ ApplicationWindow {
         property bool developerTools: false
         // The first launch's slides (OnboardingPage) have been through.
         property bool onboardingSeen: false
-        // Its pictures drawn by the core: the Developer page's experiment.
-        property bool paintedIntroduction: false
     }
 
     Binding {
@@ -1054,8 +1052,6 @@ ApplicationWindow {
         active: window.onboardingOpen
         sourceComponent: OnboardingPage {
             objectName: "onboarding"
-            backend: window.backend
-            painted: uiSettings.paintedIntroduction
             fadeIn: !window._onboardingAtLaunch
             onLibraryRequested: {
                 trackSheet.close()

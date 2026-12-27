@@ -25,7 +25,7 @@ _POINTER_POLY = (
 
 
 def floating(amplitude: float, period_ms: float = 3200, steps: int = 16) -> Loop:
-    """Smooth up-and-down cosine drift matching ``Intro::floating``."""
+    """Smooth up-and-down cosine drift."""
     return loop(lambda p: -amplitude * math.cos(2.0 * math.pi * p), period_ms, steps)
 
 
