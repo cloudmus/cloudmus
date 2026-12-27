@@ -47,14 +47,14 @@ def computer() -> Scene:
     opened, picked = 900, 2100
     fading = keys((0, 1), (picked + 100, 1), (picked + 400, 0, "in_cubic"), (HIDDEN, 0), (HIDDEN + 1, 1), (DURATION, 1))
     top = app.LIST_Y + 24
-    listing = s.layer(clip=(app.LIST_X, top, app.LIST_W, app.LIST_H - 24, 0)).group(opacity=_shown())
+    listing = s.layer(clip=(app.LIST_X, top, app.LIST_W, app.LIST_H - 24, 0), opacity=_shown())
     _queue(listing, app.LIST_X, top, app.LIST_W, h, 5, False, picked + 350, 0, fading)
 
     px, py = 22, top + LEAVES * h + h / 2 + 2
-    over = s.layer()
-    menu = over.group(x=px + 5, y=py + 5, opacity=keys(
-        (0, 0), (opened, 0), (opened + 160, 1), (picked + 80, 1), (picked + 240, 0), (DURATION, 0)))
+    menu = s.layer(opacity=keys(
+        (0, 0), (opened, 0), (opened + 160, 1), (picked + 80, 1), (picked + 240, 0), (DURATION, 0))).group(x=px + 5, y=py + 5)
     _menu(menu, keys((0, 0), (picked - 400, 0), (picked - 280, 1), (picked + 300, 1), (picked + 400, 0), (DURATION, 0)))
+    over = s.layer()
     tap_ripple(over, px, py, opened - 60, 46)
     tap_ripple(over, px + 62, py + 64, picked, 46)
     pointer(over,
@@ -78,7 +78,7 @@ def phone() -> Scene:
     fading = keys((0, 1), (off, 1), (off + 260, 0), (HIDDEN, 0), (HIDDEN + 1, 1), (DURATION, 1))
     # Within the screen: the row goes off its edge.
     x, top = -w / 2 + 4, -120
-    listing = s.layer(clip=(left + x, top, w - 8, 226, 0)).group(x=left, opacity=_shown())
+    listing = s.layer(clip=(left + x, top, w - 8, 226, 0), opacity=_shown()).group(x=left)
     _queue(listing, x, top, w - 8, step, 6, True, off + 220, away, fading)
     front = s.layer().group(x=left)
     app.mini_player(front, w, h, 66, PLAYING)
@@ -89,7 +89,7 @@ def phone() -> Scene:
     over = s.layer()
     tap_ripple(over, start, row, touch, 56)
     shown = keys((0, 0), (150, 0), (400, 1), (off + 1000, 1), (off + 1250, 0), (DURATION, 0))
-    app.hand(over.group(opacity=shown),
+    app.hand(s.layer(opacity=shown),
              keys((0, start + 70), (touch - 100, start, "in_out_cubic"), (pull, start), (off, start - 118, "in_out_quad"),
                   (off + 250, start - 135), (off + 1300, start + 70, "in_out_cubic"), (DURATION, start + 70)),
              keys((0, row + 60), (touch - 100, row, "in_out_cubic"), (off, row), (off + 250, row - 6),

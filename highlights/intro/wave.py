@@ -27,7 +27,6 @@ def scene() -> Scene:
                           opacity=loop(lambda p, o=i / 3: 0.55 * math.sin(math.pi * ((p + o) % 1)), 4800, 12))
         ring.circle(0, 0, 274, stroke="#FFFFFF", width=2.5)
 
-    g = s.layer()
     # The middle one last, over its neighbours: they don't overlap by much.
     for cover in range(COVERS):
         def track(part: int, c: int = cover):
@@ -37,7 +36,7 @@ def scene() -> Scene:
                 marks.append(((step + 1) * STEP, _place(c, step + 1)[part], "in_out_cubic"))
             return keys(*marks)
 
-        at = g.group(x=track(0), y=-40, scale=track(1), opacity=track(2))
+        at = s.layer(opacity=track(2)).group(x=track(0), y=-40, scale=track(1))
         at.rect(-SIDE / 2 + 2, -SIDE / 2 + 9, SIDE, SIDE, radius=18, fill=("#000000", 0.3))
         app.cover(at, -SIDE / 2, -SIDE / 2, SIDE, cover, 18)
 

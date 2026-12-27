@@ -55,7 +55,7 @@ def computer() -> Scene:
     app.hero(g, PLAYING)
     app.list_header(g)
     h = 32
-    row = _queue(s.layer().group(opacity=_shown()), app.LIST_X, app.LIST_Y + 24, app.LIST_W, h, 5, False)
+    row = _queue(s.layer(opacity=_shown()), app.LIST_X, app.LIST_Y + 24, app.LIST_W, h, 5, False)
     over = s.layer()
     tap_ripple(over, 84, row, GRAB, 50)
     pointer(over,
@@ -71,7 +71,7 @@ def phone() -> Scene:
     app.phone(g, w, h)
     app.phone_status(g, w, h)
     app.phone_header(g, w, -140)
-    row = _queue(s.layer().group(x=-22, opacity=_shown()), -w / 2 + 4, -120, w - 8, step, 6, True)
+    row = _queue(s.layer(opacity=_shown()).group(x=-22), -w / 2 + 4, -120, w - 8, step, 6, True)
     front = s.layer().group(x=-22)
     app.mini_player(front, w, h, 66, PLAYING)
     front.rect(-w * 0.14, h / 2 - 9, w * 0.28, 2, radius=1, fill=app.INK)
@@ -80,7 +80,7 @@ def phone() -> Scene:
     tap_ripple(over, x, row, GRAB, 60)
     # Comes and goes at the picture's edge.
     shown = keys((0, 0), (200, 0), (450, 1), (DROP + 800, 1), (DROP + 1050, 0), (DURATION, 0))
-    app.hand(over.group(opacity=shown),
+    app.hand(s.layer(opacity=shown),
              keys((0, x + 30), (GRAB - 100, x, "in_out_cubic"), (DROP + 250, x), (DROP + 1100, x + 30, "in_out_cubic"), (DURATION, x + 30)),
              _hand_y(row, step, 14),
              keys((0, 1.06), (GRAB - 100, 1.06), (GRAB + 50, 1), (SECOND, 1), (DROP + 100, 1.06), (DURATION, 1.06)))

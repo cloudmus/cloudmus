@@ -34,10 +34,10 @@ def _list(g: Group, x: float, y: float, w: float, h: float) -> None:
 
 
 def _no_internet(s: Scene, x: float, y: float) -> None:
-    g = s.layer().group(
+    shown = keys((0, 0), (GONE, 0), (GONE + 150, 1), (OUT, 1), (OUT + 350, 0), (DURATION, 0))
+    g = s.layer(opacity=shown).group(
         x=x, y=y,
-        scale=keys((0, 0.5), (GONE, 0.5), (GONE + 450, 1, "out_back"), (DURATION - 1, 1), (DURATION, 0.5)),
-        opacity=keys((0, 0), (GONE, 0), (GONE + 150, 1), (OUT, 1), (OUT + 350, 0), (DURATION, 0)))
+        scale=keys((0, 0.5), (GONE, 0.5), (GONE + 450, 1, "out_back"), (DURATION - 1, 1), (DURATION, 0.5)))
     g.circle(1, 5, 78, fill=("#000000", 0.3))
     g.circle(0, 0, 78, fill="#FFFFFF")
     g.icon("cloud_off", 0, 0, 46, fill=app.ACCENT)

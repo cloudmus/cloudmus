@@ -1122,8 +1122,8 @@ class Group:
 
 
 class _Layer(Group):
-    def __init__(self, clip: tuple[Any, Any, Any, Any, Any] | None, index: int) -> None:
-        super().__init__(_name=f"layer[{index}]")
+    def __init__(self, clip: tuple[Any, Any, Any, Any, Any] | None, opacity: Any, index: int) -> None:
+        super().__init__(_name=f"layer[{index}]", opacity=opacity)
         self.clip = clip
         self._index = index
 
@@ -1137,7 +1137,8 @@ class _Layer(Group):
             "nm": f"layer_{self._index}",
             "sr": 1,
             "ks": {
-                "o": {"a": 0, "k": 100},
+                "o": _export_scalar_prop(
+                    _scale_keys(self.opacity, duration_ms, f"{self._name}.opacity", _check_alpha, 100.0)),
                 "r": {"a": 0, "k": 0},
                 # Shift layer origin from Lottie top-left (0, 0) to canvas centre (180, 180).
                 "p": {"a": 0, "k": [WIDTH / 2.0, HEIGHT / 2.0]},
@@ -1181,9 +1182,14 @@ class Scene:
             raise SceneError(f"Scene.duration_ms: must be > 0, got {self.duration_ms}")
         self._layers: list[_Layer] = []
 
-    def layer(self, clip: tuple[Any, Any, Any, Any, Any] | None = None) -> Group:
-        """Append a shape layer on top of existing layers and return its root group."""
-        layer = _Layer(clip=clip, index=len(self._layers))
+    def layer(self, clip: tuple[Any, Any, Any, Any, Any] | None = None, opacity: Any = 1.0) -> Group:
+        """Append a shape layer on top of existing layers and return its root group.
+
+        ``opacity`` is the finished layer's: what's covered in it stays so while
+        it fades. A group's goes to each of its shapes by itself, and
+        those under others show through.
+        """
+        layer = _Layer(clip=clip, opacity=opacity, index=len(self._layers))
         self._layers.append(layer)
         return layer
 

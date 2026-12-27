@@ -37,11 +37,12 @@ def _sign_in(g: Group, cx: float, cy: float) -> tuple[float, float]:
     return cx, cy + 42
 
 
-def _music(g: Group, x: float, y: float, w: float, h: float, count: int) -> None:
-    """The tracks come in one after another."""
+def _music(s: Scene, dx: float, dy: float, x: float, y: float, w: float, h: float, count: int) -> None:
+    """The tracks come in one after another, all moved by ``dx``, ``dy``."""
     for i in range(count):
         at = SIGN + 350 + i * 110
-        row = g.group(y=keys((0, 14), (at, 14), (at + 350, 0, "out_cubic"), (DURATION - 1, 0), (DURATION, 14)), opacity=_between(at, OUT))
+        row = s.layer(opacity=_between(at, OUT)).group(
+            x=dx, y=keys((0, dy + 14), (at, dy + 14), (at + 350, dy, "out_cubic"), (DURATION - 1, dy), (DURATION, dy + 14)))
         app.row(row, x, y + i * h, w, h, i, current=i == 0)
 
 
@@ -63,11 +64,11 @@ def computer() -> Scene:
     cx, cy = left + w / 2, y + app.LIST_H / 2
     idle = g.group(opacity=_until(PICK, OUT + 200))
     idle.icon("logo", cx, cy, 76)
-    bx, by = _sign_in(g.group(opacity=_between(PICK + 150, SIGN + 80)), cx, cy)
+    bx, by = _sign_in(s.layer(opacity=_between(PICK + 150, SIGN + 80)).group(y=-4), cx, cy)
     head = g.group(opacity=_between(SIGN + 250, OUT))
     app.source(head, left + 24, y + 19, 24, PICKED)
     head.rect(left + 44, y + 16, 70, 6.5, radius=3.25, fill=app.INK)
-    _music(g, left + 4, y + 37, w - 8, 36, 4)
+    _music(s, 0, -4, left + 4, y + 37, w - 8, 36, 4)
 
     over = s.layer().group(y=-4)
     first = (x + 88, y + 28 + row / 2 + 2)
@@ -96,15 +97,15 @@ def phone() -> Scene:
     page = g.group(opacity=_between(PICK + 250, OUT))
     page.icon("arrow_back", x + 9, y + 3, 16, fill=app.INK)
     page.rect(x + 26, y - 0.5, 72, 7, radius=3.5, fill=app.INK)
-    bx, by = _sign_in(g.group(opacity=_between(PICK + 300, SIGN + 80)), 0, 0)
-    _music(g, -w / 2 + 4, y + 20, w - 8, 43, 6)
+    bx, by = _sign_in(s.layer(opacity=_between(PICK + 300, SIGN + 80)).group(x=-8), 0, 0)
+    _music(s, -8, 0, -w / 2 + 4, y + 20, w - 8, 43, 6)
     app.phone_status(g, w, h)
 
     over = s.layer().group(x=-8)
     first = (28, y + 24 + row / 2)
     tap_ripple(over, *first, PICK, 60)
     tap_ripple(over, bx + 24, by, SIGN, 60)
-    app.hand(over.group(opacity=keys((0, 0), (500, 0), (800, 1), (SIGN + 500, 1), (SIGN + 800, 0), (DURATION, 0))),
+    app.hand(s.layer(opacity=keys((0, 0), (500, 0), (800, 1), (SIGN + 500, 1), (SIGN + 800, 0), (DURATION, 0))).group(x=-8),
              _way((0, 84), (PICK, first[0]), (SIGN, bx + 24), (SIGN + 1100, 84)),
              _way((0, 84), (PICK, first[1]), (SIGN, by), (SIGN + 1100, 84)), 0.8)
     return s

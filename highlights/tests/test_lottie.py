@@ -342,3 +342,13 @@ def test_full_sample_scene_all_features() -> None:
     data = json.loads(raw)
     _assert_contract(data)
     assert len(raw.encode("utf-8")) <= 512 * 1024
+
+
+def test_layer_opacity_is_the_whole_layers():
+    scene = Scene(1000)
+    layer = scene.layer(opacity=keys((0, 0), (500, 1), (1000, 0)))
+    layer.rect(0, 0, 10, 10, fill="#FFFFFF")
+    built = scene.to_dict()["layers"][0]
+    assert [frame["s"] for frame in built["ks"]["o"]["k"]] == [[0], [100], [0]]
+    # Not a second time in its shapes.
+    assert all(item["o"] == {"a": 0, "k": 100} for item in built["shapes"][0]["it"] if item["ty"] == "tr")

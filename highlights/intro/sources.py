@@ -40,15 +40,14 @@ def scene() -> Scene:
         row.rect(x + 8, top + i * ROW + 4, 150, ROW - 8, fill=app.SURFACE1)
         app.row(row, x, top + i * ROW, w, ROW, i, current=i == 0)
 
-    fly = s.layer()
     side = ROW - 9
     for i, (source, at) in enumerate(SONGS):
         there = at + FLIGHT
         end_x, end_y = x + 8 + side / 2, top + i * ROW + ROW / 2
-        cover = fly.group(
+        shown = keys((0, 0), (at, 0), (at + 120, 1), (there + 60, 1), (there + 180, 0), (DURATION, 0))
+        cover = s.layer(opacity=shown).group(
             x=keys((0, SOURCE_X), (at, SOURCE_X), (there, end_x, "in_out_cubic"), (DURATION - 1, end_x), (DURATION, SOURCE_X)),
-            y=keys((0, SOURCE_Y[source]), (at, SOURCE_Y[source]), (there, end_y, "in_out_cubic"), (DURATION - 1, end_y), (DURATION, SOURCE_Y[source])),
-            opacity=keys((0, 0), (at, 0), (at + 120, 1), (there + 60, 1), (there + 180, 0), (DURATION, 0)))
+            y=keys((0, SOURCE_Y[source]), (at, SOURCE_Y[source]), (there, end_y, "in_out_cubic"), (DURATION - 1, end_y), (DURATION, SOURCE_Y[source])))
         app.cover(cover, -side / 2, -side / 2, side, i)
     front = s.layer()
     for index, sy in enumerate(SOURCE_Y):
