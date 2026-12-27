@@ -47,6 +47,17 @@ private slots:
         QCOMPARE(first.pixelColor(90, 180), accent);
     }
 
+    void drawsForTheGpuTheSamePicture()
+    {
+        Lottie::Animation animation(kSlide);
+        Lottie::Animation forGpu(kSlide, QImage::Format_RGBA8888_Premultiplied);
+        for (const int pixels : { 360, 180 }) {
+            const QImage frame = forGpu.frame(250, pixels);
+            QCOMPARE(frame.format(), QImage::Format_RGBA8888_Premultiplied);
+            QCOMPARE(frame.convertToFormat(QImage::Format_ARGB32_Premultiplied), animation.frame(250, pixels));
+        }
+    }
+
     void movesBetweenThreadsWithAnotherAnimationAlive()
     {
         Lottie::Animation animation(kSlide);

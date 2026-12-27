@@ -44,7 +44,8 @@ void LottieArt::setSource(const QString& source)
     QFile file(url.isLocalFile() ? url.toLocalFile() : source);
     // One byte more than the animation takes, for it to turn a larger file down.
     animation_ = file.open(QIODevice::ReadOnly)
-        ? std::make_shared<Lottie::Animation>(file.read(Lottie::Animation::kMaxBytes + 1))
+        ? std::make_shared<Lottie::Animation>(
+              file.read(Lottie::Animation::kMaxBytes + 1), QImage::Format_RGBA8888_Premultiplied)
         : nullptr;
     drawn({ }, 0);
     emit sourceChanged();
@@ -67,8 +68,7 @@ void LottieArt::draw()
         [self = QPointer(this), animation = animation_, time = qint64(time_), pixels]() {
             QElapsedTimer clock;
             clock.start();
-            // As the GPU takes it, or the render thread would convert it.
-            const QImage frame = animation->frame(time, pixels).convertToFormat(QImage::Format_RGBA8888_Premultiplied);
+            const QImage frame = animation->frame(time, pixels);
             const qreal ms = qreal(clock.nsecsElapsed()) / 1e6;
             // To the application: this may be gone by now.
             QMetaObject::invokeMethod(QCoreApplication::instance(), [self, animation, frame, ms]() {

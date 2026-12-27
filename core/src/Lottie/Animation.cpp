@@ -350,6 +350,7 @@ struct Animation::Impl {
     bool initialized = false;
     bool attached = false;
     qint64 duration = 0;
+    QImage::Format format;
     QImage target;
     std::unique_ptr<tvg::Animation> animation;
     std::unique_ptr<tvg::SwCanvas> canvas;
@@ -369,7 +370,7 @@ Animation::~Animation() = default;
 Animation::Animation(Animation&&) noexcept = default;
 Animation& Animation::operator=(Animation&&) noexcept = default;
 
-Animation::Animation(const QByteArray& json)
+Animation::Animation(const QByteArray& json, QImage::Format format)
 {
     if (json.size() > kMaxBytes)
         return;
@@ -381,6 +382,7 @@ Animation::Animation(const QByteArray& json)
     // interpreted identically by validation and by the native loader.
     const auto checked = document.toJson(QJsonDocument::Compact);
     auto impl = std::make_unique<Impl>();
+    impl->format = format;
     QMutexLocker lock(&engineMutex);
     impl->initialized = tvg::Initializer::init(tvg::CanvasEngine::Sw, 0) == tvg::Result::Success;
     if (!impl->initialized)
@@ -411,10 +413,11 @@ QImage Animation::frame(qint64 ms, int pixels)
     auto& animation = *impl.animation;
     const bool resized = impl.target.width() != pixels;
     if (resized || !impl.target.isDetached()) {
-        QImage image(pixels, pixels, QImage::Format_ARGB32_Premultiplied);
+        QImage image(pixels, pixels, impl.format);
         if (image.isNull()
             || canvas.target(reinterpret_cast<uint32_t*>(image.bits()), image.bytesPerLine() / 4, pixels, pixels,
-                   tvg::SwCanvas::ARGB8888)
+                   impl.format == QImage::Format_RGBA8888_Premultiplied ? tvg::SwCanvas::ABGR8888
+                                                                        : tvg::SwCanvas::ARGB8888)
                 != tvg::Result::Success) {
             return { };
         }
