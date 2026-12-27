@@ -97,14 +97,22 @@ def cover(g: Group, x: float, y: float, s: float, index: int, radius: float | No
         _ground(g, x, y, s, r, [(0, 0.8), (0.3, 0.72), (0.65, 0.82), (1, 0.7)], "#2F6B3A")
 
 
+def _mix(a: str, b: str, share: float) -> str:
+    """``share`` of ``b`` over ``a``."""
+    pairs = zip(bytes.fromhex(a[1:]), bytes.fromhex(b[1:]))
+    return "#" + "".join(f"{round(x + (y - x) * share):02X}" for x, y in pairs)
+
+
 def aura(g: Group, x: float, y: float, w: float, h: float, index: int, radius: float = 0) -> None:
-    """The player's background: glows of the cover's colours, dark towards the edges."""
+    """The player's background: the cover's colours, flowing across it.
+
+    One opaque gradient: glows laid over one another look closer to the app's,
+    but over an area this large each costs a slow device more than the rest
+    of the picture.
+    """
     base, warm, cold = AURAS[index % len(AURAS)]
-    g.rect(x, y, w, h, radius=radius, fill=base)
-    reach = max(w, h)
-    for colour, cx, cy, size in ((warm, 0.25, 0.15, 0.8), (cold, 0.85, 0.8, 0.85)):
-        g.rect(x, y, w, h, radius=radius, fill=Radial(
-            x + w * cx, y + h * cy, reach * size, [(0, colour, 0.85), (1, colour, 0.0)]))
+    g.rect(x, y, w, h, radius=radius, fill=Linear(
+        x + w * 0.15, y, x + w * 0.85, y + h, [(0, _mix(base, warm, 0.8)), (0.5, _mix(_mix(base, warm, 0.3), cold, 0.3)), (1, _mix(base, cold, 0.75))]))
 
 
 def bars(g: Group, cx: float, cy: float, side: float, colour: Any = "#FFFFFF", period_ms: int = 800) -> None:
