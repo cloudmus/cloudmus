@@ -49,7 +49,8 @@ last page.
 
 ## Feed format
 
-The default feed URL is `https://cloudmus.app/highlights/v1/index.json`:
+The default feed URL is `https://cloudmus.github.io/cloudmus/highlights/v1/index.json`, on this
+repository's GitHub Pages (see "Publishing"):
 
 ```json
 {
@@ -149,6 +150,22 @@ python highlights/build.py --out dist/highlights --preview
 
 See [`highlights/README.md`](../highlights/README.md) for the scene helpers,
 `texts.json` schema, and validation rules.
+
+## Publishing
+
+`.github/workflows/pages.yml` builds the slides of every release and publishes
+them on GitHub Pages, beside the update check's `releases.json`, on each push to
+`develop` that changes them and after each release. Nothing built is committed.
+So a release's slides are up before its tag, and a slide or a translation can be
+corrected after the release with a commit to `develop`. The app shows a
+release's slides only to those who have it or are offered it; anything else that
+reads the index has to leave out the releases that aren't out yet itself.
+
+What is in `highlights/<x.y.z>/` when that version is released is shown: take a
+slide out if its feature didn't make it.
+
+The address is built into the released apps, and `Feed` follows redirects only
+within the same host: these Pages must keep it, with no custom domain.
 
 ## Trying unpublished slides
 

@@ -1,7 +1,8 @@
 # CloudMus Highlights Builder
 
 This folder builds Lottie JSON animations (360×360, 60 fps, endless loop) and
-release slide bundles for `cloudmus.app` and the CloudMus intro.
+release slide bundles for What's New (published on GitHub Pages, see
+[`docs/highlights.md`](../docs/highlights.md)) and the CloudMus intro.
 
 ## Adding a release slide
 

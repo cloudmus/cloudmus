@@ -17,6 +17,11 @@ QString Version::toString() const
     return QStringLiteral("%1.%2.%3").arg(major).arg(minor).arg(patch) + (dev ? QStringLiteral("+dev") : QString());
 }
 
+QUrl publishedFile(const QString& path)
+{
+    return QUrl(QStringLiteral("https://cloudmus.github.io/cloudmus/")).resolved(QUrl(path));
+}
+
 std::optional<Version> parseVersion(const QString& text)
 {
     static const QRegularExpression pattern(QStringLiteral(R"(^v?(\d+)\.(\d+)\.(\d+)(.*)$)"));

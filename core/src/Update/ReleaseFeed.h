@@ -11,6 +11,10 @@
 
 namespace Update {
 
+// A file of those this repository publishes on GitHub Pages for the app
+// (.github/workflows/pages.yml), by its path there.
+QUrl publishedFile(const QString& path);
+
 // A version as the app and its releases name it: an "x.y.z" tag, or what
 // cmake/Version.cmake makes of a build between tags — "x.y.z-5-g1a2b3c4"
 // after the tag, "x.y.z+g1a2b3c4" with no tag yet, either "-dirty" too.

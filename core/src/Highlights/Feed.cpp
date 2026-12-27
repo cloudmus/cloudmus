@@ -662,7 +662,7 @@ Feed::Feed(QNetworkAccessManager& network, Intro::Device device, QString cacheDi
 {
 }
 
-QUrl Feed::defaultUrl() { return QUrl(QStringLiteral("https://cloudmus.app/highlights/v1/index.json")); }
+QUrl Feed::defaultUrl() { return Update::publishedFile(QStringLiteral("highlights/v1/index.json")); }
 
 QString Feed::defaultCacheDir()
 {
