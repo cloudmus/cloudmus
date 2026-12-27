@@ -277,34 +277,19 @@ def list_header(g: Group) -> None:
 def hand(g: Group, x: Any, y: Any, pressed: Any = 1.0) -> Group:
     """A pointing hand, its fingertip at ``x``, ``y``; ``pressed``: its scale."""
     at = g.group(x=x, y=y, rotation=-14, scale=pressed)
-    skin, shade, line = "#FFD9BF", "#F0B492", "#5A3426"
-    # The sleeve, the palm, the thumb, the folded fingers, the pointing one:
-    # (x, y, w, h, radius, turn, colour), the outline of all of them first.
-    parts = (
-        (-3, 84, 45, 40, 6, 0, ACCENT),
-        (-7, 43, 51, 49, 17, 0, skin),
-        (-19, 40, 17, 40, 8.5, -24, skin),
-        (32, 37, 13, 27, 6.5, 0, skin),
-        (20, 32, 14, 30, 7, 0, skin),
-        (7.5, 29, 14, 32, 7, 0, skin),
-        (-8, -8, 16, 68, 8, 0, skin),
-    )
-
-    def part(to: Group, p: tuple, **paint: Any) -> None:
-        px, py, pw, ph, pr, turn, _ = p
-        cx, cy = px + pw / 2, py + ph / 2
-        to.group(x=cx, y=cy, rotation=turn).rect(-pw / 2, -ph / 2, pw, ph, radius=pr, **paint)
-
-    for p in parts:
-        part(at, p, fill=line, stroke=line, width=3.2)
-    for p in parts:
-        part(at, p, fill=p[6])
-    # Folds between the fingers, the nail, the cuff.
-    for fx in (20.8, 33):
-        at.polyline([(fx, 42), (fx, 58)], stroke=shade, width=1.6)
-    at.polyline([(8, 38), (8, 60)], stroke=shade, width=1.6)
-    at.rect(-4.5, -5, 9, 10, radius=4, fill="#FFF1E6")
-    at.rect(-5, 83, 49, 9, radius=4, fill="#FFFFFF")
+    skin, shade, line = "#FFD9BF", "#E5A587", "#5A3426"
+    # The sleeve and its cuff, then the hand in one outline: the pointing
+    # finger, the three folded ones, the palm's edge, the thumb.
+    at.rect(1, 88, 29, 36, radius=5, fill=ACCENT, stroke=line, width=1.6)
+    at.path(
+        "M-5 0A5 5 0 0 1 5 0L6 33C7 28 15 28.5 15.5 34C17 30 24.5 31 25 37C26.5 34 33 35.5 33 41"
+        "L33 58C33 69 29 75 28 86L3 86C2 77 -3 73 -7 66L-18.5 49C-21.5 43.5 -15.5 39.5 -11.5 43.5L-4 52Z",
+        fill=skin, stroke=line, width=1.6)
+    at.rect(-1, 83, 33, 8, radius=3.5, fill="#FFFFFF", stroke=line, width=1.6)
+    # Folds between the fingers, the thumb's, the nail.
+    for fold in ("M6 34L6.3 48", "M15.5 35L15.7 49", "M25 38L25 50", "M-4 52C-2 55 -1 58 -1 62"):
+        at.path(fold, stroke=shade, width=1.5)
+    at.rect(-2.9, -3, 5.8, 7.5, radius=2.7, fill="#FFF1E6")
     return at
 
 
