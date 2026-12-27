@@ -19,6 +19,8 @@ ApplicationWindow {
     title: "CloudMus"
     color: Theme.windowBackground
 
+    // A new one goes last: for one the file doesn't have yet, Qt 6.7 writes the
+    // defaults of those declared after it over what the user has set.
     Settings {
         id: uiSettings
         category: "ui"
@@ -41,11 +43,11 @@ ApplicationWindow {
         property bool ownBrowserOnly: false
         // A phone's mini player over every page, not just the main one.
         property bool miniPlayerEverywhere: true
+        // The first launch's slides (OnboardingPage) have been through.
+        property bool onboardingSeen: false
         // Developer tools in Settings: off until the version on the About
         // page is tapped five times; their own page turns them off again.
         property bool developerTools: false
-        // The first launch's slides (OnboardingPage) have been through.
-        property bool onboardingSeen: false
     }
 
     Binding {
