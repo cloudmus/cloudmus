@@ -166,6 +166,8 @@ qt_add_library(cloudmus-mobile-ui STATIC
     src/Ui/IntroArt.cpp
     src/Ui/IntroArt.h
     src/Ui/IntroSlides.h
+    src/Ui/LottieArt.cpp
+    src/Ui/LottieArt.h
     src/Ui/Localizer.cpp
     src/Ui/Localizer.h
     src/Ui/Platform.cpp
@@ -300,7 +302,13 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/Toast.qml
         qml/ToastStack.qml
         qml/OnboardingPage.qml
+        qml/QuietButton.qml
+        qml/ReleaseDeck.qml
+        qml/ReleaseNotes.qml
+        qml/SlideArt.qml
+        qml/SlideDeck.qml
         qml/UpdatePage.qml
+        qml/WhatsNewPage.qml
         qml/ValueBubble.qml
         qml/WelcomePanel.qml
     SOURCES
