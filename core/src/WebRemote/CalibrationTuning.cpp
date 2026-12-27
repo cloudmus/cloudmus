@@ -15,6 +15,11 @@ constexpr double kDelayToleranceMs = 4;
 constexpr double kRaiseUnheardDb = 10;
 constexpr double kReduceClippedDb = 4;
 constexpr double kClipHeadroomDb = 3;
+// Too loud a strike is held back by a limiter, so it's further over than it
+// seems. A bang over the strike shouldn't silence everyone, though.
+constexpr double kLoudToleranceDb = 0.5;
+constexpr double kLimiterRatio = 2;
+constexpr double kReduceLoudDb = 10;
 constexpr double kQuietReductionDb = 6;
 // Enough for one already heard, perhaps turned down since to a faint one, and
 // for one at its maximum, which won't be heard any better.
@@ -143,6 +148,12 @@ void CalibrationTuning::update(const CalibrationSignal::Detection& detection, in
         }
         ++heard;
         totalDb += level.db;
+        // Levels can't be compared through a limiter, and getting louder
+        // changes nothing there, so everyone gets quieter instead.
+        if (const double over = arrival.overDb[round]; over > kLoudToleranceDb) {
+            const double ceiling = level.db - std::min(over * kLimiterRatio, kReduceLoudDb);
+            clipCeiling_ = std::min(clipCeiling_.value_or(ceiling), ceiling);
+        }
         const double lack = CalibrationSignal::fullSignalDb - level.signalDb;
         if (lack > kSignalSlackDb)
             noiseTarget = std::max(noiseTarget, level.db + lack);

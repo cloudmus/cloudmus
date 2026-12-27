@@ -37,6 +37,9 @@ public:
         std::array<std::optional<double>, maxRounds> power;
         std::array<std::optional<double>, maxRounds> signalDb;
         std::array<bool, maxRounds> clipped {};
+        // How far it went over what speakers and microphones still pass on
+        // in proportion.
+        std::array<double, maxRounds> overDb {};
         // Something strong came when it could have, too blurred to be sure.
         std::array<bool, maxRounds> doubtful {};
         // For the log, when it isn't found: the strongest there was instead.

@@ -31,6 +31,9 @@ constexpr double kSameStrike = 0.005;
 constexpr double kTakenBefore = 0.06;
 constexpr double kTakenAfter = 0.2;
 constexpr double kSharpness = 5;
+// Of the microphone's full scale. In a living room strikes at 100 to 130% all
+// came at 0.44 to 0.48, whatever the volume: a limiter on the way.
+constexpr double kLoudest = 0.3;
 // With the direct sound shaded, only the room's reflections come, and their
 // peak is hardly sharper than what another kind of sweep leaves. Such a strike
 // is told by its time instead.
@@ -504,7 +507,11 @@ CalibrationSignal::Detection CalibrationSignal::detect(
             const auto start = samples.begin()
                 + std::clamp<qint64>(std::llround(double(window.begin) + peak), 0, samples.size());
             const auto stop = start + std::min<qint64>(samples.end() - start, referenceFrames + rate / 20);
-            arrival.clipped[window.round] = std::any_of(start, stop, [](float sample) { return std::abs(sample) >= 0.998f; });
+            float loudest = 0;
+            for (auto sample = start; sample != stop; ++sample)
+                loudest = std::max(loudest, std::abs(*sample));
+            arrival.clipped[window.round] = loudest >= 0.998f;
+            arrival.overDb[window.round] = std::max(0.0, 20 * std::log10(std::max(loudest, 1e-6f) / kLoudest));
         };
         struct Blurred {
             const Window* window;

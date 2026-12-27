@@ -1,5 +1,6 @@
 #include <QTest>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <random>
@@ -88,6 +89,43 @@ private slots:
             const double amplitude = outputs[index].amplitude(tuning.speakers()[index].volume);
             QCOMPARE_LT(std::abs(20 * std::log10(amplitude / player)), 2.5);
         }
+    }
+
+    void startingTooLoudEveryoneGetsQuieter()
+    {
+        // At 100% all but the last are held back by a limiter, each at a
+        // level of its own: raising the one that seems quiet gains nothing.
+        struct Limited {
+            double strength;
+            double sweep; // how much of its loudness is in the sweep
+        };
+        const QList<Limited> outputs { { 2.4, 1 }, { 1.2, 0.6 }, { 0.7, 0.8 } };
+        constexpr double limit = 0.3;
+        Tuning tuning(outputs.size(), 100, -1000, 1000);
+        int round = 0;
+        for (; round < Signal::maxRounds && !tuning.finished(); ++round) {
+            Signal::Detection detection { QList<Signal::Arrival>(outputs.size()) };
+            for (qsizetype index = 0; index < outputs.size(); ++index) {
+                const double sent = outputs[index].strength * WebRemote::speakerVolumeGain(tuning.speakers()[index].volume);
+                const double passed = sent > limit ? limit * std::pow(sent / limit, 0.2) : sent;
+                auto& arrival = detection.arrivals[index];
+                arrival.overDb[round] = std::max(0.0, 20 * std::log10(passed / limit));
+                arrival.power[round] = std::pow(passed * outputs[index].sweep, 2);
+                arrival.signalDb[round] = 35;
+                arrival.delayMs[round] = 0;
+            }
+            tuning.update(detection, round);
+            for (const auto& speaker : tuning.speakers())
+                QCOMPARE_LE(speaker.volume, 100);
+        }
+        QVERIFY(tuning.finished());
+        QList<double> heard;
+        for (qsizetype index = 0; index < outputs.size(); ++index) {
+            const double sent = outputs[index].strength * WebRemote::speakerVolumeGain(tuning.speakers()[index].volume);
+            QCOMPARE_LT(sent, limit * 1.5);
+            heard.append(20 * std::log10(sent * outputs[index].sweep));
+        }
+        QCOMPARE_LT(std::ranges::max(heard) - std::ranges::min(heard), 3.5);
     }
 
     void raisesAnUnheardSpeakerAndMatchesToItsMaximum()
