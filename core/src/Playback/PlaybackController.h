@@ -124,6 +124,10 @@ public:
     // played before the source is there to run it — see attachStation().
     void startRadio(
         const QString& sourceId, const QString& stationId, const QList<Track>& initialTracks, int startIndex = 0);
+    // The same with the first of `tracks` being the one that plays (or is
+    // paused): it goes on without a break, and the rest of the queue becomes
+    // the station's. False, changing nothing, if another track plays, or none.
+    bool continueAsRadio(const QString& sourceId, const QString& stationId, const QList<Track>& tracks);
     // The track, when it next starts, goes on from there rather than from its
     // beginning: what was playing when the app last ran. Not if little is left.
     void resumeAt(const QString& trackId, qint64 positionMs);
@@ -469,6 +473,9 @@ private:
     QTimer* sourceWaitTimer_ = nullptr;
     static constexpr int kSourceWaitMs = 30000;
     void playAwaited();
+    // Where the listener is in the station's queue, which is also what makes
+    // it send more once little is left after it.
+    void reportCurrentToStation();
     void clearAwaited();
     int startTimeoutMs_ = 20000;
     StartTimeoutProvider startTimeoutProvider_;

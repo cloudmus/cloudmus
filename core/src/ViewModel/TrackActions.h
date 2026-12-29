@@ -46,7 +46,8 @@ public:
     void playNow(const QString& sourceId, const Track& track);
     void playNext(const QString& sourceId, const Track& track);
     void addToQueue(const QString& sourceId, const Track& track);
-    // A station from this track, shown as `title`. Not in the source's
+    // A station from this track, shown as `title`: the track first (going on if
+    // it plays already), then the station's. Not in the source's
     // playlists, but saved with its tracks like any active playlist, so the
     // next run restores it.
     void startRadio(const QString& sourceId, const Track& track, const QString& title);

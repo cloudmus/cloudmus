@@ -700,6 +700,34 @@ void PlaybackController::startRadio(
     loadRadioQueue(sourceId, stationId, std::move(entries), startIndex);
 }
 
+bool PlaybackController::continueAsRadio(const QString& sourceId, const QString& stationId, const QList<Track>& tracks)
+{
+    if (tracks.isEmpty() || !hasCurrentTrack() || startingIndex_ >= 0 || awaitedIndex_ >= 0)
+        return false;
+    QueueEntry current = queue_[index_];
+    if (!current.localInput.isEmpty() || current.sourceId != sourceId || current.track.id != tracks.first().id)
+        return false;
+    resetQueueEdits();
+    invalidatePrepared();
+    setWaveMode(true);
+    awaitingRadioTracks_ = false;
+    waveSourceId_ = sourceId;
+    waveStationId_ = stationId;
+    // The station's own now, however it was queued before.
+    current.userQueued = false;
+    QVector<QueueEntry> entries { std::move(current) };
+    entries.reserve(tracks.size());
+    for (qsizetype i = 1; i < tracks.size(); ++i)
+        entries.append(newQueueEntry({ sourceId, tracks[i] }));
+    queue_ = std::move(entries);
+    index_ = 0;
+    emit queueChanged();
+    reportCurrentToStation();
+    updatePreloadWindow();
+    resumeCurrent();
+    return true;
+}
+
 void PlaybackController::loadRadioQueue(
     const QString& sourceId, const QString& stationId, QVector<QueueEntry> entries, int startIndex)
 {
@@ -741,15 +769,20 @@ void PlaybackController::attachStation(const QString& sourceId, const QString& s
     waveStationId_ = stationId;
     preloader_->retryFailed(sourceId);
     handleTracksAdded(sourceId, TracksAddedParams { stationId, tracks, true });
-    // Where the listener is, which is also what makes the station send
-    // more once little is left after it.
-    Rpc::RpcClient* client = sourceManager_.client(sourceId);
-    if (hasCurrentTrack() && currentSourceId() == sourceId && client != nullptr && client->available()) {
-        const TrackStartedParams started { currentTrack().id, queuedAfter(index_) };
-        sendRadioFeedback(sourceId, [started](Rpc::RpcClient& c) {
-            return Rpc::feedbackTrackStarted(c, started);
-        }).detach();
-    }
+    reportCurrentToStation();
+}
+
+void PlaybackController::reportCurrentToStation()
+{
+    if (awaitsStation() || !hasCurrentTrack() || currentSourceId() != waveSourceId_)
+        return;
+    const Rpc::RpcClient* client = sourceManager_.client(waveSourceId_);
+    if (client == nullptr || !client->available())
+        return;
+    const TrackStartedParams started { currentTrack().id, queuedAfter(index_) };
+    sendRadioFeedback(waveSourceId_, [started](Rpc::RpcClient& c) {
+        return Rpc::feedbackTrackStarted(c, started);
+    }).detach();
 }
 
 void PlaybackController::clearAwaited()

@@ -102,7 +102,7 @@ void TrackActions::startRadio(const QString& sourceId, const Track& track, const
     // per docs/protocol.md §7.1, so the front must not format it.
     const PlaylistContext context { sourceId,
         Playlist { track.id, title, std::nullopt, std::nullopt, 0, QStringLiteral("radioStation") } };
-    activePlaylist_.startRadio(sourceId, track.id, context).detach();
+    activePlaylist_.startRadio(sourceId, track.id, context, track).detach();
 }
 
 } // namespace ViewModel

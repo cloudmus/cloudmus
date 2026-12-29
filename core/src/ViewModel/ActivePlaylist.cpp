@@ -655,7 +655,7 @@ StartRadioParams ActivePlaylist::radioParams(const QString& sourceId, const QStr
 }
 
 Rpc::Task<void> ActivePlaylist::startRadio(
-    QString sourceId, QString seed, PlaylistContext context, std::optional<Track> resumeTrack)
+    QString sourceId, QString seed, PlaylistContext context, std::optional<Track> leadTrack)
 {
     Rpc::RpcClient* client = sourceManager_.client(sourceId);
     if (client == nullptr)
@@ -664,7 +664,7 @@ Rpc::Task<void> ActivePlaylist::startRadio(
     // than the call may (a name lookup with no network), to fail as a
     // timeout rather than as "offline".
     if (offline_ && offline_(sourceId)) {
-        startOfflineRadio(context, client->sourceName());
+        startOfflineRadio(context, client->sourceName(), leadTrack);
         co_return;
     }
     startingRadio_ = true;
@@ -672,27 +672,25 @@ Rpc::Task<void> ActivePlaylist::startRadio(
     try {
         StartRadioResult result = co_await Rpc::catalogStartRadio(*client, radioParams(sourceId, seed));
         QList<Track> initialTracks = result.initialTracks;
-        if (resumeTrack) {
-            // The old station session cannot be resumed, but its last song
-            // can lead the new session before its freshly generated tracks.
-            initialTracks.removeIf([&](const Track& track) { return track.id == resumeTrack->id; });
+        if (leadTrack) {
+            // The station may serve it too, or not at all. (An old station
+            // session cannot be resumed either, but its last song can lead
+            // the new one.)
+            initialTracks.removeIf([&](const Track& track) { return track.id == leadTrack->id; });
         }
         trackStates_.observe(sourceId, initialTracks);
-        if (resumeTrack)
-            trackStates_.observe(sourceId, *resumeTrack, /*onlyIfUnknown=*/true);
-        if (resumeTrack)
-            initialTracks.prepend(*resumeTrack);
+        if (leadTrack)
+            trackStates_.observe(sourceId, *leadTrack, /*onlyIfUnknown=*/true);
+        if (leadTrack)
+            initialTracks.prepend(*leadTrack);
         coverArtCache_.assignSource(sourceId, initialTracks);
-        // Before startRadio(), so the queue it emits lands in the main
-        // list under the right playlist.
-        setContext(context);
-        playback_.startRadio(sourceId, result.stationId, initialTracks);
+        beginRadio(context, result.stationId, initialTracks, leadTrack.has_value());
     } catch (const Rpc::RpcCallException& e) {
         qCWarning(lcActivePlaylist) << "starting radio failed for" << sourceId << ":" << e.what();
         // No network — or no answer, and the service found offline meanwhile:
         // what's on the disk plays; the station comes later.
         if (e.isOffline() || (offline_ && offline_(sourceId)))
-            startOfflineRadio(context, client->sourceName());
+            startOfflineRadio(context, client->sourceName(), leadTrack);
         else
             messages_.failure(QString(), e);
     } catch (const std::exception& e) {
@@ -701,6 +699,22 @@ Rpc::Task<void> ActivePlaylist::startRadio(
     }
     startingRadio_ = false;
     emit startingRadioChanged(false);
+}
+
+void ActivePlaylist::beginRadio(
+    const PlaylistContext& context, const QString& stationId, const QList<Track>& tracks, bool led)
+{
+    // First, so the queue playback emits lands in the main list under the
+    // right playlist.
+    setContext(context);
+    if (!led || !playback_.continueAsRadio(context.sourceId, stationId, tracks)) {
+        playback_.startRadio(context.sourceId, stationId, tracks);
+        return;
+    }
+    // The same track plays on, so no trackChanged says where the new
+    // queue is at.
+    savedQueueUid_ = persistedQueueUid_ = playback_.queue()[playback_.currentIndex()].uid;
+    saveQueuePosition();
 }
 
 bool ActivePlaylist::playbackActive() const { return playback_.hasCurrentTrack() || playback_.isStarting(); }
@@ -1132,16 +1146,17 @@ bool ActivePlaylist::sourceAnswers(const QString& sourceId) const
     return client != nullptr && client->available();
 }
 
-void ActivePlaylist::startOfflineRadio(const PlaylistContext& context, const QString& sourceName)
+void ActivePlaylist::startOfflineRadio(
+    const PlaylistContext& context, const QString& sourceName, const std::optional<Track>& leadTrack)
 {
-    if (playOfflineRadio(context))
+    if (playOfflineRadio(context, leadTrack))
         return;
     // Asked for, and nothing happens: that is to be said, offline indicator
     // or not.
     messages_.error(tr("No network connection, and nothing of %1 is downloaded to play").arg(sourceName));
 }
 
-bool ActivePlaylist::playOfflineRadio(const PlaylistContext& context)
+bool ActivePlaylist::playOfflineRadio(const PlaylistContext& context, const std::optional<Track>& leadTrack)
 {
     // Its own saved tracks, if any of them can play.
     if (context_.sameAs(context)) {
@@ -1152,13 +1167,21 @@ bool ActivePlaylist::playOfflineRadio(const PlaylistContext& context)
             }
         }
     }
-    const QList<Track> tracks = cachedRadioTracks(context.sourceId, Playback::PlaybackController::kOfflineRadioBatch);
+    QList<Track> tracks = cachedRadioTracks(context.sourceId, Playback::PlaybackController::kOfflineRadioBatch);
     if (tracks.isEmpty())
         return false;
     qCInfo(lcActivePlaylist) << "no station for" << context.playlist.id << ": playing downloaded tracks";
-    setContext(context);
+    // Only if it can play: it does already, or it's on the disk.
+    const bool led = leadTrack
+        && ((playback_.hasCurrentTrack() && playback_.currentSourceId() == context.sourceId
+                && playback_.currentTrack().id == leadTrack->id)
+            || playback_.preloader().isCached(context.sourceId, leadTrack->id));
+    if (led) {
+        tracks.removeIf([&](const Track& track) { return track.id == leadTrack->id; });
+        tracks.prepend(*leadTrack);
+    }
     // No station: it's attached once the source is up (attachStation()).
-    playback_.startRadio(context.sourceId, QString(), tracks, 0);
+    beginRadio(context, QString(), tracks, led);
     messages_.offline(tr("No network connection: playing downloaded tracks"));
     return true;
 }

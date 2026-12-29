@@ -893,6 +893,90 @@ private slots:
         QCOMPARE(playback_->queue().last().track.id, QStringLiteral("fresh"));
     }
 
+    // Started from the track that plays: it plays on, first in the radio's
+    // queue, whether or not the station serves it itself.
+    void aRadioFromTheCurrentTrackGoesOnWithIt_data()
+    {
+        QTest::addColumn<QString>("seed");
+        QTest::addColumn<QStringList>("queue");
+        QTest::newRow("not served") << QStringLiteral("t1")
+                                    << QStringList { QStringLiteral("t1"), QStringLiteral("old-2"),
+                                           QStringLiteral("fresh") };
+        QTest::newRow("served") << QStringLiteral("fresh")
+                                << QStringList { QStringLiteral("fresh"), QStringLiteral("old-2") };
+    }
+
+    void aRadioFromTheCurrentTrackGoesOnWithIt()
+    {
+        QFETCH(QString, seed);
+        QFETCH(QStringList, queue);
+        start();
+        ViewModel::Downloads downloads(*sourceManager_, *session_, trackStates_, coverArtCache_, *settings_, messages_);
+        ViewModel::TrackActions actions(*sourceManager_, *active_, downloads, *editing_);
+        const QString fake = QStringLiteral("fake");
+        active_->activate({ fake, playlist(QStringLiteral("p1")) },
+            { { fake, track(QStringLiteral("before")) }, { fake, track(seed) },
+                { fake, track(QStringLiteral("after")) } },
+            1);
+        QTRY_VERIFY(playback_->hasCurrentTrack());
+        const quint64 uid = playback_->queue()[playback_->currentIndex()].uid;
+        QSignalSpy changed(playback_.get(), &Playback::PlaybackController::trackChanged);
+
+        actions.startRadio(fake, track(seed), QStringLiteral("Radio"));
+        QTRY_VERIFY(playback_->isRadio());
+        QStringList ids;
+        for (const Playback::QueueEntry& entry : playback_->queue())
+            ids.append(entry.track.id);
+        QCOMPARE(ids, queue);
+        QCOMPARE(playback_->currentIndex(), 0);
+        QCOMPARE(playback_->queue().first().uid, uid);
+        QCOMPARE(changed.size(), 0); // without a break
+        QVERIFY(!playback_->awaitsStation());
+        QCOMPARE(active_->context().playlist.id, seed);
+        QCOMPARE(active_->currentRow(), 0);
+        QCOMPARE(settings_->lastActiveTrackId(), seed);
+        QCOMPARE(settings_->lastActiveTrackIndex(), 0);
+    }
+
+    void aRadioFromAnotherTrackStartsWithIt()
+    {
+        start();
+        ViewModel::Downloads downloads(*sourceManager_, *session_, trackStates_, coverArtCache_, *settings_, messages_);
+        ViewModel::TrackActions actions(*sourceManager_, *active_, downloads, *editing_);
+        const QString fake = QStringLiteral("fake");
+        playback_->loadQueue(fake, { track(QStringLiteral("a")), track(QStringLiteral("b")) }, 0);
+        QTRY_VERIFY(playback_->hasCurrentTrack());
+        actions.startRadio(fake, track(QStringLiteral("b")), QStringLiteral("Radio"));
+        QTRY_VERIFY(playback_->isRadio() && playback_->hasCurrentTrack());
+        QTRY_COMPARE(playback_->currentTrack().id, QStringLiteral("b"));
+        QCOMPARE(playback_->queue().size(), 3);
+        QCOMPARE(playback_->currentIndex(), 0);
+    }
+
+    // The same with no network: what's downloaded follows it.
+    void anOfflineRadioFromTheCurrentTrackGoesOnWithIt()
+    {
+        const QString next = QStringLiteral("led-") + QUuid::createUuid().toString(QUuid::Id128);
+        seedCached(next);
+        start();
+        wireOfflineRadio();
+        active_->setOfflineProvider([](const QString&) { return true; });
+        ViewModel::Downloads downloads(*sourceManager_, *session_, trackStates_, coverArtCache_, *settings_, messages_);
+        ViewModel::TrackActions actions(*sourceManager_, *active_, downloads, *editing_);
+        const QString fake = QStringLiteral("fake");
+        playback_->loadQueue(fake, { track(QStringLiteral("a")), track(QStringLiteral("b")) }, 0);
+        QTRY_VERIFY(playback_->hasCurrentTrack());
+        history_.record(fake, track(next));
+        QSignalSpy changed(playback_.get(), &Playback::PlaybackController::trackChanged);
+        actions.startRadio(fake, track(QStringLiteral("a")), QStringLiteral("Radio"));
+        QTRY_VERIFY(playback_->isRadio());
+        QVERIFY(playback_->awaitsStation());
+        QCOMPARE(playback_->currentTrack().id, QStringLiteral("a"));
+        QCOMPARE(playback_->queue().size(), 2);
+        QCOMPARE(playback_->queue()[1].track.id, next);
+        QCOMPARE(changed.size(), 0);
+    }
+
     // A radio with no station to be had goes on past its last downloaded
     // track with others on the disk, from History: not disliked ones, and
     // not one already queued.
