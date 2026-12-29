@@ -88,6 +88,7 @@
 #include "TrackFilterField.h"
 #include "TrackFilterModel.h"
 #include "TrackHoverCard.h"
+#include "AlbumAbout.h"
 #include "ArtistPanel.h"
 #include "TrackListModel.h"
 #include "TrackRowDelegate.h"
@@ -1349,6 +1350,7 @@ void MainWindow::showBrowseHeader(BrowseEntry* entry, PlaylistSheet* sheet)
         undated.year.reset();
         sheet->setSubtitleLink(trackActions_.artists(context.sourceId, playlist).isEmpty()
                 ? QString() : ViewModel::albumSubtitle(undated));
+        sheet->setAlbumAbout(ViewModel::albumAbout(playlist));
     }
 }
 

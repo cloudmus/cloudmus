@@ -13,6 +13,13 @@ ListView {
     property real pullRefreshTopOffset: 0
     signal refreshRequested()
 
+    // For a list with a header that comes or grows: it does it upwards, taking
+    // what's on screen with it; the place from its top is kept instead.
+    property bool keepsPlace: false
+    property real fromTop: 0
+    onContentYChanged: if (moving) fromTop = contentY - originY
+    onOriginYChanged: if (keepsPlace && !moving) contentY = originY + fromTop
+
     boundsBehavior: Flickable.StopAtBounds
     boundsMovement: Flickable.StopAtBounds
     maximumFlickVelocity: Theme.flickMaxVelocity

@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <limits>
 
+#include "AlbumAbout.h"
 #include "Core.h"
 #include "Guests.h"
 #include "Key.h"
@@ -47,6 +48,25 @@ void noContent(Exchange* exchange, Headers headers = { })
 {
     headers.emplaceBack("Cache-Control", "no-store");
     exchange->respond({ 204, { }, { }, headers });
+}
+
+QJsonArray linkRows(const QList<ArtistLink>& links)
+{
+    QJsonArray rows;
+    for (const ArtistLink& link : links) {
+        rows.append(QJsonObject { { QStringLiteral("title"), link.title }, { QStringLiteral("url"), link.url },
+            { QStringLiteral("kind"), link.kind } });
+    }
+    return rows;
+}
+
+void insertAbout(QJsonObject& object, const Playlist& album)
+{
+    const ViewModel::AlbumAbout about = ViewModel::albumAbout(album);
+    if (!about.description.isEmpty())
+        object.insert(QStringLiteral("description"), about.description);
+    if (!about.links.isEmpty())
+        object.insert(QStringLiteral("links"), linkRows(about.links));
 }
 
 bool alive(const QPointer<Exchange>& exchange) { return exchange && exchange->isOpen(); }
@@ -1084,14 +1104,7 @@ Rpc::Task<void> Api::openArtist(QPointer<Exchange> exchange, Handles::Item item)
             { QStringLiteral("similar"), similar },
             { QStringLiteral("popular"), tracks(item.sourceId, popular) },
         };
-        QJsonArray links;
-        for (const ArtistLink& link : details.links) {
-            if (ViewModel::OpenArtist::isWebLink(link.url)) {
-                links.append(QJsonObject { { QStringLiteral("title"), link.title }, { QStringLiteral("url"), link.url },
-                    { QStringLiteral("kind"), link.kind } });
-            }
-        }
-        object.insert(QStringLiteral("links"), links);
+        object.insert(QStringLiteral("links"), linkRows(ViewModel::OpenArtist::webLinks(details.links)));
         if (details.webUrl && ViewModel::OpenArtist::isWebLink(*details.webUrl))
             object.insert(QStringLiteral("webUrl"), *details.webUrl);
         if (details.description)
@@ -1125,8 +1138,7 @@ Rpc::Task<void> Api::openAlbum(QPointer<Exchange> exchange, Handles::Item item)
             { QStringLiteral("tracks"), tracks(item.sourceId, result.tracks) },
             { QStringLiteral("more"), result.nextCursor.has_value() },
         };
-        if (release.description)
-            object.insert(QStringLiteral("description"), *release.description);
+        insertAbout(object, release);
         json(exchange, object);
     } catch (const std::exception&) {
         if (self && alive(exchange))
@@ -1155,8 +1167,7 @@ void Api::savedAlbum(Exchange* exchange, const Handles::Item& item)
         { QStringLiteral("more"), false },
         { QStringLiteral("saved"), true },
     };
-    if (item.album.description)
-        object.insert(QStringLiteral("description"), *item.album.description);
+    insertAbout(object, item.album);
     json(exchange, object);
 }
 

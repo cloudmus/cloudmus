@@ -7,13 +7,14 @@
 
 class QLabel;
 class QPushButton;
-class QVariantAnimation;
 
 namespace Covers {
 class CoverArtCache;
 }
 
 namespace Ui {
+
+class AboutBlock;
 
 // What a source tells of an artist, beside their popular tracks in
 // PlaylistSheet (whose header has the name and the photo): the description,
@@ -43,24 +44,17 @@ signals:
     void similarImageRequested(const SavedArtist& artist, const QRect& from);
 
 private:
-    void showDescription();
-    QString foldedDescription() const;
     void applyFilter();
 
     Covers::CoverArtCache* coverCache_;
     QWidget* scroll_ = nullptr;
     QLabel* status_ = nullptr;
     QPushButton* retryButton_ = nullptr;
-    QWidget* descriptionBox_ = nullptr;
-    QLabel* description_ = nullptr;
-    QVariantAnimation* unfold_ = nullptr;
-    QPushButton* moreButton_ = nullptr;
-    TileSection links_;
+    AboutBlock* about_ = nullptr;
     TileSection albums_;
     TileSection similar_;
     ArtistDetails artist_ {};
     QString filter_;
-    bool expanded_ = false;
 };
 
 } // namespace Ui

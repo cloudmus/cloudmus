@@ -127,6 +127,15 @@ QVariantList PlaylistScreen::captionLines() const
     return caption.linesVariant();
 }
 
+QVariantList PlaylistScreen::links() const
+{
+    QVariantList rows;
+    for (const ArtistLink& link : about_.links)
+        rows.append(QVariantMap { { QStringLiteral("title"), link.title }, { QStringLiteral("url"), link.url },
+            { QStringLiteral("kind"), link.kind } });
+    return rows;
+}
+
 void PlaylistScreen::requestLargeCover()
 {
     if (largeCover_.request())
@@ -306,6 +315,9 @@ void PlaylistScreen::announce()
     emit isSavedChanged();
     emit canStarChanged();
     emit artistChoicesChanged();
+    about_ = albumAbout(context.playlist);
+    emit descriptionChanged();
+    emit linksChanged();
     emit captionLinesChanged();
     emit titleChanged();
     emit subtitleChanged();

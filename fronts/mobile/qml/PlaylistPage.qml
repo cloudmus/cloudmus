@@ -183,7 +183,10 @@ Page {
                     page.chooseArtist()
             }
             onSearchEverywhereRequested: (query) => page.searchEverywhereRequested(query)
-            onFilterEdited: (text) => page.screen.setFilter(text)
+            onFilterEdited: (text) => {
+                list.fromTop = 0
+                page.screen.setFilter(text)
+            }
 
             // A tap saves it; while it's being saved the button rings with its
             // progress, and a tap goes to the Downloads page, where it can be
@@ -276,6 +279,24 @@ Page {
             // only the rows in view.
             model: page.entriesModel
             cacheBuffer: Theme.rowHeight * 6
+            // An album's, which may come after its tracks. Down among those,
+            // they stay where they are on the screen instead.
+            keepsPlace: albumAbout && contentY <= 0
+            readonly property bool albumAbout: page.screen !== null
+                && ((page.screen.description || "") !== "" || (page.screen.links || []).length > 0)
+            header: Item {
+                width: ListView.view ? ListView.view.width : 0
+                // A gap before the tracks, coming and going with it.
+                height: about.implicitHeight + Math.min(about.implicitHeight, Theme.dp(12))
+                AboutSections {
+                    id: about
+                    objectName: "albumAbout"
+                    width: parent.width
+                    text: page.screen !== null && page.screen.description ? page.screen.description : ""
+                    links: page.screen !== null && page.screen.links ? page.screen.links : []
+                    linkCount: links.length
+                }
+            }
             delegate: Item {
                 id: entry
                 required property int index

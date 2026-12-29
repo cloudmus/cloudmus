@@ -282,11 +282,14 @@ add_library(cloudmus-ui STATIC
     src/Ui/SidebarTreeView.cpp
     src/Ui/TrackRowDelegate.cpp
     src/Ui/NowPlayingBar.cpp
+    src/Ui/HeadedListView.cpp
     src/Ui/HeroPanel.cpp
     src/Ui/RemoteGuestsStrip.cpp
     src/Ui/PlaylistBar.cpp
     src/Ui/EmptyStatePlaceholder.cpp
     src/Ui/GeneratedCoverArt.cpp
+    src/Ui/AboutBlock.cpp
+    src/Ui/AlbumAboutPane.cpp
     src/Ui/ArtistPanel.cpp
     src/Ui/SearchPanel.cpp
     src/Ui/TrackFilterField.cpp

@@ -18,6 +18,8 @@
 #include <QTreeView>
 #include <QUrl>
 
+#include "AlbumAbout.h"
+#include "AlbumAboutPane.h"
 #include "ArtistPanel.h"
 #include "DesktopCore.h"
 #include "DownloadsPanel.h"
@@ -229,6 +231,124 @@ private slots:
         QCOMPARE(core.browse().page(), Page::Artist);
         QCOMPARE(core.browse().artist().artistId(), QStringLiteral("artist-1"));
         core.browse().close();
+
+        for (Rpc::RpcClient* client : core.sourceManager().clients())
+            await(client->shutdown());
+    }
+
+    void albumPageTellsOfTheAlbum()
+    {
+        App::DesktopCore core;
+        Ui::WindowHost host(core);
+        host.show();
+        host.window()->resize(1100, 700);
+        QSignalSpy loaded(&core.sources(), &ViewModel::Sources::playlistsLoaded);
+        core.sourceManager().startAll();
+        QVERIFY(loaded.wait(10000));
+        const QString fake = QStringLiteral("fake");
+        const QString snapshots = qEnvironmentVariable("CLOUDMUS_TEST_SNAPSHOTS");
+        const auto shot = [&](const char* name) {
+            if (!snapshots.isEmpty()) {
+                QTest::qWait(600);
+                host.window()->grab().save(QDir(snapshots).filePath(QLatin1String(name) + QStringLiteral(".png")));
+            }
+        };
+        const auto pane = [&] { return topSheet(host.window())->findChild<Ui::AlbumAboutPane*>(); };
+        const auto button = [&](const QString& text) {
+            for (QPushButton* found : pane()->findChildren<QPushButton*>()) {
+                if (found->text() == text && found->isVisible())
+                    return found;
+            }
+            return static_cast<QPushButton*>(nullptr);
+        };
+        const auto open = [&](const QString& id) {
+            Playlist album {};
+            album.id = id;
+            album.title = id;
+            album.kind = QStringLiteral("album");
+            core.browse().openAlbum(fake, album);
+            QTRY_COMPARE(topSheet(host.window())->trackModel()->rowCount(), 2);
+        };
+        const auto view = [&] { return topSheet(host.window())->trackView(); };
+        const auto rowTop = [&](int row) { return view()->visualRect(view()->model()->index(row, 0)).top(); };
+        // The tracks right under the whole of it.
+        const auto settled = [&] {
+            return pane()->height() == pane()->heightForWidth(pane()->width())
+                && rowTop(0) == pane()->geometry().bottom() + 1;
+        };
+
+        // Nothing to read: the tracks start where they always did.
+        open(QStringLiteral("album-1"));
+        QVERIFY(pane()->isHidden());
+        QTRY_COMPARE(rowTop(0), 0);
+        shot("album-plain");
+
+        open(QStringLiteral("about-long"));
+        QTRY_VERIFY(pane()->isVisible());
+        QVERIFY(button(QStringLiteral("Wikipedia")));
+        QCOMPARE(pane()->findChildren<QPushButton*>().size(), 2); // it and "Show more"
+        QTRY_VERIFY(settled());
+        shot("album-folded");
+        const int folded = pane()->height();
+
+        // It opens to all of its text, and the page scrolls to the tracks.
+        host.window()->resize(1100, 420);
+        button(QStringLiteral("Show more"))->click();
+        QTRY_VERIFY(button(QStringLiteral("Show less")) && pane()->height() > view()->viewport()->height() && settled());
+        shot("album-open");
+        QScrollBar* bar = view()->verticalScrollBar();
+        QCOMPARE(bar->value(), 0);
+        bar->setValue(bar->maximum());
+        QVERIFY(settled());
+        QCOMPARE(view()->visualRect(view()->model()->index(1, 0)).bottom() + 1, view()->viewport()->height());
+        QCOMPARE(view()->indexAt(QPoint(100, rowTop(1) + 5)).row(), 1);
+        QVERIFY(!view()->indexAt(QPoint(100, rowTop(0) - 5)).isValid());
+        shot("album-open-scrolled");
+        // No row left by the filter: the text alone.
+        auto* filter = topSheet(host.window())->findChild<QLineEdit*>(QStringLiteral("sheetFilter"));
+        filter->setText(QStringLiteral("no such track"));
+        QTRY_COMPARE(bar->maximum(), pane()->height() - view()->viewport()->height());
+        filter->clear();
+        QTRY_VERIFY(settled());
+        button(QStringLiteral("Show less"))->click();
+        host.window()->resize(1100, 700);
+        QTRY_VERIFY(settled() && pane()->height() == folded);
+
+        // Come after the page was scrolled, it leaves the rows where they are.
+        core.browse().openAlbum(fake, [] {
+            Playlist album {};
+            album.id = album.title = QStringLiteral("later-long");
+            album.kind = QStringLiteral("album");
+            return album;
+        }());
+        QTRY_COMPARE(topSheet(host.window())->trackModel()->rowCount(), 40);
+        QTRY_VERIFY(pane()->isHidden() && rowTop(0) == 0 && view()->verticalScrollBar()->maximum() > 500);
+        view()->verticalScrollBar()->setValue(500);
+        topSheet(host.window())->setAlbumAbout({ QString(QStringLiteral("Words of it. ")).repeated(100), {} });
+        QTRY_VERIFY(settled() && pane()->height() > 50);
+        QCOMPARE(rowTop(0), -500);
+        QCOMPARE(view()->verticalScrollBar()->value(), 500 + pane()->height());
+        // And so it does going.
+        topSheet(host.window())->setAlbumAbout({});
+        QTRY_COMPARE(view()->verticalScrollBar()->value(), 500);
+        QCOMPARE(rowTop(0), -500);
+        // At the top it's in view.
+        view()->verticalScrollBar()->setValue(0);
+        topSheet(host.window())->setAlbumAbout({ QStringLiteral("Words of it."), {} });
+        QTRY_VERIFY(settled() && pane()->height() > 20);
+        QCOMPARE(pane()->y(), 0);
+
+        // Another album: its own text, folded, and no more of it than there is.
+        open(QStringLiteral("about-short"));
+        QTRY_VERIFY(button(QStringLiteral("Wikipedia")));
+        QVERIFY(!button(QStringLiteral("Show more")) && !button(QStringLiteral("Show less")));
+        shot("album-short");
+        open(QStringLiteral("about-text"));
+        QTRY_VERIFY(pane()->isVisible());
+        QVERIFY(!button(QStringLiteral("Wikipedia")));
+        open(QStringLiteral("about-link"));
+        QTRY_VERIFY(button(QStringLiteral("Wikipedia")));
+        shot("album-link");
 
         for (Rpc::RpcClient* client : core.sourceManager().clients())
             await(client->shutdown());

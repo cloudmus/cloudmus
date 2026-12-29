@@ -3389,6 +3389,8 @@ private slots:
         auto* album = backend.playlistScreenAt(1);
         QTRY_COMPARE(album->property("subtitle").toString(), QStringLiteral("The Artist · 2024"));
         QVERIFY(!album->property("isListed").toBool());
+        QVERIFY(album->property("description").toString().isEmpty());
+        QVERIFY(album->property("links").toList().isEmpty());
         QTRY_COMPARE(album->property("count").toInt(), 2);
         QTRY_COMPARE(backend.openTracksAt(1)->rowCount(), 2);
         auto* track = backend.trackScreen();
@@ -5433,6 +5435,126 @@ private slots:
         QCOMPARE(depth(), 2);
         QCOMPARE(page->property("name").toString(), QStringLiteral("The Artist"));
         QCOMPARE(tracks->property("count").toInt(), 2);
+    }
+
+    // What there is to read about an album is over its tracks, and goes with it.
+    void albumPageTellsOfTheAlbum()
+    {
+        QTemporaryDir dir;
+        App::MobileCore core({ dir.filePath("core.ini") });
+        Remote::Host host(core, dir.filePath("core.sock"));
+        Ui::Backend backend(dir.filePath("core.sock"));
+        Ui::Platform platform(dir.path());
+        QTRY_VERIFY_WITH_TIMEOUT(backend.ready(), 5000);
+        const QString fake = QStringLiteral("fake");
+        QTRY_COMPARE(core.core().sources().playlists(fake).size(), 2);
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("aura"), new Ui::AuraImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new Ui::CoverImageProvider);
+        engine.setInitialProperties({
+            { "backend", QVariant::fromValue<QObject*>(&backend) },
+            { "platform", QVariant::fromValue<QObject*>(&platform) },
+        });
+        engine.loadFromModule("Cloudmus.Mobile", "Main");
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(420, 860);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(startScreenGone(window));
+        const QString shots = qEnvironmentVariable("CLOUDMUS_MOBILE_SHOTS");
+        const auto shot = [&](const char* name) {
+            if (!shots.isEmpty()) {
+                QTest::qWait(600);
+                window->grabWindow().save(shots + QLatin1Char('/') + QLatin1String(name) + QStringLiteral(".png"));
+            }
+        };
+
+        auto* stack = window->findChild<QQuickItem*>("stack");
+        Playlist playing {};
+        playing.id = QStringLiteral("album-1");
+        playing.kind = QStringLiteral("album");
+        core.core().activePlaylist().activateAndPlay(fake, playing).detach();
+        QTRY_COMPARE(backend.mainScreen()->property("playingArtists").toList().size(), 1);
+        QMetaObject::invokeMethod(backend.trackScreen(), "showPlaying");
+        QTRY_VERIFY(backend.trackScreen()->property("canOpenAlbum").toBool());
+        QMetaObject::invokeMethod(window, "openPlayingAlbum");
+        QTRY_COMPARE(stack->property("depth").toInt(), 2);
+        auto* page = stack->property("currentItem").value<QQuickItem*>();
+        auto* tracks = findItem(page, QStringLiteral("playlistTracks"));
+        QVERIFY(tracks);
+        const auto open = [&](const QString& id) {
+            Playlist album {};
+            album.id = id;
+            album.title = id;
+            album.kind = QStringLiteral("album");
+            core.playlistScreens().openAlbum(0, fake, album);
+            QTRY_COMPARE(backend.playlistScreen()->property("title").toString(),
+                id == QStringLiteral("album-1") ? QStringLiteral("The Album") : id);
+            QTRY_COMPARE(backend.playlistScreen()->property("loading").toBool(), false);
+            QTRY_COMPARE(tracks->property("count").toInt(), 2);
+        };
+        const auto headerHeight = [&] { return tracks->property("headerItem").value<QQuickItem*>()->height(); };
+        const auto part = [&](const char* name) { return findItem(page, QLatin1String(name)); };
+
+        open(QStringLiteral("album-1"));
+        QTRY_COMPARE(headerHeight(), 0.0);
+        shot("album-plain");
+
+        open(QStringLiteral("about-long"));
+        QTRY_VERIFY(part("aboutMore")->isVisible() && part("aboutLinks")->isVisible());
+        QTRY_VERIFY(tracks->property("atYBeginning").toBool());
+        QTest::qWait(600);
+        const qreal folded = headerHeight();
+        QVERIFY(folded > 0 && folded < tracks->height() / 2);
+        shot("album-folded");
+        QMetaObject::invokeMethod(part("aboutMore"), "clicked");
+        QTRY_VERIFY(headerHeight() > folded * 2);
+        QTest::qWait(600);
+        // It opened down from where it was.
+        QVERIFY(tracks->property("atYBeginning").toBool());
+        shot("album-open");
+
+        // Another album: its own text, folded.
+        open(QStringLiteral("about-short"));
+        QTRY_VERIFY(!part("aboutMore")->isVisible());
+        QTRY_VERIFY(part("aboutDescriptionText")->property("text").toString().endsWith(QStringLiteral("From Wikipedia")));
+        QVERIFY(!part("aboutDescription")->property("expanded").toBool());
+        open(QStringLiteral("about-text"));
+        QTRY_VERIFY(!part("aboutLinks")->isVisible());
+        QVERIFY(part("aboutDescription")->isVisible());
+        open(QStringLiteral("about-link"));
+        QTRY_VERIFY(!part("aboutDescription")->isVisible());
+        QVERIFY(part("aboutLinks")->isVisible());
+        open(QStringLiteral("album-1"));
+        QTRY_COMPARE(headerHeight(), 0.0);
+
+        // It comes while the user is down in the tracks: those stay where they
+        // are on the screen, and it's there to scroll back up to.
+        Playlist late {};
+        late.id = late.title = QStringLiteral("later-long");
+        late.kind = QStringLiteral("album");
+        core.playlistScreens().openAlbum(0, fake, late);
+        QTRY_COMPARE(tracks->property("count").toInt(), 40);
+        QTRY_COMPARE(backend.playlistScreen()->property("loading").toBool(), false);
+        QTest::qWait(300);
+        QPoint finger = tracks->mapToScene(QPointF(tracks->width() / 2, tracks->height() - 30)).toPoint();
+        QTest::mousePress(window, Qt::LeftButton, { }, finger);
+        for (int i = 0; i < 20; ++i) {
+            finger -= QPoint(0, 20);
+            QTest::mouseMove(window, finger, 10);
+        }
+        QTest::qWait(200); // held still: it doesn't fly on
+        QTest::mouseRelease(window, Qt::LeftButton, { }, finger);
+        QTRY_VERIFY(!tracks->property("moving").toBool());
+        const qreal place = tracks->property("contentY").toReal();
+        QVERIFY(place > 200);
+        QCOMPARE(headerHeight(), 0.0);
+        QMetaObject::invokeMethod(backend.playlistScreen(), "refresh");
+        QTRY_VERIFY(headerHeight() > 100);
+        QTest::qWait(600);
+        QCOMPARE(tracks->property("contentY").toReal(), place);
+        QVERIFY(tracks->property("originY").toReal() < -100);
     }
 
     // The Search page: typing finds, a chip narrows (never to none), an artist
