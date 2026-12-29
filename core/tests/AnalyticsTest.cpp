@@ -233,6 +233,8 @@ private slots:
         analytics.recordBackendFailure(QStringLiteral("yandex-music"), true);
         analytics.recordSignIn(QStringLiteral("yandex-music"), App::Analytics::SignInStep::Success);
         analytics.recordUpdate(QStringLiteral("offered"), true);
+        analytics.recordUpdate(QStringLiteral("slides_seen"));
+        analytics.recordHighlights(QStringLiteral("shown"));
         analytics.recordTrackFeedback(QStringLiteral("local-folder"), QStringLiteral("dislike"));
         analytics.recordControlUsed(QStringLiteral("tray"));
         analytics.recordControlUsed(QStringLiteral("tray")); // once a run
@@ -242,7 +244,7 @@ private slots:
 
         const QList<QUrlQuery> events = network.requests.first().bodyEvents();
         const auto value = [&events](int i, const char* key) { return events[i].queryItemValue(QLatin1String(key)); };
-        QCOMPARE(events.size(), 9);
+        QCOMPARE(events.size(), 11);
         QCOMPARE(value(0, "ep.at_login"), QStringLiteral("1"));
         QCOMPARE(value(0, "ep.hidden"), QStringLiteral("0"));
         QCOMPARE(value(0, "ep.theme"), QStringLiteral("dark"));
@@ -254,9 +256,13 @@ private slots:
         QCOMPARE(value(3, "ep.reason"), QStringLiteral("gave_up"));
         QCOMPARE(value(4, "ep.action"), QStringLiteral("success"));
         QCOMPARE(value(5, "ep.kind"), QStringLiteral("manual"));
-        QCOMPARE(value(6, "ep.action"), QStringLiteral("dislike"));
-        QCOMPARE(value(7, "ep.trigger"), QStringLiteral("tray"));
-        QCOMPARE(value(8, "epn.minutes"), QStringLiteral("42"));
+        QCOMPARE(value(6, "en"), QStringLiteral("update"));
+        QCOMPARE(value(6, "ep.action"), QStringLiteral("slides_seen"));
+        QCOMPARE(value(7, "en"), QStringLiteral("highlights"));
+        QCOMPARE(value(7, "ep.action"), QStringLiteral("shown"));
+        QCOMPARE(value(8, "ep.action"), QStringLiteral("dislike"));
+        QCOMPARE(value(9, "ep.trigger"), QStringLiteral("tray"));
+        QCOMPARE(value(10, "epn.minutes"), QStringLiteral("42"));
     }
 
     // Only a sign-in the user went through counts — not being signed in

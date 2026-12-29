@@ -1,11 +1,13 @@
 import QtQuick
 import QtQuick.Layouts
 
-// The bar on top of a page reached from another one: back, and its title.
+// The bar on top of a page reached from another one: back, its title, and
+// what the page puts at its end (`trailing`).
 Rectangle {
     id: bar
 
     property string title
+    property alias trailing: trailingSlot
     signal backRequested()
 
     implicitHeight: Theme.barHeight
@@ -26,6 +28,14 @@ Rectangle {
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontTitle
             font.weight: Font.Bold
+        }
+        Item {
+            id: trailingSlot
+            visible: implicitWidth > 0
+            Layout.alignment: Qt.AlignVCenter
+            Layout.rightMargin: Theme.dp(8)
+            implicitWidth: childrenRect.width
+            implicitHeight: childrenRect.height
         }
     }
 }

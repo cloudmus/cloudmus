@@ -667,6 +667,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Konnte nicht geladen werden</translation>
     </message>
     <message>
+        <source>Couldn&apos;t load what&apos;s new.</source>
+        <translation>Neuerungen konnten nicht geladen werden.</translation>
+    </message>
+    <message>
         <source>Couldn&apos;t open %1 in a browser</source>
         <translation>%1 konnte nicht im Browser geöffnet werden</translation>
     </message>
@@ -794,6 +798,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
     <message>
         <source>Dislikes</source>
         <translation>„Gefällt mir nicht“</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Fertig</translation>
     </message>
     <message>
         <source>Download</source>
@@ -1592,6 +1600,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>Plays a sound saying what it did</source>
         <translation>Spielt einen Ton ab, der sagt, was getan wurde</translation>
+    </message>
+    <message>
+        <source>Plays Lottie animations</source>
+        <translation>Spielt Lottie-Animationen ab</translation>
     </message>
     <message>
         <source>Plays next: %1</source>
@@ -2525,6 +2537,14 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>Welcome to CloudMus</source>
         <translation>Willkommen bei CloudMus</translation>
+    </message>
+    <message>
+        <source>What&apos;s New</source>
+        <translation>Neuerungen</translation>
+    </message>
+    <message>
+        <source>What&apos;s New in CloudMus %1</source>
+        <translation>Neuerungen in CloudMus %1</translation>
     </message>
     <message>
         <source>With a code</source>

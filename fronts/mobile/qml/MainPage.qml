@@ -38,6 +38,7 @@ Page {
     signal checkForUpdatesRequested()
     signal aboutRequested()
     signal introRequested()
+    signal whatsNewRequested()
     // The update pointed at beside the bar's other icons (UpdatePage).
     signal updateRequested()
     signal trackMenuRequested()
@@ -154,6 +155,14 @@ Page {
             iconName: "info"
             text: qsTr("Introduction")
             onTriggered: page.introRequested()
+        }
+        // The slides of this release (WhatsNewPage), again.
+        DropMenuItem {
+            objectName: "whatsNewEntry"
+            iconName: "star"
+            available: page.backend.highlightsScreen !== null
+            text: qsTr("What's New")
+            onTriggered: page.whatsNewRequested()
         }
         DropMenuItem {
             objectName: "aboutEntry"

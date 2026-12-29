@@ -5,9 +5,11 @@
 
 #include "ActivePlaylist.h"
 #include "CoverArtCache.h"
+#include "HighlightsScreen.h"
 #include "Models.h"
 #include "NowPlaying.h"
 #include "TrackListModel.h"
+#include "UpdateScreen.h"
 
 namespace Tests {
 
@@ -22,6 +24,8 @@ private slots:
         QTest::addColumn<const QMetaObject*>("meta");
         QTest::newRow("NowPlaying") << &ViewModel::NowPlaying::staticMetaObject;
         QTest::newRow("ActivePlaylist") << &ViewModel::ActivePlaylist::staticMetaObject;
+        QTest::newRow("UpdateScreen") << &ViewModel::UpdateScreen::staticMetaObject;
+        QTest::newRow("HighlightsScreen") << &ViewModel::HighlightsScreen::staticMetaObject;
     }
 
     void propertiesHaveANotifySignalOfTheirOwn()

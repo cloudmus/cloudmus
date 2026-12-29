@@ -10,17 +10,13 @@
 #include <QLoggingCategory>
 #include <QProgressBar>
 #include <QPushButton>
-#include <QTextBlock>
-#include <QTextBrowser>
-#include <QTextCursor>
 #include <QVBoxLayout>
-
-#include <algorithm>
 
 #include "DialogButtons.h"
 #include "Installer.h"
-#include "OverlayScrollBar.h"
-#include "SmoothScroller.h"
+#include "LottieSlideDeck.h"
+#include "Radius.h"
+#include "ReleaseNotesView.h"
 #include "Spacing.h"
 #include "Tokens.h"
 #include "Typography.h"
@@ -58,17 +54,16 @@ UpdateDialog::UpdateDialog(ViewModel::UpdateScreen& screen, QWidget* parent)
     text_->setWordWrap(false);
     text_->setTextFormat(Qt::RichText); // the versions are in bold
 
-    notes_ = new QTextBrowser(this);
-    notes_->setOpenExternalLinks(true);
-    notes_->setFont(Theme::font(Theme::TextStyle::Body));
-    notes_->setFrameShape(QFrame::NoFrame); // only the stylesheet's border
-    notes_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    QPalette notesPalette = notes_->palette();
-    notesPalette.setColor(QPalette::Link, Theme::palette().accent);
-    notes_->setPalette(notesPalette);
-    notes_->document()->setDocumentMargin(Theme::Spacing::space2);
-    SmoothScroller::attach(notes_);
-    OverlayScrollBar::attach(notes_);
+    notes_ = new ReleaseNotesView(this);
+
+    deck_ = new LottieSlideDeck(this);
+    deck_->setNavigationButtons(true);
+    deck_->setMargin(Theme::Spacing::space5);
+    deck_->setCornerRadius(Theme::Radius::md);
+    deck_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    deck_->hide();
+    connect(deck_, &SlideDeck::lastPageReached, &screen_, &ViewModel::UpdateScreen::slidesSeen);
+    connect(deck_, &SlideDeck::currentChanged, this, [this]() { emit pageChanged(deck_->current()); });
 
     progressBar_ = new QProgressBar(this);
     progressBar_->setProperty("themed", true); // see StyleSheet.cpp's progressBarBlock()
@@ -81,6 +76,7 @@ UpdateDialog::UpdateDialog(ViewModel::UpdateScreen& screen, QWidget* parent)
     buttons_ = new QDialogButtonBox(this);
 
     auto* root = new QVBoxLayout(this);
+    root_ = root;
     root->setContentsMargins(
         Theme::Spacing::space6, Theme::Spacing::space6, Theme::Spacing::space6, Theme::Spacing::space5);
     root->setSpacing(Theme::Spacing::space3);
@@ -94,7 +90,8 @@ UpdateDialog::UpdateDialog(ViewModel::UpdateScreen& screen, QWidget* parent)
         widget->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
     root->addWidget(heading_);
     root->addWidget(text_);
-    root->addWidget(notes_, 1); // all the extra height goes here
+    root->addWidget(deck_, 1); // with slides, the extra height goes here
+    root->addWidget(notes_, 1); // else here
     root->addWidget(progressBar_);
     root->addWidget(progressLabel_);
     root->addSpacing(Theme::Spacing::space3);
@@ -102,7 +99,16 @@ UpdateDialog::UpdateDialog(ViewModel::UpdateScreen& screen, QWidget* parent)
 
     connect(&screen_, &ViewModel::UpdateScreen::stepChanged, this, &UpdateDialog::showStep);
     connect(&screen_, &ViewModel::UpdateScreen::progressChanged, this, &UpdateDialog::showProgress);
+    connect(&screen_, &ViewModel::UpdateScreen::slidesChanged, this, &UpdateDialog::syncSlides);
     showStep();
+}
+
+int UpdateDialog::page() const { return notesInDeck_ ? deck_->current() : 0; }
+
+void UpdateDialog::setPage(int page)
+{
+    if (notesInDeck_)
+        deck_->goTo(page, /*animate=*/false);
 }
 
 void UpdateDialog::reject()
@@ -143,38 +149,10 @@ void UpdateDialog::showOffer()
     setStep(Step::Offer, tr("A new version of CloudMus is available"),
         tr("Version <b>%1</b> is out — you have <b>%2</b>.")
             .arg(screen_.version().toHtmlEscaped(), screen_.currentVersionText().toHtmlEscaped()));
-    QString markdown = screen_.notes();
-    if (!reason.isEmpty())
-        markdown.prepend(QStringLiteral("**%1**\n\n").arg(reason));
-    notes_->setMarkdown(markdown);
-    // Air above each release but the first: the Markdown import gives a
-    // version line the same small gap as any paragraph.
     QStringList versionLines;
     for (const Update::Release& release : update.releases)
         versionLines.append(release.name);
-    QTextBlockFormat gap;
-    gap.setTopMargin(Theme::Spacing::space5);
-    QTextCursor cursor(notes_->document());
-    if (!reason.isEmpty()) {
-        // The warning is the first block: tinted, with a gap below it.
-        QColor tint = Theme::palette().accent;
-        tint.setAlphaF(0.18);
-        QTextBlockFormat warning;
-        warning.setBackground(tint);
-        warning.setBottomMargin(Theme::Spacing::space5);
-        cursor.setPosition(notes_->document()->begin().position());
-        cursor.mergeBlockFormat(warning);
-    }
-    for (QTextBlock block = notes_->document()->begin(); block.isValid(); block = block.next()) {
-        const QString text = block.text();
-        const bool isVersionLine = !block.textList() && text != versionLines.value(0)
-            && std::any_of(versionLines.cbegin(), versionLines.cend(),
-                [&text](const QString& name) { return text == name || text.startsWith(name + QStringLiteral(" · ")); });
-        if (isVersionLine) {
-            cursor.setPosition(block.position());
-            cursor.mergeBlockFormat(gap);
-        }
-    }
+    notes_->setNotes(screen_.notes(), versionLines, reason);
 
     QPushButton* skip = addButton(tr("Skip This Version"), "secondary");
     connect(skip, &QPushButton::clicked, this, [this]() {
@@ -270,7 +248,8 @@ void UpdateDialog::setStep(Step step, const QString& heading, const QString& tex
     heading_->setText(heading);
     text_->setText(text);
     text_->setVisible(!text.isEmpty());
-    notes_->setVisible(step == Step::Offer || step == Step::Failed);
+    step_ = step;
+    syncSlides();
     progressBar_->setVisible(step == Step::Downloading);
     progressLabel_->setVisible(step == Step::Downloading);
     // Not clear(), which deletes them at once: this may run from one's
@@ -284,12 +263,43 @@ void UpdateDialog::setStep(Step step, const QString& heading, const QString& tex
     adjustSize(); // to the layout's hint
 }
 
+void UpdateDialog::syncSlides()
+{
+    const bool slides = step_ == Step::Offer && !screen_.slides().isEmpty();
+    if (slides)
+        deck_->setLottieSlides(screen_.slides());
+    showNotesInDeck(slides);
+    const bool changed = deck_->isVisibleTo(this) != slides;
+    deck_->setVisible(slides);
+    if (!slides)
+        notes_->setVisible(step_ == Step::Offer || step_ == Step::Failed);
+    if (changed && isVisible()) {
+        layout()->activate();
+        adjustSize();
+    }
+}
+
+void UpdateDialog::showNotesInDeck(bool inDeck)
+{
+    if (inDeck == notesInDeck_)
+        return;
+    notesInDeck_ = inDeck;
+    if (inDeck) {
+        root_->removeWidget(notes_);
+        deck_->setLastPage(notes_);
+    } else {
+        deck_->setLastPage(nullptr);
+        root_->insertWidget(root_->indexOf(deck_) + 1, notes_, 1);
+    }
+}
+
 QPushButton* UpdateDialog::addButton(const QString& text, const char* variant)
 {
     // ActionRole for all: their order is the order added, not the
     // platform's idea of where a Cancel or an OK goes.
     QPushButton* button = buttons_->addButton(text, QDialogButtonBox::ActionRole);
     styleDialogButton(button, variant);
+    deck_->watchKeys(button);
     return button;
 }
 

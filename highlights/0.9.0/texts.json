@@ -1,0 +1,162 @@
+{
+  "order": [
+    "queue-reorder",
+    "queue-remove",
+    "web-remote",
+    "room-speakers"
+  ],
+  "slides": {
+    "queue-reorder": {
+      "en": {
+        "title": "Your queue, your order",
+        "text": "Drag a track in the list to where it should play. Alt+Up and Alt+Down move it from the keyboard.",
+        "textPhone": "Hold a track by the grip at its right and drag it to where it should play."
+      },
+      "be": {
+        "title": "Чарга ў вашым парадку",
+        "text": "Перацягніце трэк у спісе туды, дзе ён павінен прагучаць. З клавіятуры яго рухаюць Alt+Уверх і Alt+Уніз.",
+        "textPhone": "Вазьміце трэк за ручку справа і перацягніце туды, дзе ён павінен прагучаць."
+      },
+      "de": {
+        "title": "Ihre Warteschlange, Ihre Reihenfolge",
+        "text": "Ziehen Sie einen Titel in der Liste an die gewünschte Stelle. Mit der Tastatur geht es über Alt+Auf und Alt+Ab.",
+        "textPhone": "Fassen Sie einen Titel am Griff rechts und ziehen Sie ihn an die gewünschte Stelle."
+      },
+      "es": {
+        "title": "Tu cola, en tu orden",
+        "text": "Arrastra una pista de la lista al lugar donde deba sonar. Con el teclado se mueve con Alt+Arriba y Alt+Abajo.",
+        "textPhone": "Agarra una pista por el tirador de la derecha y arrástrala al lugar donde deba sonar."
+      },
+      "fr": {
+        "title": "Votre file, dans votre ordre",
+        "text": "Faites glisser un titre de la liste à l'endroit voulu. Au clavier, Alt+Haut et Alt+Bas le déplacent.",
+        "textPhone": "Saisissez un titre par la poignée à droite et faites-le glisser à l'endroit voulu."
+      },
+      "it": {
+        "title": "La tua coda, nel tuo ordine",
+        "text": "Trascina un brano dell'elenco nel punto in cui deve suonare. Da tastiera si sposta con Alt+Su e Alt+Giù.",
+        "textPhone": "Afferra un brano dalla maniglia a destra e trascinalo nel punto in cui deve suonare."
+      },
+      "pt": {
+        "title": "A sua fila, na sua ordem",
+        "text": "Arraste uma faixa da lista para o lugar onde deve tocar. No teclado, Alt+Cima e Alt+Baixo movem-na.",
+        "textPhone": "Segure uma faixa pela pega à direita e arraste-a para o lugar onde deve tocar."
+      },
+      "ru": {
+        "title": "Очередь в вашем порядке",
+        "text": "Перетащите трек в списке туда, где он должен прозвучать. С клавиатуры его двигают Alt+Вверх и Alt+Вниз.",
+        "textPhone": "Возьмите трек за ручку справа и перетащите туда, где он должен прозвучать."
+      }
+    },
+    "queue-remove": {
+      "en": {
+        "title": "Not in the mood? Out of the queue",
+        "text": "Remove a track from its menu or with the Delete key. It leaves the queue only: your playlist stays as it was.",
+        "textPhone": "Swipe a track aside and it's gone. It leaves the queue only: your playlist stays as it was."
+      },
+      "be": {
+        "title": "Не пад настрой? Прэч з чаргі",
+        "text": "Прыбярыце трэк праз меню або клавішай Delete. Ён знікне толькі з чаргі: плэйліст застанецца ранейшым.",
+        "textPhone": "Змахніце трэк убок, і яго няма. Ён знікне толькі з чаргі: плэйліст застанецца ранейшым."
+      },
+      "de": {
+        "title": "Passt gerade nicht? Raus damit",
+        "text": "Entfernen Sie einen Titel über sein Menü oder mit der Entf-Taste. Er verlässt nur die Warteschlange, die Playlist bleibt, wie sie war.",
+        "textPhone": "Wischen Sie einen Titel zur Seite, und er ist weg. Er verlässt nur die Warteschlange, die Playlist bleibt, wie sie war."
+      },
+      "es": {
+        "title": "¿No te apetece? Fuera de la cola",
+        "text": "Quita una pista desde su menú o con la tecla Supr. Solo sale de la cola: tu lista queda como estaba.",
+        "textPhone": "Desliza una pista hacia un lado y desaparece. Solo sale de la cola: tu lista queda como estaba."
+      },
+      "fr": {
+        "title": "Pas d'humeur ? Hors de la file",
+        "text": "Retirez un titre depuis son menu ou avec la touche Suppr. Il ne quitte que la file : votre playlist reste intacte.",
+        "textPhone": "Balayez un titre sur le côté et il disparaît. Il ne quitte que la file : votre playlist reste intacte."
+      },
+      "it": {
+        "title": "Non è il momento? Fuori dalla coda",
+        "text": "Rimuovi un brano dal suo menu o con il tasto Canc. Esce solo dalla coda: la playlist resta com'era.",
+        "textPhone": "Scorri un brano di lato e sparisce. Esce solo dalla coda: la playlist resta com'era."
+      },
+      "pt": {
+        "title": "Não apetece? Fora da fila",
+        "text": "Remova uma faixa pelo menu ou com a tecla Delete. Só sai da fila: a sua playlist fica como estava.",
+        "textPhone": "Deslize uma faixa para o lado e ela desaparece. Só sai da fila: a sua playlist fica como estava."
+      },
+      "ru": {
+        "title": "Не под настроение? Вон из очереди",
+        "text": "Уберите трек через меню или клавишей Delete. Он исчезнет только из очереди: плейлист останется прежним.",
+        "textPhone": "Смахните трек в сторону, и его нет. Он исчезнет только из очереди: плейлист останется прежним."
+      }
+    },
+    "web-remote": {
+      "en": {
+        "title": "A remote on any phone",
+        "text": "Turn on the web remote in the settings and show the QR code. Anyone on your Wi-Fi can pick the music, with nothing to install."
+      },
+      "be": {
+        "title": "Пульт на любым тэлефоне",
+        "text": "Уключыце вэб-пульт у наладах і пакажыце QR-код. Музыку зможа выбіраць кожны ў вашай сетцы Wi-Fi, усталёўваць нічога не трэба."
+      },
+      "de": {
+        "title": "Fernbedienung auf jedem Handy",
+        "text": "Schalten Sie die Web-Fernbedienung in den Einstellungen ein und zeigen Sie den QR-Code. Jeder in Ihrem WLAN kann die Musik auswählen, ganz ohne Installation."
+      },
+      "es": {
+        "title": "Un mando en cualquier móvil",
+        "text": "Activa el mando web en los ajustes y muestra el código QR. Cualquiera en tu Wi-Fi podrá elegir la música, sin instalar nada."
+      },
+      "fr": {
+        "title": "Une télécommande sur tout téléphone",
+        "text": "Activez la télécommande web dans les paramètres et montrez le QR code. Chacun sur votre Wi-Fi peut choisir la musique, sans rien installer."
+      },
+      "it": {
+        "title": "Un telecomando su ogni telefono",
+        "text": "Attiva il telecomando web nelle impostazioni e mostra il codice QR. Chiunque sia sul tuo Wi-Fi può scegliere la musica, senza installare nulla."
+      },
+      "pt": {
+        "title": "Um comando em qualquer telemóvel",
+        "text": "Ative o comando web nas definições e mostre o código QR. Quem estiver na sua rede Wi-Fi pode escolher a música, sem instalar nada."
+      },
+      "ru": {
+        "title": "Пульт на любом телефоне",
+        "text": "Включите веб-пульт в настройках и покажите QR-код. Музыку сможет выбирать каждый в вашей сети Wi-Fi, устанавливать ничего не нужно."
+      }
+    },
+    "room-speakers": {
+      "en": {
+        "title": "Surround sound from your phones",
+        "text": "Connect phones to the remote and set them around the room: front, center, rear, subwoofer. Each plays its own channel, as in a 5.1 system, and a microphone evens them out."
+      },
+      "be": {
+        "title": "Аб'ёмны гук з вашых тэлефонаў",
+        "text": "Падключыце тэлефоны да пульта і расстаўце іх па пакоі: спераду, у цэнтры, ззаду, сабвуфер. Кожны грае свой канал, як у сістэме 5.1, а мікрафон іх падладзіць."
+      },
+      "de": {
+        "title": "Raumklang aus Ihren Handys",
+        "text": "Verbinden Sie Handys mit der Fernbedienung und verteilen Sie sie im Raum: vorn, Mitte, hinten, Subwoofer. Jedes spielt seinen eigenen Kanal wie in einem 5.1-System, das Mikrofon gleicht sie ab."
+      },
+      "es": {
+        "title": "Sonido envolvente con tus móviles",
+        "text": "Conecta móviles al mando y repártelos por la sala: delante, centro, detrás, subwoofer. Cada uno reproduce su canal, como en un sistema 5.1, y el micrófono los iguala."
+      },
+      "fr": {
+        "title": "Un son surround avec vos téléphones",
+        "text": "Connectez des téléphones à la télécommande et placez-les dans la pièce : avant, centre, arrière, caisson. Chacun joue son canal, comme un système 5.1, et le micro les accorde."
+      },
+      "it": {
+        "title": "Audio surround dai tuoi telefoni",
+        "text": "Collega i telefoni al telecomando e disponili nella stanza: davanti, centro, dietro, subwoofer. Ognuno riproduce il suo canale, come in un sistema 5.1, e il microfono li allinea."
+      },
+      "pt": {
+        "title": "Som surround com os seus telemóveis",
+        "text": "Ligue telemóveis ao comando e distribua-os pela sala: frente, centro, trás, subwoofer. Cada um toca o seu canal, como num sistema 5.1, e o microfone acerta-os."
+      },
+      "ru": {
+        "title": "Объёмный звук из ваших телефонов",
+        "text": "Подключите телефоны к пульту и расставьте по комнате: спереди, в центре, сзади, сабвуфер. Каждый играет свой канал, как в системе 5.1, а микрофон их подстроит."
+      }
+    }
+  }
+}

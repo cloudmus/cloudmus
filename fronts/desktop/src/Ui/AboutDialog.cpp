@@ -2,7 +2,6 @@
 
 #include <QButtonGroup>
 #include <QDialogButtonBox>
-#include <QFile>
 #include <QFrame>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -23,6 +22,7 @@
 #include "CopyButton.h"
 #include "DialogButtons.h"
 #include "Icons.h"
+#include "Licenses.h"
 #include "OverlayScrollBar.h"
 #include "People.h"
 #include "PulsingLogo.h"
@@ -229,6 +229,11 @@ AboutDialog::AboutDialog(ViewModel::AudioPulse& pulse, ViewModel::LogoSound& sou
             .name = QStringLiteral("mpv"),
             .url = QStringLiteral("https://mpv.io"),
             .what = tr("Plays the music") },
+        { .logo = QStringLiteral(":/about/thorvg.svg"),
+            .tinted = true,
+            .name = QStringLiteral("ThorVG"),
+            .url = QStringLiteral("https://www.thorvg.org"),
+            .what = tr("Plays Lottie animations") },
         { .logo = QStringLiteral(":/about/cpp.svg"),
             .name = QStringLiteral("C++"),
             .url = QStringLiteral("https://isocpp.org"),
@@ -290,22 +295,12 @@ AboutDialog::AboutDialog(ViewModel::AudioPulse& pulse, ViewModel::LogoSound& sou
     licenseText->setReadOnly(true);
     licenseText->setAcceptRichText(false);
     licenseText->setFont(Theme::font(Theme::TextStyle::Caption));
-    QFile licenseFile(QStringLiteral(":/about/LICENSE"));
-    if (licenseFile.open(QIODevice::ReadOnly)) {
-        // LICENSE is hard-wrapped at 80 columns; rejoin each paragraph's
-        // lines so it reflows to this narrow box instead of reading ragged.
-        QStringList paragraphs = QString::fromUtf8(licenseFile.readAll()).split(QStringLiteral("\n\n"));
-        for (QString& paragraph : paragraphs)
-            paragraph = paragraph.simplified();
-        // One block per paragraph with a small gap after it, rather than
-        // blank lines between them — compact.
-        licenseText->setPlainText(paragraphs.join(QLatin1Char('\n')));
-        QTextBlockFormat paragraphFormat;
-        paragraphFormat.setBottomMargin(Theme::Spacing::space2);
-        QTextCursor cursor(licenseText->document());
-        cursor.select(QTextCursor::Document);
-        cursor.mergeBlockFormat(paragraphFormat);
-    }
+    licenseText->setPlainText(About::licenseParagraphs().join(QLatin1Char('\n')));
+    QTextBlockFormat paragraphFormat;
+    paragraphFormat.setBottomMargin(Theme::Spacing::space2);
+    QTextCursor cursor(licenseText->document());
+    cursor.select(QTextCursor::Document);
+    cursor.mergeBlockFormat(paragraphFormat);
     licenseText->document()->setDocumentMargin(Theme::Spacing::space2);
     SmoothScroller::attach(licenseText);
     OverlayScrollBar::attach(licenseText);

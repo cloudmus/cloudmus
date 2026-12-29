@@ -52,11 +52,11 @@ public:
     explicit UpdateChecker(
         Config::Settings& settings, QObject* parent = nullptr, QNetworkAccessManager* network = nullptr);
 
-    // No `feedUrl`: GitHub's releases. That is the releases.json the latest
-    // release carries (.github/workflows/release.yml), since a file download
-    // doesn't count against the API's 60 requests an hour per address, which
-    // others behind the same address can use up; the API when there's no
-    // such file. `fallbackUrl` is asked when `feedUrl` fails.
+    // No `feedUrl`: the releases.json on GitHub Pages (publishedFile()), and
+    // the copy the latest release carries (.github/workflows/release.yml) when
+    // that fails. Not GitHub's API: it allows 60 requests an hour per address,
+    // which others behind the same address can use up. `fallbackUrl` is asked
+    // when `feedUrl` fails.
     void configure(QString currentVersion, QUrl feedUrl = { }, QString assetSuffix = platformAssetSuffix(),
         QUrl fallbackUrl = { });
     // The feed, from wherever configure() said. The caller deletes it.

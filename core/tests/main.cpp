@@ -16,10 +16,12 @@ QObject* makeCachingTest();
 QObject* makeConnectivityTest();
 QObject* makeCoverArtCacheTest();
 QObject* makeDownloadsTest();
+QObject* makeHighlightsFeedTest();
+QObject* makeHighlightsScreenTest();
 QObject* makeI18nTest();
 QObject* makeImageCaptionTest();
-QObject* makeIntroArtTest();
 QObject* makeIntroSlidesTest();
+QObject* makeLottieAnimationTest();
 QObject* makeNowPlayingTest();
 QObject* makeOutboxTest();
 QObject* makeParallelDownloadTest();
@@ -75,10 +77,12 @@ int main(int argc, char** argv)
              Tests::makeConnectivityTest,
              Tests::makeCoverArtCacheTest,
              Tests::makeDownloadsTest,
+             Tests::makeHighlightsFeedTest,
+             Tests::makeHighlightsScreenTest,
              Tests::makeI18nTest,
              Tests::makeImageCaptionTest,
-             Tests::makeIntroArtTest,
              Tests::makeIntroSlidesTest,
+             Tests::makeLottieAnimationTest,
              Tests::makeNowPlayingTest,
              Tests::makeOutboxTest,
              Tests::makeParallelDownloadTest,

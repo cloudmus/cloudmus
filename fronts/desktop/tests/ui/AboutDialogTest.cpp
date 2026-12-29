@@ -224,7 +224,7 @@ private slots:
             QVERIFY(!label->pixmap().isNull());
             ++logos;
         }
-        QCOMPARE(logos, 5);
+        QCOMPARE(logos, 6);
     }
 };
 

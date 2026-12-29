@@ -1,0 +1,67 @@
+# The data the app reads from GitHub Pages, https://cloudmus.github.io/cloudmus/:
+#   releases.json           the releases, for the update check
+#   highlights/v1/          the slides of What's New (docs/highlights.md)
+# Each run publishes all of it anew. The app has these addresses built in, so
+# they have to keep working: don't move the files or give this repository's
+# Pages a domain of their own.
+#
+# It always runs on develop, the only branch the github-pages environment lets
+# deploy by default: the slides are develop's, those of a release still in the
+# works included, which the app doesn't show before that release. By hand
+# (Actions → Pages → Run workflow) after editing a release's notes on GitHub.
+name: Pages
+
+on:
+  push:
+    branches:
+      - develop
+    paths:
+      - 'highlights/**'
+      - 'core/resources/icons/**'
+      - 'core/src/I18n/Languages.cpp'
+      - '.github/releases-json.sh'
+      - '.github/workflows/pages.yml'
+  # A new release, once its files are in place.
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One after another: a deployment cut short could leave the older data up.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: develop
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Collect the files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p site
+          .github/releases-json.sh > site/releases.json
+          # A list without a release would tell every player it's up to date.
+          jq -e 'any(.[]; .prerelease | not)' site/releases.json > /dev/null
+          python highlights/build.py --out site/highlights/v1
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v5

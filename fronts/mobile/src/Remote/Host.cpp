@@ -77,6 +77,7 @@ Host::Host(App::MobileCore& core, const QString& socketPath, QObject* parent)
     offerRows(sourceSettings.fieldRows(), Names::sourceFields);
     host_.enableRemoting(&core.pulseScreen(), Names::pulse);
     host_.enableRemoting(&core.updateScreen(), Names::updateScreen);
+    host_.enableRemoting(&core.highlightsScreen(), Names::highlightsScreen);
     host_.enableRemoting(&core.signInHelper(), Names::signInHelper);
     host_.enableRemoting(&core.remoteControl(), Names::remoteControl);
     host_.enableRemoting(&core.viewSession(), Names::viewSession);

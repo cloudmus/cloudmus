@@ -27,6 +27,7 @@ version="${version#v}"
 
 rm -rf "${APPDIR}"
 mkdir -p "${APPDIR}" "${DIST_DIR}"
+install -Dm644 packaging/appimage/THIRD_PARTY.txt "${APPDIR}/usr/share/doc/cloudmus/THIRD_PARTY.txt"
 
 # --- 1. Protocol codegen (Python side only — the C++ side is
 # regenerated automatically by CMake's own add_custom_command). Needed

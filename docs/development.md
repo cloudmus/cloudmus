@@ -131,10 +131,12 @@ the dialog offers the release page instead.
 To test the Linux install itself, copy an old AppImage somewhere writable and
 run it with that flag: `CloudMus-0.2.0-x86_64.AppImage --update-from=0.0.1`.
 `--update-feed=<url>` takes the releases from another URL, in the format of
-GitHub's `GET /repos/{owner}/{repo}/releases` (without it: the latest release's
-`releases.json`, and the API if there's none) — a file of one's own served
+GitHub's `GET /repos/{owner}/{repo}/releases` (without it:
+`https://cloudmus.github.io/cloudmus/releases.json`, and the latest release's
+copy if that fails) — a file of one's own served
 locally offers a package that isn't released yet (on macOS, a DMG from
-`packaging/macos/build-app.sh`).
+`packaging/macos/build-app.sh`). `--highlights-feed=<url>` overrides the
+release highlights index URL (`https://cloudmus.github.io/cloudmus/highlights/v1/index.json`).
 
 The GitHub star prompt normally shows once, on the third day the player is
 used. To try it, run with `--star-prompt`: it opens a couple of seconds after

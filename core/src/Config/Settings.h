@@ -336,6 +336,12 @@ public:
     QString skippedUpdateVersion() const;
     void setSkippedUpdateVersion(const QString& version);
 
+    // The newest release whose highlights the user has seen (or that was
+    // running on a new install), empty at first. Saved
+    // through Highlights::rememberSeen(), which never goes back.
+    QString highlightsSeenVersion() const;
+    void setHighlightsSeenVersion(const QString& version);
+
     bool analyticsEnabled() const;
     void setAnalyticsEnabled(bool on);
 

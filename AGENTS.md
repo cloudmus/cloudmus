@@ -25,6 +25,7 @@ feature is a request for an explanation by default.
 | `fronts/tui/` | Terminal front | Python, Textual, python-mpv |
 | `fronts/desktop/` | Desktop front | C++20, Qt 6, libmpv, CMake |
 | `fronts/mobile/` | Mobile front MVP (Android APK + Linux debug build); `docs/android.md` | C++20, Qt 6.7, QML, Media3 |
+| `highlights/` | Release highlight slides and intro Lottie animations; `docs/highlights.md` | Python |
 | `packaging/appimage/`, `build-appimage.sh` | AppImage build in Docker | |
 | `packaging/appimage/apprun/` | The AppImage's `AppRun`: static launcher that reports failed starts to Sentry | Rust (built in `rust:alpine`) |
 

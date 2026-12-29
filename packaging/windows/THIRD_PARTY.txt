@@ -15,6 +15,10 @@ Boost Software License 1.0)
 QR Code generator library (sign-in QR codes), statically linked, used under
 the MIT License, copyright Project Nayuki:
 https://github.com/nayuki/QR-Code-generator
+ThorVG 0.15.16 (Lottie rendering) and its bundled RapidJSON parser are
+statically linked under the MIT License. Their notices are in About →
+License and the CloudMus source tree, under core/third_party/thorvg/.
+https://github.com/thorvg/thorvg/releases/tag/v0.15.16
 CPython: https://docs.python.org/3/license.html
 QuickJS-ng 0.18.0 (python/Scripts/qjs.exe), used under the MIT License,
 copyright Fabrice Bellard, Charlie Gordon, Ben Noordhuis and Saúl Ibarra
@@ -27,7 +31,7 @@ Python package licenses and versions are recorded in the accompanying
 python/Lib/site-packages/*.dist-info/ directories.
 
 These components are dynamically linked or packaged as separate files,
-except the dependencies inside libmpv, TagLib and the QR Code generator
+except the dependencies inside libmpv, TagLib, ThorVG, and the QR Code generator
 library (above), which are statically linked.
 Their source code is available from the linked upstream projects.
 
