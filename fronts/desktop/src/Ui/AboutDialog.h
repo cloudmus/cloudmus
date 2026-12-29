@@ -5,7 +5,6 @@
 
 class QLabel;
 class QPushButton;
-class QStackedWidget;
 
 namespace ViewModel {
 class AudioPulse;
@@ -46,16 +45,17 @@ signals:
     void introductionRequested();
 
 protected:
+    bool event(QEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
 
 private:
     // The first tab: updates, What's New and the introduction, a row each.
     QWidget* overviewPage();
     void showUpdateStatus();
-    // Keeps the minimum height layout-driven but correct at the CURRENT
-    // width: Qt's minimum for a top-level window ignores height-for-width,
-    // counting the word-wrapped description as one line, so the window
-    // could be squeezed until margins and the header collapsed.
+    // Makes the window taller if its contents need it.
+    void fitContents();
+    // The least the window's texts take at its CURRENT width, so that it can't
+    // be squeezed until they're cut.
     void updateMinimumHeight();
     // Takes the window's height to `height` over a moment, not at once: a
     // tab's page may be taller or shorter than the last one. The minimum height
@@ -66,8 +66,6 @@ private:
     ViewModel::UpdateScreen& updates_;
     QLabel* updateStatus_ = nullptr;
     QPushButton* updateButton_ = nullptr;
-    QStackedWidget* pages_ = nullptr;
-    QLabel* description_ = nullptr;
     CloudsBackdrop* backdrop_ = nullptr;
     StackTransition* transition_ = nullptr;
     QVariantAnimation heightAnimation_;

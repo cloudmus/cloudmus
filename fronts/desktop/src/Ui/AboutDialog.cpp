@@ -2,6 +2,7 @@
 
 #include <QButtonGroup>
 #include <QDialogButtonBox>
+#include <QEvent>
 #include <QFrame>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -211,8 +212,8 @@ AboutDialog::AboutDialog(
     header->addStretch(1);
 
     // --- description
-    description_ = makeLabel(tr("Enjoy listening to your clouds"), Theme::TextStyle::Body, this);
-    description_->setAlignment(Qt::AlignCenter);
+    auto* description = makeLabel(tr("Enjoy listening to your clouds"), Theme::TextStyle::Body, this);
+    description->setAlignment(Qt::AlignCenter);
 
     const QString projectLinks = QStringList {
         link(QStringLiteral("https://cloudmus.app"), QStringLiteral("cloudmus.app")),
@@ -348,7 +349,6 @@ AboutDialog::AboutDialog(
     OverlayScrollBar::attach(licenseText);
 
     auto* pages = new QStackedWidget(this);
-    pages_ = pages;
     pages->addWidget(overview);
     pages->addWidget(people);
     pages->addWidget(technologiesPage);
@@ -369,9 +369,12 @@ AboutDialog::AboutDialog(
             pages->widget(i)->setSizePolicy(
                 QSizePolicy::Preferred, i == index ? QSizePolicy::Preferred : QSizePolicy::Ignored);
         }
-        transition_->switchTo(index, [this]() {
+        transition_->switchTo(index, [this, pages]() {
             if (layout() == nullptr || !isVisible())
                 return -1; // the initial size is set at the end of the constructor
+            // The stack's first, for the dialog's to hear of the new page: hidden
+            // while the pages move, it doesn't tell of it in time by itself.
+            pages->layout()->activate();
             layout()->activate();
             const int target = heightForWidth(width());
             animateHeightTo(target);
@@ -408,7 +411,7 @@ AboutDialog::AboutDialog(
     root->setSpacing(Theme::Spacing::space2);
     root->addLayout(header);
     root->addSpacing(Theme::Spacing::space4);
-    root->addWidget(description_);
+    root->addWidget(description);
     root->addWidget(projectLabel);
     root->addSpacing(Theme::Spacing::space4);
     root->addLayout(tabRow);
@@ -512,19 +515,6 @@ void AboutDialog::showUpdateStatus()
     updateStatus_->setText(updates_.status());
     updateButton_->setText(updates_.available() ? tr("Update to %1").arg(updates_.version()) : tr("Check"));
     updateButton_->setEnabled(!updates_.checking());
-    // An outcome may take a line more than there was: room for it.
-    if (layout() == nullptr || !isVisible())
-        return;
-    // From the row out: each layout hears of a change inside it only once the
-    // one within has been made anew.
-    for (QWidget* widget = updateStatus_->parentWidget(); widget != nullptr; widget = widget->parentWidget()) {
-        if (widget->layout() != nullptr)
-            widget->layout()->activate();
-        if (widget == this)
-            break;
-    }
-    if (const int needed = heightForWidth(width()); needed > height())
-        animateHeightTo(needed);
 }
 
 void AboutDialog::done(int result)
@@ -542,6 +532,16 @@ QSize AboutDialog::sizeHint() const
     // as the layout needs at it — the layout's own hint would count the
     // word-wrapped description at its unwrapped-width guess.
     return { kDialogWidth, heightForWidth(kDialogWidth) };
+}
+
+bool AboutDialog::event(QEvent* event)
+{
+    const bool handled = QDialog::event(event);
+    // A text inside has changed, and may take more lines than it did: Qt wraps
+    // it, but doesn't make a window taller for that.
+    if (event->type() == QEvent::LayoutRequest && isVisible())
+        fitContents();
+    return handled;
 }
 
 void AboutDialog::resizeEvent(QResizeEvent* event)
@@ -581,25 +581,22 @@ void AboutDialog::animateHeightTo(int height)
     heightAnimation_.start();
 }
 
+void AboutDialog::fitContents()
+{
+    const bool moving = heightAnimation_.state() == QAbstractAnimation::Running;
+    const int heading = moving ? heightAnimation_.endValue().toInt() : height();
+    if (const int needed = layout()->minimumHeightForWidth(width()); needed > heading)
+        animateHeightTo(needed);
+    else if (!moving)
+        updateMinimumHeight();
+}
+
 void AboutDialog::updateMinimumHeight()
 {
-    if (layout() == nullptr)
-        return;
-    // The layout's own minimum, except for the one height-for-width item:
-    // Qt counts a word-wrapped label as a single line there, so add the
-    // extra lines the description actually takes at its current width.
-    // Measured at the width the layout gives it (it spans the layout's
-    // full content width) — not description_->width(), which lags: this
-    // runs from resizeEvent, before the layout has re-laid-out children.
-    const QMargins margins = layout()->contentsMargins();
-    const int descriptionWidth = width() - margins.left() - margins.right();
-    const int wrappedExtra = description_->heightForWidth(descriptionWidth) - description_->minimumSizeHint().height();
-    int needed = layout()->totalMinimumSize().height() + qMax(0, wrappedExtra);
-    // The overview's texts wrap too, and are to be read whole.
-    if (pages_->currentIndex() == 0)
-        needed = qMax(needed, heightForWidth(width()));
-    if (minimumHeight() != needed)
-        setMinimumHeight(needed);
+    // Not left to the layout: the minimum it sets on a window doesn't count the
+    // lines its texts wrap onto.
+    if (layout() != nullptr)
+        setMinimumHeight(layout()->minimumHeightForWidth(width()));
 }
 
 } // namespace Ui
