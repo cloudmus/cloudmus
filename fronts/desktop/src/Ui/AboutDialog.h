@@ -5,6 +5,7 @@
 
 class QLabel;
 class QPushButton;
+class QStackedWidget;
 
 namespace ViewModel {
 class AudioPulse;
@@ -65,6 +66,7 @@ private:
     ViewModel::UpdateScreen& updates_;
     QLabel* updateStatus_ = nullptr;
     QPushButton* updateButton_ = nullptr;
+    QStackedWidget* pages_ = nullptr;
     QLabel* description_ = nullptr;
     CloudsBackdrop* backdrop_ = nullptr;
     StackTransition* transition_ = nullptr;

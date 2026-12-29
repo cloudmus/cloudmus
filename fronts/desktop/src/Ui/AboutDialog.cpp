@@ -348,6 +348,7 @@ AboutDialog::AboutDialog(
     OverlayScrollBar::attach(licenseText);
 
     auto* pages = new QStackedWidget(this);
+    pages_ = pages;
     pages->addWidget(overview);
     pages->addWidget(people);
     pages->addWidget(technologiesPage);
@@ -514,7 +515,14 @@ void AboutDialog::showUpdateStatus()
     // An outcome may take a line more than there was: room for it.
     if (layout() == nullptr || !isVisible())
         return;
-    layout()->activate();
+    // From the row out: each layout hears of a change inside it only once the
+    // one within has been made anew.
+    for (QWidget* widget = updateStatus_->parentWidget(); widget != nullptr; widget = widget->parentWidget()) {
+        if (widget->layout() != nullptr)
+            widget->layout()->activate();
+        if (widget == this)
+            break;
+    }
     if (const int needed = heightForWidth(width()); needed > height())
         animateHeightTo(needed);
 }
@@ -586,7 +594,10 @@ void AboutDialog::updateMinimumHeight()
     const QMargins margins = layout()->contentsMargins();
     const int descriptionWidth = width() - margins.left() - margins.right();
     const int wrappedExtra = description_->heightForWidth(descriptionWidth) - description_->minimumSizeHint().height();
-    const int needed = layout()->totalMinimumSize().height() + qMax(0, wrappedExtra);
+    int needed = layout()->totalMinimumSize().height() + qMax(0, wrappedExtra);
+    // The overview's texts wrap too, and are to be read whole.
+    if (pages_->currentIndex() == 0)
+        needed = qMax(needed, heightForWidth(width()));
     if (minimumHeight() != needed)
         setMinimumHeight(needed);
 }

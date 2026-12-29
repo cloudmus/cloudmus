@@ -260,6 +260,18 @@ private slots:
         updates.screen.reportStoreCheck(QStringLiteral("no way there"), true);
         auto* status = dialog.findChild<QLabel*>(QStringLiteral("aboutUpdateStatus"));
         QVERIFY(status->text().contains(QStringLiteral("no way there")));
+        // A long one is whole, on as many lines as it takes: the window grows,
+        // and can't be squeezed to cut it.
+        const auto whole = [status]() { return status->height() >= status->heightForWidth(status->width()); };
+        const int before = dialog.height();
+        updates.screen.reportStoreCheck(QStringLiteral("no way there ").repeated(20), true);
+        QTRY_VERIFY(dialog.height() > before);
+        QTRY_VERIFY(whole());
+        QTest::qWait(400); // the window has settled
+        dialog.resize(dialog.width(), 1);
+        QTRY_VERIFY(whole());
+        if (const QString dir = qEnvironmentVariable("CLOUDMUS_SHOTS"); !dir.isEmpty())
+            dialog.grab().save(dir + QStringLiteral("/about-long.png"));
 
         QSignalSpy whatsNew(&dialog, &Ui::AboutDialog::whatsNewRequested);
         button("aboutWhatsNew")->click();
