@@ -137,7 +137,8 @@ private slots:
 
         // User-Agent shared with Update::FeedFetch.
         QVERIFY(!upstream.requestHeads.isEmpty());
-        QVERIFY(upstream.requestHeads.first().contains("User-Agent: CloudMus/0.9.2\r\n"));
+        // Header names are case-insensitive, and Qt 6.8+ sends them lowercase.
+        QVERIFY(upstream.requestHeads.first().toLower().contains("user-agent: cloudmus/0.9.2\r\n"));
 
         // Phone device picks textPhone and phone-specific art.
         QTemporaryDir phoneCache;
