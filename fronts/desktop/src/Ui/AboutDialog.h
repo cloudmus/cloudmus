@@ -4,10 +4,12 @@
 #include <QVariantAnimation>
 
 class QLabel;
+class QPushButton;
 
 namespace ViewModel {
 class AudioPulse;
 class LogoSound;
+class UpdateScreen;
 }
 
 namespace Ui {
@@ -26,18 +28,34 @@ class AboutDialog : public QDialog {
 public:
     // `pulse`: the music the clouds and the logo move with; `sound`: the
     // logo's sound, played by a click on it, which they move with too.
-    AboutDialog(ViewModel::AudioPulse& pulse, ViewModel::LogoSound& sound, QWidget* parent = nullptr);
+    // `updates`: what the Overview tab says of them; a check asked for here is
+    // answered here.
+    AboutDialog(ViewModel::AudioPulse& pulse, ViewModel::LogoSound& sound, ViewModel::UpdateScreen& updates,
+        QWidget* parent = nullptr);
 
     QSize sizeHint() const override;
 
+    void done(int result) override;
+
+signals:
+    void checkForUpdatesRequested();
+    // These close the dialog: what they open takes its place.
+    void updateRequested();
+    void whatsNewRequested();
+    void introductionRequested();
+
 protected:
+    bool event(QEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
 
 private:
-    // Keeps the minimum height layout-driven but correct at the CURRENT
-    // width: Qt's minimum for a top-level window ignores height-for-width,
-    // counting the word-wrapped description as one line, so the window
-    // could be squeezed until margins and the header collapsed.
+    // The first tab: updates, What's New and the introduction, a row each.
+    QWidget* overviewPage();
+    void showUpdateStatus();
+    // Makes the window taller if its contents need it.
+    void fitContents();
+    // The least the window's texts take at its CURRENT width, so that it can't
+    // be squeezed until they're cut.
     void updateMinimumHeight();
     // Takes the window's height to `height` over a moment, not at once: a
     // tab's page may be taller or shorter than the last one. The minimum height
@@ -45,7 +63,9 @@ private:
     // for), and is set again at the end.
     void animateHeightTo(int height);
 
-    QLabel* description_ = nullptr;
+    ViewModel::UpdateScreen& updates_;
+    QLabel* updateStatus_ = nullptr;
+    QPushButton* updateButton_ = nullptr;
     CloudsBackdrop* backdrop_ = nullptr;
     StackTransition* transition_ = nullptr;
     QVariantAnimation heightAnimation_;

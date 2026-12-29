@@ -2,6 +2,7 @@
 
 #include <QFile>
 #include <QLoggingCategory>
+#include <QRegularExpression>
 
 #include <algorithm>
 #include <utility>
@@ -123,6 +124,30 @@ QString UpdateScreen::currentVersionText() const
     // Not "%1 of %2", the download's: a date takes other words in a translation.
     return date.isValid() ? tr("%1 from %2").arg(checker_.currentVersion(), releaseDate(date))
                           : checker_.currentVersion();
+}
+
+QString UpdateScreen::checkDetail() const
+{
+    static const QRegularExpression tag(QStringLiteral("<[^>]*>"));
+    QString text = checkText_;
+    return text.remove(tag)
+        .replace(QLatin1String("&lt;"), QLatin1String("<"))
+        .replace(QLatin1String("&gt;"), QLatin1String(">"))
+        .replace(QLatin1String("&quot;"), QLatin1String("\""))
+        .replace(QLatin1String("&amp;"), QLatin1String("&"));
+}
+
+QString UpdateScreen::status() const
+{
+    if (checking_)
+        return tr("Checking…");
+    if (update_)
+        return tr("Version %1 is out").arg(version());
+    if (checkFailed_)
+        return checkHeading_ + QStringLiteral(". ") + checkDetail();
+    if (!checkText_.isEmpty())
+        return checkDetail();
+    return tr("See if there's a newer version");
 }
 
 QString UpdateScreen::releaseDate(const QDate& date) { return Update::releaseDate(date); }
@@ -373,6 +398,7 @@ void UpdateScreen::slidesSeen()
 
 void UpdateScreen::retranslate()
 {
+    emit statusChanged();
     if (!update_)
         return;
     const QVariantList nextSlides
@@ -481,6 +507,7 @@ void UpdateScreen::emitOfferChanged()
     emit notesChanged();
     emit slidesChanged();
     emit unavailableReasonChanged();
+    emit statusChanged();
     emit availableChanged();
 }
 
@@ -503,7 +530,9 @@ void UpdateScreen::emitCheckingChanged()
     // `checking` last: a replica has the outcome when it sees the check over.
     emit checkHeadingChanged();
     emit checkTextChanged();
+    emit checkDetailChanged();
     emit checkFailedChanged();
+    emit statusChanged();
     emit checkingChanged();
 }
 

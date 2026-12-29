@@ -425,5 +425,6 @@ jobs:
           test -n "$SENTRY_AUTH_TOKEN"
           symbols=$(nix build --print-out-paths .#default^debug)
           # sentry-cli from nixpkgs: the job has Nix anyway, so the runner needs
-          # no Python of its own for it.
-          nix run nixpkgs#sentry-cli -- debug-files upload "$symbols"
+          # no Python of its own for it. The one flake.lock pins, which the
+          # binary cache has: the newest may have to be built, and fail to.
+          nix run --inputs-from . nixpkgs#sentry-cli -- debug-files upload "$symbols"

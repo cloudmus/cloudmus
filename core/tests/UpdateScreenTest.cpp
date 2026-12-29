@@ -154,6 +154,19 @@ private slots:
         QVERIFY(f.screen.checkText().contains(QStringLiteral("0.7.0")));
         QVERIFY(!f.screen.checkFailed());
         QCOMPARE(f.screen.step(), int(UpdateScreen::None));
+        // As plain text, until it's cleared.
+        QCOMPARE(f.screen.status(), f.screen.checkDetail());
+        QVERIFY(f.screen.status().contains(QStringLiteral("0.7.0")) && !f.screen.status().contains(QLatin1Char('<')));
+        f.screen.clearCheck();
+        QVERIFY(!f.screen.status().contains(QStringLiteral("0.7.0")));
+
+        // One known is what it says, whatever a check says after.
+        f.serve({ release(f.upstream, QStringLiteral("0.8.0"), QString()) });
+        QSignalSpy status(&f.screen, &UpdateScreen::statusChanged);
+        f.screen.check();
+        QVERIFY(!status.isEmpty());
+        QTRY_VERIFY(f.screen.available());
+        QVERIFY(f.screen.status().contains(QStringLiteral("0.8.0")));
     }
 
     void storeVersionLimitsTheNotes()

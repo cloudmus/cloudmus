@@ -382,10 +382,7 @@ ApplicationWindow {
             onPowerSaverRequested: stack.open(batterySettingsPage)
             onDownloadsRequested: window.openDownloads()
             onUpdateRequested: window.openUpdate()
-            onCheckForUpdatesRequested: window.checkForUpdates(true)
             onAboutRequested: stack.open(aboutPage)
-            onIntroRequested: window.onboardingOpen = true
-            onWhatsNewRequested: window.highlights.show()
             onLibraryRequested: window.openLibrary()
             onTrackMenuRequested: trackSheet.open()
             onArtistRequested: window.openPlayingArtist()
@@ -782,15 +779,15 @@ ApplicationWindow {
     Connections {
         target: window.updates
         ignoreUnknownSignals: true
-        // A check asked for found nothing new, or failed: a toast says so.
+        // A check asked for found nothing new, or failed: a toast says so,
+        // unless the About page is there to.
         function onCheckingChanged() {
             const updates = window.updates
-            if (updates.checking || updates.checkHeading === "")
+            if (updates.checking || updates.checkHeading === ""
+                    || (stack.currentItem && stack.currentItem.objectName === "aboutPage"))
                 return
-            // The versions are in bold in checkText: a toast shows plain text.
-            const detail = updates.checkText.replace(/<[^>]*>/g, "")
-                .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")
-            appToast.show(updates.checkHeading, updates.checkFailed === true, detail, updates.checkFailed !== true)
+            appToast.show(updates.checkHeading, updates.checkFailed === true, updates.checkDetail,
+                          updates.checkFailed !== true)
             updates.clearCheck()
         }
         function onOffered(manual) {
@@ -841,7 +838,7 @@ ApplicationWindow {
 
     // What's New (ViewModel::HighlightsScreen): the core opens it, once after
     // an update (asked for once a launch, when the app is in front) or from
-    // the menu, and its page follows. It and the update offer are never on top
+    // the About page, and its page follows. It and the update offer are never on top
     // of each other: the one that's up first is finished, then the other comes.
     readonly property QtObject highlights: backend.ready ? backend.highlightsScreen : null
     property bool _highlightsAsked: false
@@ -1020,6 +1017,10 @@ ApplicationWindow {
         AboutPage {
             objectName: "aboutPage"
             onCloseRequested: stack.close()
+            onCheckForUpdatesRequested: window.checkForUpdates(true)
+            onUpdateRequested: window.openUpdate()
+            onWhatsNewRequested: window.highlights.show()
+            onIntroRequested: window.onboardingOpen = true
             onDeveloperToolsRequested: {
                 appToast.show(uiSettings.developerTools ? qsTr("Developer tools are already on: Settings → App")
                                                         : qsTr("Developer tools are on: Settings → App"),
@@ -1038,7 +1039,7 @@ ApplicationWindow {
 
     // The first launch's slides, as the start screen starts to fade: they're
     // there at once, under it, with no fade of their own for the pages to show
-    // through. Or asked for again from the main page's menu. Over the pages
+    // through. Or asked for again from the About page. Over the pages
     // and the player, whose swipes are off meanwhile.
     property bool onboardingOpen: false
     property bool _onboardingAtLaunch: false

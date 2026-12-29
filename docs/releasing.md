@@ -30,7 +30,7 @@ look through what it changes (`.github/` and the build scripts above all)
 before pressing it.
 
 The release notes are also what the app's updater shows users: at startup
-and from the menu's "Check for Updates…", it lists the notes of every
+and from the About page's "Check for updates", it lists the notes of every
 release newer than the running version (so keep them as `- ` bullets), and
 downloads the release's AppImage, `-Setup.exe` or DMG asset — keep those
 names (`CloudMus-<v>-x86_64.AppImage`, `CloudMus-<v>-x86_64-Setup.exe`,

@@ -453,6 +453,11 @@ if [ "${CLOUDMUS_APPIMAGE_ASAN:-}" = 1 ]; then
 fi
 
 # --- 7. Package the final AppImage ---
+# cp keeps the modes of the checkout's files, which may be the owner's alone
+# (one synced from another computer, a umask of 077): appimagetool refuses
+# those, as whoever runs the AppImage couldn't read them.
+chmod -R a+rX "${APPDIR}"
+
 echo "==> Running appimagetool"
 appimage="${DIST_DIR}/CloudMus-${version}-x86_64.AppImage"
 # zstd: see the Dockerfile's appimagetool. The runtime is the one the image

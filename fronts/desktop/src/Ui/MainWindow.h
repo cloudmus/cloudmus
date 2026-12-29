@@ -59,6 +59,7 @@ class TrackListModel;
 
 namespace Ui {
 
+class AboutDialog;
 class PictureOverlay;
 
 class NavItemDelegate;
@@ -106,10 +107,16 @@ public:
     // a minimized one is brought back instead.
     void toggleShown();
 
+    // The About dialog is up: it tells the outcome of a check itself.
+    bool aboutShown() const { return !about_.isNull(); }
+    void closeAbout();
+
 signals:
     void aboutToReallyQuit();
-    // The menu's "Check for updates" (Ui::UpdateFlow answers it).
+    // Asked for in the About dialog or macOS's menu: a check, and the update
+    // already known (Ui::UpdateFlow answers both).
     void checkForUpdatesRequested();
+    void updateRequested();
 
 protected:
     void closeEvent(QCloseEvent* event) override;
@@ -199,7 +206,8 @@ private:
     // The toolbar button's menu for the playing track.
     void showPlaylistsMenu(QWidget* button);
 
-    void showAboutDialog();
+    void showAboutDialog(App::DesktopCore& core);
+    QPointer<AboutDialog> about_;
     // `openAt`: a Settings::Page::id() to open the dialog on.
     void showSettingsDialog(const QString& openAt = { });
 
