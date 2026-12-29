@@ -140,6 +140,8 @@ add_library(cloudmus-core STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/Sources.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/ActivePlaylist.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/ActiveTracks.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/AlbumAbout.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/AlbumAbout.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/OpenArtist.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/Search.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/OpenPlaylist.cpp
@@ -337,6 +339,7 @@ if(BUILD_TESTING AND NOT ANDROID)
         add_executable(cloudmus-core-tests
             tests/main.cpp
             tests/ActivePlaylistTest.cpp
+            tests/AlbumAboutTest.cpp
             tests/AnalyticsTest.cpp
             tests/AudioFileProbeTest.cpp
             tests/AudioPulseTest.cpp

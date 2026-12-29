@@ -4,13 +4,18 @@ resolve a stream from a trackId with no catalog lookup step."""
 from __future__ import annotations
 
 import asyncio
+import logging
 import re
+from collections.abc import Callable
 
 from ytmusicapi import LikeStatus, YTMusic
 
 from rpc_common.generated.models import Album, Artist, Playlist, PlaylistArtist, SavedArtist, Track
 
+from .description import About, album_about
 from .i18n import tr
+
+logger = logging.getLogger(__name__)
 
 LIKED_PLAYLIST_ID = "__liked__"
 LIKED_PLAYLIST_TITLE = "Liked Songs"
@@ -180,17 +185,24 @@ def release_type(item: dict, singles_section: bool = False) -> str:
 
 
 def to_album(
-    album_id: str, album: dict, artists: list[PlaylistArtist] | None, *, singles_section: bool = False, track_count: int = 0
+    album_id: str,
+    album: dict,
+    artists: list[PlaylistArtist] | None,
+    *,
+    singles_section: bool = False,
+    track_count: int = 0,
+    about: About | None = None,
 ) -> Playlist:
     # An album as a Playlist (docs/protocol.md §6, kind: "album") — on an
     # artist's page, as the `playlist` of its list_tracks(), and among the
     # saved albums. The artist page's album items don't carry a track
     # count (0: unknown until it's opened); the album branch of
-    # list_tracks() passes what it listed.
+    # list_tracks() passes what it listed, and what's to read about it.
+    about = about or album_about(album)
     return Playlist(
         id=album_id,
         title=album.get("title") or "",
-        description=album.get("description") or None,
+        description=about.description,
         coverUrl=_cover_url(album.get("thumbnails")),
         largeCoverUrl=_large_cover_url(album.get("thumbnails")),
         trackCount=track_count,
@@ -199,6 +211,7 @@ def to_album(
         artists=artists,
         year=_album_year(album.get("year")),
         releaseType=release_type(album, singles_section),
+        links=about.links or None,
     )
 
 
@@ -302,9 +315,39 @@ async def _artist_tracks(client: YTMusic, artist_id: str) -> dict:
     return {"tracks": [to_track(s).to_dict() for s in songs]}
 
 
-async def _album_tracks(client: YTMusic, album_id: str) -> dict:
-    def fetch() -> dict:
-        album = client.get_album(album_id)
+# How much longer than the album itself its description in the user's language
+# may take; past that the English one will do.
+LOCALIZED_WAIT = 3.0
+
+
+async def _localized_about(get_localized: Callable[[], YTMusic | None], album_id: str) -> About:
+    def fetch() -> About:
+        client = get_localized()
+        return album_about(client.get_album(album_id)) if client is not None else About()
+
+    try:
+        return await asyncio.to_thread(fetch)
+    except Exception as e:
+        logger.debug("the localized description of %s failed: %s", album_id, e)
+        return About()
+
+
+async def _album_tracks(
+    client: YTMusic, album_id: str, get_localized: Callable[[], YTMusic | None] | None = None
+) -> dict:
+    # The album is asked for in English, which its release type is told by,
+    # and beside it in the user's language, for the description alone.
+    localized = asyncio.create_task(_localized_about(get_localized, album_id)) if get_localized else None
+    try:
+        album = await asyncio.to_thread(client.get_album, album_id)
+        about = About()
+        if localized is not None:
+            try:
+                about = await asyncio.wait_for(localized, LOCALIZED_WAIT)
+            except asyncio.TimeoutError:
+                logger.debug("the localized description of %s is late", album_id)
+        if not about.description:
+            about = album_about(album)
         # get_album()'s tracks name the album only as a bare title string
         # and carry no art of their own — to_track() wants both as the
         # album's.
@@ -320,16 +363,21 @@ async def _album_tracks(client: YTMusic, album_id: str) -> dict:
             album,
             _album_artists(album.get("artists")),
             track_count=len(songs),
+            about=about,
         )
         return {"tracks": [to_track(s).to_dict() for s in songs], "playlist": playlist.to_dict()}
-
-    try:
-        return await asyncio.to_thread(fetch)
     except Exception:
         raise LookupError(album_id)
+    finally:
+        if localized is not None:
+            localized.cancel()
 
 
-async def list_tracks(client: YTMusic, playlist_id: str) -> dict:
+async def list_tracks(
+    client: YTMusic, playlist_id: str, get_localized: Callable[[], YTMusic | None] | None = None
+) -> dict:
+    # `get_localized`: the same account's client in the user's language, for an
+    # album's description; None in English.
     if playlist_id == LIKED_PLAYLIST_ID:
         return await list_liked(client)
     # An artist's popular tracks ("artist:<id>") and an album ("MPRE…", a
@@ -341,7 +389,7 @@ async def list_tracks(client: YTMusic, playlist_id: str) -> dict:
             raise LookupError(playlist_id)
         return await _artist_tracks(client, artist_id)
     if playlist_id.startswith(ALBUM_ID_PREFIX):
-        return await _album_tracks(client, playlist_id)
+        return await _album_tracks(client, playlist_id, get_localized)
 
     def fetch() -> dict:
         limit = RADIO_TRACKS if playlist_id.startswith(RADIO_ID_PREFIX) else None

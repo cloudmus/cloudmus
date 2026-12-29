@@ -17,6 +17,8 @@
 #include <mutex>
 #include <string>
 
+#include <utility>
+
 namespace Tests {
 
 namespace {
@@ -155,7 +157,9 @@ void replySearch(
                 { QStringLiteral("name"), QStringLiteral("Another Artist") } },
         };
         QJsonObject foundAlbum = album();
-        foundAlbum.insert(QStringLiteral("id"), QStringLiteral("album-1") + suffix);
+        // One with something to read about it is looked for by its id.
+        foundAlbum.insert(QStringLiteral("id"),
+            query.startsWith(QStringLiteral("about-")) ? query : QStringLiteral("album-1") + suffix);
         albums.append(foundAlbum);
         for (int i = 1; i <= 3; ++i) {
             const QString trackId = QStringLiteral("%1-%2%3-%4").arg(source.id, query, suffix).arg(i);
@@ -171,6 +175,29 @@ void replySearch(
     }
     reply(id, { { QStringLiteral("artists"), artists }, { QStringLiteral("albums"), albums },
         { QStringLiteral("tracks"), tracks } });
+}
+
+// An album with something to read about it, by its id: "about-long",
+// "about-short", "about-text" (no link), "about-link" (no text).
+QJsonObject describedAlbum(const QString& albumId)
+{
+    QJsonObject result = album();
+    result.insert(QStringLiteral("id"), albumId);
+    result.insert(QStringLiteral("title"), albumId);
+    if (albumId != QStringLiteral("about-link")) {
+        const QString line = QStringLiteral("The Album is the third studio album by The Artist, released in 2024. ");
+        result.insert(QStringLiteral("description"),
+            line.repeated(albumId == QStringLiteral("about-long") ? 60 : 1) + QStringLiteral("\n\nFrom Wikipedia"));
+    }
+    if (albumId != QStringLiteral("about-text")) {
+        const auto link = [](const QString& url) {
+            return QJsonObject { { QStringLiteral("title"), QStringLiteral("Wikipedia") }, { QStringLiteral("url"), url },
+                { QStringLiteral("kind"), QStringLiteral("wikipedia") } };
+        };
+        result.insert(QStringLiteral("links"), QJsonArray { link(QStringLiteral("https://example.invalid/wiki/Album")),
+            link(QStringLiteral("javascript:alert(1)")) });
+    }
+    return result;
 }
 
 QJsonObject artistDetails(const QString& artistId)
@@ -564,6 +591,23 @@ int runFakeBackend(int argc, char** argv)
                 header.insert(QStringLiteral("id"), QStringLiteral("changed-by-source"));
                 header.insert(QStringLiteral("kind"), QStringLiteral("playlist"));
                 result.insert(QStringLiteral("playlist"), header);
+            }
+            if (playlistId.startsWith(QStringLiteral("about-")))
+                result.insert(QStringLiteral("playlist"), describedAlbum(playlistId));
+            // More tracks than a page shows, and something to read about the
+            // album only from the second time on.
+            if (playlistId == QStringLiteral("later-long")) {
+                QJsonArray many;
+                for (int i = 1; i <= 40; ++i)
+                    many.append(track(QStringLiteral("many-%1").arg(i)));
+                result.insert(QStringLiteral("tracks"), many);
+                static bool listed = false;
+                if (std::exchange(listed, true)) {
+                    QJsonObject header = describedAlbum(QStringLiteral("about-long"));
+                    header.insert(QStringLiteral("id"), playlistId);
+                    header.insert(QStringLiteral("title"), playlistId);
+                    result.insert(QStringLiteral("playlist"), header);
+                }
             }
             reply(id, result);
         } else if (method == QStringLiteral("catalog.listLiked")) {

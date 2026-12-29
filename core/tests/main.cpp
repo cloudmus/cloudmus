@@ -9,6 +9,7 @@
 
 namespace Tests {
 QObject* makeActivePlaylistTest();
+QObject* makeAlbumAboutTest();
 QObject* makeAnalyticsTest();
 QObject* makeAudioFileProbeTest();
 QObject* makeAudioPulseTest();
@@ -69,7 +70,7 @@ int main(int argc, char** argv)
     // Anything a test saves goes to throwaway locations, not the user's.
     QStandardPaths::setTestModeEnabled(true);
     int failures = 0;
-    for (auto make : { Tests::makeActivePlaylistTest,
+    for (auto make : { Tests::makeActivePlaylistTest, Tests::makeAlbumAboutTest,
              Tests::makeAnalyticsTest,
              Tests::makeAudioFileProbeTest,
              Tests::makeAudioPulseTest,

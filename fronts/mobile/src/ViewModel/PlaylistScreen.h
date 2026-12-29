@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QString>
 
+#include "AlbumAbout.h"
 #include "LargeCover.h"
 #include "OpenPlaylist.h"
 #include "PlaylistEntries.h"
@@ -40,6 +41,10 @@ class PlaylistScreen : public QObject {
     Q_PROPERTY(bool isHistory READ isHistory NOTIFY isHistoryChanged)
     Q_PROPERTY(bool canStar READ canStar NOTIFY canStarChanged)
     Q_PROPERTY(QVariantList artistChoices READ artistChoices NOTIFY artistChoicesChanged)
+    // What there is to read about an album (ViewModel::albumAbout()): the text,
+    // and { title, url, kind } of each link.
+    Q_PROPERTY(QString description READ description NOTIFY descriptionChanged)
+    Q_PROPERTY(QVariantList links READ links NOTIFY linksChanged)
     Q_PROPERTY(bool isFavorite READ isFavorite NOTIFY isFavoriteChanged)
     // How many of entries()' first rows are subfolders; the tracks follow.
     Q_PROPERTY(int folderCount READ folderCount NOTIFY folderCountChanged)
@@ -90,6 +95,8 @@ public:
     bool canStar() const;
     QList<PlaylistArtist> albumArtists() const;
     QVariantList artistChoices() const;
+    QString description() const { return about_.description; }
+    QVariantList links() const;
     bool canDownload() const;
     bool downloading() const { return downloading_; }
     double downloadProgress() const { return downloadProgress_; }
@@ -136,6 +143,8 @@ signals:
     void isFavoriteChanged();
     void canStarChanged();
     void artistChoicesChanged();
+    void descriptionChanged();
+    void linksChanged();
     void canDownloadChanged();
     void folderCountChanged();
     void downloadingChanged();
@@ -156,6 +165,7 @@ private:
     App::Core& core_;
     LargeCover largeCover_;
     OpenPlaylist open_;
+    AlbumAbout about_; // of the album open_ has
     TrackListModel tracks_;
     TrackFilterModel filter_;
     RowsModel folders_;

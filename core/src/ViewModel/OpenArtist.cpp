@@ -20,6 +20,12 @@ bool OpenArtist::isWebLink(const QString& link)
         && (url.scheme() == QStringLiteral("https") || url.scheme() == QStringLiteral("http"));
 }
 
+QList<ArtistLink> OpenArtist::webLinks(QList<ArtistLink> links)
+{
+    links.removeIf([](const ArtistLink& link) { return !isWebLink(link.url); });
+    return links;
+}
+
 OpenArtist::OpenArtist(Rpc::SourceManager& sources, Covers::CoverArtCache& covers, OpenPlaylist& popular,
     QObject* parent)
     : QObject(parent)
@@ -156,7 +162,7 @@ Rpc::Task<void> OpenArtist::fetch(QString sourceId, QString artistId, quint64 re
 
 void OpenArtist::apply(ArtistDetails details)
 {
-    details.links.removeIf([](const ArtistLink& link) { return !isWebLink(link.url); });
+    details.links = webLinks(std::move(details.links));
     if (details.webUrl && !isWebLink(*details.webUrl))
         details.webUrl.reset();
     covers_.assignSource(sourceId_, details.coverUrl.value_or(QString()));

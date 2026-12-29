@@ -26,6 +26,7 @@
 #include <functional>
 
 #include "AnimatedPresenter.h"
+#include "AlbumAboutPane.h"
 #include "ArtistPanel.h"
 #include "CoverArtCache.h"
 #include "EmptyStatePlaceholder.h"
@@ -41,7 +42,6 @@
 #include "ScrollEdgeFade.h"
 #include "SearchPanel.h"
 #include "SectionTitle.h"
-#include "SmoothScroller.h"
 #include "SourcePanel.h"
 #include "Spacing.h"
 #include "TabOrder.h"
@@ -455,17 +455,17 @@ PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
     // scrollbar floating at the view's right edge.
     trackDelegate_->setRowInsets(Theme::Spacing::space2, Theme::Spacing::space1);
     connect(coverCache, &Covers::CoverArtCache::pixmapReady, this, [this]() { trackView_->viewport()->update(); });
-    trackView_ = new QListView(this);
+    trackView_ = new HeadedListView(this);
     trackView_->setObjectName(QStringLiteral("trackListView")); // same look as the main list — StyleSheet.cpp
     trackView_->setModel(filterProxy_);
     trackView_->setItemDelegate(trackDelegate_);
     trackView_->setMouseTracking(true);
-    trackView_->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     trackView_->setContextMenuPolicy(Qt::CustomContextMenu);
-    SmoothScroller::attach(trackView_);
     // Before OverlayScrollBar::attach — see ScrollEdgeFade's class doc.
     ScrollEdgeFade::attach(trackView_, [] { return Theme::palette().surface0; });
     OverlayScrollBar::attach(trackView_);
+    albumAbout_ = new AlbumAboutPane(trackView_->viewport());
+    trackView_->setHeader(albumAbout_);
     const auto activate = [this](const QModelIndex& index) {
         if (index.isValid())
             emit trackActivated(sourceRow(index));
@@ -600,6 +600,7 @@ void PlaylistSheet::showTracks(const QString& title, const QString& subtitle, co
     radioHero_->hide();
     pages_->show();
     artistPanel_->hide();
+    albumAbout_->reset();
     hasTracks_ = true;
     showPopular();
     setSubtitleLink(QString());
@@ -647,6 +648,8 @@ void PlaylistSheet::showPopular()
     popularTitle_->setVisible(artist && filterProxy_->rowCount() > 0);
 }
 
+
+void PlaylistSheet::setAlbumAbout(const ViewModel::AlbumAbout& about) { albumAbout_->setAbout(about); }
 
 void PlaylistSheet::setSubtitleLink(const QString& text) { headerInfo_->setLink(text); }
 

@@ -1259,7 +1259,7 @@ function about(text, read = false) {
   requestAnimationFrame(() => { more.hidden = node.scrollHeight <= node.clientHeight + 2; });
   return read ? [node] : [node, more];
 }
-// Where else to read about an artist, as on the apps' page.
+// Where else to read about an artist or an album, as on the apps' page.
 function webLinks(links, webUrl) {
   const chip = (symbol, text, url) => el("a.chip", { href: url, target: "_blank", rel: "noopener noreferrer" },
     icon(symbol), text);
@@ -1285,7 +1285,7 @@ function artistLinks(artists) {
   return (artists || []).flatMap((artist, i) => [i ? ", " : "", artist.id
     ? el("button.link", { type: "button", onclick: () => openPage("artist", artist.id) }, artist.name) : artist.name]);
 }
-function drawAlbum({ album, description, tracks = [], more }) {
+function drawAlbum({ album, description, links = [], tracks = [], more }) {
   const artists = (album.artists || []).filter((artist) => artist.id);
   const caption = () => [
     { icon: "album", text: album.title },
@@ -1297,6 +1297,7 @@ function drawAlbum({ album, description, tracks = [], more }) {
       el("div", {}, el("h1", {}, album.title), el("p", {}, ...artistLinks(album.artists)),
         el("p", {}, [album.year, album.source].filter(Boolean).join(" · ")))),
     ...about(description, read),
+    webLinks(links),
     el("h2", {}, t("Tracks")),
     ...tracks.map((track) => foundRow(track)),
     more ? el("p.hint", {}, t("Only the first tracks are shown.")) : "");

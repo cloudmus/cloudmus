@@ -198,6 +198,7 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/AmbientSample.qml
         qml/PlaybackPosition.qml
         qml/AboutPage.qml
+        qml/AboutSections.qml
         qml/AppComboBox.qml
         qml/AppSlider.qml
         qml/AppSwitch.qml

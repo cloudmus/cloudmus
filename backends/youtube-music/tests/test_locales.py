@@ -23,7 +23,7 @@ def _settings_strings():
 @pytest.mark.parametrize("lang", sorted(CATALOGS))
 def test_dictionary_covers_description_and_titles(lang):
     built = server.build_server()
-    expected = [built.source_description, "Liked Songs", *_settings_strings()]
+    expected = [built.source_description, "Liked Songs", "Wikipedia", *_settings_strings()]
     missing = [text for text in expected if text not in CATALOGS[lang] and text not in COMMON[lang]]
     assert missing == []
 

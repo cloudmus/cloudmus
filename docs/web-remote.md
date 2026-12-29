@@ -128,7 +128,7 @@ failed or can't be reached). Actions answer 204. `null` fields are left out.
 | `GET /api/search?q=…&source=<handle>&source=<handle>` | `{"artists": [Artist], "albums": [Album], "tracks": [Track], "failed": ["YouTube Music"], "sources": [Source]}`. Without `source`, searches every searchable source. The active list's source goes first, and results alternate by source. `sources` lists every searchable source even if `q` is empty. The guest's filter is independent of the owner's search chips. |
 | `GET /api/track/<handle>` | `Track` with optional `quality` (e.g. `"Opus · 160 kbps"`) and `webUrl` (HTTP(S)). If the app needs to probe a cached track, the reply waits up to about a second for quality. |
 | `GET /api/artist/<handle>` | `{"artist": Artist, "description", "facts", "albums": [Album], "similar": [Artist], "popular": [Track], "links": [{"title", "url", "kind"}], "webUrl"}`. URLs are HTTP(S) only. |
-| `GET /api/album/<handle>` | `{"album": Album, "description", "tracks": [Track], "more": true}`; `more`: there are further tracks than the first page |
+| `GET /api/album/<handle>` | `{"album": Album, "description", "links", "tracks": [Track], "more": true}`; `more`: there are further tracks than the first page; `description` and `links` (as an artist's) are left out when there are none |
 | `GET /api/album/<handle>?saved=1` | the album response with `"saved": true` and `"more": false`. Uses the app's saved track list without contacting the source. 404 `not_found` if the app has no tracks saved for this album. |
 | `GET /api/cover/<handle>?size=large` | the picture; 404 if there's none to be had |
 | `GET /api/source-icon/<handle>` | the source manifest's SVG or PNG icon; 404 if there is no supported icon |
