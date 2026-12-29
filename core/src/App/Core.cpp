@@ -161,13 +161,13 @@ Core::Core(QObject* parent)
                 connectivity_.reportOffline(sourceId, detail);
         });
     connectivity_.setChecker([this](QString sourceId) { return checkConnection(std::move(sourceId)); });
-    connectivity_.setSourcesProvider([this]() {
-        QStringList ids;
-        for (const Rpc::RpcClient* client : sourceManager_.clients()) {
-            if (client->usesNetwork())
-                ids.append(client->sourceId());
-        }
-        return ids;
+    connectivity_.setSourcesProvider([this]() { return watchedSources(); });
+    // Signed in, its listing says whether it can be reached.
+    connect(&authStates_, &Rpc::AuthStates::changed, this, [this](const QString& sourceId) {
+        if (authStates_.state(sourceId).hasProblem)
+            connectivity_.forget(sourceId);
+        // Without the system's network the mark follows the sign-in alone.
+        markOffline(sourceId);
     });
     // Back: what failed for lack of it is asked for again — the playlists,
     // and with them (ActivePlaylist) the tracks, a radio's station, the
@@ -181,9 +181,7 @@ Core::Core(QObject* parent)
         [this](const QString& sourceId, int count) { return activePlaylist_.cachedRadioTracks(sourceId, count); });
     playback_.setReachableCheck([this](QString sourceId) { return reachable(std::move(sourceId)); });
     // The sidebar marks each service that can't be reached.
-    connect(&connectivity_, &Connectivity::stateChanged, this, [this](const QString& sourceId) {
-        sources_.model().setSourceOffline(sourceId, connectivity_.isOffline(sourceId));
-    });
+    connect(&connectivity_, &Connectivity::stateChanged, this, &Core::markOffline);
     connect(&playback_, &Playback::PlaybackController::trackUnavailable, &trackStates_,
         &Library::TrackStates::setUnavailable);
     connect(&playback_, &Playback::PlaybackController::trackAvailableAgain, &trackStates_,
@@ -362,6 +360,22 @@ void Core::setUpOutbox()
                 trackStates_.setDisliked(item.sourceId, trackId, method == QStringLiteral("feedback.dislike"));
         }
     }
+}
+
+QStringList Core::watchedSources() const
+{
+    QStringList ids;
+    for (const Rpc::RpcClient* client : sourceManager_.clients()) {
+        if (client->usesNetwork() && !authStates_.state(client->sourceId()).hasProblem)
+            ids.append(client->sourceId());
+    }
+    return ids;
+}
+
+void Core::markOffline(const QString& sourceId)
+{
+    sources_.model().setSourceOffline(
+        sourceId, connectivity_.isOffline(sourceId) && watchedSources().contains(sourceId));
 }
 
 Rpc::Task<bool> Core::reachable(QString sourceId)
