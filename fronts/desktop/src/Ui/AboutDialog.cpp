@@ -27,6 +27,7 @@
 #include "OverlayScrollBar.h"
 #include "People.h"
 #include "PulsingLogo.h"
+#include "ScrollEdgeFade.h"
 #include "SmoothScroller.h"
 #include "Spacing.h"
 #include "SpriteAnimation.h"
@@ -146,6 +147,7 @@ QScrollArea* peoplePage(QWidget* parent)
     scroll->viewport()->setAutoFillBackground(false);
     scroll->setFocusPolicy(Qt::NoFocus);
     SmoothScroller::attach(scroll);
+    ScrollEdgeFade::attachDissolving(scroll);
     OverlayScrollBar::attach(scroll);
     return scroll;
 }

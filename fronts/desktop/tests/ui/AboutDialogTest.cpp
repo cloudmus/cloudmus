@@ -2,6 +2,8 @@
 #include <QFrame>
 #include <QLabel>
 #include <QPushButton>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QSignalSpy>
 #include <QStackedWidget>
 #include <QTest>
@@ -227,6 +229,15 @@ private slots:
             }
             QTest::qWait(600);
             QVERIFY(dialog.grab().save(QStringLiteral("%1/about-%2.png").arg(dir, QLatin1String(name))));
+            if (auto* scroll = qobject_cast<QScrollArea*>(dialog.findChild<QStackedWidget*>()->currentWidget())) {
+                // Too long for the window, in the middle of it.
+                const int height = dialog.height();
+                dialog.resize(dialog.width(), height - 120);
+                scroll->verticalScrollBar()->setValue(scroll->verticalScrollBar()->maximum() / 2);
+                QTest::qWait(400);
+                QVERIFY(dialog.grab().save(QStringLiteral("%1/about-%2-scrolled.png").arg(dir, QLatin1String(name))));
+                dialog.resize(dialog.width(), height);
+            }
         }
     }
 
