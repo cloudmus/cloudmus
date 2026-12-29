@@ -1,6 +1,7 @@
 import {Awake, SpeakerMedia} from "./awake.js";
 import {AudioClock, CommonClock} from "./clock.js";
 import {SoundDecoder} from "./decode.js";
+import {SoundMeter} from "./meter.js";
 import {pcmRate, PcmReader} from "./pcm.js";
 import {Telemetry} from "./telemetry.js";
 
@@ -77,7 +78,7 @@ function gain(context, value) {
     return node;
 }
 
-function makeRecipe(context, input, recipe, level) {
+function makeRecipe(context, input, recipe, level, meter) {
     const splitter = context.createChannelSplitter(2);
     const merger = context.createChannelMerger(2);
     const output = gain(context, level);
@@ -118,6 +119,7 @@ function makeRecipe(context, input, recipe, level) {
     }
     input.connect(splitter);
     tail.connect(output).connect(context.destination);
+    output.connect(meter);
     return {
         output,
         disconnect() {
@@ -199,7 +201,8 @@ export class Speaker {
             this.awake.start(this.media.stream);
             this.reader = new PcmReader(context.sampleRate);
             this.audioClock = new AudioClock(context, this.now);
-            this.input = gain(context, 1);
+            this.meter = new SoundMeter(context);
+            this.makeInput();
             this.keepOutputOpen();
             this.resetLatency();
             this.lagsFrom = this.lags = null;
@@ -374,6 +377,25 @@ export class Speaker {
         hum.start();
     }
 
+    makeInput() {
+        this.input = gain(this.context, 1);
+        this.input.connect(this.meter.input);
+    }
+
+    // All that the music goes through is made anew.
+    rebuildOutput() {
+        const value = param => Number(param.value?.toFixed(3));
+        this.telemetry.event("muted", value(this.playing.bus.gain), value(this.input.gain), value(this.recipe.output.gain));
+        this.stopPlaying();
+        for (const {branch} of this.retired) branch.disconnect();
+        this.retired = [];
+        this.recipe.disconnect();
+        this.recipe = null;
+        this.input.disconnect();
+        this.makeInput();
+        this.meter.start();
+    }
+
     stop() {
         const context = this.context;
         this.event = null;
@@ -454,6 +476,8 @@ export class Speaker {
                 offset: number(clock.offset), ppm: number(clock.driftPpm), rtt: number(clock.roundTrip),
                 uncertainty: number(clock.uncertainty), age: number(clock.age),
             } : undefined,
+            // The music's loudness as given to the browser, and on its way out.
+            level: this.meter.levels ? Object.values(this.meter.levels).map(level => Number(level.toFixed(4))) : undefined,
             context: context.state,
             awake: this.awake.holding(),
             media: this.media.playing(),
@@ -687,7 +711,7 @@ export class Speaker {
         const key = recipeKey(recipe);
         if (key === this.recipe?.key || now < this.recipe?.readyAt) return;
         const previous = this.recipe;
-        this.recipe = {key, ...makeRecipe(this.context, this.input, recipe, previous ? 0 : 1)};
+        this.recipe = {key, ...makeRecipe(this.context, this.input, recipe, previous ? 0 : 1, this.meter.output)};
         if (!previous) return;
         // Fill the new delay line and let its filters settle before blending.
         const start = now + fade + Math.max(0, recipe.delayMs) / 1000;
@@ -865,6 +889,10 @@ export class Speaker {
         const totalFrames = this.tracks.at(-1)?.end ?? Infinity;
         if (recipe) this.updateRecipe(context.currentTime, recipe);
         if (!stream || !anchor) return this.report("silent");
+        if (this.playing && this.meter.muted(now, this.playing.sources.values())) {
+            this.rebuildOutput();
+            return this.report("waiting");
+        }
         if (this.samples < 6 || this.latency === null || now - this.clock.model.local > (hidden ? hiddenClockMs : staleClockMs)) {
             if (this.playing) this.telemetry.event("clock-lost");
             this.reset();
@@ -941,7 +969,9 @@ export class Speaker {
             const when = next / rate;
             const buffer = context.createBuffer(2, length, rate);
             this.schedule(buffer, when, last, track, cursor);
+            const queued = [...this.playing.sources.values()].at(-1);
             cursor = reader.render(buffer, cursor, step);
+            queued.peak = SoundMeter.peak(buffer);
             next += length;
             Object.assign(this.playing, {next, cursor, finished: last});
             reader.discard(cursor - historyFrames);
@@ -982,7 +1012,7 @@ export class Speaker {
         } else {
             source.connect(branch);
         }
-        sources.set(source, {when, buffer, track, cursor, tail});
+        sources.set(source, {when, buffer, track, cursor, tail, peak: 0});
         source.onended = () => {
             source.disconnect();
             tail?.disconnect();

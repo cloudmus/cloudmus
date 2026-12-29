@@ -134,6 +134,10 @@ Chrome on Android can claim a delay of minutes after the page is reloaded, count
 down to the truth in real time. The page takes nothing above 2 s: until the claim makes
 sense again it goes by the delay it last measured, which it keeps across reloads.
 
+An old phone once played on in silence for minutes though all looked right. So the page
+listens to what goes through it (`sync/meter.js`): music that goes in and doesn't come out
+for 1.5 s has everything it passes made anew, with a `muted` event in the log below.
+
 For finding out afterwards why a speaker went out of step, its page also reports on
 itself (`sync/telemetry.js`): every 10 s, and within a second when something happens,
 though never more often than every 5 s. The app only writes it to its own log, as JSON
@@ -146,6 +150,7 @@ report, which covers `ms`.
 |---|---|
 | `error` | how far this speaker is from the player, by its own reckoning |
 | `late`, `underruns` | times the sound came too late, and times it broke off, since joining |
+| `level` | the music's peak as given to the browser, as it reaches the place's mix, and after that; 1 is full scale |
 | `buffer`, `fetch` | the sound in hand at each request, and how long the reply took |
 | `decode`, `decodeLoad` | time to decode a chunk, and that as a percentage of the sound in it: near 100 the device can't keep up |
 | `tick`, `busy` | time between runs of the 20 ms timer (1 s when hidden), and the percentage of real time the runs take. A browser doesn't tell the processor's load; late timers give it away |

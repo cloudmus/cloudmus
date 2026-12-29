@@ -150,6 +150,15 @@ async function setup(t, {rate = 48000, latency = 0, outputRate = 1, timeRate = 1
         filters = [];
         delays = [];
         createGain() { return new Node(); }
+        meters = [];
+        // What the music's tap hears; the output's is the second.
+        heard = 0.5;
+        createAnalyser() {
+            const meter = new Node();
+            meter.getFloatTimeDomainData = samples => samples.fill(this.heard);
+            this.meters.push(meter);
+            return meter;
+        }
         createChannelSplitter() { return new Node(); }
         createChannelMerger() { return new Node(); }
         createBiquadFilter() {
@@ -1366,4 +1375,36 @@ test("without a delay to go by a speaker still plays, and a measured one is kept
     await run(5000);
     assert.ok(Math.abs(player.latency - 300) < 2);
     assert.deepEqual(kept, [300]);
+});
+
+test("music lost on its way out is started anew, and the log tells", async t => {
+    const sent = [];
+    const it = await setup(t, {sendTelemetry: async report => { sent.push(report); }});
+    it.player.update(event);
+    await it.run(3000);
+    const {bus} = it.player.playing;
+    const {input, recipe} = it.player;
+    it.context.heard = 0;
+    await it.run(1200);
+    assert.equal(it.player.playing.bus, bus);
+    await it.run(1000);
+    assert.notEqual(it.player.playing.bus, bus);
+    assert.notEqual(it.player.input, input);
+    assert.notEqual(it.player.recipe, recipe);
+    it.context.heard = 0.5;
+    const again = it.player.playing.bus;
+    await it.run(12000);
+    assert.equal(it.player.playing.bus, again);
+    assert.ok(sent.some(report => JSON.stringify(report).includes('"muted"')));
+});
+
+test("a silent passage is not a fault", async t => {
+    const it = await setup(t);
+    it.sound(async ({frames}) => ({bytes: new ArrayBuffer(frames * 4), frames}));
+    it.context.heard = 0;
+    it.player.update(event);
+    await it.run(3000);
+    const {bus} = it.player.playing;
+    await it.run(5000);
+    assert.equal(it.player.playing.bus, bus);
 });

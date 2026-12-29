@@ -220,6 +220,7 @@ set(webRemoteFiles
     web/sync/decode.js
     web/sync/pcm.js
     web/sync/speaker.js
+    web/sync/meter.js
     web/sync/telemetry.js
     fonts/Manrope-Regular.ttf
     fonts/Manrope-SemiBold.ttf
