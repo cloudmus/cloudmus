@@ -5,7 +5,7 @@ import QtQuick.Layouts
 // "What's New" (ViewModel::HighlightsScreen): the slides of this release over
 // the generated background, then its notes; or the notes alone, as the Update
 // page shows them, when there are no slides. Opened by Main.qml as the core
-// opens it, once after an update and from the menu; leaving it closes it.
+// opens it, once after an update and from the About page; leaving it closes it.
 Page {
     id: page
 

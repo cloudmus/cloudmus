@@ -5,7 +5,11 @@
 #include <QPushButton>
 #include <QSignalSpy>
 #include <QTest>
+#include <QTimer>
 
+#include <functional>
+
+#include "AboutDialog.h"
 #include "Fonts.h"
 #include "LottieSlideDeck.h"
 #include "MainWindow.h"
@@ -329,6 +333,59 @@ private slots:
         QVERIFY(!dialog.findChild<Ui::LottieSlideDeck*>()->isVisibleTo(&dialog));
     }
 
+    // A check made in the About dialog: an update found takes its place, and
+    // once put off it's in the menu and in the dialog.
+    void theAboutDialogLeadsToTheUpdate()
+    {
+        App::DesktopCore core;
+        ReleaseSite site;
+        site.use(core, QStringLiteral("0.8.0"));
+        Ui::WindowHost host(core);
+        Ui::UpdateFlow flow(core.updateScreen(), core.highlightsScreen(), host, core.analytics());
+        host.show();
+        const auto action = [&host](const char* text) -> QAction* {
+            for (QAction* candidate : host.window()->findChildren<QAction*>()) {
+                if (candidate->text() == QLatin1String(text))
+                    return candidate;
+            }
+            return nullptr;
+        };
+        QVERIFY(action("About CloudMus"));
+        // The About dialog's exec() runs an event loop of its own: from in it.
+        const auto inAbout = [&](const std::function<void(Ui::AboutDialog&)>& act) {
+            QTimer::singleShot(100, host.window(), [&host, act]() {
+                auto* about = host.window()->findChild<Ui::AboutDialog*>();
+                QVERIFY(about);
+                act(*about);
+            });
+            action("About CloudMus")->trigger();
+        };
+        inAbout([](Ui::AboutDialog& about) { button(&about, "aboutUpdates")->click(); });
+        QVERIFY(!host.window()->aboutShown());
+        QTRY_VERIFY_WITH_TIMEOUT(updateOf(host) != nullptr && updateOf(host)->isVisible(), kWaitMs);
+        updateOf(host)->reject();
+        QTRY_VERIFY(!updateOf(host));
+
+#ifndef Q_OS_MACOS
+        auto* update = host.window()->findChild<QAction*>(QStringLiteral("updatesAction"));
+        QVERIFY(update->isVisible());
+        QVERIFY(update->text().contains(QStringLiteral("0.9.0")));
+        update->trigger();
+        QTRY_VERIFY(updateOf(host) != nullptr && updateOf(host)->isVisible());
+        updateOf(host)->reject();
+        QTRY_VERIFY(!updateOf(host));
+#endif
+        inAbout([](Ui::AboutDialog& about) { button(&about, "aboutWhatsNew")->click(); });
+        QTRY_VERIFY(whatsNewOf(host) != nullptr && whatsNewOf(host)->isVisible());
+        whatsNewOf(host)->reject();
+        QTRY_VERIFY(!whatsNewOf(host));
+        inAbout([](Ui::AboutDialog& about) {
+            QVERIFY(button(&about, "aboutUpdates")->text().contains(QStringLiteral("0.9.0")));
+            button(&about, "aboutUpdates")->click();
+        });
+        QTRY_VERIFY(updateOf(host) != nullptr && updateOf(host)->isVisible());
+    }
+
     void whatsNewAfterAnUpdateIsShownOnceWhenTheWindowIsUp()
     {
         App::DesktopCore core;
@@ -540,28 +597,6 @@ private slots:
             }
             core.highlightsScreen().close();
         }
-    }
-
-    void theMenuHasWhatsNewBesideTheIntroduction()
-    {
-        App::DesktopCore core;
-        ReleaseSite site;
-        site.use(core, QStringLiteral("0.9.0"));
-        Ui::WindowHost host(core);
-        QAction* whatsNew = nullptr;
-        QAction* introduction = nullptr;
-        for (QAction* action : host.window()->findChildren<QAction*>()) {
-            if (action->text() == QLatin1String("What's New"))
-                whatsNew = action;
-            else if (action->text() == QLatin1String("Introduction"))
-                introduction = action;
-        }
-        QVERIFY(whatsNew != nullptr);
-        QVERIFY(introduction != nullptr);
-        QCOMPARE(whatsNew->menuRole(), introduction->menuRole());
-        whatsNew->trigger();
-        QVERIFY(core.highlightsScreen().open());
-        core.highlightsScreen().close();
     }
 };
 

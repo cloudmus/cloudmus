@@ -4,10 +4,12 @@
 #include <QVariantAnimation>
 
 class QLabel;
+class QPushButton;
 
 namespace ViewModel {
 class AudioPulse;
 class LogoSound;
+class UpdateScreen;
 }
 
 namespace Ui {
@@ -26,14 +28,29 @@ class AboutDialog : public QDialog {
 public:
     // `pulse`: the music the clouds and the logo move with; `sound`: the
     // logo's sound, played by a click on it, which they move with too.
-    AboutDialog(ViewModel::AudioPulse& pulse, ViewModel::LogoSound& sound, QWidget* parent = nullptr);
+    // `updates`: what the Overview tab says of them; a check asked for here is
+    // answered here.
+    AboutDialog(ViewModel::AudioPulse& pulse, ViewModel::LogoSound& sound, ViewModel::UpdateScreen& updates,
+        QWidget* parent = nullptr);
 
     QSize sizeHint() const override;
+
+    void done(int result) override;
+
+signals:
+    void checkForUpdatesRequested();
+    // These close the dialog: what they open takes its place.
+    void updateRequested();
+    void whatsNewRequested();
+    void introductionRequested();
 
 protected:
     void resizeEvent(QResizeEvent* event) override;
 
 private:
+    // The first tab: updates, What's New and the introduction, a row each.
+    QWidget* overviewPage();
+    void showUpdateStatus();
     // Keeps the minimum height layout-driven but correct at the CURRENT
     // width: Qt's minimum for a top-level window ignores height-for-width,
     // counting the word-wrapped description as one line, so the window
@@ -45,6 +62,9 @@ private:
     // for), and is set again at the end.
     void animateHeightTo(int height);
 
+    ViewModel::UpdateScreen& updates_;
+    QLabel* updateStatus_ = nullptr;
+    QPushButton* updateButton_ = nullptr;
     QLabel* description_ = nullptr;
     CloudsBackdrop* backdrop_ = nullptr;
     StackTransition* transition_ = nullptr;

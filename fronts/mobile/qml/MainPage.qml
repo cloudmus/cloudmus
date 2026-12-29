@@ -35,10 +35,7 @@ Page {
     signal libraryRequested()
     signal downloadsRequested()
     // The menu's: check for an update now (Main.qml), the About page.
-    signal checkForUpdatesRequested()
     signal aboutRequested()
-    signal introRequested()
-    signal whatsNewRequested()
     // The update pointed at beside the bar's other icons (UpdatePage).
     signal updateRequested()
     signal trackMenuRequested()
@@ -139,30 +136,6 @@ Page {
             iconName: "tune"
             text: qsTr("Settings")
             onTriggered: page.settingsRequested()
-        }
-        // What it finds is a toast or the Update page (Main.qml).
-        DropMenuItem {
-            objectName: "checkForUpdatesEntry"
-            iconName: "upgrade"
-            available: page.backend.updateScreen !== null
-            enabled: page.backend.updateScreen !== null && page.backend.updateScreen.checking !== true
-            text: qsTr("Check for updates")
-            onTriggered: page.checkForUpdatesRequested()
-        }
-        // The first launch's slides (OnboardingPage), again.
-        DropMenuItem {
-            objectName: "introEntry"
-            iconName: "info"
-            text: qsTr("Introduction")
-            onTriggered: page.introRequested()
-        }
-        // The slides of this release (WhatsNewPage), again.
-        DropMenuItem {
-            objectName: "whatsNewEntry"
-            iconName: "star"
-            available: page.backend.highlightsScreen !== null
-            text: qsTr("What's New")
-            onTriggered: page.whatsNewRequested()
         }
         DropMenuItem {
             objectName: "aboutEntry"

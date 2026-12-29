@@ -210,7 +210,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     toolbar->setFloatable(false);
     toolbar->setAllowedAreas(Qt::BottomToolBarArea);
     toolbar->addWidget(nowPlayingBar_);
-    // --- the app actions: Settings, Updates, About, Quit. One set, placed
+    // --- the app actions: Settings, an update, About, Quit. One set, placed
     // wherever this desktop takes it — the native menu bar when the
     // platform claims one (macOS always; a Linux desktop with a global
     // menu), else the hamburger menu button in NowPlayingBar's transport
@@ -221,18 +221,27 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     // menuRole is for).
     settingsAction->setMenuRole(QAction::PreferencesRole);
     connect(settingsAction, &QAction::triggered, this, [this]() { showSettingsDialog(); });
+#ifdef Q_OS_MACOS
+    // Where macOS's users look for it. Elsewhere it's in the About dialog, with
+    // What's New and the introduction.
     auto* updatesAction = new QAction(tr("Check for updates"), this);
     updatesAction->setMenuRole(QAction::ApplicationSpecificRole);
     connect(updatesAction, &QAction::triggered, this, &MainWindow::checkForUpdatesRequested);
-    auto* introductionAction = new QAction(tr("Introduction"), this);
-    introductionAction->setMenuRole(QAction::ApplicationSpecificRole);
-    connect(introductionAction, &QAction::triggered, &core.introduction(), &App::Introduction::open);
-    auto* whatsNewAction = new QAction(tr("What's New"), this);
-    whatsNewAction->setMenuRole(QAction::ApplicationSpecificRole);
-    connect(whatsNewAction, &QAction::triggered, &core.highlightsScreen(), &ViewModel::HighlightsScreen::show);
+#else
+    // There while an update is known.
+    auto* updatesAction = new QAction(this);
+    connect(updatesAction, &QAction::triggered, this, &MainWindow::updateRequested);
+    const auto showUpdate = [updatesAction, &updates = core.updateScreen()]() {
+        updatesAction->setText(tr("Update to %1").arg(updates.version()));
+        updatesAction->setVisible(updates.available());
+    };
+    connect(&core.updateScreen(), &ViewModel::UpdateScreen::availableChanged, updatesAction, showUpdate);
+    showUpdate();
+#endif
+    updatesAction->setObjectName(QStringLiteral("updatesAction"));
     auto* aboutAction = new QAction(tr("About CloudMus"), this);
     aboutAction->setMenuRole(QAction::AboutRole);
-    connect(aboutAction, &QAction::triggered, this, &MainWindow::showAboutDialog);
+    connect(aboutAction, &QAction::triggered, this, [this, &core]() { showAboutDialog(core); });
     // The application menu's Quit item is titled with the app's name
     // (Apple HIG); the hamburger and Linux menus stop at "Quit".
 #ifdef Q_OS_MACOS
@@ -251,8 +260,6 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
             = [](const char* name) { return Theme::icon(QString::fromLatin1(name), Theme::IconColor::Ink, 16); };
         settingsAction->setIcon(glyph("tune"));
         updatesAction->setIcon(glyph("upgrade"));
-        introductionAction->setIcon(glyph("info"));
-        whatsNewAction->setIcon(glyph("star_border"));
         aboutAction->setIcon(glyph("cloudmus"));
         quitAction->setIcon(glyph("logout"));
     });
@@ -274,8 +281,6 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
         auto* appMenu = nativeBar->addMenu(tr("File"));
         appMenu->addAction(settingsAction);
         appMenu->addAction(updatesAction);
-        appMenu->addAction(introductionAction);
-        appMenu->addAction(whatsNewAction);
         appMenu->addAction(aboutAction);
         appMenu->addSeparator();
         appMenu->addAction(quitAction);
@@ -290,8 +295,6 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
         auto* appMenu = nativeBar->addMenu(QStringLiteral("CloudMus"));
         appMenu->addAction(settingsAction);
         appMenu->addAction(updatesAction);
-        appMenu->addAction(introductionAction);
-        appMenu->addAction(whatsNewAction);
         appMenu->addAction(aboutAction);
         appMenu->addSeparator();
         appMenu->addAction(quitAction);
@@ -323,8 +326,6 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
         auto* menu = new QMenu(menuButton);
         menu->addAction(settingsAction);
         menu->addAction(updatesAction);
-        menu->addAction(introductionAction);
-        menu->addAction(whatsNewAction);
         menu->addAction(aboutAction);
         menu->addSeparator();
         menu->addAction(quitAction);
@@ -2512,7 +2513,22 @@ Rpc::Task<void> MainWindow::setTrackInPlaylistAsync(
     }
 }
 
-void MainWindow::showAboutDialog() { Ui::AboutDialog(audioPulse_, logoSound_, this).exec(); }
+void MainWindow::showAboutDialog(App::DesktopCore& core)
+{
+    AboutDialog dialog(audioPulse_, logoSound_, core.updateScreen(), this);
+    about_ = &dialog;
+    connect(&dialog, &AboutDialog::checkForUpdatesRequested, this, &MainWindow::checkForUpdatesRequested);
+    connect(&dialog, &AboutDialog::updateRequested, this, &MainWindow::updateRequested);
+    connect(&dialog, &AboutDialog::whatsNewRequested, &core.highlightsScreen(), &ViewModel::HighlightsScreen::show);
+    connect(&dialog, &AboutDialog::introductionRequested, &core.introduction(), &App::Introduction::open);
+    dialog.exec();
+}
+
+void MainWindow::closeAbout()
+{
+    if (about_)
+        about_->accept();
+}
 
 void MainWindow::showSettingsDialog(const QString& openAt)
 {

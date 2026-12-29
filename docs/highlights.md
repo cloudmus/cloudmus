@@ -16,7 +16,7 @@ Lottie renderer, with its slides bundled in `core/resources/intro/`.
   does not show What's New — it only remembers the running version so the
   launch stays with the introduction. If there are no slides, nothing opens
   automatically.
-- **From the menu**: **What's New** opens the current minor series up to the
+- **From the About page**: **What's New** (Overview tab) opens the current minor series up to the
   running version (`x.y.0`..`x.y.z`), showing slides followed by release notes,
   the notes alone when there are no slides, or `"Couldn't load what's new."` if
   neither is available.

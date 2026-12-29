@@ -209,6 +209,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Está disponível uma nova versão do CloudMus</translation>
     </message>
     <message>
+        <source>A short tour of CloudMus</source>
+        <translation>Uma breve visita ao CloudMus</translation>
+    </message>
+    <message>
         <source>A switched-off source isn&apos;t shown.</source>
         <translation>Uma fonte desativada não é mostrada.</translation>
     </message>
@@ -489,6 +493,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
     <message>
         <source>Check music storage</source>
         <translation>Verificar o armazenamento de música</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>A verificar…</translation>
     </message>
     <message>
         <source>Choose a file</source>
@@ -1514,6 +1522,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Ou dias</translation>
     </message>
     <message>
+        <source>Overview</source>
+        <translation>Visão geral</translation>
+    </message>
+    <message>
         <source>Password</source>
         <translation>Palavra-passe</translation>
     </message>
@@ -1909,6 +1921,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>Searching in %1</source>
         <translation>A pesquisar em %1</translation>
+    </message>
+    <message>
+        <source>See if there&apos;s a newer version</source>
+        <translation>Ver se há uma versão mais recente</translation>
     </message>
     <message>
         <source>Seeked to %1</source>
@@ -2467,6 +2483,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
         <translation>Subir</translation>
     </message>
     <message>
+        <source>Update to %1</source>
+        <translation>Atualizar para %1</translation>
+    </message>
+    <message>
         <source>Updates</source>
         <translation>Atualizações</translation>
     </message>
@@ -2489,6 +2509,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>Version %1</source>
         <translation>Versão %1</translation>
+    </message>
+    <message>
+        <source>Version %1 is out</source>
+        <translation>Já saiu a versão %1</translation>
     </message>
     <message>
         <source>Version %1 is the latest one.</source>
@@ -2537,6 +2561,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>Welcome to CloudMus</source>
         <translation>Bem-vindo ao CloudMus</translation>
+    </message>
+    <message>
+        <source>What this version has brought</source>
+        <translation>O que esta versão trouxe</translation>
     </message>
     <message>
         <source>What&apos;s New</source>

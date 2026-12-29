@@ -6007,8 +6007,13 @@ private slots:
         QTRY_COMPARE(stack->property("depth").toInt(), 1);
         QTRY_VERIFY(!stack->property("busy").toBool());
 
-        // Asked for again from the menu: Skip closes them.
-        QVERIFY(QMetaObject::invokeMethod(window->findChild<QQuickItem*>("playlist"), "introRequested"));
+        // Asked for again from the About page: Skip closes them, back to it.
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QQuickItem*>("playlist"), "aboutRequested"));
+        QTRY_COMPARE(stack->property("depth").toInt(), 2);
+        QTRY_VERIFY(!stack->property("busy").toBool());
+        auto* introRow = findItem(window->findChild<QQuickItem*>("aboutPage"), QStringLiteral("aboutIntro"));
+        QVERIFY(introRow && introRow->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(introRow, "clicked"));
         QTRY_VERIFY(window->findChild<QQuickItem*>("onboarding") != nullptr);
         onboarding = window->findChild<QQuickItem*>("onboarding");
         auto* skip = findItem(onboarding, QStringLiteral("onboardingSkip"));
@@ -6032,7 +6037,7 @@ private slots:
         }
         QVERIFY(QMetaObject::invokeMethod(skip, "clicked"));
         QTRY_VERIFY(window->findChild<QQuickItem*>("onboarding") == nullptr);
-        QCOMPARE(stack->property("depth").toInt(), 1);
+        QCOMPARE(stack->property("depth").toInt(), 2);
     }
 
     // The main page with nothing to play: the clouds fly, the music is watched
@@ -6142,7 +6147,7 @@ private slots:
         auto* authors = page->findChild<QQuickItem*>("authors");
         auto* license = page->findChild<QQuickItem*>("license");
         QVERIFY(authors && license);
-        QVERIFY(authors->isVisible() && !license->isVisible());
+        QVERIFY(!license->isVisible());
         // The tabs are a Repeater's: in the item tree, not the object tree.
         const auto tabNamed = [page](const char* name) {
             QQuickItem* found = nullptr;
@@ -6152,18 +6157,23 @@ private slots:
             });
             return found;
         };
-        // Who helped.
+        // The overview first; then the authors, and who helped under them.
+        auto* overview = page->findChild<QQuickItem*>("overview");
+        auto* people = page->findChild<QQuickItem*>("people");
         auto* contributors = page->findChild<QQuickItem*>("contributors");
-        QVERIFY(contributors && !contributors->isVisible());
-        QVERIFY(tabNamed("contributorsTab"));
-        QVERIFY(QMetaObject::invokeMethod(tabNamed("contributorsTab"), "clicked"));
+        QVERIFY(overview && people && contributors);
+        QVERIFY(overview->isVisible() && !people->isVisible());
+        QVERIFY(tabNamed("authorsTab"));
+        QVERIFY(QMetaObject::invokeMethod(tabNamed("authorsTab"), "clicked"));
         // The one picked slides in as the one left slides out: both are there
         // for a moment, the one left alone at the end.
-        QTRY_VERIFY(contributors->isVisible());
-        QVERIFY(authors->isVisible());
-        QTRY_VERIFY(contributors->isVisible() && !authors->isVisible());
-        QTRY_COMPARE(contributors->opacity(), 1.0);
-        shot("about-contributors");
+        QTRY_VERIFY(people->isVisible());
+        QVERIFY(overview->isVisible());
+        QTRY_VERIFY(people->isVisible() && !overview->isVisible());
+        QTRY_COMPARE(people->opacity(), 1.0);
+        QVERIFY(authors->isVisible() && contributors->isVisible());
+        QVERIFY(contributors->y() >= authors->y() + authors->height());
+        shot("about-people");
 
         // What it's made with, each by its logo, and the AI agents waving.
         auto* technologies = page->findChild<QQuickItem*>("technologies");
@@ -9010,8 +9020,8 @@ private slots:
         QCOMPARE(deck->property("count").toInt(), 2);
         settled();
 
-        // What's New asked for from the menu while the update is up waits for it...
-        QVERIFY(QMetaObject::invokeMethod(page("playlist"), "whatsNewRequested"));
+        // What's New asked for while the update is up waits for it...
+        QVERIFY(QMetaObject::invokeMethod(highlights, "show"));
         QTRY_VERIFY_WITH_TIMEOUT(highlights->property("open").toBool() && !highlights->property("loading").toBool(), 10000);
         QTest::qWait(600);
         QVERIFY(page("whatsNewPage") == nullptr);
@@ -9033,12 +9043,38 @@ private slots:
         QTRY_COMPARE(highlights->property("open").toBool(), false);
         QCOMPARE(stack->property("depth").toInt(), 1);
 
-        // From the menu with nothing else up: it opens at once.
-        QVERIFY(QMetaObject::invokeMethod(page("playlist"), "whatsNewRequested"));
+        // From the About page: it opens over it, and leads back to it.
+        settled();
+        QVERIFY(QMetaObject::invokeMethod(page("playlist"), "aboutRequested"));
+        QTRY_VERIFY(page("aboutPage") != nullptr);
+        settled();
+        const auto row = [&](const char* name) { return findItem(page("aboutPage"), QString::fromLatin1(name)); };
+        QVERIFY(QMetaObject::invokeMethod(row("aboutWhatsNew"), "clicked"));
         QTRY_VERIFY_WITH_TIMEOUT(page("whatsNewPage") != nullptr, 10000);
         QVERIFY(QMetaObject::invokeMethod(stack, "goBack"));
         QTRY_VERIFY(page("whatsNewPage") == nullptr);
         QTRY_COMPARE(highlights->property("open").toBool(), false);
+        settled();
+
+        // The update known is offered there; skipped, there's a check instead,
+        // which finds it again.
+        QVERIFY(row("aboutUpdates")->property("text").toString().contains(QStringLiteral("0.9.3")));
+        QVERIFY(QMetaObject::invokeMethod(row("aboutUpdates"), "clicked"));
+        QTRY_VERIFY(page("updatePage") != nullptr);
+        settled();
+        QVERIFY(QMetaObject::invokeMethod(updates, "skip"));
+        QVERIFY(QMetaObject::invokeMethod(stack, "goBack"));
+        QTRY_VERIFY(page("updatePage") == nullptr);
+        settled();
+        QTRY_VERIFY(!row("aboutUpdates")->property("text").toString().contains(QStringLiteral("0.9.3")));
+        // An outcome stays in the row, not a toast that takes it away.
+        upstream.bodies.insert(QStringLiteral("/releases.json"), "[]");
+        QVERIFY(QMetaObject::invokeMethod(row("aboutUpdates"), "clicked"));
+        QTRY_VERIFY(row("aboutUpdates")->property("subtitle").toString().contains(QStringLiteral("0.9.2")));
+        QVERIFY(!updates->property("checkHeading").toString().isEmpty());
+        QVERIFY(QMetaObject::invokeMethod(stack, "goBack"));
+        QTRY_VERIFY(page("aboutPage") == nullptr);
+        QVERIFY(updates->property("checkHeading").toString().isEmpty());
     }
 };
 

@@ -212,6 +212,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Даступная новая версія CloudMus</translation>
     </message>
     <message>
+        <source>A short tour of CloudMus</source>
+        <translation>Кароткі расказ пра CloudMus</translation>
+    </message>
+    <message>
         <source>A switched-off source isn&apos;t shown.</source>
         <translation>Выключаная крыніца не паказваецца.</translation>
     </message>
@@ -494,6 +498,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Check music storage</source>
         <translation>Праверыць сховішча музыкі</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Правяраю…</translation>
     </message>
     <message>
         <source>Choose a file</source>
@@ -1522,6 +1530,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Або дзён</translation>
     </message>
     <message>
+        <source>Overview</source>
+        <translation>Агляд</translation>
+    </message>
+    <message>
         <source>Password</source>
         <translation>Пароль</translation>
     </message>
@@ -1917,6 +1929,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Searching in %1</source>
         <translation>Пошук у %1 уключаны</translation>
+    </message>
+    <message>
+        <source>See if there&apos;s a newer version</source>
+        <translation>Даведацца, ці ёсць навейшая версія</translation>
     </message>
     <message>
         <source>Seeked to %1</source>
@@ -2475,6 +2491,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Уверх</translation>
     </message>
     <message>
+        <source>Update to %1</source>
+        <translation>Абнавіць да %1</translation>
+    </message>
+    <message>
         <source>Updates</source>
         <translation>Абнаўленні</translation>
     </message>
@@ -2497,6 +2517,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Version %1</source>
         <translation>Версія %1</translation>
+    </message>
+    <message>
+        <source>Version %1 is out</source>
+        <translation>Выйшла версія %1</translation>
     </message>
     <message>
         <source>Version %1 is the latest one.</source>
@@ -2545,6 +2569,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Welcome to CloudMus</source>
         <translation>Вітаем у CloudMus</translation>
+    </message>
+    <message>
+        <source>What this version has brought</source>
+        <translation>Што з’явілася ў гэтай версіі</translation>
     </message>
     <message>
         <source>What&apos;s New</source>

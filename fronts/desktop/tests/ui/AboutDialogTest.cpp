@@ -1,6 +1,8 @@
 #include <QAbstractButton>
 #include <QFrame>
 #include <QLabel>
+#include <QPushButton>
+#include <QSignalSpy>
 #include <QStackedWidget>
 #include <QTest>
 
@@ -9,13 +11,24 @@
 #include "LogoSound.h"
 #include "CloudsBackdrop.h"
 #include "People.h"
+#include "Fonts.h"
+#include "Settings.h"
 #include "SpriteAnimation.h"
+#include "StyleSheet.h"
+#include "UpdateChecker.h"
+#include "UpdateScreen.h"
 
 namespace Tests {
 
 namespace {
 // The logo's sound, never sounding: the views only.
 ViewModel::LogoSound::Player silentLogo() { return { []() { }, []() { return -1.0; } }; }
+
+struct Updates {
+    Config::Settings settings;
+    Update::UpdateChecker checker { settings };
+    ViewModel::UpdateScreen screen { checker };
+};
 }
 
 class AboutDialogTest : public QObject {
@@ -26,7 +39,8 @@ private slots:
     {
         ViewModel::AudioPulse pulse({ [](bool) { }, []() { return QVector<Playback::LevelReading> { }; } });
         ViewModel::LogoSound sound(silentLogo());
-        Ui::AboutDialog dialog(pulse, sound);
+        Updates updates;
+        Ui::AboutDialog dialog(pulse, sound, updates.screen);
         auto* backdrop = dialog.findChild<Ui::CloudsBackdrop*>();
         QVERIFY(backdrop);
         QVERIFY(!pulse.isActive());
@@ -55,7 +69,8 @@ private slots:
 
         ViewModel::AudioPulse pulse({ [](bool) { }, []() { return QVector<Playback::LevelReading> { }; } });
         ViewModel::LogoSound sound(silentLogo());
-        Ui::AboutDialog dialog(pulse, sound);
+        Updates updates;
+        Ui::AboutDialog dialog(pulse, sound, updates.screen);
         dialog.show();
         const auto check = [&dialog](const QString& pageName, const QList<About::Person>& people) {
             auto* page = dialog.findChild<QWidget*>(pageName);
@@ -74,17 +89,17 @@ private slots:
                 QVERIFY(!cards[i]->findChildren<QLabel*>().first()->pixmap().isNull());
             }
         };
-        check(QStringLiteral("authorsPage"), authors);
-        check(QStringLiteral("contributorsPage"), contributors);
+        check(QStringLiteral("authorsGroup"), authors);
+        check(QStringLiteral("contributorsGroup"), contributors);
 
         QAbstractButton* tab = nullptr;
         for (QAbstractButton* button : dialog.findChildren<QAbstractButton*>()) {
-            if (button->text() == QLatin1String("Contributors"))
+            if (button->text() == QLatin1String("Authors"))
                 tab = button;
         }
         QVERIFY(tab);
         tab->click();
-        QCOMPARE(dialog.findChild<QStackedWidget*>()->currentWidget()->objectName(), QStringLiteral("contributorsPage"));
+        QCOMPARE(dialog.findChild<QStackedWidget*>()->currentWidget()->objectName(), QStringLiteral("peoplePage"));
     }
 
     // A tab picked slides in over the one left: snapshots move meanwhile, the
@@ -94,7 +109,8 @@ private slots:
     {
         ViewModel::AudioPulse pulse({ [](bool) { }, []() { return QVector<Playback::LevelReading> { }; } });
         ViewModel::LogoSound sound(silentLogo());
-        Ui::AboutDialog dialog(pulse, sound);
+        Updates updates;
+        Ui::AboutDialog dialog(pulse, sound, updates.screen);
         dialog.show();
         QVERIFY(QTest::qWaitForWindowExposed(&dialog));
         auto* pages = dialog.findChild<QStackedWidget*>();
@@ -106,14 +122,14 @@ private slots:
             }
             return nullptr;
         };
-        QVERIFY(tabNamed("License") && tabNamed("Contributors"));
+        QVERIFY(tabNamed("License") && tabNamed("Authors"));
 
         tabNamed("License")->click();
         QVERIFY(!pages->isVisible()); // the snapshots move
         QCOMPARE(pages->currentIndex(), 3);
         QTRY_VERIFY(pages->isVisible());
 
-        tabNamed("Contributors")->click();
+        tabNamed("Authors")->click();
         QTest::qWait(60);
         tabNamed("License")->click(); // back again, halfway
         QVERIFY(!pages->isVisible());
@@ -122,12 +138,13 @@ private slots:
     }
 
     // The window takes the height of the tab picked over a moment, not at once:
-    // taller for Technologies (seven rows), then back to the short Authors.
+    // taller for Technologies (seven rows), then back to the short Overview.
     void theWindowGrowsAndShrinksToTheTab()
     {
         ViewModel::AudioPulse pulse({ [](bool) { }, []() { return QVector<Playback::LevelReading> { }; } });
         ViewModel::LogoSound sound(silentLogo());
-        Ui::AboutDialog dialog(pulse, sound);
+        Updates updates;
+        Ui::AboutDialog dialog(pulse, sound, updates.screen);
         dialog.show();
         QVERIFY(QTest::qWaitForWindowExposed(&dialog));
         const auto tabNamed = [&dialog](const char* text) -> QAbstractButton* {
@@ -137,7 +154,7 @@ private slots:
             }
             return nullptr;
         };
-        QVERIFY(tabNamed("Technologies") && tabNamed("Authors"));
+        QVERIFY(tabNamed("Technologies") && tabNamed("Overview"));
         const auto* pages = dialog.findChild<QStackedWidget*>();
         QVERIFY(pages);
 
@@ -155,7 +172,7 @@ private slots:
         const int shortHeight = dialog.height();
         const QList<int> growing = heightsAfterClick("Technologies");
         const int tallHeight = dialog.height();
-        QVERIFY2(tallHeight > shortHeight + 100, "Technologies is taller than Authors");
+        QVERIFY2(tallHeight > shortHeight + 100, "Technologies is taller than Overview");
         QTRY_VERIFY(pages->isVisible());
         // On the way: more than one step between, never back, never past.
         QSet<int> between;
@@ -170,7 +187,7 @@ private slots:
         QCOMPARE(dialog.height(), tallHeight);
         QVERIFY(dialog.minimumHeight() > 1);
 
-        const QList<int> shrinking = heightsAfterClick("Authors");
+        const QList<int> shrinking = heightsAfterClick("Overview");
         QTRY_COMPARE(dialog.height(), shortHeight);
         between.clear();
         for (int i = 1; i < shrinking.size(); ++i) {
@@ -185,9 +202,64 @@ private slots:
         QTest::qWait(80);
         const int midway = dialog.height();
         QVERIFY(midway > shortHeight && midway < tallHeight);
-        tabNamed("Authors")->click();
+        tabNamed("Overview")->click();
         QTRY_COMPARE(dialog.height(), shortHeight);
         QTRY_VERIFY(pages->isVisible());
+    }
+
+    // For looking at them: CLOUDMUS_SHOTS=<directory>.
+    void looks()
+    {
+        const QString dir = qEnvironmentVariable("CLOUDMUS_SHOTS");
+        if (dir.isEmpty())
+            QSKIP("CLOUDMUS_SHOTS names a folder for the pictures");
+        Theme::registerApplicationFonts();
+        Theme::applyGlobalStyleSheet(*qApp);
+        ViewModel::AudioPulse pulse({ [](bool) { }, []() { return QVector<Playback::LevelReading> { }; } });
+        ViewModel::LogoSound sound(silentLogo());
+        Updates updates;
+        Ui::AboutDialog dialog(pulse, sound, updates.screen);
+        dialog.show();
+        for (const char* name : { "Overview", "Authors", "Technologies", "License" }) {
+            for (QAbstractButton* tab : dialog.findChildren<QAbstractButton*>()) {
+                if (tab->text() == QLatin1String(name))
+                    tab->click();
+            }
+            QTest::qWait(600);
+            QVERIFY(dialog.grab().save(QStringLiteral("%1/about-%2.png").arg(dir, QLatin1String(name))));
+        }
+    }
+
+    // Opens on the overview. Its rows lead on: What's New and the introduction
+    // take the dialog's place, a check for updates is answered in it.
+    void theOverviewLeadsOn()
+    {
+        ViewModel::AudioPulse pulse({ [](bool) { }, []() { return QVector<Playback::LevelReading> { }; } });
+        ViewModel::LogoSound sound(silentLogo());
+        Updates updates;
+        Ui::AboutDialog dialog(pulse, sound, updates.screen);
+        dialog.show();
+        QCOMPARE(dialog.findChild<QStackedWidget*>()->currentWidget()->objectName(), QStringLiteral("overviewPage"));
+        const auto button = [&dialog](const char* name) { return dialog.findChild<QPushButton*>(QLatin1String(name)); };
+
+        QSignalSpy check(&dialog, &Ui::AboutDialog::checkForUpdatesRequested);
+        button("aboutUpdates")->click();
+        QCOMPARE(check.size(), 1);
+        QVERIFY(dialog.isVisible());
+        updates.screen.reportStoreCheck(QStringLiteral("no way there"), true);
+        auto* status = dialog.findChild<QLabel*>(QStringLiteral("aboutUpdateStatus"));
+        QVERIFY(status->text().contains(QStringLiteral("no way there")));
+
+        QSignalSpy whatsNew(&dialog, &Ui::AboutDialog::whatsNewRequested);
+        button("aboutWhatsNew")->click();
+        QCOMPARE(whatsNew.size(), 1);
+        QVERIFY(!dialog.isVisible());
+        QVERIFY(updates.screen.checkHeading().isEmpty()); // told: not again elsewhere
+        dialog.show();
+        QSignalSpy introduction(&dialog, &Ui::AboutDialog::introductionRequested);
+        button("aboutIntroduction")->click();
+        QCOMPARE(introduction.size(), 1);
+        QVERIFY(!dialog.isVisible());
     }
 
     // Technologies, each by its logo; the AI agents wave, but only while their
@@ -196,7 +268,8 @@ private slots:
     {
         ViewModel::AudioPulse pulse({ [](bool) { }, []() { return QVector<Playback::LevelReading> { }; } });
         ViewModel::LogoSound sound(silentLogo());
-        Ui::AboutDialog dialog(pulse, sound);
+        Updates updates;
+        Ui::AboutDialog dialog(pulse, sound, updates.screen);
         dialog.show();
         const QList<Ui::SpriteAnimation*> mascots = dialog.findChildren<Ui::SpriteAnimation*>();
         QCOMPARE(mascots.size(), 2);

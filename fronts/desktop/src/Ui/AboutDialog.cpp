@@ -9,6 +9,7 @@
 #include <QLabel>
 #include <QPainter>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QSignalBlocker>
 #include <QStackedWidget>
 #include <QTextBlockFormat>
@@ -33,6 +34,7 @@
 #include "TabOrder.h"
 #include "Tokens.h"
 #include "Typography.h"
+#include "UpdateScreen.h"
 #include "Version.h"
 
 namespace Ui {
@@ -65,16 +67,16 @@ QString link(const QString& href, const QString& text)
 
 // A card for each one: the person icon, then their name, email and page, a line
 // each; two to a row.
-QWidget* peoplePage(const QList<About::Person>& people, QWidget* parent)
+QWidget* peopleGroup(const QList<About::Person>& people, QWidget* parent)
 {
-    auto* page = new QWidget(parent);
-    auto* grid = new QGridLayout(page);
+    auto* group = new QWidget(parent);
+    auto* grid = new QGridLayout(group);
     grid->setContentsMargins(0, 0, 0, 0);
     grid->setSpacing(Theme::Spacing::space3);
     constexpr int kColumns = 2;
     for (int i = 0; i < people.size(); ++i) {
         const About::Person& person = people[i];
-        auto* card = new QFrame(page);
+        auto* card = new QFrame(group);
         card->setObjectName(QStringLiteral("personCard")); // see StyleSheet.cpp's settingsBlock()
         auto* row = new QHBoxLayout(card);
         row->setContentsMargins(
@@ -106,16 +108,54 @@ QWidget* peoplePage(const QList<About::Person>& people, QWidget* parent)
 
         grid->addWidget(card, i / kColumns, i % kColumns, Qt::AlignTop);
     }
+    // A column with no one in it keeps its room, and the gap before it.
+    for (int column = int(people.size()); column < kColumns; ++column)
+        grid->addWidget(new QWidget(group), 0, column);
     for (int column = 0; column < kColumns; ++column)
         grid->setColumnStretch(column, 1);
-    grid->setRowStretch(int((people.size() + kColumns - 1) / kColumns), 1);
-    return page;
+    return group;
+}
+
+// The authors, then those who helped, under a heading each. Scrolled: the list
+// only gets longer, and the window doesn't with it.
+QScrollArea* peoplePage(QWidget* parent)
+{
+    auto* scroll = new QScrollArea(parent);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidgetResizable(true);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    auto* column = new QWidget(scroll);
+    auto* layout = new QVBoxLayout(column);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(Theme::Spacing::space2);
+    const auto addGroup = [column, layout](const QString& title, const QList<About::Person>& people, const char* name) {
+        auto* heading = makeLabel(title, Theme::TextStyle::BodySecondary, column, QStringLiteral("secondaryLabel"));
+        heading->setWordWrap(false);
+        layout->addWidget(heading);
+        QWidget* group = peopleGroup(people, column);
+        group->setObjectName(QLatin1String(name));
+        layout->addWidget(group);
+    };
+    addGroup(AboutDialog::tr("Authors"), About::authors(), "authorsGroup");
+    layout->addSpacing(Theme::Spacing::space2);
+    addGroup(AboutDialog::tr("Contributors"), About::contributors(), "contributorsGroup");
+    layout->addStretch(1);
+    scroll->setWidget(column);
+    // After setWidget(), as in SourcePanel: the clouds show through.
+    column->setAutoFillBackground(false);
+    scroll->viewport()->setAutoFillBackground(false);
+    scroll->setFocusPolicy(Qt::NoFocus);
+    SmoothScroller::attach(scroll);
+    OverlayScrollBar::attach(scroll);
+    return scroll;
 }
 
 } // namespace
 
-AboutDialog::AboutDialog(ViewModel::AudioPulse& pulse, ViewModel::LogoSound& sound, QWidget* parent)
+AboutDialog::AboutDialog(
+    ViewModel::AudioPulse& pulse, ViewModel::LogoSound& sound, ViewModel::UpdateScreen& updates, QWidget* parent)
     : QDialog(parent)
+    , updates_(updates)
 {
     setWindowTitle(tr("About CloudMus"));
     setProperty("themed", true); // see StyleSheet.cpp's dialogsBlock() for why
@@ -183,11 +223,11 @@ AboutDialog::AboutDialog(ViewModel::AudioPulse& pulse, ViewModel::LogoSound& sou
     projectLabel->setAlignment(Qt::AlignCenter);
     projectLabel->setWordWrap(false); // one short line — its minimum is then its real size
 
-    // --- Authors / Contributors / Technologies / License tabs
-    QWidget* authorsPage = peoplePage(About::authors(), this);
-    authorsPage->setObjectName(QStringLiteral("authorsPage"));
-    QWidget* contributorsPage = peoplePage(About::contributors(), this);
-    contributorsPage->setObjectName(QStringLiteral("contributorsPage"));
+    // --- Overview / Authors / Technologies / License tabs
+    QWidget* overview = overviewPage();
+    overview->setObjectName(QStringLiteral("overviewPage"));
+    QWidget* people = peoplePage(this);
+    people->setObjectName(QStringLiteral("peoplePage"));
 
     // The AI agents that wrote code for it, and what it's made with, each by
     // its logo (resources/technologies/); the agents' mascots, the ones they
@@ -306,13 +346,13 @@ AboutDialog::AboutDialog(ViewModel::AudioPulse& pulse, ViewModel::LogoSound& sou
     OverlayScrollBar::attach(licenseText);
 
     auto* pages = new QStackedWidget(this);
-    pages->addWidget(authorsPage);
-    pages->addWidget(contributorsPage);
+    pages->addWidget(overview);
+    pages->addWidget(people);
     pages->addWidget(technologiesPage);
     pages->addWidget(licenseText);
     // Only the CURRENT page counts for the stack's size (it would otherwise
     // reserve room for its tallest page): hidden pages get an Ignored size
-    // policy. The dialog then opens as tall as the short authors list
+    // policy. The dialog then opens as tall as the short overview
     // needs, and fits itself to whichever tab gets selected.
     // The tab picked slides in from its side as the one left slides out.
     transition_ = new StackTransition(pages);
@@ -340,7 +380,7 @@ AboutDialog::AboutDialog(ViewModel::AudioPulse& pulse, ViewModel::LogoSound& sou
     auto* tabRow = new QHBoxLayout;
     tabRow->setSpacing(Theme::Spacing::space4);
     auto* tabs = new QButtonGroup(this);
-    const QStringList tabTitles { tr("Authors"), tr("Contributors"), tr("Technologies"), tr("License") };
+    const QStringList tabTitles { tr("Overview"), tr("Authors"), tr("Technologies"), tr("License") };
     for (int i = 0; i < tabTitles.size(); ++i) {
         auto* tab = new QPushButton(tabTitles[i], this);
         tab->setProperty("variant", "tab"); // see StyleSheet.cpp's textButtonsBlock()
@@ -388,6 +428,102 @@ AboutDialog::AboutDialog(ViewModel::AudioPulse& pulse, ViewModel::LogoSound& sou
     // the wrapped description made updateMinimumHeight() demand ~1000px,
     // and the dialog opened narrow and absurdly tall.
     resize(sizeHint());
+}
+
+QWidget* AboutDialog::overviewPage()
+{
+    auto* page = new QWidget(this);
+    auto* column = new QVBoxLayout(page);
+    column->setContentsMargins(0, 0, 0, 0);
+    column->setSpacing(Theme::Spacing::space2);
+    struct Row {
+        QLabel* text;
+        QPushButton* button;
+    };
+    const auto addRow = [page, column](const char* icon, const QString& title, const QString& text,
+                            const QString& action, const char* name) -> Row {
+        auto* card = new QFrame(page);
+        card->setObjectName(QStringLiteral("personCard")); // see StyleSheet.cpp's settingsBlock()
+        auto* row = new QHBoxLayout(card);
+        row->setContentsMargins(
+            Theme::Spacing::space4, Theme::Spacing::space3, Theme::Spacing::space4, Theme::Spacing::space3);
+        row->setSpacing(Theme::Spacing::space4);
+        auto* glyph = new QLabel(card);
+        Theme::followTheme(glyph, [glyph, icon]() {
+            glyph->setPixmap(Theme::icon(QLatin1String(icon), Theme::IconColor::Accent, 24).pixmap(24, 24));
+        });
+        row->addWidget(glyph);
+        auto* lines = new QVBoxLayout;
+        lines->setSpacing(0);
+        lines->addWidget(makeLabel(title, Theme::TextStyle::Title, card));
+        auto* textLabel = makeLabel(text, Theme::TextStyle::BodySecondary, card, QStringLiteral("secondaryLabel"));
+        textLabel->setTextFormat(Qt::PlainText);
+        lines->addWidget(textLabel);
+        row->addLayout(lines, 1);
+        auto* button = new QPushButton(action, card);
+        button->setObjectName(QLatin1String(name));
+        button->setProperty("variant", "secondary");
+        button->setFont(Theme::font(Theme::TextStyle::Button));
+        button->setAutoDefault(false); // Enter closes the dialog, wherever the focus isn't
+        row->addWidget(button);
+        column->addWidget(card);
+        return { textLabel, button };
+    };
+
+    const Row updates = addRow("upgrade", tr("Updates"), QString(), QString(), "aboutUpdates");
+    updateStatus_ = updates.text;
+    updateStatus_->setObjectName(QStringLiteral("aboutUpdateStatus"));
+    updateStatus_->setProperty("secondary", true); // see StyleSheet.cpp's labelsBlock()
+    updateButton_ = updates.button;
+    connect(updateButton_, &QPushButton::clicked, this, [this]() {
+        if (!updates_.available()) {
+            emit checkForUpdatesRequested();
+            return;
+        }
+        accept();
+        emit updateRequested();
+    });
+    const Row whatsNew = addRow("star_border", tr("What's New"), tr("What this version has brought"), tr("Show"),
+        "aboutWhatsNew");
+    connect(whatsNew.button, &QPushButton::clicked, this, [this]() {
+        accept();
+        emit whatsNewRequested();
+    });
+    const Row introduction
+        = addRow("info", tr("Introduction"), tr("A short tour of CloudMus"), tr("Show"), "aboutIntroduction");
+    connect(introduction.button, &QPushButton::clicked, this, [this]() {
+        accept();
+        emit introductionRequested();
+    });
+    column->addStretch(1);
+
+    connect(&updates_, &ViewModel::UpdateScreen::statusChanged, this, &AboutDialog::showUpdateStatus);
+    connect(&updates_, &ViewModel::UpdateScreen::checkingChanged, this, &AboutDialog::showUpdateStatus);
+    connect(&updates_, &ViewModel::UpdateScreen::availableChanged, this, &AboutDialog::showUpdateStatus);
+    showUpdateStatus();
+    return page;
+}
+
+void AboutDialog::showUpdateStatus()
+{
+    updateStatus_->setText(updates_.status());
+    updateButton_->setText(updates_.available() ? tr("Update to %1").arg(updates_.version()) : tr("Check"));
+    updateButton_->setEnabled(!updates_.checking());
+    // An outcome may take a line more than there was: room for it.
+    if (layout() == nullptr || !isVisible())
+        return;
+    layout()->activate();
+    if (const int needed = heightForWidth(width()); needed > height())
+        animateHeightTo(needed);
+}
+
+void AboutDialog::done(int result)
+{
+    // The outcome has been told here. A check still under way is told by
+    // Ui::UpdateFlow.
+    if (!updates_.checking())
+        updates_.clearCheck();
+    QDialog::done(result);
 }
 
 QSize AboutDialog::sizeHint() const

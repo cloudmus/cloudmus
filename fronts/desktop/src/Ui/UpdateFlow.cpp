@@ -37,9 +37,18 @@ UpdateFlow::UpdateFlow(ViewModel::UpdateScreen& screen, ViewModel::HighlightsScr
         }
         screen_.check();
     });
+    connect(&windowHost_, &WindowHost::updateRequested, this, [this]() {
+        screen_.reopen();
+        if (dialog_ || screen_.step() != ViewModel::UpdateScreen::Offer)
+            return;
+        offerPage_ = 0;
+        manualOffer_ = true;
+        request(Kind::Offer);
+    });
     connect(&screen_, &ViewModel::UpdateScreen::offered, this, &UpdateFlow::offer);
     connect(&screen_, &ViewModel::UpdateScreen::checkingChanged, this, [this]() {
-        if (screen_.checking() || screen_.checkHeading().isEmpty())
+        // The About dialog tells it itself.
+        if (screen_.checking() || screen_.checkHeading().isEmpty() || windowHost_.window()->aboutShown())
             return;
         // Rich text (InfoDialog's label detects it): the versions in bold.
         const QString heading = screen_.checkHeading();
@@ -101,6 +110,9 @@ void UpdateFlow::offer(bool manual)
     analytics_.recordUpdate(QStringLiteral("offered"), manual);
     offerPage_ = 0;
     manualOffer_ = manual;
+    // Asked for in the About dialog: this is the answer, in its place.
+    if (manual)
+        windowHost_.window()->closeAbout();
     request(Kind::Offer);
 }
 

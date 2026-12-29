@@ -27,7 +27,7 @@ class UpdateChecker;
 namespace ViewModel {
 
 // "What's new" highlights and release notes for the current version: shown
-// once after an update (if slides exist) and on demand from the menu.
+// once after an update (if slides exist) and on demand from the About page.
 // Plain types only, with a notify signal per property for Qt Remote Objects.
 class HighlightsScreen : public QObject {
     Q_OBJECT
@@ -58,7 +58,7 @@ public:
 public slots:
     // Called once by the front at startup when its window can show it.
     void showAfterUpdate(bool newInstall);
-    // Opened from the menu at any time (dev builds too).
+    // Opened from the About page at any time (dev builds too).
     void show();
     // Last page reached: remembers the version as seen and emits "seen".
     void slidesSeen();

@@ -209,6 +209,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Hay una nueva versión de CloudMus disponible</translation>
     </message>
     <message>
+        <source>A short tour of CloudMus</source>
+        <translation>Un breve recorrido por CloudMus</translation>
+    </message>
+    <message>
         <source>A switched-off source isn&apos;t shown.</source>
         <translation>Una fuente desactivada no se muestra.</translation>
     </message>
@@ -489,6 +493,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
     <message>
         <source>Check music storage</source>
         <translation>Comprobar el almacenamiento de música</translation>
+    </message>
+    <message>
+        <source>Checking…</source>
+        <translation>Comprobando…</translation>
     </message>
     <message>
         <source>Choose a file</source>
@@ -1514,6 +1522,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>O días</translation>
     </message>
     <message>
+        <source>Overview</source>
+        <translation>Resumen</translation>
+    </message>
+    <message>
         <source>Password</source>
         <translation>Contraseña</translation>
     </message>
@@ -1909,6 +1921,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Searching in %1</source>
         <translation>Buscando en %1</translation>
+    </message>
+    <message>
+        <source>See if there&apos;s a newer version</source>
+        <translation>Mira si hay una versión más reciente</translation>
     </message>
     <message>
         <source>Seeked to %1</source>
@@ -2467,6 +2483,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Subir</translation>
     </message>
     <message>
+        <source>Update to %1</source>
+        <translation>Actualizar a %1</translation>
+    </message>
+    <message>
         <source>Updates</source>
         <translation>Actualizaciones</translation>
     </message>
@@ -2489,6 +2509,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Version %1</source>
         <translation>Versión %1</translation>
+    </message>
+    <message>
+        <source>Version %1 is out</source>
+        <translation>Ya está disponible la versión %1</translation>
     </message>
     <message>
         <source>Version %1 is the latest one.</source>
@@ -2537,6 +2561,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Welcome to CloudMus</source>
         <translation>Te damos la bienvenida a CloudMus</translation>
+    </message>
+    <message>
+        <source>What this version has brought</source>
+        <translation>Lo que trae esta versión</translation>
     </message>
     <message>
         <source>What&apos;s New</source>
