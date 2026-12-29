@@ -13,30 +13,19 @@ import asyncio
 import logging
 import re
 from concurrent.futures import ThreadPoolExecutor
-from urllib.parse import urlparse
 
 from ytmusicapi import YTMusic
 
 from rpc_common.generated.models import ArtistDetails, ArtistLink, Playlist, PlaylistArtist, SimilarArtist
 
 from .catalog import ARTIST_ID_PREFIX, _cover_url, _large_photo_url, to_album
+from .description import run_links
 
 logger = logging.getLogger(__name__)
 
 # A Wikipedia url spelled out in the plain-text biography — the one link
 # worth digging out of the text when the description's runs carry none.
 _WIKIPEDIA_URL = re.compile(r"https?://(?:[a-z-]+\.)?wikipedia\.org/\S+")
-
-
-def _is_wikipedia(url: str) -> bool:
-    host = urlparse(url).hostname or ""
-    return host == "wikipedia.org" or host.endswith(".wikipedia.org")
-
-
-def _is_license(url: str) -> bool:
-    # What Wikipedia's text is under, linked from every biography taken from it.
-    host = urlparse(url).hostname or ""
-    return host == "creativecommons.org" or host.endswith(".creativecommons.org")
 
 
 def _without_sentence(url: str) -> str:
@@ -48,22 +37,7 @@ def _without_sentence(url: str) -> str:
 
 
 def _links(artist: dict) -> list[ArtistLink]:
-    # The biography's hyperlinks, as descriptionRuns carries them — each
-    # with the anchor text it was linked on.
-    links: list[ArtistLink] = []
-    seen: set[str] = set()
-    for run in artist.get("descriptionRuns") or []:
-        url = run.get("url")
-        if not url or urlparse(url).scheme not in ("http", "https") or url in seen or _is_license(url):
-            continue
-        seen.add(url)
-        if _is_wikipedia(url):
-            links.append(ArtistLink(title="Wikipedia", url=url, kind="wikipedia"))
-        else:
-            # A bare url is no title to read.
-            text = run.get("text") or ""
-            title = text if text and "://" not in text else urlparse(url).hostname or url
-            links.append(ArtistLink(title=title, url=url, kind="other"))
+    links = run_links(artist.get("descriptionRuns"))
     if not any(link.kind == "wikipedia" for link in links):
         match = _WIKIPEDIA_URL.search(artist.get("description") or "")
         if match:

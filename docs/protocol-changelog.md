@@ -5,6 +5,11 @@ Tracks changes to the CloudMus front/backend JSON-RPC protocol
 are additive/backward-compatible, MAJOR bumps change or remove existing
 meaning.
 
+## 2.7 — an album's links
+
+- New optional `links` of `Playlist` (§6), for `kind: "album"`: where else to
+  read about it, of the same shape as an artist's.
+
 ## 2.6 — removable volumes
 
 - New optional `volumes` of the host's media library (§7.10): the USB drives

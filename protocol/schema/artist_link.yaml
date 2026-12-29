@@ -1,0 +1,11 @@
+$schema: "http://json-schema.org/draft-07/schema#"
+$id: artist_link.yaml
+title: ArtistLink
+# Where else to read about an artist, or an album (2.7+) (docs/protocol.md §6).
+type: object
+required: [title, url, kind]
+properties:
+  title: {type: string}
+  url: {type: string}
+  kind: {type: string, enum: [official, wikipedia, social, other]}
+additionalProperties: false

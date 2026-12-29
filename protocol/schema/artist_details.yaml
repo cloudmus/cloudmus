@@ -15,17 +15,7 @@ properties:
   countries: {type: array, items: {type: string}}  # optional; likewise
   listeners: {type: string}         # optional; how many listen, to read as it is: "29.1M"
   webUrl: {type: string}            # optional; the artist's page at the service
-  links:
-    type: array
-    items:
-      type: object
-      x-name: ArtistLink
-      required: [title, url, kind]
-      properties:
-        title: {type: string}
-        url: {type: string}
-        kind: {type: string, enum: [official, wikipedia, social, other]}
-      additionalProperties: false
+  links: {type: array, items: {$ref: "artist_link.yaml"}}
   albums: {type: array, items: {$ref: "playlist.yaml"}}   # kind: album
   similar:
     type: array

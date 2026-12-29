@@ -1,12 +1,16 @@
 from ytmusicapi import YTMusic
+from ytmusicapi.constants import SUPPORTED_LANGUAGES
 
 from rpc_common import errors
+from rpc_common.i18n import DEFAULT_LOCALE
 from rpc_common.server import BackendError
 
 from . import config
-from .i18n import tr
+from .i18n import tr, translator
 
 _client: YTMusic | None = None
+# get_client()'s in the user's language, and which one that is.
+_localized: tuple[str, YTMusic] | None = None
 
 
 def get_client() -> YTMusic:
@@ -26,6 +30,22 @@ def get_client() -> YTMusic:
         tr("Not authenticated: call auth.start first"),
         errors.app_error_data(retryable=False),
     )
+
+
+def get_localized_client() -> YTMusic | None:
+    """The same session answering in the user's language; None if that's
+    English, one YouTube Music isn't asked in (Belarusian), or nobody has
+    signed in. Only for texts to read: what the backend goes by (release
+    types, the mixes' titles) is matched in English.
+    """
+    global _localized
+    language = translator.locale
+    if language == DEFAULT_LOCALE or language not in SUPPORTED_LANGUAGES or not config.has_browser_auth():
+        return None
+    kept = _localized
+    if kept is None or kept[0] != language:
+        kept = _localized = (language, YTMusic(auth=str(config.BROWSER_HEADERS_FILE), language=language))
+    return kept[1]
 
 
 def says_signed_out(client: YTMusic) -> bool:
@@ -55,5 +75,6 @@ def signed_out() -> bool:
 def reset_client() -> None:
     """Drops the cached client so the next get_client() re-reads the saved
     session (used after a fresh login or a logout)."""
-    global _client
+    global _client, _localized
     _client = None
+    _localized = None

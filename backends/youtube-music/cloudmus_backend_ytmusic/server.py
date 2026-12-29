@@ -145,7 +145,9 @@ def build_server() -> BackendServer:
     @with_account
     async def handle_list_tracks(params: dict, request_id: int) -> dict:
         try:
-            return await catalog.list_tracks(client_module.get_client(), params["playlistId"])
+            return await catalog.list_tracks(
+                client_module.get_client(), params["playlistId"], client_module.get_localized_client
+            )
         except LookupError:
             raise BackendError(
                 errors.RESOURCE_NOT_FOUND,
