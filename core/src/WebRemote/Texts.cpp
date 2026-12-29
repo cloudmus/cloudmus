@@ -113,8 +113,9 @@ constexpr const char* kTexts[] = {
     QT_TRANSLATE_NOOP("WebRemote", "The player asks this device to play the music too. The browser needs a tap for that."),
     QT_TRANSLATE_NOOP("WebRemote", "This device is too quiet next to the others. Turn up its own volume and check again."),
     QT_TRANSLATE_NOOP("WebRemote", "Check again"),
-    QT_TRANSLATE_NOOP("WebRemote", "Checking… The speakers play in turn, keep quiet."),
+    QT_TRANSLATE_NOOP("WebRemote", "Checking… The speakers play all at once."),
     QT_TRANSLATE_NOOP("WebRemote", "Loud enough now"),
+    QT_TRANSLATE_NOOP("WebRemote", "Play a test sound"),
 };
 
 // "ru-RU,ru;q=0.9,en;q=0.8" as a list, the most wanted first.

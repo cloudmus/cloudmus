@@ -79,24 +79,42 @@ constexpr uint64_t kHoldReply = 1;
 
 // Stereo silence as a file, for a guest's decoder reads it as any other. Its
 // zeros are left to the file system, which mostly doesn't even store them.
-std::unique_ptr<QTemporaryFile> makeSilence(int seconds)
+constexpr qint64 kWavHeaderBytes = 44;
+
+QByteArray wavHeader(quint16 channels, quint32 bytes)
 {
     constexpr quint32 rate = 48000;
-    constexpr quint16 frameBytes = 4;
-    constexpr qint64 headerBytes = 44;
-    const quint32 bytes = quint32(seconds) * rate * frameBytes;
-    auto file = std::make_unique<QTemporaryFile>(QDir::tempPath() + QStringLiteral("/cloudmus-silence-XXXXXX.wav"));
+    const quint16 frameBytes = channels * 2;
     QByteArray header;
     QDataStream out(&header, QIODevice::WriteOnly);
     out.setByteOrder(QDataStream::LittleEndian);
     out.writeRawData("RIFF", 4);
-    out << quint32(headerBytes - 8 + bytes);
+    out << quint32(kWavHeaderBytes - 8 + bytes);
     out.writeRawData("WAVEfmt ", 8);
-    out << quint32(16) << quint16(1) << quint16(2) << rate << quint32(rate * frameBytes) << frameBytes << quint16(16);
+    out << quint32(16) << quint16(1) << channels << rate << quint32(rate * frameBytes) << frameBytes << quint16(16);
     out.writeRawData("data", 4);
     out << bytes;
-    if (!file->open() || file->write(header) != headerBytes || !file->resize(headerBytes + bytes)) {
+    return header;
+}
+
+std::unique_ptr<QTemporaryFile> makeSilence(int seconds)
+{
+    const quint32 bytes = quint32(seconds) * 48000 * 4;
+    auto file = std::make_unique<QTemporaryFile>(QDir::tempPath() + QStringLiteral("/cloudmus-silence-XXXXXX.wav"));
+    if (!file->open() || file->write(wavHeader(2, bytes)) != kWavHeaderBytes || !file->resize(kWavHeaderBytes + bytes)) {
         qCWarning(lcAudioPlayer) << "no silence to play:" << file->errorString();
+        return { };
+    }
+    file->close();
+    return file;
+}
+
+std::unique_ptr<QTemporaryFile> makeSound(const QByteArray& pcm, quint16 channels)
+{
+    auto file = std::make_unique<QTemporaryFile>(QDir::tempPath() + QStringLiteral("/cloudmus-sound-XXXXXX.wav"));
+    if (!file->open() || file->write(wavHeader(channels, quint32(pcm.size()))) != kWavHeaderBytes
+        || file->write(pcm) != pcm.size() || !file->flush()) {
+        qCWarning(lcAudioPlayer) << "no sound to play:" << file->errorString();
         return { };
     }
     file->close();
@@ -187,6 +205,8 @@ AudioPlayer::AudioPlayer(QObject* parent, const QByteArray& audioOutput)
 
 AudioPlayer::~AudioPlayer()
 {
+    if (over_)
+        mpv_terminate_destroy(over_);
     mpv_set_wakeup_callback(mpv_, nullptr, nullptr);
     mpv_terminate_destroy(mpv_);
 }
@@ -1177,21 +1197,43 @@ void AudioPlayer::unloadSilence()
     levelFeed_.clear();
 }
 
-bool AudioPlayer::beginCalibration(const QByteArray& filter, qint64 startMs, int volume)
+bool AudioPlayer::beginCalibration(const QByteArray& sound, int volume)
 {
     const auto position = calibrationPosition();
     if (!position)
+        return false;
+    calibrationFile_ = makeSound(sound, 2);
+    if (!calibrationFile_)
         return false;
     calibrationRestorePosition_ = position->positionMs;
     setPaused(true);
     calibrationVolume_ = volume;
     applyVolume();
-    if (!setCalibrationFilter(filter) || !seekForCalibration(startMs)) {
+    // The calibration's sound is short: switched to it further into the track,
+    // before the seek, mpv may find it at its end and go on to the next track.
+    mpv_set_property_string(mpv_, "keep-open-pause", "no");
+    mpv_set_property_string(mpv_, "keep-open", "always");
+    // Another audio track of the same file, as mpv sees it, on the same clock.
+    char* before = mpv_get_property_string(mpv_, "aid");
+    calibrationTrackBefore_ = before;
+    mpv_free(before);
+    const auto path = calibrationFile_->fileName().toUtf8();
+    const char* add[] = { "audio-add", path.constData(), "select", nullptr };
+    if (mpv_command(mpv_, add) < 0 || !seekForCalibration(0)) {
         endCalibration(true);
         return false;
     }
     setPaused(false);
     return true;
+}
+
+void AudioPlayer::changeCalibration(qint64 firstFrame, const QByteArray& sound)
+{
+    if (!calibrationFile_)
+        return;
+    QFile file(calibrationFile_->fileName());
+    if (!file.open(QIODevice::ReadWrite) || !file.seek(kWavHeaderBytes + firstFrame * 4) || file.write(sound) != sound.size())
+        qCWarning(lcAudioPlayer) << "couldn't change the calibration:" << file.errorString();
 }
 
 bool AudioPlayer::setCalibrationFilter(const QByteArray& filter)
@@ -1212,6 +1254,38 @@ void AudioPlayer::setCalibrationVolume(int volume)
     applyVolume();
 }
 
+void AudioPlayer::playOver(const QByteArray& sound, int volume)
+{
+    auto file = makeSound(sound, 1);
+    if (!file)
+        return;
+    if (!over_) {
+        over_ = mpv_create();
+        if (!over_)
+            return;
+        // Where the music goes.
+        for (const char* option : { "ao", "audio-device" }) {
+            char* value = mpv_get_property_string(mpv_, option);
+            if (value)
+                mpv_set_option_string(over_, option, value);
+            mpv_free(value);
+        }
+        mpv_set_option_string(over_, "vid", "no");
+        mpv_set_option_string(over_, "audio-client-name", "CloudMus");
+        mpv_set_option_string(over_, "force-media-title", "CloudMus");
+        if (mpv_initialize(over_) < 0) {
+            mpv_terminate_destroy(std::exchange(over_, nullptr));
+            return;
+        }
+    }
+    mpv_set_property_string(over_, "volume-max", "130");
+    mpv_set_property_string(over_, "volume", QByteArray::number(volume).constData());
+    const auto path = file->fileName().toUtf8();
+    const char* load[] = { "loadfile", path.constData(), nullptr };
+    mpv_command(over_, load);
+    overFile_ = std::move(file);
+}
+
 void AudioPlayer::endCalibration(bool restorePosition)
 {
     if (!calibrationRestorePosition_)
@@ -1219,6 +1293,15 @@ void AudioPlayer::endCalibration(bool restorePosition)
     setPaused(true);
     const char* remove[] = { "af", "remove", kCalibrationFilterLabel, nullptr };
     mpv_command(mpv_, remove);
+    char* added = mpv_get_property_string(mpv_, "aid");
+    if (added && calibrationTrackBefore_ != added) {
+        mpv_set_property_string(mpv_, "aid", calibrationTrackBefore_.constData());
+        const char* drop[] = { "audio-remove", added, nullptr };
+        mpv_command(mpv_, drop);
+    }
+    mpv_free(added);
+    mpv_set_property_string(mpv_, "keep-open", "no");
+    calibrationFile_.reset();
     calibrationRestoring_ = restorePosition && seekForCalibration(*calibrationRestorePosition_);
     if (calibrationRestoring_ && paused_)
         pausedSeekPosition_ = calibrationRestorePosition_;

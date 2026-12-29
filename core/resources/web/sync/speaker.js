@@ -45,6 +45,13 @@ const jumpAfterMs = 1000;
 const slipMs = 15;
 const slipReadings = 12;
 const slipLastsMs = 1000;
+// Not silence to a browser, but less than the smallest step of 16-bit sound.
+const inaudible = 1e-5;
+// Two notes of a marimba, to hear that the speaker works; the music steps back.
+const testNotes = [[440, 0], [587.33, 0.2]];
+const testModes = [[1, 0.17, 0.48], [2, 0.1, 0.29], [3.95, 0.07, 0.14]];
+const testSeconds = 1.6;
+const testMusic = 0.25;
 // Bluetooth's reported latency wanders by some 50 ms on an old phone. More
 // than that is another output, worth starting anew at once.
 const outputChangeMs = 60;
@@ -193,6 +200,7 @@ export class Speaker {
             this.reader = new PcmReader(context.sampleRate);
             this.audioClock = new AudioClock(context, this.now);
             this.input = gain(context, 1);
+            this.keepOutputOpen();
             this.resetLatency();
             this.lagsFrom = this.lags = null;
             this.resetClock();
@@ -223,6 +231,8 @@ export class Speaker {
 
     update(event) {
         const old = this.event;
+        // One asked for before this page joined isn't for it.
+        if (old && event.on && event.test && event.test.number !== old.test?.number) this.playTest(event.test.gain);
         this.event = event.on ? event : null;
         if (!event.on) {
             this.stop();
@@ -323,6 +333,45 @@ export class Speaker {
     setMediaTitle(title) {
         this.mediaTitle = title;
         this.media.update(this.state.status, title);
+    }
+
+    playTest(level = 1) {
+        const {context} = this;
+        if (!context) return;
+        const start = context.currentTime + 0.05;
+        const end = start + testSeconds;
+        const output = gain(context, level);
+        output.connect(context.destination);
+        for (const [hz, after] of testNotes) {
+            for (const [ratio, loudness, decay] of testModes) {
+                const note = context.createOscillator();
+                const shape = gain(context, 0);
+                note.frequency.value = hz * ratio;
+                shape.gain.setValueAtTime(0, start + after);
+                shape.gain.linearRampToValueAtTime(loudness, start + after + 0.003);
+                shape.gain.setTargetAtTime(0, start + after + 0.003, decay);
+                note.connect(shape).connect(output);
+                note.start(start + after);
+                note.stop(end);
+                if (hz === testNotes.at(-1)[0] && ratio === 1) note.onended = () => output.disconnect();
+            }
+        }
+        const music = this.input.gain;
+        music.cancelScheduledValues(0);
+        music.setTargetAtTime(testMusic, start - 0.05, 0.03);
+        music.setTargetAtTime(1, end - 0.4, 0.15);
+        this.telemetry.event("test");
+    }
+
+    // Chrome closes the output after half a minute of pure silence, a pause of
+    // the music that is, and a Bluetooth speaker comes back with another delay.
+    keepOutputOpen() {
+        const {context} = this;
+        if (!context.createConstantSource) return;
+        const hum = context.createConstantSource();
+        hum.offset.value = inaudible;
+        hum.connect(context.destination);
+        hum.start();
     }
 
     stop() {

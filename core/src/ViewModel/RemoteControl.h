@@ -38,6 +38,8 @@ class RemoteControl : public QObject {
     // The worst of them and what all take together: {percent, strained, text,
     // hint}; `hint`, what to do about it, only while strained. Empty: unknown.
     Q_PROPERTY(QVariantMap speakerNetwork READ speakerNetwork NOTIFY speakerLoadsChanged)
+    // Whose test sound is heard now, by their ids.
+    Q_PROPERTY(QStringList testedSpeakers READ testedSpeakers NOTIFY testedSpeakersChanged)
     Q_PROPERTY(QVariantMap calibration READ calibration NOTIFY calibrationChanged)
     // Its outcome, or what to do meanwhile, in words; empty before the first.
     Q_PROPERTY(QString calibrationHint READ calibrationHint NOTIFY calibrationHintChanged)
@@ -85,6 +87,7 @@ public:
     QVariantMap speakerLoads() const;
     QVariantMap speakerNetwork() const;
     QVariantList speakerPlaces() const;
+    const QStringList& testedSpeakers() const { return api_.testedSpeakers(); }
     const QVariantMap& calibration() const { return api_.calibration(); }
     const QString& calibrationHint() const { return calibrationHint_; }
     bool calibrationAvailable() const { return api_.calibrationAvailable(); }
@@ -123,6 +126,8 @@ public slots:
     void setSpeakerVolume(QString id, int percent);
     // Whether a guest's device plays the sound along.
     void setGuestIsSpeaker(QString id, bool on);
+    // Plays a short sound there, over the music.
+    void testSpeaker(QString id);
     void refreshMicrophones();
     void setMicrophone(QString id);
     void startCalibration();
@@ -146,6 +151,7 @@ signals:
     void speakerLoadsChanged();
     void speakersChanged();
     void calibrationChanged();
+    void testedSpeakersChanged();
     void calibrationHintChanged();
     void microphonesChanged();
     void microphoneChanged();

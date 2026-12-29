@@ -1740,18 +1740,21 @@ function speakerSheet() {
     speaking.draw();
   } }, t("Check again"));
   const quiet = el(".too-quiet", { role: "status" }, quietText, recheck);
+  const test = el("button.quiet-button", { type: "button", onclick: () => speaker.playTest() }, icon("music_note"), t("Play a test sound"));
   const places = ROOM.map((place) => el("button.place", {
     type: "button", onclick: () => setSpeaker({ place }),
   }, placeName(place)));
   const offset = slider(t("Correction"), (value) => { shown.textContent = signed(value); }, (value) => setSpeaker({ offsetMs: value }));
   const shown = el("output");
-  const signed = (value) => t("%1 ms", (value > 0 ? "+" : "") + value);
+  const signed = (value) => t("%1 ms", (value > 0 ? "+" : "") + Math.round(value));
   offset.min = -OFFSET_MAX;
   offset.max = OFFSET_MAX;
   const nudge = (name, label, by) => iconButton(name, label, () =>
     setSpeaker({ offsetMs: Math.max(-OFFSET_MAX, Math.min(OFFSET_MAX, speaking.saved.offsetMs + by)) }));
   speaking.draw = () => {
     if (!sheet.contains(toggle)) return;
+    test.hidden = !speaking.wanted;
+    test.disabled = !!speaking.event?.calibrating;
     toggle.textContent = speaking.wanted ? t("Stop") : t("Play on this device");
     status.textContent = !speaking.wanted
       ? speaking.invited ? t("The player asks this device to play the music too. The browser needs a tap for that.")
@@ -1762,7 +1765,7 @@ function speakerSheet() {
     quiet.hidden = !toldQuiet;
     recheck.hidden = !tooQuiet;
     quietText.textContent = !tooQuiet ? t("Loud enough now") : calibrating
-      ? t("Checking… The speakers play in turn, keep quiet.")
+      ? t("Checking… The speakers play all at once.")
       : t("This device is too quiet next to the others. Turn up its own volume and check again.");
     recheck.disabled = calibrating;
     places.forEach((button, i) => {
@@ -1779,7 +1782,7 @@ function speakerSheet() {
     el("h2.sheet-title", {}, t("This device as a speaker")),
     quiet,
     status,
-    el(".sheet-body", {}, toggle),
+    el(".sheet-body", {}, toggle, test),
     el("h3.sheet-label", {}, t("Place in the room")),
     el(".room", {}, ...places),
     el("h3.sheet-label", {}, t("Correction"), shown),

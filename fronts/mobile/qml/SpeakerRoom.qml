@@ -24,8 +24,10 @@ ColumnLayout {
     readonly property var chosen: speakers.find((speaker) => speaker.id === chosenId)
                                   || (speakers.length > 0 ? speakers[0] : null)
     // Whose place and row are lit: the chosen one's, or, as nothing is chosen
-    // while adjusting, those of who is heard.
-    readonly property var marked: calibrating ? (calibration.state.sounding || []) : chosen ? [chosen.id] : []
+    // while adjusting, those of who is heard, in a test too.
+    readonly property var _tested: remote && remote.testedSpeakers ? remote.testedSpeakers : []
+    readonly property var marked: calibrating ? (calibration.state.sounding || [])
+                                  : _tested.length > 0 ? _tested : chosen ? [chosen.id] : []
     readonly property bool guestChosen: chosen !== null && !chosen.own
 
     spacing: Theme.dp(12)
@@ -155,6 +157,14 @@ ColumnLayout {
                         source: row.speaker && !row.own ? "image://emoji/" + encodeURIComponent(row.speaker.emoji) : ""
                         sourceSize: Qt.size(width * Screen.devicePixelRatio, height * Screen.devicePixelRatio)
                     }
+                }
+                IconButton {
+                    objectName: "speakerTest"
+                    enabled: !room.calibrating
+                    iconName: "music_note"
+                    color: Theme.inkSecondary
+                    Accessible.name: qsTr("Play a test sound")
+                    onClicked: if (room.remote) room.remote.testSpeaker(row.speakerId)
                 }
                 AppSlider {
                     id: volume

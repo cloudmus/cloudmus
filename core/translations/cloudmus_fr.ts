@@ -524,8 +524,8 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Vérifier le stockage de la musique</translation>
     </message>
     <message>
-        <source>Checking… The speakers play in turn, keep quiet.</source>
-        <translation>Vérification… Les enceintes jouent à tour de rôle, gardez le silence.</translation>
+        <source>Checking… The speakers play all at once.</source>
+        <translation>Vérification… Les enceintes jouent toutes à la fois.</translation>
     </message>
     <message>
         <source>Choose a file</source>
@@ -1154,8 +1154,8 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Laisser libre sur le disque</translation>
     </message>
     <message>
-        <source>Keep the microphone where you listen, and quiet around. The speakers play their notes in turn.</source>
-        <translation>Gardez le micro là où vous écoutez, en silence. Les enceintes jouent leurs notes à tour de rôle.</translation>
+        <source>Keep the microphone where you listen. The speakers play all at once: the higher the knocks, the nearer the end.</source>
+        <translation>Gardez le micro là où vous écoutez. Les enceintes jouent toutes à la fois : plus les petits coups sont aigus, plus la fin est proche.</translation>
     </message>
     <message>
         <source>Keyboard shortcuts</source>
@@ -1695,6 +1695,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
     <message>
         <source>Play / pause</source>
         <translation>Lecture / pause</translation>
+    </message>
+    <message>
+        <source>Play a test sound</source>
+        <translation>Jouer un son de test</translation>
     </message>
     <message>
         <source>Play all</source>

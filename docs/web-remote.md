@@ -89,6 +89,8 @@ every track and in place of a stopped one, for mpv closes its output as soon
 as it has nothing to play. Reopening it would give a Bluetooth speaker another
 delay than the one it was tuned with. The last guest leaving restores ordinary
 output behavior; until then a paused phone keeps its audio hardware awake.
+A guest's page keeps its own output open too, by a constant too low to hear:
+Chrome closes one after 30 s of pure silence.
 
 A pause, seek, stall or output change updates the timeline independently of how
 much PCM has been decoded. A fresh output's position takes about 0.3 s to
@@ -164,56 +166,85 @@ takes a quieter front mix and the subwoofer plays the low frequencies.
 Single-channel places send the same mix to both outputs for speakers that
 combine them to mono.
 
+The note button in a speaker's row plays two notes there, over the music, to
+hear that it works; a guest's page has one for itself. The place in the room
+lights up meanwhile. A guest gets it as `test` in its `speaker` event, with a
+number that goes up; the player plays its own through a second mpv output, so
+it sounds on pause and with nothing loaded too.
+
 The owner can calibrate the guest speakers with a microphone at
 the listening position. Choose an input or use the system default. When the
 default is Bluetooth, CloudMus prefers an available non-Bluetooth microphone
-to avoid switching the speaker into call mode. The notes sound in place of
-the loaded track, which needs to have enough left to play the test; with none
-loaded, as after a start of the app, they sound in place of silence. Let newly joined speakers settle
-before starting. Three quiet notes wake the speakers, then they play in rounds: in each,
-every speaker strikes one note in turn, and the notes together make the sound
-logo's melody (A F E C D). A strike is a marimba's note with a short sweep
-from 1 to 6 kHz at its start; only the sweep is measured, as a pure note tells
-the time too roughly. The marimba is a table of its modes and of the mallet's knock
-(`CalibrationSignal.cpp`), which leaves the sweep's band alone; mpv gets it as a
-formula for `aeval`, the guests as samples. The player's sweeps rise and the
-guests' fall, and each round has a spacing of its own: a browser that is late by most of a second, as
-with a Bluetooth speaker, isn't taken for its neighbour.
+to avoid switching the speaker into call mode. The calibration sounds in place of
+the loaded track, which needs to be long enough, 34 seconds; with none
+loaded, as after a start of the app, it sounds in place of silence. Let newly joined speakers settle
+before starting.
 
-After each round (`CalibrationTuning`):
+Everyone plays at once, so it takes no longer with more speakers, and a room
+full of people does it little harm:
 
-- a speaker that isn't heard gets louder, by about 10 dB a round, up to 130 on
+- **The code** (`CalibrationCode`) tells the speakers apart. Each has some
+  hundreds of frequencies of its own, strewn over 1.5 to 9 kHz, and a share is
+  left to nobody: they show the room's noise, and where it's louder the search
+  relies on the frequencies less. The sound repeats every 2 s, so the frequencies
+  stay apart however late a speaker is. The phases are chosen so that it sounds as
+  a shaker, with even levels: a sound of few strong tones would be found at
+  several times at once. The recording is searched for it by 4 s
+  windows, also a little faster and slower, as no two devices' clocks run alike.
+  The first arrival that comes near the strongest one counts: the room's echo can
+  be louder than the direct sound. In a simulated room of voices and claps it's found with the
+  noise 15 dB over the speakers.
+- **The knocks** tell the ear how near the end is: the more is settled (who is
+  heard, equally loud, in step), the higher they are, by a step every half a second,
+  and down again if something comes apart. They stay below 1.5 kHz, out of the code's way.
+- **The chord** of a marimba when everything is settled, by everyone together,
+  for the ear to hear that they are in step. It's left out if something failed or the
+  track has no room for it.
+
+The player plays its own from a file that mpv takes for another audio track of
+the loaded one, so it follows the track's clock. When the melody changes, the file is
+rewritten some seconds ahead of what mpv has read: a filter changed on the way
+would be a break in the sound, and the guests would start anew. Only the chord is
+such a filter, a formula for `aeval`. The guests get the same samples.
+
+After each window (`CalibrationTuning`):
+
+- a speaker that isn't heard gets louder, by about 10 dB at a time, up to 130 on
   the volume's scale. Not heard twice at that, it's left out. One that was heard
-  well and isn't now has lost a strike rather than its loudness: it stays as it is,
-  by the last level that counted. A strike that came on time but blurred, as when
-  something shades the speaker, counts for the loudness only;
+  well and isn't now was lost to something else: it stays as it is,
+  by the last level that counted;
 - the others go up or down to a common level: their average, but no more than
   the weakest gives at its loudest, and below what overloads the microphone. If
   one is poorly heard over the noise, the level goes up;
-- a strike over 0.3 of the microphone's full scale brings everyone down. Louder
+- together over 0.3 of the microphone's full scale, everyone gets quieter. Louder
   ones are held back by a limiter in a speaker or the microphone, so they all come
   alike, and raising the one that seems quiet would change nothing but the noise;
-- a delay two rounds agree on (within 4 ms) is corrected at once.
+- a delay is corrected at once if both halves of the window tell the same (within
+  1.5 ms), or else when two windows agree on it (within 4 ms).
 
-The next round then checks it all, and the calibration ends as soon as nothing
-needs changing: levels within 1.25 dB of the common one, delays within 4 ms. If
-every speaker got there, they all play one chord together, for the ear to hear that
-they are in step; it's left out if the track has no room for it. So
+A phone keeps adjusting its pace to the player's clock, so its sound sways by
+up to a millisecond. Inaudible, but over a window that spreads its frequencies
+into the others' and makes it look quiet or absent. `CalibrationCode` follows
+the sway in half-second blocks and undoes it before measuring.
+
+The next window then checks it all, and the calibration ends as soon as nothing
+needs changing: levels within 1.25 dB of the common one, delays within 4 ms, or 7 ms
+once corrected (two ways to the microphone may differ by that much). So
 a speaker that compresses its sound, as Bluetooth ones do, is matched too. There
-are at most eight rounds, and at least four must fit in the track. It takes
-about 25 seconds with one guest, up to a minute if it doesn't settle. A round
-during which changes were still taking effect isn't counted.
+are at most eight windows, and at least four must fit in the track. It takes
+about 20 seconds when nothing is in the way, up to a minute if it doesn't settle.
+A window starts once the last changes have reached the outputs.
 
 The panel lights the place and the row of whoever is heard at the moment (the
 calibration's `sounding`), by the timeline and how late each was last measured.
-Its sliders and corrections move to what is being tried after every round, each
+Its sliders and corrections move to what is being tried after every window, each
 volume against the loudest, as it would be kept; called off, they go back.
 
 The microphone records only during the measurement and holds its samples in
 memory. Meanwhile its level is shown, and a microphone that gives nothing at
-all is pointed out. Each speaker gets a small wave for its sweeps over the noise,
-updated after every round: green from 12 dB on, when the measurement can be
-relied on. If one can't be measured for the noise, the app says so. CloudMus measures the first arrival of each sweep against the player,
+all is pointed out. Each speaker gets a small wave for its code over the noise,
+updated after every window: green from 12 dB on, when the measurement can be
+relied on. If one can't be measured for the noise, the app says so. CloudMus measures the first arrival of each code against the player,
 so corrections are specific to the microphone's position. Each guest with a
 steady signal gets a correction, while a guest that was too quiet or unsteady
 keeps its existing setting. A correction beyond the slider limits is applied
@@ -227,7 +258,7 @@ back by 6 dB or more, the app names it: turned up on that device or on its
 speaker, everything can play louder. Its own page asks for it too, with a button
 that repeats the measurement (`POST /api/speaker/calibrate`). As this turns the
 owner's microphone on, only a guest the last measurement found too quiet may do
-it. The loudness is taken from the sweep alone, so a steady noise in the room does
+it. The loudness is taken from the code's frequencies alone, so a steady noise in the room does
 no harm. One that isn't heard, or doesn't settle, is named, and the rest are
 matched all the same. An interrupted calibration leaves everything as it was, the
 corrections included; a page doesn't remember those tried meanwhile. The normal

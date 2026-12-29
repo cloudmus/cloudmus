@@ -425,14 +425,14 @@ private slots:
         const QString path = directory.filePath(QStringLiteral("silence.wav"));
         QFile file(path);
         QVERIFY(file.open(QIODevice::WriteOnly));
-        file.write(FakeUpstream::silence(30, 48000, 2));
+        file.write(FakeUpstream::silence(40, 48000, 2));
         file.close();
         auto& playback = core_->playback();
         playback.setOutput("null", 0);
         Track track { };
         track.id = QStringLiteral("silence");
         track.title = QStringLiteral("Silence");
-        track.durationMs = 30000;
+        track.durationMs = 40000;
         playback.loadQueue({ { QStringLiteral("fake"), track, false, path } }, 0);
         QTRY_VERIFY(playback.audioPlayer().calibrationPosition());
 
@@ -482,16 +482,13 @@ private:
             constexpr int rate = 48000;
             recording = { std::vector<float>(size_t(seconds * rate)), Playback::SoundTimeline::Clock::now(), rate, false };
             std::mt19937 random(57);
-            std::normal_distribution<float> noise(0, 0.02f);
+            std::normal_distribution<float> noise(0, 0.015f);
             for (float& sample : recording.samples)
                 sample = noise(random);
-            const Signal signal({ {}, {} }, Signal::minRounds);
-            for (int round = 0; round < signal.rounds(); ++round) {
-                for (int speaker = 0; speaker < 2; ++speaker) {
-                    const auto first = size_t((signal.slot(speaker, round) + 0.3) * rate);
-                    for (int i = 0; i < Signal::strikeSeconds * rate; ++i)
-                        recording.samples[first + i] += float((speaker ? 0.04 : 0.8) * signal.strike(double(i) / rate, speaker, round));
-                }
+            const Signal signal({ {}, {} });
+            for (size_t frame = 0; frame < recording.samples.size(); ++frame) {
+                const double at = double(frame) / rate - 0.3;
+                recording.samples[frame] += float(0.8 * signal.value(0, at) + 0.04 * signal.value(1, at));
             }
             return { };
         }

@@ -529,8 +529,8 @@ You can try again later or download the new version yourself.</source>
         <translation>Праверыць сховішча музыкі</translation>
     </message>
     <message>
-        <source>Checking… The speakers play in turn, keep quiet.</source>
-        <translation>Праверка… Калонкі гучаць па чарзе, не шуміце.</translation>
+        <source>Checking… The speakers play all at once.</source>
+        <translation>Праверка… Калонкі гучаць усе адразу.</translation>
     </message>
     <message>
         <source>Choose a file</source>
@@ -1162,8 +1162,8 @@ You can try again later or download the new version yourself.</source>
         <translation>Пакідаць вольным на дыску</translation>
     </message>
     <message>
-        <source>Keep the microphone where you listen, and quiet around. The speakers play their notes in turn.</source>
-        <translation>Трымайце мікрафон там, дзе слухаеце, і не шуміце. Калонкі па чарзе граюць свае ноты.</translation>
+        <source>Keep the microphone where you listen. The speakers play all at once: the higher the knocks, the nearer the end.</source>
+        <translation>Трымайце мікрафон там, дзе слухаеце. Калонкі граюць усе адразу: чым вышэй пастукванні, тым бліжэй канец.</translation>
     </message>
     <message>
         <source>Keyboard shortcuts</source>
@@ -1703,6 +1703,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Play / pause</source>
         <translation>Прайграванне / паўза</translation>
+    </message>
+    <message>
+        <source>Play a test sound</source>
+        <translation>Прайграць праверачны гук</translation>
     </message>
     <message>
         <source>Play all</source>

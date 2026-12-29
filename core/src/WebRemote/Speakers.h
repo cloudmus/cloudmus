@@ -61,6 +61,11 @@ public:
     void setOwnOffset(double ms);
     void setOwnTrim(int percent);
     void setMasterVolume(int percent);
+    // Plays a short sound there, over the music, to hear that it works. An
+    // empty id is the player.
+    void test(const QString& client);
+    // Who is playing it now.
+    const QStringList& tested() const { return tested_; }
     bool playing() const { return !members_.isEmpty(); }
     QVariantList members() const;
     void leave(const QString& client);
@@ -99,6 +104,7 @@ signals:
     void membersChanged();
     void loadsChanged();
     void calibrationChanged();
+    void testedChanged();
     void ownTrimChanged(int percent);
     void changed(const QString& client, const QJsonObject& state);
 
@@ -142,22 +148,23 @@ private:
         CalibrationSignal signal;
         QList<QString> speakers;
         QHash<QString, QString> handles;
-        qint64 startMs;
-        double lastSecond; // what of the track may be used, from the start
+        double lastSecond; // what of the track may be used
+        double end; // of the player's sound
         Clock::time_point deadline;
         CalibrationTuning tuning;
-        CalibrationSignal::Corrections corrections;
+        // Where everyone plays steadily with the settings of now.
+        double windowAt = CalibrationSignal::firstWindow;
+        CalibrationSignal::Melody melody = {};
         std::optional<Clock::time_point> origin = std::nullopt;
         bool playback = true;
         Clock::time_point started = Clock::now();
         float loudest = 0;
-        int round = 0;
+        int window = 0;
         double progress = 0;
         QStringList limited = {};
-        // How late each is heard as it is, by the last round that found it.
+        // How late each is heard as it is, by the last window that found it.
         QList<double> lateMs = QList<double>(speakers.size());
-        // All is measured, and everyone plays the chord there, in seconds
-        // from the start.
+        // All is measured, and everyone plays the chord there.
         std::optional<double> chordAt = std::nullopt;
     };
 
@@ -173,7 +180,7 @@ private:
     void updateCalibration();
     void updateMicrophoneLevel();
     void updateSounding(double position);
-    void applyRound(const CalibrationSignal::Detection& detection, double position);
+    void applyWindow(const CalibrationSignal::Detection& detection, double position);
     void interruptCalibration(bool restorePosition);
     void restoreCalibration(bool restorePosition);
     MicrophoneCapture::Recording stopCapture();
@@ -257,11 +264,16 @@ private:
     QVariantMap signals_; // by the speaker's id: {db over the noise, level 0..1, good}
     std::optional<CalibrationRun> calibrationRun_;
     QStringList tooQuiet_;
+    QStringList tested_;
+    QTimer testTimer_;
+    int tests_ = 0;
+    QHash<QString, int> guestTests_; // by the number of its last one
     std::future<CalibrationSignal::Detection> detection_;
     QTimer calibrationTimer_;
     quint64 permissionRequest_ = 0;
     bool permissionPending_ = false;
-    // A calibration waits for what it plays in place of to load.
+    // A calibration waits for its sounds, and for what they play in place of.
+    std::future<void> preparing_;
     QTimer trackTimer_;
     QString trackMicrophone_;
     Clock::time_point trackDeadline_;

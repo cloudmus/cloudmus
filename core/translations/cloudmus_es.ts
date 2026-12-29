@@ -524,8 +524,8 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Comprobar el almacenamiento de música</translation>
     </message>
     <message>
-        <source>Checking… The speakers play in turn, keep quiet.</source>
-        <translation>Comprobando… Los altavoces suenan por turnos, guarde silencio.</translation>
+        <source>Checking… The speakers play all at once.</source>
+        <translation>Comprobando… Los altavoces suenan todos a la vez.</translation>
     </message>
     <message>
         <source>Choose a file</source>
@@ -1154,8 +1154,8 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Dejar libre en el disco</translation>
     </message>
     <message>
-        <source>Keep the microphone where you listen, and quiet around. The speakers play their notes in turn.</source>
-        <translation>Mantenga el micrófono donde escucha y guarde silencio. Los altavoces tocan sus notas por turnos.</translation>
+        <source>Keep the microphone where you listen. The speakers play all at once: the higher the knocks, the nearer the end.</source>
+        <translation>Mantenga el micrófono donde escucha. Los altavoces suenan todos a la vez: cuanto más agudos los golpecitos, más cerca está el final.</translation>
     </message>
     <message>
         <source>Keyboard shortcuts</source>
@@ -1695,6 +1695,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Play / pause</source>
         <translation>Reproducir / pausa</translation>
+    </message>
+    <message>
+        <source>Play a test sound</source>
+        <translation>Reproducir un sonido de prueba</translation>
     </message>
     <message>
         <source>Play all</source>

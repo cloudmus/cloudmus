@@ -133,8 +133,8 @@ channels, which the rear places play.
 ### Microphone
 
 The phone in the listener's hand is the microphone, as the sound comes from the
-speakers. They sound **in turn**, each at a time the player has set, further
-apart than any delay:
+speakers. Each is found by a sound of its own, played at a time the player has
+set, all at once by now; the example has them in turn, as it was at first:
 
 | Speaker | Set for | Heard at | Late by | Delay added |
 |---|---|---|---|---|
@@ -146,11 +146,13 @@ Only the differences count, so the microphone's own latency cancels out, and the
 distances to the listener (3 ms a metre) are in the result. Loudness is evened
 out from the same recording.
 
-- The signal is a marimba's note from the sound logo with a short sweep at its start, found
-  in the recording by correlation. The first arrival counts, not the loudest: the
-  rest is echo from the walls.
-- It goes in rounds: all sound in turn, the volumes and delays are corrected, and
-  they sound again until they are equally loud and in step. How exactly:
+- Each speaker has a set of frequencies of its own, played as a shaker's strokes, and is
+  found in the recording by correlation. The first arrival counts, not the loudest: the
+  rest is echo from the walls. At first each struck a note with a short sweep in
+  turn; in a noisy company that was lost, and the same speakers were found by the
+  sets of frequencies every time.
+- All sound at once, the volumes and delays are corrected, and
+  they are measured again until they are equally loud and in step. How exactly:
   [`../web-remote.md`](../web-remote.md).
 - Too wide a spread means the speaker won't do for a left/right
   pair, and the app says so.

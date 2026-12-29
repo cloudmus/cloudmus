@@ -163,6 +163,7 @@ add_library(cloudmus-core STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Update/UpdateChecker.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Update/UpdateDownloader.cpp
 
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/CalibrationCode.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/CalibrationSignal.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/CalibrationTuning.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/DeliveryLoad.cpp

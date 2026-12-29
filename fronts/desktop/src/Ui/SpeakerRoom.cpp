@@ -38,9 +38,10 @@ constexpr int kPlaceHeight = 64;
 constexpr int kGlyphSide = 22;
 constexpr int kGlyphGap = 6;
 constexpr int kEmojiPixels = 18;
-constexpr int kMaxWidth = 440;
+constexpr int kMaxWidth = 500;
 // A correction is sent once the number has settled: each one makes the
 // speaker start anew.
+constexpr int kOffsetWidth = 100;
 constexpr int kOffsetSettleMs = 300;
 constexpr int kGlideMs = 500;
 
@@ -332,15 +333,15 @@ SpeakerRoom::SpeakerRoom(ViewModel::RemoteControl& remote, QWidget* parent)
     rowsLayout_->setContentsMargins(0, 0, 0, 0);
     rowsLayout_->setHorizontalSpacing(Theme::Spacing::space3);
     rowsLayout_->setVerticalSpacing(Theme::Spacing::space2);
-    rowsLayout_->setColumnStretch(1, 1);
+    rowsLayout_->setColumnStretch(2, 1);
     const auto addHeading = [this](const QString& text, int column) {
         auto* label = new QLabel(text, rowsBox_);
         label->setFont(Theme::font(Theme::TextStyle::Caption));
         label->setProperty("hint", true);
         rowsLayout_->addWidget(label, 0, column);
     };
-    addHeading(tr("Volume"), 1);
-    addHeading(tr("Correction"), 2);
+    addHeading(tr("Volume"), 2);
+    addHeading(tr("Correction"), 3);
     layout->addWidget(rowsBox_);
     layout->addWidget(makeNetwork());
 
@@ -358,6 +359,7 @@ SpeakerRoom::SpeakerRoom(ViewModel::RemoteControl& remote, QWidget* parent)
     layout->addWidget(hint_);
 
     connect(&remote_, &ViewModel::RemoteControl::speakersChanged, this, &SpeakerRoom::refresh);
+    connect(&remote_, &ViewModel::RemoteControl::testedSpeakersChanged, this, &SpeakerRoom::refresh);
     connect(&remote_, &ViewModel::RemoteControl::speakerLoadsChanged, this, &SpeakerRoom::refreshNetwork);
     refresh();
 }
@@ -428,7 +430,7 @@ void SpeakerRoom::rebuildRows(const QVariantList& speakers)
 {
     for (const Row& row : std::as_const(rows_)) {
         row.offsetSettled->flush();
-        for (QWidget* widget : std::initializer_list<QWidget*> { row.who, row.volume, row.offset, row.reset, row.signal, row.limited }) {
+        for (QWidget* widget : std::initializer_list<QWidget*> { row.who, row.test, row.volume, row.offset, row.reset, row.signal, row.limited }) {
             if (!widget)
                 continue;
             rowsLayout_->removeWidget(widget);
@@ -460,6 +462,16 @@ void SpeakerRoom::rebuildRows(const QVariantList& speakers)
         row.who->setFixedHeight(chipHeight);
         connect(row.who, &QPushButton::clicked, this, [this, id]() { choose(id); });
 
+        row.test = new QPushButton(rowsBox_);
+        row.test->setObjectName(QStringLiteral("speakerTest"));
+        row.test->setProperty("variant", "icon");
+        row.test->setFixedSize(Theme::Metrics::iconButtonSize, Theme::Metrics::iconButtonSize);
+        row.test->setIconSize(QSize(16, 16));
+        row.test->setIcon(Theme::icon(QStringLiteral("music_note"), Theme::IconColor::InkSecondary, 16));
+        row.test->setToolTip(tr("Play a test sound"));
+        row.test->setAccessibleName(tr("Play a test sound"));
+        connect(row.test, &QPushButton::clicked, this, [this, id]() { remote_.testSpeaker(id); });
+
         row.volume
             = new ThemedSlider(ThemedSlider::Scheme::Neutral, ThemedSlider::HandleVisibility::Always, rowsBox_);
         row.volume->setObjectName(QStringLiteral("speakerVolume"));
@@ -477,6 +489,7 @@ void SpeakerRoom::rebuildRows(const QVariantList& speakers)
         row.offset->setRange(-remote_.speakerOffsetMaxMs(), remote_.speakerOffsetMaxMs());
         row.offset->setSingleStep(remote_.speakerOffsetStepMs());
         row.offset->setSuffix(tr("%1 ms").arg(QString()));
+        row.offset->setMaximumWidth(kOffsetWidth);
         QSpinBox* offset = row.offset;
         auto* settled = new Timing::Debounce(
             kOffsetSettleMs, [this, id, offset]() { remote_.setSpeakerOffset(id, offset->value()); }, offset);
@@ -489,6 +502,8 @@ void SpeakerRoom::rebuildRows(const QVariantList& speakers)
         row.reset = new QPushButton(rowsBox_);
         row.reset->setObjectName(QStringLiteral("speakerOffsetReset"));
         row.reset->setProperty("variant", "icon");
+        row.reset->setFixedSize(Theme::Metrics::iconButtonSize, Theme::Metrics::iconButtonSize);
+        row.reset->setIconSize(QSize(16, 16));
         row.reset->setIcon(Theme::icon(QStringLiteral("undo"), Theme::IconColor::InkSecondary, 16));
         row.reset->setToolTip(tr("Reset the correction to zero"));
         row.reset->setAccessibleName(tr("Reset the correction to zero"));
@@ -499,12 +514,13 @@ void SpeakerRoom::rebuildRows(const QVariantList& speakers)
             settled->flush();
         });
         rowsLayout_->addWidget(row.who, line, 0, Qt::AlignLeft | Qt::AlignVCenter);
-        rowsLayout_->addWidget(row.volume, line, 1);
-        rowsLayout_->addWidget(row.offset, line, 2);
-        rowsLayout_->addWidget(row.reset, line, 3);
+        rowsLayout_->addWidget(row.test, line, 1);
+        rowsLayout_->addWidget(row.volume, line, 2);
+        rowsLayout_->addWidget(row.offset, line, 3);
+        rowsLayout_->addWidget(row.reset, line, 4);
         if (calibrationBox_) {
             row.signal = new SignalWave(rowsBox_);
-            rowsLayout_->addWidget(row.signal, line, 4, Qt::AlignVCenter);
+            rowsLayout_->addWidget(row.signal, line, 5, Qt::AlignVCenter);
             row.limited = new QLabel(tr("max"), rowsBox_);
             row.limited->setObjectName(QStringLiteral("speakerLimited"));
             row.limited->setFont(Theme::font(Theme::TextStyle::Caption));
@@ -514,9 +530,9 @@ void SpeakerRoom::rebuildRows(const QVariantList& speakers)
             auto kept = row.limited->sizePolicy();
             kept.setRetainSizeWhenHidden(true);
             row.limited->setSizePolicy(kept);
-            rowsLayout_->addWidget(row.limited, line, 5, Qt::AlignVCenter);
+            rowsLayout_->addWidget(row.limited, line, 6, Qt::AlignVCenter);
         }
-        for (QWidget* widget : std::initializer_list<QWidget*> { row.who, row.volume, row.offset, row.reset, row.signal, row.limited }) {
+        for (QWidget* widget : std::initializer_list<QWidget*> { row.who, row.test, row.volume, row.offset, row.reset, row.signal, row.limited }) {
             if (widget)
                 widget->show();
         }
@@ -545,9 +561,11 @@ void SpeakerRoom::refresh()
     const bool calibrating = calibration.value(QStringLiteral("state")) == QLatin1String("running");
     const QVariantMap measured = calibration.value(QStringLiteral("signals")).toMap();
     // Whose place and row are lit: nothing is chosen while adjusting, so it
-    // says who is heard.
-    const QStringList marked
-        = calibrating ? calibration.value(QStringLiteral("sounding")).toStringList() : QStringList { chosen_ };
+    // says who is heard, and a test shows where it sounds.
+    const QStringList tested = remote_.testedSpeakers();
+    const QStringList marked = calibrating ? calibration.value(QStringLiteral("sounding")).toStringList()
+        : !tested.isEmpty()               ? tested
+                                          : QStringList { chosen_ };
     const QStringList limited = calibration.value(QStringLiteral("limited")).toStringList();
     for (int i = 0; i < speakers.size(); ++i) {
         const QVariantMap speaker = speakers[i].toMap();
@@ -560,6 +578,7 @@ void SpeakerRoom::refresh()
             showValue(row.volume, row.volumeGlide, speaker.value(QStringLiteral("volume")).toInt(), calibrating);
         if (!row.offsetSettled->isPending())
             showValue(row.offset, row.offsetGlide, offset, calibrating);
+        row.test->setEnabled(!calibrating);
         row.volume->setEnabled(!calibrating);
         row.offset->setEnabled(!calibrating);
         row.reset->setEnabled(!calibrating && (row.offsetSettled->isPending() ? row.offset->value() : offset) != 0);

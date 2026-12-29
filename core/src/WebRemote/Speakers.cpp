@@ -39,18 +39,29 @@ constexpr int kTelemetryPerMinute = 30;
 constexpr auto kReplacementPoll = 250ms;
 constexpr double kAnchorErrorSeconds = 0.0005;
 constexpr auto kCalibrationStartup = 4s;
+constexpr auto kTestShown = 1500ms;
+// A speaker that is turned all the way down should be heard in a test still.
+constexpr int kTestMinimumVolume = 45;
 constexpr auto kTrackPoll = 100ms;
 constexpr auto kTrackWait = 15s;
-// The test chirp is already quieter than music. A low master must not
-// leave it below the noise floor on otherwise audible speakers.
+// The calibration's sound is already quieter than music. A low master must
+// not leave it below the noise floor on otherwise audible speakers.
 constexpr int kCalibrationMinimumVolume = 60;
 // An offset change flushes the browser's buffered audio. Leave time to
-// refill it and reach a Bluetooth output before trusting the next round.
-constexpr double kOffsetSettlingSeconds = 1.0;
+// refill it and reach a Bluetooth output before trusting what is heard.
+constexpr double kOffsetSettlingSeconds = 2.0;
 // What the player has queued for its own output, Bluetooth included.
-constexpr double kVolumeSettlingSeconds = 0.5;
+constexpr double kVolumeSettlingSeconds = 1.2;
+// The last of a window has yet to come through the microphone.
+constexpr double kCaptureSeconds = 0.3;
+// The guests, and mpv, have the knocks that far ahead already.
+constexpr double kMelodyLeadSeconds = 3.2;
+// By then another window has been looked into.
+constexpr double kMelodySeconds = 15;
 // The guests have a new stream to fetch before the chord.
 constexpr double kChordLeadSeconds = 1.5;
+// Sound to play past the end, while the last window is looked into.
+constexpr double kTailSeconds = 5;
 // The outputs' latency, and the ends of the chord in the room.
 constexpr double kChordRestSeconds = 0.4;
 // The microphone's meter: its lowest level and how fast it falls back.
@@ -140,8 +151,16 @@ Speakers::Speakers(Playback::AudioPlayer& player)
     connect(&loadTimer_, &QTimer::timeout, this, &Speakers::updateLoads);
     calibrationTimer_.setInterval(100);
     connect(&calibrationTimer_, &QTimer::timeout, this, &Speakers::updateCalibration);
+    testTimer_.setSingleShot(true);
+    testTimer_.setInterval(kTestShown);
+    connect(&testTimer_, &QTimer::timeout, this, [this] {
+        tested_.clear();
+        emit testedChanged();
+    });
     trackTimer_.setInterval(kTrackPoll);
     connect(&trackTimer_, &QTimer::timeout, this, [this] {
+        if (preparing_.valid() && preparing_.wait_for(0s) != std::future_status::ready)
+            return;
         const bool ready = player_.calibrationPosition().has_value();
         if (!ready && Clock::now() < trackDeadline_)
             return;
@@ -325,6 +344,21 @@ void Speakers::setMasterVolume(int percent)
         masterVolumeThrottle_.trigger();
 }
 
+void Speakers::test(const QString& client)
+{
+    if (calibrationRun_ || (!client.isEmpty() && !contains(client)))
+        return;
+    if (client.isEmpty()) {
+        player_.playOver(CalibrationSignal::testSound(), std::max(kTestMinimumVolume, masterVolume_ * ownTrim_ / 100));
+    } else {
+        guestTests_.insert(client, ++tests_);
+        emit changed(client, state(client));
+    }
+    tested_ = { client };
+    testTimer_.start();
+    emit testedChanged();
+}
+
 QVariantList Speakers::members() const
 {
     QVariantList rows { QVariantMap { { "id", QString() }, { "own", true }, { "emoji", QString() },
@@ -375,6 +409,7 @@ void Speakers::leave(const QString& client)
     updateLoads();
     dropSoundRequests(client);
     tooQuiet_.removeOne(client);
+    guestTests_.remove(client);
     if (members_.isEmpty())
         release();
     emit changed(client, state(client));
@@ -385,6 +420,7 @@ void Speakers::clear()
 {
     cancelCalibration();
     tooQuiet_.clear();
+    guestTests_.clear();
     deliveries_.clear();
     telemetry_.clear();
     updateLoads();
@@ -684,6 +720,10 @@ QJsonObject Speakers::state(const QString& client) const
         { "calibrating", bool(calibrationRun_) },
         { "tooQuiet", tooQuiet(client) },
     };
+    if (const int number = guestTests_.value(client)) {
+        const int volume = std::max(kTestMinimumVolume, masterVolume_ * preference.volume / 100);
+        object.insert("test", QJsonObject { { "number", number }, { "gain", speakerVolumeGain(volume) } });
+    }
     const auto& format = formatFor(preference);
     object.insert(
         "format", QJsonObject { { "name", QString(format.name) }, { "chunk", format.chunk }, { "lead", format.lead } });
@@ -744,8 +784,8 @@ int Speakers::calibrationSpeaker(const QString& client, const QString& handle) c
 qint64 Speakers::calibrationEndFrame() const
 {
     const auto& run = *calibrationRun_;
-    const double end = run.chordAt ? *run.chordAt + CalibrationSignal::chordSeconds + 1 : run.signal.duration();
-    return qint64(std::ceil((run.startMs / 1000.0 + end) * Playback::PcmDecoder::sampleRate));
+    const double end = run.chordAt ? *run.chordAt + CalibrationSignal::chordSeconds + 1 : run.end + kTailSeconds;
+    return qint64(std::ceil(end * Playback::PcmDecoder::sampleRate));
 }
 
 std::optional<QByteArray> Speakers::sound(
@@ -757,8 +797,7 @@ std::optional<QByteArray> Speakers::sound(
             return std::nullopt;
         const auto& run = *calibrationRun_;
         const auto count = std::clamp(calibrationEndFrame() - firstFrame, qint64(0), frames);
-        return run.signal.pcm(
-            speaker, run.startMs * Playback::PcmDecoder::sampleRate / 1000, firstFrame, count, run.chordAt);
+        return run.signal.pcm(speaker, firstFrame, count, run.melody, run.chordAt);
     }
     if (auto* decoder = decoderFor(handle))
         return decoder->readFrames(firstFrame, frames);
@@ -1006,11 +1045,10 @@ void Speakers::awaitTrack(const QString& microphone)
 {
     trackMicrophone_ = microphone;
     trackDeadline_ = Clock::now() + kTrackWait;
-    // With nothing loaded there is no need for a track: the notes sound in
-    // place of silence as well.
+    // With nothing loaded there is no need for a track: the calibration sounds
+    // in place of silence as well.
     if (!player_.loaded()) {
-        const CalibrationSignal longest(calibrationSources(), CalibrationSignal::maxRounds);
-        const double seconds = longest.duration() + CalibrationSignal::marginMs / 1000.0 + kChordLeadSeconds
+        const double seconds = CalibrationSignal::duration(CalibrationSignal::maxWindows) + CalibrationSignal::marginMs / 1000.0 + kChordLeadSeconds
             + CalibrationSignal::chordSeconds + kChordRestSeconds;
         if (!player_.loadSilence(int(std::ceil(seconds)))) {
             failToCalibrate("no_track");
@@ -1043,26 +1081,31 @@ void Speakers::openCalibration(const QString& microphone)
         return;
     }
     const auto sources = calibrationSources();
+    if (!CalibrationSignal::prepared(sources.size())) {
+        preparing_ = std::async(std::launch::async, [count = sources.size()] { CalibrationSignal::prepare(count); });
+        trackMicrophone_ = microphone;
+        trackDeadline_ = Clock::now() + kTrackWait;
+        trackTimer_.start();
+        setCalibration("running");
+        return;
+    }
     QList<QString> speakers { QString() };
     QHash<QString, QString> handles;
     for (const auto& member : members_) {
         speakers.append(member);
         handles.insert(member, newKey());
     }
-    int rounds = CalibrationSignal::maxRounds;
-    CalibrationSignal signal(sources, rounds);
-    const auto required = [](const CalibrationSignal& candidate) {
-        return qint64(std::ceil(1000 * candidate.duration())) + CalibrationSignal::marginMs;
-    };
-    while (position->durationMs < required(signal) && rounds > CalibrationSignal::minRounds)
-        signal = CalibrationSignal(sources, --rounds);
-    const auto needed = required(signal);
-    if (position->durationMs < needed) {
+    // It has the track's own time, so it starts where the track does.
+    const double lastSecond = (position->durationMs - CalibrationSignal::marginMs) / 1000.0;
+    int windows = CalibrationSignal::maxWindows;
+    while (CalibrationSignal::duration(windows) > lastSecond && windows > CalibrationSignal::minWindows)
+        --windows;
+    const double end = CalibrationSignal::duration(windows);
+    if (end > lastSecond) {
         failToCalibrate("no_track");
         return;
     }
-    const auto start = std::clamp(position->positionMs, qint64(0), position->durationMs - needed);
-    const QString error = capture_->start(microphone, signal.duration() + 2 * kCalibrationStartup.count());
+    const QString error = capture_->start(microphone, end + 2 * kCalibrationStartup.count());
     if (!error.isEmpty()) {
         failToCalibrate(error);
         return;
@@ -1072,19 +1115,16 @@ void Speakers::openCalibration(const QString& microphone)
     signals_.clear();
     sounding_.clear();
     const int volume = std::clamp(masterVolume_, kCalibrationMinimumVolume, CalibrationTuning::maxVolume);
-    // The source shifts reserve slots around the old offsets. In normal
+    // The source shifts start everyone together whatever the old offsets. In normal
     // playback the same correction is relative to the player's own offset.
     CalibrationTuning tuning(speakers.size(), volume,
         -speakerOffsetMaxMs - ownOffsetMs_, speakerOffsetMaxMs - ownOffsetMs_);
-    CalibrationSignal::Corrections corrections(speakers.size());
-    for (auto& perRound : corrections)
-        perRound.fill(0.0);
-    calibrationRun_ = CalibrationRun { std::move(signal), std::move(speakers), std::move(handles), start,
-        (position->durationMs - CalibrationSignal::marginMs - start) / 1000.0,
-        Clock::now() + kCalibrationStartup, std::move(tuning), std::move(corrections) };
-    const auto filter = calibrationRun_->signal.playerFilter(start / 1000.0);
+    calibrationRun_ = CalibrationRun { CalibrationSignal(sources), std::move(speakers), std::move(handles), lastSecond, end,
+        Clock::now() + kCalibrationStartup, std::move(tuning) };
+    const auto& run = *calibrationRun_;
     ++timingRevision_;
-    if (!player_.setSpeakerMix(std::nullopt) || !player_.beginCalibration(filter, start, volume)) {
+    if (!player_.setSpeakerMix(std::nullopt)
+        || !player_.beginCalibration(run.signal.pcm(0, 0, calibrationEndFrame(), run.melody), volume)) {
         interruptCalibration(true);
         return;
     }
@@ -1124,9 +1164,8 @@ void Speakers::interruptCalibration(bool restorePosition)
     setCalibration("failed", 0, "interrupted");
 }
 
-// For finding out why a strike wasn't heard: with CLOUDMUS_CALIBRATION_DIR set,
-// what the microphone recorded is kept there, and where the strikes were
-// expected goes to the log.
+// For finding out why someone wasn't heard: with CLOUDMUS_CALIBRATION_DIR set,
+// what the microphone recorded is kept there.
 MicrophoneCapture::Recording Speakers::stopCapture()
 {
     auto recording = capture_->stop();
@@ -1146,17 +1185,6 @@ MicrophoneCapture::Recording Speakers::stopCapture()
     const double start = run.origin ? std::chrono::duration<double>(*run.origin - recording.firstSample).count() : 0;
     qCInfo(lcSpeakers) << "calibration recording" << file.fileName() << "rate" << recording.sampleRate << "starts at"
                        << start << "interrupted" << recording.interrupted;
-    for (qsizetype index = 0; index < run.speakers.size(); ++index) {
-        QStringList expected;
-        for (int round = 0; round < run.signal.rounds(); ++round) {
-            const auto correction = run.corrections[index][round];
-            expected.append(correction
-                    ? QString::number(start + run.signal.slot(index, round) + *correction / 1000, 'f', 3)
-                    : QStringLiteral("-"));
-        }
-        qCInfo(lcSpeakers).noquote() << "  strikes expected at s" << expected.join(QLatin1Char(' ')) << "of"
-                                     << (index ? run.speakers[index] : QStringLiteral("player"));
-    }
     return recording;
 }
 
@@ -1190,17 +1218,17 @@ void Speakers::updateSounding(double position)
         const double seconds = position - (run.lateMs[index] + run.tuning.speakers()[index].correctionMs) / 1000;
         const bool sounds = run.chordAt
             ? seconds >= *run.chordAt && seconds < *run.chordAt + CalibrationSignal::chordSeconds
-            : run.signal.sounds(index, seconds);
+            : CalibrationSignal::sounds(index, seconds);
         if (sounds)
             sounding_.append(run.speakers[index]);
     }
 }
 
-void Speakers::applyRound(const CalibrationSignal::Detection& detection, double position)
+void Speakers::applyWindow(const CalibrationSignal::Detection& detection, double position)
 {
     auto& run = *calibrationRun_;
     const auto previous = run.tuning.speakers();
-    run.tuning.update(detection, run.round);
+    run.tuning.update(detection);
     const auto& speakers = run.tuning.speakers();
     bool volumeChanged = false;
     bool offsetsChanged = false;
@@ -1219,39 +1247,32 @@ void Speakers::applyRound(const CalibrationSignal::Detection& detection, double 
             run.limited.append(id);
         signals_[id] = QVariantMap { { "db", db }, { "good", db >= CalibrationSignal::goodSignalDb },
             { "level", std::clamp(db / CalibrationSignal::fullSignalDb, 0.0, 1.0) } };
-        const auto late = arrival.delayMs[run.round];
-        if (late)
-            run.lateMs[index] = *late;
-        qCInfo(lcSpeakers).noquote() << "calibration round" << run.round + 1 << "speaker" << (id.isEmpty() ? "player" : id)
-            << "level dB" << speaker.levelDb << "signal dB" << db << "volume" << before.volume
-            << "lateness ms" << (late ? QString::number(*late, 'f', 2) : QStringLiteral("-"))
-            << "applied correction ms" << before.correctionMs
-            << (arrival.clipped[run.round] ? "clipped" : speaker.givenUp ? "unheard at maximum" : volume || offset ? "adjust"
+        if (arrival.delayMs)
+            run.lateMs[index] = *arrival.delayMs;
+        qCInfo(lcSpeakers).noquote() << "calibration window" << run.window + 1 << "at s" << run.windowAt << "speaker"
+            << (id.isEmpty() ? "player" : id) << "level dB" << speaker.levelDb << "signal dB" << db << "peak dB"
+            << arrival.peakDb << "over dB" << arrival.overDb << "volume" << before.volume << "lateness ms"
+            << (arrival.delayMs ? QString::number(*arrival.delayMs, 'f', 2) : QStringLiteral("-"))
+            << (arrival.steady ? "steady" : "unsteady") << "applied correction ms" << before.correctionMs
+            << (arrival.clipped ? "clipped" : speaker.givenUp ? "unheard at maximum" : volume || offset ? "adjust"
                 : run.tuning.unsteady(index) ? "measure again" : "matched")
             << "next volume" << speaker.volume << "next correction ms" << speaker.correctionMs;
-        if (const auto stray = arrival.strayMs[run.round])
-            qCInfo(lcSpeakers) << "  not found where expected; the strongest at ms" << *stray << "level" << arrival.strayLevel[run.round];
     }
 
     if (volumeChanged || offsetsChanged)
         emit membersChanged();
-    if ((!volumeChanged && !offsetsChanged) || run.round + 1 == run.signal.rounds())
-        return;
-    const double settling = offsetsChanged ? kOffsetSettlingSeconds : kVolumeSettlingSeconds;
-    for (int round = run.round + 1; round < run.signal.rounds(); ++round) {
-        double first = run.signal.slot(0, round);
-        for (qsizetype index = 1; index < speakers.size(); ++index) {
-            const double shift = std::min(previous[index].correctionMs, speakers[index].correctionMs);
-            first = std::min(first, run.signal.slot(index, round) + shift / 1000);
-        }
-        for (qsizetype index = 0; index < speakers.size(); ++index) {
-            run.corrections[index][round] = position + settling < first
-                ? std::optional(speakers[index].correctionMs) : std::nullopt;
-        }
-    }
+    ++run.window;
+    run.windowAt = position
+        + (offsetsChanged ? kOffsetSettlingSeconds : volumeChanged ? kVolumeSettlingSeconds : 0);
+    const double from = position + kMelodyLeadSeconds;
+    run.melody.head(from, int(std::lround(run.tuning.settled() * CalibrationSignal::Melody::top)));
+    const auto first = qint64(from * CalibrationCode::rate);
+    const auto last = std::min(first + qint64(kMelodySeconds * CalibrationCode::rate), calibrationEndFrame());
+    player_.changeCalibration(first, run.signal.pcm(0, first, std::max(qint64(0), last - first), run.melody));
     if (speakers.first().volume != previous.first().volume)
         player_.setCalibrationVolume(speakers.first().volume);
-    publishMembers();
+    if (volumeChanged || offsetsChanged)
+        publishMembers();
 }
 
 void Speakers::updateCalibration()
@@ -1261,10 +1282,10 @@ void Speakers::updateCalibration()
     const auto timing = anchor();
     if (run.chordAt) {
         const double end = *run.chordAt + CalibrationSignal::chordSeconds + kChordRestSeconds;
-        if (now >= run.deadline || (timing && timing->positionAt(now) - run.startMs / 1000.0 >= end))
+        if (now >= run.deadline || (timing && timing->positionAt(now) >= end))
             finishCalibration();
         else if (timing) {
-            updateSounding(timing->positionAt(now) - run.startMs / 1000.0);
+            updateSounding(timing->positionAt(now));
             setCalibration("running", 1, {}, {}, 0, {}, false, {}, run.limited);
         }
         return;
@@ -1277,10 +1298,10 @@ void Speakers::updateCalibration()
     if (!timing)
         return;
 
-    const auto position = timing->positionAt(now) - run.startMs / 1000.0;
+    const auto position = timing->positionAt(now);
     if (!run.origin) {
         // Let the timeline settle after the seek before estimating where the
-        // start lies in the recording. The first chirp is still seconds away.
+        // start lies in the recording. The first window is still seconds away.
         if (position < 0.35) {
             if (now >= run.deadline)
                 interruptCalibration(true);
@@ -1288,36 +1309,34 @@ void Speakers::updateCalibration()
         }
     }
     // An output is off at first: the latest is the best till it's needed.
-    if (run.round == 0 && !detection_.valid())
+    if (run.window == 0 && !detection_.valid())
         run.origin = now - std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(position));
     if (detection_.valid() && detection_.wait_for(0s) == std::future_status::ready) {
-        applyRound(detection_.get(), position);
-        ++run.round;
+        applyWindow(detection_.get(), position);
+        if (run.tuning.finished() || run.windowAt + CalibrationCode::windowSeconds + kCaptureSeconds > run.end) {
+            if (!startChord(position))
+                finishCalibration();
+            return;
+        }
     }
-    while (run.round < run.signal.rounds() && !run.corrections.first()[run.round]) {
-        qCInfo(lcSpeakers) << "calibration round" << run.round + 1 << "skipped while settings settled";
-        ++run.round;
-    }
-    if (run.tuning.finished() || run.round == run.signal.rounds()) {
-        if (!startChord(position))
-            finishCalibration();
-        return;
-    }
-    if (!detection_.valid() && position >= run.signal.roundReadyAt(run.round, run.corrections)) {
+    if (!detection_.valid() && position >= run.windowAt + CalibrationCode::windowSeconds + kCaptureSeconds) {
         auto recording = capture_->recorded();
         if (recording.samples.empty()) {
-            if (position >= run.signal.duration())
+            if (position >= run.end)
                 interruptCalibration(true);
             return;
         }
         const double start = std::chrono::duration<double>(*run.origin - recording.firstSample).count();
-        detection_ = std::async(std::launch::async, [signal = run.signal, recording = std::move(recording),
-                                                       start, corrections = run.corrections, completed = run.round + 1] {
-            return signal.detect(recording.samples, recording.sampleRate, start, corrections, completed);
+        QList<double> corrections;
+        for (const auto& speaker : run.tuning.speakers())
+            corrections.append(speaker.correctionMs);
+        detection_ = std::async(std::launch::async, [signal = run.signal, recording = std::move(recording), start,
+                                                       from = run.windowAt, corrections = std::move(corrections)] {
+            return signal.detect(recording.samples, recording.sampleRate, start + from, from, corrections);
         });
     }
     updateSounding(position);
-    run.progress = std::max(run.progress, std::clamp(position / run.signal.duration(), 0.0, 1.0));
+    run.progress = std::max(run.progress, std::clamp(position / run.end, 0.0, 1.0));
     setCalibration("running", run.progress, {}, {}, 0, {}, run.tuning.clipped(), {}, run.limited);
 }
 
@@ -1329,14 +1348,14 @@ bool Speakers::startChord(double position)
     const auto trims = run.tuning.trims();
     if (!run.tuning.finished() || std::find(trims.begin(), trims.end(), std::nullopt) != trims.end()
         || at + CalibrationSignal::chordSeconds + kChordRestSeconds > run.lastSecond || capture_->interrupted()
-        || !player_.setCalibrationFilter(CalibrationSignal::playerChordFilter(run.startMs / 1000.0 + at)))
+        || !player_.setCalibrationFilter(CalibrationSignal::playerChordFilter(at)))
         return false;
     stopCapture();
     microphoneLevel_ = 0;
     sounding_.clear();
     run.chordAt = at;
     run.deadline = Clock::now() + kCalibrationStartup + 1s;
-    // The guests drop the strikes they have fetched ahead.
+    // The guests drop what they have fetched ahead.
     for (auto& handle : run.handles)
         handle = newKey();
     ++timingRevision_;

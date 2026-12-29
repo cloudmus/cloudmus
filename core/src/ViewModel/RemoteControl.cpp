@@ -35,6 +35,7 @@ RemoteControl::RemoteControl(App::Core& core, QObject* parent)
         updateCalibrationHint();
         emit calibrationChanged();
     });
+    connect(&api_, &WebRemote::Api::testedSpeakersChanged, this, &RemoteControl::testedSpeakersChanged);
     connect(&api_, &WebRemote::Api::calibrationRequested, this, &RemoteControl::startCalibration);
     connect(&core_.translator(), &I18n::Translator::languageChanged, this, &RemoteControl::speakerPlacesChanged);
     connect(&core_.translator(), &I18n::Translator::languageChanged, this, &RemoteControl::speakerFormatsChanged);
@@ -177,7 +178,8 @@ QString RemoteControl::describeCalibration() const
         return tr("Nothing at all comes from the microphone. Check that it's on and not muted, or choose another one "
                   "under the button that adjusts them.");
     if (state == u"running")
-        return tr("Keep the microphone where you listen, and quiet around. The speakers play their notes in turn.");
+        return tr("Keep the microphone where you listen. The speakers play all at once: the higher the "
+                  "knocks, the nearer the end.");
     if (state == u"done") {
         if (const auto quiet = named("quiet"); !quiet.isEmpty())
             return tr("Adjusted: all are equally loud. %1 can't go any louder, so the others were turned down to it. For "
@@ -257,6 +259,8 @@ void RemoteControl::setSpeakerVolume(QString id, int percent)
 }
 
 void RemoteControl::setGuestIsSpeaker(QString id, bool on) { api_.setGuestIsSpeaker(id, on); }
+
+void RemoteControl::testSpeaker(QString id) { api_.testSpeaker(id); }
 
 QString RemoteControl::microphone() const { return core_.settings().webRemoteMicrophone(); }
 

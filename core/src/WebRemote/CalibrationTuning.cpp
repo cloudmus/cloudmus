@@ -12,11 +12,14 @@ namespace {
 constexpr double kLevelToleranceDb = 1.25;
 constexpr double kLevelOutlierDb = 3;
 constexpr double kDelayToleranceMs = 4;
+// Once corrected: a sound may reach the microphone by two ways a few
+// milliseconds apart, now one the clearer, now the other. The ear doesn't care.
+constexpr double kCorrectedToleranceMs = 7;
 constexpr double kRaiseUnheardDb = 10;
 constexpr double kReduceClippedDb = 4;
 constexpr double kClipHeadroomDb = 3;
-// Too loud a strike is held back by a limiter, so it's further over than it
-// seems. A bang over the strike shouldn't silence everyone, though.
+// Too loud a sound is held back by a limiter, so it's further over than it
+// seems. A bang over it shouldn't silence everyone, though.
 constexpr double kLoudToleranceDb = 0.5;
 constexpr double kLimiterRatio = 2;
 constexpr double kReduceLoudDb = 10;
@@ -56,7 +59,7 @@ CalibrationTuning::CalibrationTuning(qsizetype speakers, int volume, double minC
     speakers_.first().delayConfirmed = true;
 }
 
-void CalibrationTuning::update(const CalibrationSignal::Detection& detection, int round)
+void CalibrationTuning::update(const CalibrationSignal::Detection& detection)
 {
     clipped_ = false;
     double totalDb = 0;
@@ -64,6 +67,7 @@ void CalibrationTuning::update(const CalibrationSignal::Detection& detection, in
     double noiseTarget = -std::numeric_limits<double>::infinity();
     double attainable = std::numeric_limits<double>::infinity();
     QList<std::optional<double>> relative(speakers_.size());
+    referenceSteady_ = false;
     const auto clearLevels = [&](qsizetype index, int volume) {
         if (volume != speakers_[index].volume) {
             history_[index].levels.clear();
@@ -72,18 +76,20 @@ void CalibrationTuning::update(const CalibrationSignal::Detection& detection, in
     };
     const auto goodDelay = [&](qsizetype speaker) -> std::optional<double> {
         const auto& arrival = detection.arrivals[speaker];
-        return arrival.signalDb[round].value_or(0) >= enoughSignalDb(speakers_[speaker]) ? arrival.delayMs[round]
+        return arrival.signalDb.value_or(0) >= enoughSignalDb(speakers_[speaker]) ? arrival.delayMs
                                                                                        : std::nullopt;
     };
-    // The player's own barely changes, so a lost strike of its costs nothing.
-    if (const auto delay = goodDelay(0))
+    // The player's own barely changes, so missing it once costs nothing.
+    if (const auto delay = goodDelay(0)) {
         referenceMs_ = delay;
+        referenceSteady_ = detection.arrivals.first().steady;
+    }
     for (qsizetype index = 0; index < speakers_.size(); ++index) {
         auto& speaker = speakers_[index];
         auto& history = history_[index];
         const auto& arrival = detection.arrivals[index];
-        const auto power = arrival.power[round];
-        speaker.signalDb = arrival.signalDb[round].value_or(0);
+        const auto power = arrival.power;
+        speaker.signalDb = arrival.signalDb.value_or(0);
         speaker.levelDb = power ? 10 * std::log10(*power) : -std::numeric_limits<double>::infinity();
         history.level.reset();
         if (speaker.givenUp)
@@ -93,7 +99,7 @@ void CalibrationTuning::update(const CalibrationSignal::Detection& detection, in
             if (const auto delay = goodDelay(index))
                 relative[index] = *delay - *referenceMs_;
         }
-        if (arrival.clipped[round]) {
+        if (arrival.clipped) {
             clipped_ = true;
             if (power) {
                 const double ceiling = speaker.levelDb - kClipHeadroomDb;
@@ -107,7 +113,7 @@ void CalibrationTuning::update(const CalibrationSignal::Detection& detection, in
             if (history.known) {
                 const double changeDb = sliderDb(speaker.volume) - sliderDb(history.knownVolume);
                 const Level expected { history.known->db + changeDb, history.known->signalDb + changeDb };
-                // It was heard well and would be now: the strike was lost,
+                // It was heard well and would be now: it was lost to something,
                 // not too quiet. Louder would be wrong.
                 if (expected.signalDb >= CalibrationSignal::goodSignalDb) {
                     history.level = expected;
@@ -117,8 +123,8 @@ void CalibrationTuning::update(const CalibrationSignal::Detection& detection, in
                     continue;
                 }
             }
-            // Once, it's worth another strike before getting louder.
-            if (arrival.doubtful[round] && !std::exchange(history.doubted, true))
+            // Once, it's worth another try before getting louder.
+            if (arrival.doubtful && !std::exchange(history.doubted, true))
                 continue;
             if (speaker.volume == maxVolume)
                 speaker.givenUp = ++history.missedAtMaximum >= 2;
@@ -137,7 +143,7 @@ void CalibrationTuning::update(const CalibrationSignal::Detection& detection, in
         auto levels = history.levels;
         std::sort(levels.begin(), levels.end(), [](const Level& a, const Level& b) { return a.db < b.db; });
         auto level = levels[levels.size() / 2];
-        // With a single disagreement, wait for a third strike at this volume.
+        // With a single disagreement, wait for a third measurement at this volume.
         const bool disagree = levels.size() == 2 && levels.last().db - levels.first().db > kLevelOutlierDb;
         if (disagree)
             level = history.levels.first();
@@ -150,7 +156,7 @@ void CalibrationTuning::update(const CalibrationSignal::Detection& detection, in
         totalDb += level.db;
         // Levels can't be compared through a limiter, and getting louder
         // changes nothing there, so everyone gets quieter instead.
-        if (const double over = arrival.overDb[round]; over > kLoudToleranceDb) {
+        if (const double over = arrival.overDb; over > kLoudToleranceDb) {
             const double ceiling = level.db - std::min(over * kLimiterRatio, kReduceLoudDb);
             clipCeiling_ = std::min(clipCeiling_.value_or(ceiling), ceiling);
         }
@@ -177,18 +183,18 @@ void CalibrationTuning::update(const CalibrationSignal::Detection& detection, in
 
     for (qsizetype index = 1; index < speakers_.size(); ++index) {
         if (!speakers_[index].givenUp)
-            updateDelay(index, relative[index]);
+            updateDelay(index, relative[index], referenceSteady_ && detection.arrivals[index].steady);
     }
 }
 
-void CalibrationTuning::updateDelay(qsizetype index, std::optional<double> relativeMs)
+void CalibrationTuning::updateDelay(qsizetype index, std::optional<double> relativeMs, bool steady)
 {
     auto& speaker = speakers_[index];
     auto& history = history_[index];
     if (!relativeMs)
         return;
     const double remaining = *relativeMs + speaker.correctionMs;
-    if (speaker.hasCorrection && std::abs(remaining) <= kDelayToleranceMs) {
+    if (speaker.hasCorrection && std::abs(remaining) <= kCorrectedToleranceMs) {
         speaker.delayConfirmed = true;
         history.missedDelayConfirmations = 0;
         history.delays.clear();
@@ -200,7 +206,8 @@ void CalibrationTuning::updateDelay(qsizetype index, std::optional<double> relat
         return;
     }
     speaker.delayConfirmed = false;
-    std::optional<double> agreeing;
+    // Each half of the window told the same: as good as two of them.
+    std::optional<double> agreeing = steady ? relativeMs : std::nullopt;
     for (const double previous : history.delays) {
         const double spread = std::abs(previous - *relativeMs);
         if (!agreeing || spread < std::abs(*agreeing - *relativeMs))
@@ -233,6 +240,22 @@ bool CalibrationTuning::unsteady(qsizetype index) const
 {
     const auto& speaker = speakers_[index];
     return !speaker.levelMatched || (!speakers_.first().givenUp && !speaker.delayConfirmed);
+}
+
+double CalibrationTuning::settled() const
+{
+    int done = 0;
+    int all = 0;
+    for (qsizetype index = 0; index < speakers_.size(); ++index) {
+        const auto& speaker = speakers_[index];
+        if (speaker.givenUp)
+            continue;
+        all += index ? 4 : 2;
+        done += speaker.heard + speaker.levelMatched;
+        if (index)
+            done += speaker.hasCorrection + speaker.delayConfirmed;
+    }
+    return all ? double(done) / all : 0;
 }
 
 QList<std::optional<int>> CalibrationTuning::trims() const

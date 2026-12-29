@@ -6,7 +6,7 @@ namespace WebRemote {
 
 class CalibrationTuning {
 public:
-    // Above 100 the strikes still fit without clipping at mpv's maximum.
+    // Above 100 the sound still fits without clipping at mpv's maximum.
     static constexpr int maxVolume = 130;
 
     struct Speaker {
@@ -23,9 +23,11 @@ public:
     };
 
     CalibrationTuning(qsizetype speakers, int volume, double minCorrectionMs, double maxCorrectionMs);
-    void update(const CalibrationSignal::Detection& detection, int round);
+    void update(const CalibrationSignal::Detection& detection);
     const QList<Speaker>& speakers() const { return speakers_; }
     bool finished() const;
+    // How much of all there is to do is done, from 0 to 1. It can go back.
+    double settled() const;
     bool unsteady(qsizetype speaker) const;
     QList<std::optional<int>> trims() const;
     // What the trims come to as it stands, the unheard ones included: how
@@ -44,7 +46,7 @@ private:
         QList<double> delays;
         std::optional<Level> level;
         // The last one that counted, and at which volume: what to go by when
-        // a later strike is lost.
+        // a later one is lost.
         std::optional<Level> known;
         int knownVolume = 0;
         int missedAtMaximum = 0;
@@ -53,13 +55,14 @@ private:
         int missedDelayConfirmations = 0;
     };
 
-    void updateDelay(qsizetype index, std::optional<double> relativeMs);
+    void updateDelay(qsizetype index, std::optional<double> relativeMs, bool steady);
 
     QList<Speaker> speakers_;
     QList<History> history_;
     double minCorrectionMs_;
     double maxCorrectionMs_;
     std::optional<double> referenceMs_; // the player's lateness, when last heard
+    bool referenceSteady_ = false; // and whether that was just now, for sure
     std::optional<double> clipCeiling_;
     bool clipped_ = false;
 };

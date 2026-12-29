@@ -155,10 +155,18 @@ public:
     // the track tell of it. Gone with unloadSilence() or anything played.
     bool loadSilence(int seconds);
     void unloadSilence();
-    bool beginCalibration(const QByteArray& filter, qint64 startMs, int volume = 100);
+    // Plays that in place of the track from its start, by the track's own
+    // time: stereo, 48 kHz, 16 bits.
+    bool beginCalibration(const QByteArray& sound, int volume = 100);
+    // Another sound from that frame on. It has to be some seconds ahead, as
+    // mpv reads in advance.
+    void changeCalibration(qint64 firstFrame, const QByteArray& sound);
     // From here on in place of the filter it was begun with.
     bool setCalibrationFilter(const QByteArray& filter);
     void setCalibrationVolume(int volume);
+    // Over whatever plays or doesn't, through an output of its own: mono,
+    // 48 kHz, 16 bits.
+    void playOver(const QByteArray& sound, int volume);
     void endCalibration(bool restorePosition);
     // The readings the speakers have got to since the last call, oldest
     // first; none while off.
@@ -325,6 +333,10 @@ private:
     std::unique_ptr<QTemporaryFile> silenceFile_;
     int silenceSeconds_ = 0;
     std::optional<qint64> pausedSeekPosition_;
+    mpv_handle* over_ = nullptr;
+    std::unique_ptr<QTemporaryFile> overFile_;
+    std::unique_ptr<QTemporaryFile> calibrationFile_;
+    QByteArray calibrationTrackBefore_;
     std::optional<qint64> calibrationRestorePosition_;
     bool calibrationRestoring_ = false;
 };

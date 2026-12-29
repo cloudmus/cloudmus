@@ -53,6 +53,13 @@ h2 { font-size: 17px; margin: 28px var(--side) 8px; }
   border-radius: 24px; background: var(--accent); color: var(--on-accent); font-weight: 600;
 }
 .button:active { background: var(--accent-pressed); }
+.quiet-button {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px;
+  border-radius: 20px; color: var(--ink2); font-size: 14px;
+}
+.quiet-button .icon { width: 18px; height: 18px; }
+@media (hover: hover) { .quiet-button:hover:not(:disabled) { background: var(--hover); } }
+.quiet-button:active:not(:disabled) { background: var(--selected); }
 
 /* --- the frame */
 #app { max-width: 1280px; margin: 0 auto; }
@@ -362,6 +369,7 @@ dialog:focus-visible { outline: none; }
 #sheet .sheet-note { margin: 0 24px 12px; color: var(--ink2); font-size: 14px; }
 #sheet .sheet-body { padding: 0 24px 4px; }
 #sheet .sheet-body .button { width: 100%; }
+#sheet .sheet-body .quiet-button { display: flex; margin: 8px auto 0; }
 #sheet .sheet-label { display: flex; justify-content: space-between; margin: 16px 24px 8px; font-size: 15px; font-weight: 600; }
 #sheet .sheet-label output { color: var(--ink2); font-weight: 400; font-variant-numeric: tabular-nums; }
 .too-quiet { margin: 0 24px 16px; padding: 14px 16px; border-radius: 14px; background: var(--selected); }

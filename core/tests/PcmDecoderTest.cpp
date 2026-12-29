@@ -2,6 +2,7 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QScopeGuard>
 #include <QSignalSpy>
@@ -10,6 +11,7 @@
 #include <QtEndian>
 
 #include <cmath>
+#include <functional>
 #include <numbers>
 
 #include "AudioPlayer.h"
@@ -330,92 +332,87 @@ private slots:
         }
     }
 
-    void chirpsUseTrackTimestampsAfterSeek()
+    // The player's own calibration, dumped as it comes out: from the track's
+    // start, whatever was played of it before.
+    static std::vector<float> dumpCalibration(const QTemporaryDir& directory, const QByteArray& sound, int volume,
+        const std::function<bool(Playback::AudioPlayer&)>& then)
     {
-        QTemporaryDir directory;
-        QVERIFY(directory.isValid());
-        const auto cwd = QDir::currentPath();
-        QVERIFY(QDir::setCurrent(directory.path()));
-        const auto restore = qScopeGuard([&] { QDir::setCurrent(cwd); });
-        using Signal = WebRemote::CalibrationSignal;
-        const auto input = directory.filePath("source.wav");
         constexpr int rate = 48000;
-        constexpr int calibrationVolume = 130;
-        QVERIFY(writeFile(input, wave(QByteArray(24 * rate * 4, '\0'), rate)));
-        const Signal signal({ {}, {} }, 3);
+        constexpr int seconds = 20;
+        const auto input = directory.filePath("source.wav");
+        if (!writeFile(input, wave(QByteArray(seconds * rate * 4, '\0'), rate)))
+            return {};
         {
             Playback::AudioPlayer player(nullptr, "pcm");
             player.setVolume(0);
             player.setSpeakerTrim(0);
-            QSignalSpy eof(&player, &Playback::AudioPlayer::endOfFile);
-            player.play(input, "Chirp test");
+            player.play(input, "Calibration test");
             player.pause();
-            QTRY_VERIFY(player.calibrationPosition());
-            QVERIFY(player.beginCalibration(signal.playerFilter(2), 2000, calibrationVolume));
-            QTRY_COMPARE(eof.size(), 1);
+            if (!QTest::qWaitFor([&] { return player.calibrationPosition().has_value(); })
+                || !player.beginCalibration(sound, volume) || !then(player))
+                return {};
+            // It doesn't end the file, so it's over once nothing more comes.
+            const auto dumpedBytes = [&] { return QFileInfo(directory.filePath("audiodump.wav")).size(); };
+            qint64 before = -1;
+            if (!QTest::qWaitFor([&] {
+                    const qint64 now = dumpedBytes();
+                    const bool over = now == before && now >= sound.size() - 65536;
+                    before = now;
+                    if (!over)
+                        QTest::qWait(500);
+                    return over;
+                }, 30000))
+                return {};
         }
         QFile dumped(directory.filePath("audiodump.wav"));
-        QVERIFY(dumped.open(QIODevice::ReadOnly));
+        if (!dumped.open(QIODevice::ReadOnly))
+            return {};
         const QByteArray data = dumped.readAll();
-        const auto header = data.indexOf("data");
-        QVERIFY(header > 0);
-        const auto pcm = QByteArrayView(data).sliced(header + 8);
-        QCOMPARE(qFromLittleEndian<qint32>(data.constData() + 24), rate);
-        QVERIFY(pcm.size() >= qint64(signal.duration() * rate) * 4);
-        std::vector<float> recording(pcm.size() / 4);
-        for (qsizetype frame = 0; frame < qsizetype(recording.size()); ++frame) {
+        const auto pcm = QByteArrayView(data).sliced(data.indexOf("data") + 8);
+        std::vector<float> recording(size_t(pcm.size() / 4));
+        for (size_t frame = 0; frame < recording.size(); ++frame) {
             const auto* sample = pcm.data() + frame * 4;
-            const auto left = qFromLittleEndian<qint16>(sample);
-            const auto right = qFromLittleEndian<qint16>(sample + 2);
-            QCOMPARE(left, right);
-            recording[frame] = left / 32768.f;
+            if (qFromLittleEndian<qint16>(sample) != qFromLittleEndian<qint16>(sample + 2))
+                return {};
+            recording[frame] = qFromLittleEndian<qint16>(sample) / 32768.f;
         }
         // Some system libmpv versions write an output buffer before the
-        // pause lands. The exact seek leaves 22 seconds after that prefix.
-        const auto prefix = double(recording.size()) / rate - 22;
-        QVERIFY(prefix >= -0.001 && prefix < 2);
-        double peak = 0;
-        for (const double sample : recording)
-            peak = qMax(peak, std::abs(sample));
-        double expectedPeak = 0;
-        for (int round = 0; round < signal.rounds(); ++round) {
-            for (int frame = 0; frame < Signal::strikeSeconds * rate; ++frame)
-                expectedPeak = qMax(expectedPeak, std::abs(signal.strike(double(frame) / rate, 0, round)));
-        }
-        QCOMPARE_LT(peak, 1.0);
-        QCOMPARE_LT(std::abs(peak - expectedPeak * WebRemote::speakerVolumeGain(calibrationVolume)), 0.001);
-
-        // The filter's formula and the guests' samples are the same sound.
-        const double gain = WebRemote::speakerVolumeGain(calibrationVolume);
-        for (int round = 0; round < signal.rounds(); ++round) {
-            const auto start = qRound64((prefix + signal.slot(0, round)) * rate);
-            double worst = 0;
-            for (int frame = 0; frame < Signal::strikeSeconds * rate; ++frame)
-                worst = qMax(worst, std::abs(recording[start + frame] - gain * signal.strike(double(frame) / rate, 0, round)));
-            QCOMPARE_LT(worst, 0.01);
-        }
-
-        // So are the notes that wake the speakers, before the first round.
-        const auto intro = signal.pcm(1, 0, 0, qint64(5.7 * rate));
-        double worst = 0;
-        double loudest = 0;
-        for (qsizetype frame = 0; frame < intro.size() / 4; ++frame) {
-            const double guest = qFromLittleEndian<qint16>(intro.constData() + frame * 4) / 32768.0;
-            worst = qMax(worst, std::abs(recording[qRound64(prefix * rate) + frame] - gain * guest));
-            loudest = qMax(loudest, std::abs(guest));
-        }
-        QCOMPARE_LT(worst, 0.01);
-        QCOMPARE_GT(loudest, 0.05);
-
-        const auto detection = signal.detect(recording, rate, prefix);
-        const auto& arrivals = detection.arrivals;
-        const auto host = Signal::measure(arrivals[0]);
-        QCOMPARE(host.quality, Signal::Quality::Stable);
-        QCOMPARE_LT(std::abs(host.delayMs), 0.5);
-        QCOMPARE(Signal::measure(arrivals[1], &arrivals[0]).quality, Signal::Quality::NotHeard);
+        // pause lands. The calibration comes whole after that.
+        const auto whole = size_t(sound.size() / 4);
+        if (recording.size() < whole)
+            return {};
+        recording.erase(recording.begin(), recording.end() - std::ptrdiff_t(whole));
+        return recording;
     }
 
-    void theChordTakesThePlaceOfTheStrikes()
+    // Its sound is shorter than the track, which may be played past that.
+    void theCalibrationDoesNotSkipTheTrack()
+    {
+        constexpr int rate = 48000;
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const auto input = directory.filePath("source.wav");
+        QVERIFY(writeFile(input, wave(QByteArray(60 * rate * 4, '\0'), rate)));
+        Playback::AudioPlayer player(nullptr, "null");
+        player.setVolume(0);
+        QSignalSpy eof(&player, &Playback::AudioPlayer::endOfFile);
+        player.play(input, "Calibration test");
+        for (int attempt = 0; attempt < 10; ++attempt) {
+            QTRY_VERIFY(player.calibrationPosition());
+            player.seek(40000);
+            QTRY_VERIFY(player.calibrationPosition() && player.calibrationPosition()->positionMs >= 40000);
+            QVERIFY(player.beginCalibration(QByteArray(5 * rate * 4, '\0'), 0));
+            QTest::qWait(300);
+            QCOMPARE(eof.size(), 0);
+            player.endCalibration(true);
+            QTRY_VERIFY(player.calibrationPosition() && player.calibrationPosition()->positionMs >= 39000);
+        }
+        // Afterwards a track ends as ever.
+        player.seek(59500);
+        QTRY_COMPARE(eof.size(), 1);
+    }
+
+    void theCalibrationIsTheSameOnThePlayerAndForGuests()
     {
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
@@ -423,35 +420,53 @@ private slots:
         QVERIFY(QDir::setCurrent(directory.path()));
         const auto restore = qScopeGuard([&] { QDir::setCurrent(cwd); });
         using Signal = WebRemote::CalibrationSignal;
-        const auto input = directory.filePath("source.wav");
         constexpr int rate = 48000;
-        constexpr int seconds = 90;
-        constexpr double at = 80;
-        QVERIFY(writeFile(input, wave(QByteArray(seconds * rate * 4, '\0'), rate)));
-        // Its strikes would sound through the chord.
-        const Signal signal({ {}, {} }, 3);
-        {
-            Playback::AudioPlayer player(nullptr, "pcm");
-            QVERIFY(!player.setCalibrationFilter(Signal::playerChordFilter(at)));
-            QSignalSpy eof(&player, &Playback::AudioPlayer::endOfFile);
-            player.play(input, "Chord test");
-            player.pause();
-            QTRY_VERIFY(player.calibrationPosition());
-            QVERIFY(player.beginCalibration(signal.playerFilter(at - signal.slot(0, 0) - 0.1), 0, 100));
-            QVERIFY(player.setCalibrationFilter(Signal::playerChordFilter(at)));
-            QTRY_COMPARE_WITH_TIMEOUT(eof.size(), 1, 30000);
-        }
-        QFile dumped(directory.filePath("audiodump.wav"));
-        QVERIFY(dumped.open(QIODevice::ReadOnly));
-        const QByteArray data = dumped.readAll();
-        const auto pcm = QByteArrayView(data).sliced(data.indexOf("data") + 8);
-        const auto first = pcm.size() / 4 - qint64((seconds - at) * rate);
+        constexpr int volume = 130;
+        const Signal signal({ {}, {} });
+        Signal::Melody melody;
+        melody.head(3, 5);
+        melody.head(7, 2);
+        // The melody is changed while the start of it plays: at once, as the
+        // dump goes much faster than it's heard.
+        const auto change = signal.pcm(0, 3 * rate, 9 * rate, melody);
+        const auto recording
+            = dumpCalibration(directory, signal.pcm(0, 0, 12 * rate, {}), volume, [&](Playback::AudioPlayer& player) {
+                  player.changeCalibration(3 * rate, change);
+                  return true;
+              });
+        QCOMPARE(recording.size(), size_t(12 * rate));
+        const double gain = WebRemote::speakerVolumeGain(volume);
+        double worst = 0;
+        for (size_t frame = 0; frame < recording.size(); ++frame)
+            worst = qMax(worst, std::abs(recording[frame] - gain * signal.value(0, double(frame) / rate, melody)));
+        QCOMPARE_LT(worst, 0.01);
+
+        const auto arrivals = signal.detect(recording, rate, Signal::firstWindow, Signal::firstWindow, {}).arrivals;
+        QVERIFY(arrivals[0].delayMs);
+        QCOMPARE_LT(std::abs(*arrivals[0].delayMs), 0.1);
+        QVERIFY(!arrivals[1].delayMs);
+    }
+
+    void theChordTakesThePlaceOfTheRest()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const auto cwd = QDir::currentPath();
+        QVERIFY(QDir::setCurrent(directory.path()));
+        const auto restore = qScopeGuard([&] { QDir::setCurrent(cwd); });
+        using Signal = WebRemote::CalibrationSignal;
+        constexpr int rate = 48000;
+        constexpr double at = 8;
+        const Signal signal({ {}, {} });
+        const auto recording = dumpCalibration(
+            directory, signal.pcm(0, 0, 12 * rate, {}), 100,
+            [&](Playback::AudioPlayer& player) { return player.setCalibrationFilter(Signal::playerChordFilter(at)); });
+        QCOMPARE(recording.size(), size_t(12 * rate));
         double worst = 0;
         double peak = 0;
-        for (int frame = -rate; frame < 5 * rate; ++frame) {
-            const double heard = qFromLittleEndian<qint16>(pcm.data() + (first + frame) * 4) / 32768.0;
-            worst = qMax(worst, std::abs(heard - Signal::chord(double(frame) / rate)));
-            peak = qMax(peak, std::abs(heard));
+        for (size_t frame = size_t((at - 1) * rate); frame < recording.size(); ++frame) {
+            worst = qMax(worst, std::abs(recording[frame] - Signal::chord(double(frame) / rate - at)));
+            peak = qMax(peak, double(std::abs(recording[frame])));
         }
         QCOMPARE_LT(worst, 0.01);
         QCOMPARE_GT(peak, 0.2);

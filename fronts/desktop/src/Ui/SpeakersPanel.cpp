@@ -6,6 +6,7 @@
 #include <QVBoxLayout>
 
 #include "Icons.h"
+#include "Metrics.h"
 #include "RemoteControl.h"
 #include "Spacing.h"
 #include "SpeakerRoom.h"
@@ -16,7 +17,8 @@ namespace Ui {
 namespace {
 
 constexpr int kPad = Theme::Spacing::space4;
-constexpr int kContentWidth = 440;
+constexpr int kContentWidth = 500;
+constexpr int kGlyph = 16;
 
 } // namespace
 
@@ -32,7 +34,9 @@ SpeakersPanel::SpeakersPanel(ViewModel::RemoteControl& remote, QWidget* parent)
     auto* settings = new QPushButton(this);
     settings->setObjectName(QStringLiteral("speakersSettings"));
     settings->setProperty("variant", "icon");
-    settings->setIcon(Theme::icon(QStringLiteral("tune"), Theme::IconColor::InkSecondary, 16));
+    settings->setFixedSize(Theme::Metrics::iconButtonSize, Theme::Metrics::iconButtonSize);
+    settings->setIconSize(QSize(kGlyph, kGlyph));
+    settings->setIcon(Theme::icon(QStringLiteral("tune"), Theme::IconColor::InkSecondary, kGlyph));
     settings->setToolTip(tr("Remote and speakers settings"));
     settings->setAccessibleName(tr("Remote and speakers settings"));
     connect(settings, &QPushButton::clicked, this, [this]() {
@@ -47,10 +51,17 @@ SpeakersPanel::SpeakersPanel(ViewModel::RemoteControl& remote, QWidget* parent)
 
     auto* layout = new QVBoxLayout(this);
     const int margin = shadowMargin() + kPad;
-    layout->setContentsMargins(margin, margin, margin, margin);
-    layout->setSpacing(Theme::Spacing::space3);
+    // The glyph lines up with the edge of the places below, and the button's
+    // highlight goes past it into the paddings.
+    constexpr int around = (Theme::Metrics::iconButtonSize - kGlyph) / 2;
+    layout->setContentsMargins(margin, margin - around, margin - around, margin);
+    layout->setSpacing(0);
     layout->addLayout(header);
-    layout->addWidget(room);
+    layout->addSpacing(Theme::Spacing::space3 - around);
+    auto* body = new QHBoxLayout;
+    body->setContentsMargins(0, 0, around, 0);
+    body->addWidget(room);
+    layout->addLayout(body);
 
     // Not allowed any more: there's nothing to adjust.
     connect(&remote_, &ViewModel::RemoteControl::speakersAllowedChanged, this, [this]() {

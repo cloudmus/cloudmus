@@ -60,6 +60,7 @@ private:
         SignalWave* signal = nullptr;
         QLabel* limited = nullptr;
         QPushButton* reset = nullptr; // the correction, to zero
+        QPushButton* test = nullptr;
     };
 
     void refresh();

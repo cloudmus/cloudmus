@@ -529,8 +529,8 @@ You can try again later or download the new version yourself.</source>
         <translation>Проверить хранилище музыки</translation>
     </message>
     <message>
-        <source>Checking… The speakers play in turn, keep quiet.</source>
-        <translation>Проверка… Колонки звучат по очереди, не шумите.</translation>
+        <source>Checking… The speakers play all at once.</source>
+        <translation>Проверка… Колонки звучат все сразу.</translation>
     </message>
     <message>
         <source>Choose a file</source>
@@ -1162,8 +1162,8 @@ You can try again later or download the new version yourself.</source>
         <translation>Оставлять свободным на диске</translation>
     </message>
     <message>
-        <source>Keep the microphone where you listen, and quiet around. The speakers play their notes in turn.</source>
-        <translation>Держите микрофон там, где слушаете, и не шумите. Колонки по очереди играют свои ноты.</translation>
+        <source>Keep the microphone where you listen. The speakers play all at once: the higher the knocks, the nearer the end.</source>
+        <translation>Держите микрофон там, где слушаете. Колонки играют все сразу: чем выше постукивания, тем ближе конец.</translation>
     </message>
     <message>
         <source>Keyboard shortcuts</source>
@@ -1703,6 +1703,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Play / pause</source>
         <translation>Воспроизведение / пауза</translation>
+    </message>
+    <message>
+        <source>Play a test sound</source>
+        <translation>Проиграть проверочный звук</translation>
     </message>
     <message>
         <source>Play all</source>

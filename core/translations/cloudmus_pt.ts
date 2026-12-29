@@ -524,8 +524,8 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Verificar o armazenamento de música</translation>
     </message>
     <message>
-        <source>Checking… The speakers play in turn, keep quiet.</source>
-        <translation>A verificar… As colunas tocam à vez, faça silêncio.</translation>
+        <source>Checking… The speakers play all at once.</source>
+        <translation>A verificar… As colunas tocam todas ao mesmo tempo.</translation>
     </message>
     <message>
         <source>Choose a file</source>
@@ -1154,8 +1154,8 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Manter livre no disco</translation>
     </message>
     <message>
-        <source>Keep the microphone where you listen, and quiet around. The speakers play their notes in turn.</source>
-        <translation>Mantenha o microfone onde ouve e faça silêncio. As colunas tocam as suas notas à vez.</translation>
+        <source>Keep the microphone where you listen. The speakers play all at once: the higher the knocks, the nearer the end.</source>
+        <translation>Mantenha o microfone onde ouve. As colunas tocam todas ao mesmo tempo: quanto mais agudas as batidas, mais perto do fim.</translation>
     </message>
     <message>
         <source>Keyboard shortcuts</source>
@@ -1695,6 +1695,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>Play / pause</source>
         <translation>Reproduzir / pausar</translation>
+    </message>
+    <message>
+        <source>Play a test sound</source>
+        <translation>Tocar um som de teste</translation>
     </message>
     <message>
         <source>Play all</source>

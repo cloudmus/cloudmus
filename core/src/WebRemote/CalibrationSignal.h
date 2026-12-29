@@ -3,9 +3,11 @@
 #include <QByteArray>
 #include <QList>
 
-#include <array>
+#include <memory>
 #include <optional>
 #include <span>
+
+#include "CalibrationCode.h"
 
 namespace WebRemote {
 
@@ -15,87 +17,102 @@ constexpr double speakerVolumeGain(int percent)
     return fraction * fraction * fraction;
 }
 
+// What everyone plays during a calibration, all at once: a shaker that carries
+// the speaker's code, and knocks on wood that tell the ear how near the end
+// is, the higher the nearer. When all is done, a chord. Times are in seconds
+// from the start.
 class CalibrationSignal {
 public:
-    static constexpr int minRounds = 4;
-    static constexpr int maxRounds = 8;
+    static constexpr int minWindows = 4;
+    static constexpr int maxWindows = 8;
+    // The anchor and the browser's playback clock need time to settle after
+    // switching streams, and a Bluetooth speaker sleeps through the start.
+    static constexpr double firstWindow = 5;
+    // With what it takes the settings to have an effect.
+    static constexpr double windowSpacing = CalibrationCode::windowSeconds + 2.6;
     // What must be left of the track after the signal: the player goes on to
     // the next one once this one is decoded, ahead of what is heard.
     static constexpr int marginMs = 2000;
-    static constexpr double chirpSeconds = 0.05;
-    static constexpr double strikeSeconds = 1;
     static constexpr double chordSeconds = 1.6;
+    // A browser with a Bluetooth speaker can be late by over a second, while
+    // the code tells it within its period.
+    static constexpr double earliest = -0.5;
 
     struct Speaker {
         // Shift the source in the opposite direction to the browser's offset
-        // so adjacent speakers keep their slots even at opposite slider limits.
+        // so everyone starts together even at opposite slider limits.
         double sourceShiftSeconds = 0;
     };
 
     struct Arrival {
-        std::array<std::optional<double>, maxRounds> delayMs;
-        std::array<std::optional<double>, maxRounds> power;
-        std::array<std::optional<double>, maxRounds> signalDb;
-        std::array<bool, maxRounds> clipped {};
-        // How far it went over what speakers and microphones still pass on
+        std::optional<double> delayMs;
+        std::optional<double> power;
+        std::optional<double> signalDb;
+        // Heard the same in each half of the window.
+        bool steady = false;
+        bool clipped = false;
+        // How far it all went over what speakers and microphones still pass on
         // in proportion.
-        std::array<double, maxRounds> overDb {};
-        // Something strong came when it could have, too blurred to be sure.
-        std::array<bool, maxRounds> doubtful {};
-        // For the log, when it isn't found: the strongest there was instead.
-        std::array<std::optional<double>, maxRounds> strayMs;
-        std::array<double, maxRounds> strayLevel {};
+        double overDb = 0;
+        // Something is there, too faint to be sure.
+        bool doubtful = false;
+        double peakDb = 0; // for the log
     };
-
     struct Detection {
         QList<Arrival> arrivals;
     };
 
-    // A positive correction makes a strike later. An unset entry skips a
-    // round in which the new settings were still taking effect.
-    using Corrections = QList<std::array<std::optional<double>, maxRounds>>;
-
-    enum class Quality {
-        Stable,
-        NotHeard,
-        Unsteady
+    // The knocks' height, from 0 to `top`, and since when.
+    struct Step {
+        double from;
+        int level;
     };
-    struct Measurement {
-        Quality quality;
-        double delayMs = 0;
-        double spreadMs = 0;
+    class Melody {
+    public:
+        static constexpr int top = 8;
+        Melody();
+        int levelAt(double seconds) const;
+        // One step a beat towards the level, from then on.
+        void head(double from, int level);
+        const QList<Step>& steps() const { return steps_; }
+
+    private:
+        QList<Step> steps_;
     };
 
-    CalibrationSignal(QList<Speaker> speakers, int rounds);
-    int rounds() const { return rounds_; }
-    double duration() const;
-    double slot(qsizetype speaker, int round) const;
-    // Whether the speaker is heard then, seconds from the start: a note is over
-    // for the ear before it is for the samples.
-    bool sounds(qsizetype speaker, double seconds) const;
-    double roundReadyAt(int round, const Corrections& corrections) const;
-    QByteArray playerFilter(double trackStart) const;
-    // With `chordAt`, seconds from trackStart, the chord there instead of the strikes.
-    QByteArray pcm(qsizetype speaker, qint64 trackStart, qint64 first, qint64 count,
+    explicit CalibrationSignal(QList<Speaker> speakers);
+    // Working out the codes for so many takes a second or so on a phone.
+    // They are kept, so do it on another thread first.
+    static void prepare(qsizetype speakers);
+    static bool prepared(qsizetype speakers);
+    // Up to the end of so many windows.
+    static double duration(int windows);
+    // Whether the speaker knocks then, as the ear has it.
+    static bool sounds(qsizetype speaker, double seconds);
+
+    // For mpv: the chord in place of what it plays, by the track's own time.
+    static QByteArray playerChordFilter(double at);
+    // Stereo, 16 bits. With `chordAt`, the chord there instead of all the rest.
+    QByteArray pcm(qsizetype speaker, qint64 first, qint64 count, const Melody& melody,
         std::optional<double> chordAt = std::nullopt) const;
-    static QByteArray playerChordFilter(double trackSeconds);
-    Detection detect(std::span<const float> samples, int sampleRate, double startInRecording,
-        const Corrections& corrections = {}, int completedRounds = maxRounds) const;
+
+    // By a window at `from` of the signal and at `fromInRecording`, with the
+    // corrections in effect by then: a positive one makes a speaker later.
+    Detection detect(std::span<const float> samples, int sampleRate, double fromInRecording, double from,
+        const QList<double>& correctionsMs) const;
 
     static constexpr double goodSignalDb = 12;
     static constexpr double fullSignalDb = 20;
 
-    // The player's (the first speaker's) rises and the guests' fall, so a
-    // guest that is late isn't taken for the player.
-    static double chirp(double seconds, qsizetype speaker = 0);
-    double strike(double seconds, qsizetype speaker, int round) const;
-    // All speakers together, once they are in step.
+    // One speaker's share, without the shift of its source.
+    double value(qsizetype speaker, double seconds, const Melody& melody = {}) const;
     static double chord(double seconds);
-    static Measurement measure(const Arrival& arrival, const Arrival* reference = nullptr);
+    // Two notes, to hear that a speaker works; mono, 16 bits.
+    static QByteArray testSound();
 
 private:
     QList<Speaker> speakers_;
-    int rounds_;
+    std::shared_ptr<const CalibrationCode> code_;
 };
 
 } // namespace WebRemote

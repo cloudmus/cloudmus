@@ -8,6 +8,7 @@ class Param {
     cancelScheduledValues(...args) { this.changes.push(["cancel", ...args]); }
     setValueAtTime(...args) { this.changes.push(["set", ...args]); }
     linearRampToValueAtTime(...args) { this.changes.push(["ramp", ...args]); }
+    setTargetAtTime(...args) { this.changes.push(["target", ...args]); }
 }
 
 class Node {
@@ -173,6 +174,20 @@ async function setup(t, {rate = 48000, latency = 0, outputRate = 1, timeRate = 1
                 this.sources.push(source);
             };
             source.stop = when => { source.stopsAt = when; };
+            return source;
+        }
+        notes = [];
+        createOscillator() {
+            const note = new Node();
+            note.start = when => { note.when = when; this.notes.push(note); };
+            note.stop = when => { note.stopsAt = when; };
+            return note;
+        }
+        constants = [];
+        createConstantSource() {
+            const source = new Node();
+            source.offset = {value: 1};
+            source.start = () => this.constants.push(source);
             return source;
         }
         get currentTime() { return Math.max(0, now - 1000 - stall) / 1000 * outputRate + slip(now); }
@@ -1202,6 +1217,29 @@ test("the log keeps the output's clocks from before a stumble", async t => {
     assert.ok(Math.abs(heardAfter - heardBefore - 40) < 3);
     assert.equal(sent.at(-1).correction, -30);
     assert.ok(Math.abs(sent.at(-1).rendered - 40) < 3);
+});
+
+test("the output never gets pure silence, which a browser would close it for", async t => {
+    const {context} = await setup(t);
+    assert.equal(context.constants.length, 1);
+    const {value} = context.constants[0].offset;
+    assert.ok(value > 0 && value < 1 / 32768);
+});
+
+test("a test sound is played once each time it's asked for", async t => {
+    const {context, player} = await setup(t);
+    assert.equal(context.notes.length, 0);
+    const asked = number => ({...event, test: {number, gain: 0.3}});
+    player.update(event);
+    assert.equal(context.notes.length, 0);
+    player.update(asked(4));
+    const once = context.notes.length;
+    assert.ok(once > 0);
+    assert.ok(context.notes.every(note => note.stopsAt > note.when));
+    player.update({...asked(4), volume: 7});
+    assert.equal(context.notes.length, once);
+    player.update(asked(5));
+    assert.equal(context.notes.length, 2 * once);
 });
 
 // What a listener hears when the output slips by `slip` s at 12 s: ms of

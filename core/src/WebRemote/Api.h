@@ -58,6 +58,8 @@ public:
     void setOwnSpeakerPlace(const QString& place) { speakers_.setOwnPlace(place); }
     void setOwnSpeakerOffset(double ms) { speakers_.setOwnOffset(ms); }
     void setOwnSpeakerTrim(int percent) { speakers_.setOwnTrim(percent); }
+    void testSpeaker(const QString& clientId) { speakers_.test(clientId); }
+    const QStringList& testedSpeakers() const { return speakers_.tested(); }
     void setGuestSpeaker(const QString& clientId, const QJsonObject& settings);
     // Switches the guest's part as a speaker. Only its page can start the sound,
     // so to switch it on is to ask the page.
@@ -97,6 +99,7 @@ signals:
     void speakerMembersChanged();
     void speakerLoadsChanged();
     void calibrationChanged();
+    void testedSpeakersChanged();
     // A guest found too quiet has turned its volume up.
     void calibrationRequested();
     void blockedGuestsChanged();
