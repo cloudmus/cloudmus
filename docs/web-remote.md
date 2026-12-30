@@ -276,9 +276,9 @@ changing the speaker setup interrupts the measurement.
 ### In step while the music plays
 
 A Bluetooth speaker's delay drifts by some 10 ms in a quarter of an hour, and the
-browser doesn't see it. The desktop's *Keep in step by the microphone while the
-music plays* (off by default; without it there is no code in the sound, and the
-microphone is left alone) checks once a minute and puts right who drifted: only
+browser doesn't see it. *Keep in step by the microphone while the music plays*, on
+the desktop and in the Android app (off by default; without it there is no code in
+the sound, and the microphone is left alone), checks once a minute and puts right who drifted: only
 the delays, never the volume (`SyncCheck`).
 
 - **The code** (`HiddenCode`) is a noise of each speaker's own with the music's
@@ -298,16 +298,27 @@ the delays, never the volume (`SyncCheck`).
   Before that the search finds how much each speaker's clock is off what its page
   tells, up to 320 ppm, by which drift takes out the most: a page's idea of its own
   clock wanders by 100–200 ppm, and at that hardly any music would come out.
-  In what remains `HiddenCodeSearch` finds the codes, up to 60 ms around. A peak
-  has a certainty; chance alone gives up to 6, and 7.5 counts as sure.
+  In what remains `HiddenCodeSearch` finds the codes, up to 120 ms around. One that
+  plays well before the rest keeps its music in there, over everybody's code, so once
+  it's found all is done anew with it in its place. A speaker not made out, up to three
+  times in a row, may be up to half a second off, as a browser opened anew comes without
+  its correction: its music is then still in what remains and tells the place, and its
+  code there tells whether it's the one. So is the player itself: a loud speaker far off
+  is taken for the music's place, and then it's the player that is missing. Those far
+  off are found one after another, the louder first, in up to five rounds, and who isn't
+  there is looked for in its own place again. A peak has a
+  certainty; chance alone gives up to 6, and 7.5 counts as sure.
 - **The correction** is against the player's own code, so the microphone's delay
   doesn't matter. Up to 6 ms is applied at once, and up to 25 ms if it was heard
   clearly (a certainty of 15); anything else only when the next window, which then
-  comes at once, finds the same. The state then says `glides`,
+  comes at once, finds the same, give or take 8 ms or, far off, a
+  quarter: an old phone's delay sways by tens of ms. The state then says `glides`,
   and the page slews there without a gap (up to 25 ms).
 - Where a speaker belongs: together with the player, as the calibration has it.
   After the owner changed a correction by hand, the ear is right: the next sure
-  window is what is kept from then on.
+  window is what is kept from then on, unless that's over 40 ms off the player: such an
+  echo is out of step and put right. A correction a page only remembered, and brought
+  along as it joined, isn't one of those: it's put right like any other.
 
 The line under the switch tells what the last check made of every speaker that
 isn't in step: corrected, to be checked again, not made out, not playing through,
@@ -316,6 +327,10 @@ row that hear the player clearly, the second at once, and it wasn't turned down:
 Bluetooth speaker that hung or lost its phone). The last turns the player's
 speaker button red as well. It also tells that there was no check for two and a
 half minutes of music.
+
+While it listens a little microphone is lit beside the switch, with what it hears,
+and on the player's speaker button; it's dim while what was heard is worked out
+(`RemoteControl::microphoneUse`; the calibration lights the button's too).
 
 With `CLOUDMUS_CALIBRATION_DIR` set, every window is kept in its `sync` folder for
 looking into (`docs/development.md`, "Looking into the check under the music").
@@ -326,6 +341,14 @@ In the Android app the phone's own microphone listens, without the system's
 gain control. The app asks for the permission when the calibration is first
 started, and keeps the screen on: Android gives silence to an app that isn't on
 the screen. The phone's own volume stays as it is.
+
+*Keep in step by the microphone while the music plays* asks for the same
+permission and listens with the screen off too, by a foreground service of the
+microphone type (`MicrophoneService`), with a notification. Android lets such a
+service start only while the app is on the screen. So it runs from the moment a
+speaker has joined, through a guest's absence of up to ten minutes, and is made up
+for at the next check with the app open; until then the line under the switch asks
+to open CloudMus.
 
 The page's part: the speaker button in its player opens a sheet with the switch,
 the place in the room and the correction, which that browser remembers.

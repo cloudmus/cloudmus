@@ -1,9 +1,6 @@
 package app.cloudmus.mobile;
 
 import android.app.Notification;
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
-import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
@@ -17,17 +14,12 @@ import android.os.IBinder;
 // the browser left the process in the background, and a phone short of memory
 // (Tecno's HiOS) unloaded it, the code with it. A foreground service of its
 // own, with its notification, for as long as the code is waited for
-// (MobileCore::SignInNotice); the source stops it by signing in, failing, or
+// (MobileCore::signInNotice); the source stops it by signing in, failing, or
 // its code expiring.
 public final class SignInService extends Service {
     private static final String TAG = "SignInService";
     private static final String CHANNEL_ID = "sign-in";
     private static final int NOTIFICATION_ID = 3;
-    private static final String EXTRA_TITLE = "title";
-    private static final String EXTRA_TEXT = "text";
-    private static final String EXTRA_CHANNEL = "channel";
-
-    private static String channelName = "";
 
     // From the core's thread: an empty title stops it.
     static void update(Context context, String title, String text, String channel) {
@@ -36,7 +28,7 @@ public final class SignInService extends Service {
             context.stopService(intent);
             return;
         }
-        intent.putExtra(EXTRA_TITLE, title).putExtra(EXTRA_TEXT, text).putExtra(EXTRA_CHANNEL, channel);
+        ServiceNotice.put(intent, title, text, channel);
         try {
             context.startForegroundService(intent);
         } catch (RuntimeException error) {
@@ -54,27 +46,7 @@ public final class SignInService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
-        String channel = intent.getStringExtra(EXTRA_CHANNEL);
-        NotificationManager manager = getSystemService(NotificationManager.class);
-        // Named in the app's language, and again when that changes.
-        if (channel != null && !channel.equals(channelName)) {
-            channelName = channel;
-            manager.createNotificationChannel(
-                new NotificationChannel(CHANNEL_ID, channel, NotificationManager.IMPORTANCE_LOW));
-        }
-        // The app as it was left, whatever is on top (the sign-in helper's
-        // screen too), as from the launcher.
-        Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
-        Notification notification = new Notification.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_cloudmus)
-            .setContentTitle(intent.getStringExtra(EXTRA_TITLE))
-            .setContentText(intent.getStringExtra(EXTRA_TEXT))
-            .setContentIntent(PendingIntent.getActivity(this, 2, open,
-                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT))
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setShowWhen(false)
-            .build();
+        Notification notification = ServiceNotice.build(this, intent, CHANNEL_ID, 2);
         try {
             // dataSync: waiting on the network for the token, the closest
             // of the types; mediaPlayback would claim music that isn't there.

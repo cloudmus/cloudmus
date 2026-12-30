@@ -23,7 +23,9 @@ public:
         std::optional<double> before = std::nullopt;
     };
     struct Options {
-        double reachSeconds = 0.06; // how late or early it's looked for
+        // How late or early it's looked for: a Bluetooth speaker's delay may
+        // jump by some 100 ms.
+        double reachSeconds = 0.12;
         // Over so long a stretch the way from the speaker to the microphone
         // counts as unchanged, clocks included.
         double steadySeconds = 3;
@@ -46,11 +48,17 @@ public:
     struct Result {
         std::vector<Found> speakers;
         double musicOutDb = 0; // how much quieter it got without the music
+        std::vector<float> rest; // the recording without the music
     };
 
     // How much later than played the music as a whole is heard, up to so much
     // either way: where to look for the codes at all.
     static double arrival(std::span<const float> recording, std::span<const float> music, double reachSeconds);
+
+    // Where a speaker plays that is further off than look() reaches: its music,
+    // not taken out, stands out in the rest. Whose it is only the code can tell.
+    static Found farOff(std::span<const float> rest, std::span<const float> music, double beyondSeconds,
+        double reachSeconds, const Options& options);
 
     // By how much each speaker's clock is off what is believed of it, ppm: above
     // zero, its music is heard later and later. It has to be made up for before

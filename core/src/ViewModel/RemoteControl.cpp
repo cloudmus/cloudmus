@@ -35,6 +35,7 @@ RemoteControl::RemoteControl(App::Core& core, QObject* parent)
     connect(&api_, &WebRemote::Api::speakerMembersChanged, this, &RemoteControl::updateSpeakers);
     connect(&api_, &WebRemote::Api::calibrationChanged, this, [this] {
         updateCalibrationHint();
+        updateMicrophoneUse();
         emit calibrationChanged();
     });
     connect(&api_, &WebRemote::Api::testedSpeakersChanged, this, &RemoteControl::testedSpeakersChanged);
@@ -46,6 +47,13 @@ RemoteControl::RemoteControl(App::Core& core, QObject* parent)
     connect(&core_.translator(), &I18n::Translator::languageChanged, this, &RemoteControl::updateCalibrationHint);
     connect(&core_.translator(), &I18n::Translator::languageChanged, this, &RemoteControl::updateSyncCheckHint);
     connect(&api_, &WebRemote::Api::syncCheckChanged, this, &RemoteControl::updateSyncCheckHint);
+    connect(&api_, &WebRemote::Api::syncCheckChanged, this, &RemoteControl::updateMicrophoneUse);
+    connect(&api_, &WebRemote::Api::syncCheckLevelChanged, this, &RemoteControl::syncCheckLevelChanged);
+    connect(&core_.translator(), &I18n::Translator::languageChanged, this, &RemoteControl::microphoneUseChanged);
+    // By the speakers' names, the language and the last check too, all of which change the hint.
+    for (const auto changed : { &RemoteControl::speakerLoadsChanged, &RemoteControl::speakersChanged,
+             &RemoteControl::syncCheckHintChanged, &RemoteControl::syncCheckChanged })
+        connect(this, changed, this, &RemoteControl::updateSpeakerTrouble);
     api_.setSyncCheckMicrophone(microphone());
     api_.setSyncCheck(syncCheck());
     api_.setBlockedGuests(core_.settings().webRemoteBlockedGuests());
@@ -140,7 +148,38 @@ QVariantMap RemoteControl::speakerNetwork() const
         { "text", tr("%1% · %2 Mbit/s").arg(percent).arg(QLocale().toString(mbps, 'f', 1)) }, { "hint", hint } };
 }
 
-QString RemoteControl::speakerTrouble() const
+void RemoteControl::updateMicrophoneUse()
+{
+    QString use;
+    if (api_.calibration().value("state") == QLatin1String("running"))
+        use = QStringLiteral("listening");
+    else if (const auto state = api_.syncCheck().value("state").toString(); state == u"listening" || state == u"looking")
+        use = state;
+    if (microphoneUse_ == use)
+        return;
+    microphoneUse_ = use;
+    emit microphoneUseChanged();
+}
+
+QString RemoteControl::microphoneUseText() const
+{
+    if (microphoneUse_ == u"listening")
+        return tr("The microphone is listening to the speakers.");
+    if (microphoneUse_ == u"looking")
+        return tr("Working out what the microphone heard.");
+    return { };
+}
+
+void RemoteControl::updateSpeakerTrouble()
+{
+    auto trouble = describeSpeakerTrouble();
+    if (speakerTrouble_ == trouble)
+        return;
+    speakerTrouble_ = std::move(trouble);
+    emit speakerTroubleChanged();
+}
+
+QString RemoteControl::describeSpeakerTrouble() const
 {
     QStringList silent;
     const auto found = syncCheck() ? api_.syncCheck().value("speakers").toMap() : QVariantMap();
@@ -273,6 +312,8 @@ QString RemoteControl::describeSyncCheck() const
     const auto error = status.value("error").toString();
     if (error == u"no_microphone")
         return tr("No microphone found.");
+    if (error == u"in_background")
+        return tr("Open CloudMus on the screen for a moment: only then may it start to use the microphone, and go on in the background.");
     if (!error.isEmpty())
         return tr("The system doesn't let CloudMus use the microphone.");
     const auto checkedAt = status.value("checkedAt").toDateTime();

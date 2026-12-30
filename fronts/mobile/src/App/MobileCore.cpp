@@ -4,6 +4,9 @@
 #include <QDir>
 #include <QUrl>
 
+#include <chrono>
+#include <utility>
+
 #include "PlaybackController.h"
 #include "ProxyRouting.h"
 #include "SidebarModel.h"
@@ -11,6 +14,10 @@
 #include "Sources.h"
 
 namespace App {
+
+namespace {
+constexpr std::chrono::minutes kListeningOutlivesGuests { 10 };
+} // namespace
 
 MobileCore::MobileCore(const Paths& paths, QObject* parent)
     : QObject(parent)
@@ -47,6 +54,16 @@ MobileCore::MobileCore(const Paths& paths, QObject* parent)
     core_.activePlaylist().setRefreshDelay(paths.refreshDelayMs);
     core_.sourceManager().setSpawnDelay(paths.spawnDelayMs);
     leaveUnstartedWhatAskedForSignIn();
+    listeningEnds_.setSingleShot(true);
+    listeningEnds_.setInterval(kListeningOutlivesGuests);
+    connect(&listeningEnds_, &QTimer::timeout, this, [this] {
+        listeningNotice_ = { };
+        emit listeningNoticeChanged();
+    });
+    for (const auto changed : { &ViewModel::RemoteControl::enabledChanged, &ViewModel::RemoteControl::speakersAllowedChanged,
+             &ViewModel::RemoteControl::speakersChanged, &ViewModel::RemoteControl::syncCheckChanged })
+        connect(&remoteControl(), changed, this, &MobileCore::updateListeningNotice);
+    connect(&core_.translator(), &I18n::Translator::languageChanged, this, &MobileCore::updateListeningNotice);
     applyPlaybackExperiments();
     // As the desktop's main() does: the streams go through a local relay.
     Net::bypassProxyForLoopback();
@@ -187,11 +204,11 @@ void MobileCore::leaveUnstartedWhatAskedForSignIn()
     });
 }
 
-MobileCore::SignInNotice MobileCore::signInNotice() const { return signInNotice_; }
+MobileCore::Notice MobileCore::signInNotice() const { return signInNotice_; }
 
 void MobileCore::updateSignInNotice()
 {
-    SignInNotice notice;
+    Notice notice;
     const Rpc::AuthStates& states = core_.authStates();
     const ViewModel::SidebarModel& model = core_.sources().model();
     // Only for the sign-in on screen (the app may be behind a browser then):
@@ -207,6 +224,31 @@ void MobileCore::updateSignInNotice()
         return;
     signInNotice_ = notice;
     emit signInNoticeChanged();
+}
+
+MobileCore::Notice MobileCore::listeningNotice() const { return listeningNotice_; }
+
+void MobileCore::updateListeningNotice()
+{
+    const auto& remote = remoteControl();
+    const bool on = remote.enabled() && remote.speakersAllowed() && remote.syncCheck();
+    if (on && remote.speakers().size() > 1)
+        listeningEnds_.stop();
+    else if (on && !listeningNotice_.title.isEmpty()) {
+        if (!listeningEnds_.isActive())
+            listeningEnds_.start();
+    } else {
+        listeningEnds_.stop();
+        if (!std::exchange(listeningNotice_, { }).title.isEmpty())
+            emit listeningNoticeChanged();
+        return;
+    }
+    const Notice notice { tr("Keeping the speakers in step"), tr("Once a minute the microphone listens to them"),
+        tr("Microphone") };
+    if (notice == listeningNotice_)
+        return;
+    listeningNotice_ = notice;
+    emit listeningNoticeChanged();
 }
 
 } // namespace App

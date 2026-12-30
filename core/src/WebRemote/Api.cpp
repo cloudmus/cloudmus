@@ -267,6 +267,7 @@ Api::Api(App::Core& core, QObject* parent)
     connect(&speakers_, &Speakers::loadsChanged, this, &Api::speakerLoadsChanged);
     connect(&speakers_, &Speakers::calibrationChanged, this, &Api::calibrationChanged);
     connect(&speakers_.syncCheck(), &SyncCheck::statusChanged, this, &Api::syncCheckChanged);
+    connect(&speakers_.syncCheck(), &SyncCheck::levelChanged, this, &Api::syncCheckLevelChanged);
     connect(&speakers_, &Speakers::testedChanged, this, &Api::testedSpeakersChanged);
     speakers_.setFormat(core_.settings().webRemoteSpeakerFormat());
     speakers_.setOwnTrim(core_.settings().webRemoteSpeakerTrim());

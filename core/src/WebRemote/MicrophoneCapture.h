@@ -3,6 +3,8 @@
 #include <QString>
 #include <QVariantList>
 
+#include <algorithm>
+#include <cmath>
 #include <functional>
 #include <memory>
 #include <vector>
@@ -10,6 +12,24 @@
 #include "SoundTimeline.h"
 
 namespace WebRemote {
+
+// What a microphone's meter shows by the peaks taken from it: 0 to 1, by
+// decibels, up at once and back slowly.
+class MicrophoneMeter {
+public:
+    void add(float peak)
+    {
+        constexpr double floorDb = -60;
+        constexpr double fall = 0.12;
+        const double now = peak > 0 ? std::clamp(1 - 20 * std::log10(double(peak)) / floorDb, 0.0, 1.0) : 0;
+        level_ = std::max(now, level_ - fall);
+    }
+    void reset() { level_ = 0; }
+    double level() const { return level_; }
+
+private:
+    double level_ = 0;
+};
 
 class MicrophoneCapture {
 public:

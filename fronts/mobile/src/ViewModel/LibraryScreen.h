@@ -157,7 +157,7 @@ public slots:
     void signOut();
     // The Library's page showing `sourceId`'s sign-in card came to the front,
     // or "": it left, or the views are gone. Only a sign-in on screen keeps the
-    // app from being unloaded while it's under way (MobileCore::SignInNotice).
+    // app from being unloaded while it's under way (MobileCore::signInNotice).
     void watchSignIn(const QString& sourceId);
 
 signals:

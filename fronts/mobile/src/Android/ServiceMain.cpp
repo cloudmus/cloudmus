@@ -98,6 +98,7 @@ jmethodID onBrowseResultMethod = nullptr;
 jmethodID onLibraryChangedMethod = nullptr;
 jmethodID onDownloadsMethod = nullptr;
 jmethodID onSignInMethod = nullptr;
+jmethodID onListeningMethod = nullptr;
 jmethodID onRemoteMethod = nullptr;
 jmethodID mediaVolumeMethod = nullptr;
 jmethodID setMediaVolumeMethod = nullptr;
@@ -490,6 +491,16 @@ QString microphoneRefusal()
     return text;
 }
 
+void reportNotice(jmethodID method, const char* what, const App::MobileCore::Notice& notice)
+{
+    JNIEnv* env = Android::Jni::env();
+    const jstring texts[] = { toJava(env, notice.title), toJava(env, notice.text), toJava(env, notice.channelName) };
+    env->CallStaticVoidMethod(bridgeClass, method, texts[0], texts[1], texts[2]);
+    Android::Jni::checkException(env, what);
+    for (const jstring text : texts)
+        env->DeleteLocalRef(text);
+}
+
 void reportRemote(App::MobileCore& core)
 {
     const auto& remote = core.remoteControl();
@@ -662,16 +673,12 @@ void runCore(QString filesDir, QString cacheDir, QString libraryDir, QString nat
     // A code being confirmed in a browser: the process is kept while it is
     // (SignInService), or a phone short of memory unloads it meanwhile.
     auto signIn = [&core] {
-        const App::MobileCore::SignInNotice notice = core.signInNotice();
-        JNIEnv* env = Android::Jni::env();
-        const jstring texts[]
-            = { toJava(env, notice.title), toJava(env, notice.text), toJava(env, notice.channelName) };
-        env->CallStaticVoidMethod(bridgeClass, onSignInMethod, texts[0], texts[1], texts[2]);
-        Android::Jni::checkException(env, "CoreBridge.onSignIn");
-        for (const jstring text : texts)
-            env->DeleteLocalRef(text);
+        reportNotice(onSignInMethod, "CoreBridge.onSignIn", core.signInNotice());
     };
     QObject::connect(&core, &App::MobileCore::signInNoticeChanged, &core, signIn);
+    // The microphone with the screen off (MicrophoneService).
+    QObject::connect(&core, &App::MobileCore::listeningNoticeChanged, &core,
+        [&core] { reportNotice(onListeningMethod, "CoreBridge.onListening", core.listeningNotice()); });
     auto remote = [&core] { reportRemote(core); };
     QObject::connect(&core.remoteControl(), &ViewModel::RemoteControl::enabledChanged, &core, remote);
     QObject::connect(&core.remoteControl(), &ViewModel::RemoteControl::clientsChanged, &core, remote);
@@ -800,6 +807,8 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*)
         bridgeClass, "onDownloads", "(ZZZLjava/lang/String;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;)V");
     onSignInMethod = env->GetStaticMethodID(
         bridgeClass, "onSignIn", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V");
+    onListeningMethod = env->GetStaticMethodID(
+        bridgeClass, "onListening", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V");
     onRemoteMethod = env->GetStaticMethodID(bridgeClass, "onRemote", "(ZI)V");
     mediaVolumeMethod = env->GetStaticMethodID(bridgeClass, "mediaVolume", "()I");
     setMediaVolumeMethod = env->GetStaticMethodID(bridgeClass, "setMediaVolume", "(I)V");

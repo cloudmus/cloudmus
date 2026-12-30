@@ -71,6 +71,7 @@ public:
     void startCalibration(const QString& microphone) { speakers_.startCalibration(microphone); }
     void cancelCalibration() { speakers_.cancelCalibration(); }
     const QVariantMap& syncCheck() const { return speakers_.syncCheck().status(); }
+    double syncCheckLevel() const { return speakers_.syncCheck().level(); }
     void setSyncCheck(bool on) { speakers_.syncCheck().setOn(on); }
     void setSyncCheckMicrophone(const QString& id) { speakers_.syncCheck().setMicrophone(id); }
     void setCalibrationCapture(std::unique_ptr<MicrophoneCapture> capture)
@@ -103,6 +104,7 @@ signals:
     void speakerLoadsChanged();
     void calibrationChanged();
     void syncCheckChanged();
+    void syncCheckLevelChanged();
     void testedSpeakersChanged();
     // A guest found too quiet has turned its volume up.
     void calibrationRequested();

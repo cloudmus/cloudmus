@@ -558,12 +558,21 @@ public final class CoreBridge {
     }
 
     // From the core, on its thread: a code being confirmed in a browser
-    // (MobileCore::SignInNotice); an empty title once there's none.
+    // (MobileCore::signInNotice); an empty title once there's none.
     @SuppressWarnings("unused")
     static void onSignIn(String title, String text, String channelName) {
         Context context = CmLog.context();
         if (context != null)
             SignInService.update(context, title, text, channelName);
+    }
+
+    // From the core, on its thread: the speakers are kept in step by the
+    // microphone (MobileCore::listeningNotice); an empty title once they aren't.
+    @SuppressWarnings("unused")
+    static void onListening(String title, String text, String channelName) {
+        Context context = CmLog.context();
+        if (context != null)
+            MicrophoneService.update(context, title, text, channelName);
     }
 
     // From the core, on its thread: web remote enabled state and open client count.

@@ -32,6 +32,7 @@
 #include "Core.h"
 #include "FakeUpstream.h"
 #include "MicrophoneCapture.h"
+#include "NowPlayingBar.h"
 #include "QrCodeView.h"
 #include "RemoteControl.h"
 #include "Settings.h"
@@ -464,7 +465,7 @@ private slots:
         send(events, "GET /api/events?animal=" + QUrl::toPercentEncoding(QStringLiteral("🦊")) + "&manual=1", { });
         QTRY_COMPARE(remote().clients(), 1);
         QTcpSocket join;
-        send(join, "POST /api/speaker", R"({"on":true})");
+        send(join, "POST /api/speaker", R"({"on":true,"formats":["flac"]})");
         QTRY_COMPARE(remote().speakers().size(), 2);
 
         QTemporaryDir directory;
@@ -472,14 +473,14 @@ private slots:
         const QString path = directory.filePath(QStringLiteral("silence.wav"));
         QFile file(path);
         QVERIFY(file.open(QIODevice::WriteOnly));
-        file.write(FakeUpstream::silence(40, 48000, 2));
+        file.write(FakeUpstream::silence(90, 48000, 2));
         file.close();
         auto& playback = core_->playback();
         playback.setOutput("null", 0);
         Track track { };
         track.id = QStringLiteral("silence");
         track.title = QStringLiteral("Silence");
-        track.durationMs = 40000;
+        track.durationMs = 90000;
         playback.loadQueue({ { QStringLiteral("fake"), track, false, path } }, 0);
         QTRY_VERIFY(playback.audioPlayer().calibrationPosition());
 
@@ -514,6 +515,30 @@ private slots:
         QVERIFY(!level->isVisible());
         QTRY_COMPARE(volumes[0]->value(), 100);
         QCOMPARE(core_->settings().webRemoteSpeakerTrim(), 100);
+
+        // Under the music too, once it listens; on the player's button as well.
+        auto* listening = panel->findChild<QWidget*>(QStringLiteral("speakerListening"));
+        QVERIFY(listening != nullptr && !listening->isVisible());
+        remote().setSyncCheck(true);
+        QTRY_VERIFY_WITH_TIMEOUT(listening->isVisible(), 20000);
+        QVERIFY(!level->isVisible());
+        QTRY_VERIFY(listening->findChild<QProgressBar*>()->value() > 600);
+        shoot(*panel, QStringLiteral("speakers-listening"));
+        Ui::NowPlayingBar bar;
+        auto* mark = bar.findChild<QLabel*>(QStringLiteral("microphoneMark"));
+        QVERIFY(mark != nullptr);
+        bar.setSpeakersState(true, true, { });
+        QVERIFY(mark->isHidden());
+        bar.setMicrophoneUse(remote().microphoneUse(), remote().microphoneUseText());
+        QVERIFY(!mark->isHidden());
+        QCOMPARE(mark->parentWidget()->toolTip(), remote().microphoneUseText());
+        bar.resize(1100, bar.sizeHint().height());
+        bar.show();
+        shoot(bar, QStringLiteral("bar-listening"));
+        remote().setSyncCheck(false);
+        QTRY_VERIFY(!listening->isVisible());
+        bar.setMicrophoneUse(remote().microphoneUse(), remote().microphoneUseText());
+        QVERIFY(mark->isHidden());
         panel->close();
         QTRY_VERIFY(panel.isNull());
     }

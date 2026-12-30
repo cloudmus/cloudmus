@@ -14,6 +14,7 @@ namespace WebRemote {
 namespace {
 
 constexpr double kFramesPerMs = HiddenCode::rate / 1000.0;
+constexpr int kMostPasses = 5;
 
 // Names for the file and the command line; one list for both ways.
 template <typename Tuning, typename Visit>
@@ -28,7 +29,11 @@ void eachNumber(Tuning& tuning, Visit&& visit)
     visit("clear", tuning.clear);
     visit("clearMs", tuning.clearMs);
     visit("agreeMs", tuning.agreeMs);
+    visit("agreePart", tuning.agreePart);
     visit("largestMs", tuning.largestMs);
+    visit("byEarMs", tuning.byEarMs);
+    visit("farSeconds", tuning.farSeconds);
+    visit("farSure", tuning.farSure);
     visit("reachSeconds", tuning.search.reachSeconds);
     visit("steadySeconds", tuning.search.steadySeconds);
     visit("echoSeconds", tuning.search.echoSeconds);
@@ -100,6 +105,7 @@ void SyncTuning::apply(const QJsonObject& changes)
     seconds = std::clamp(seconds, 8.0, 120.0);
     arrivalSeconds = std::clamp(arrivalSeconds, 0.05, 2.0);
     search.reachSeconds = std::clamp(search.reachSeconds, 0.01, 0.5);
+    farSeconds = std::clamp(farSeconds, 0.0, 0.8);
     search.steadySeconds = std::clamp(search.steadySeconds, 1.0, 60.0);
     search.echoSeconds = std::clamp(search.echoSeconds, 0.02, 0.4);
     search.early = std::clamp(search.early, 0.0, 0.2);
@@ -113,8 +119,13 @@ SyncTuning::Verdict SyncTuning::judge(double offMs, double certainty, std::optio
         return Verdict::InStep;
     if (off > largestMs)
         return Verdict::Doubtful;
-    const bool again = before && std::abs(*before - offMs) <= agreeMs;
+    const bool again = before && std::abs(*before - offMs) <= std::max(agreeMs, agreePart * off);
     return off <= trustedMs || (off <= clearMs && certainty >= clear) || again ? Verdict::Off : Verdict::Doubtful;
+}
+
+bool SyncTuning::byEar(double lateMs) const
+{
+    return std::abs(lateMs) <= byEarMs;
 }
 
 SyncWindow::Result SyncWindow::find() const
@@ -138,34 +149,82 @@ SyncWindow::Result SyncWindow::find() const
 
     // Then by the clocks as they are heard to go, not as the pages tell them.
     const double from = startMs - result.arrivalMs;
-    std::vector<std::vector<float>> believed;
-    for (size_t index = 0; index < speakers.size(); ++index)
-        believed.push_back(played(sounds[index], musicFirst, speakers[index].pace, from, recording.size()));
-    const auto drifts = HiddenCodeSearch::drifts(recording, believed, tuning.search);
-    believed.clear();
+    // One that plays well before the others keeps its music in the recording,
+    // over everybody's code: only what comes about when it's expected is taken
+    // out. So once such a one is found, all is done anew with it where it is.
+    std::vector<double> moved(speakers.size());
+    // Everybody may be in a place of their own, and the louder hide the others:
+    // they are found one after another. Whose music it is that stands out far
+    // off isn't known, so all that are missing are tried there; who turns out
+    // not to be is looked for in its own place again, now without that music.
+    std::vector<bool> settled(speakers.size());
+    for (int pass = 1;; ++pass) {
+        std::vector<double> starts;
+        for (const double seconds : moved)
+            starts.push_back(from - seconds * 1000);
+        std::vector<std::vector<float>> believed;
+        for (size_t index = 0; index < speakers.size(); ++index)
+            believed.push_back(played(sounds[index], musicFirst, speakers[index].pace, starts[index], recording.size()));
+        const auto drifts = HiddenCodeSearch::drifts(recording, believed, tuning.search);
+        believed.clear();
 
-    std::vector<HiddenCodeSearch::Speaker> wanted;
-    for (size_t index = 0; index < speakers.size(); ++index) {
-        const auto& speaker = speakers[index];
-        const auto first = musicFirst + HiddenCode::margin;
-        const auto code = HiddenCode::make(speaker.code, first, sounds[index]);
-        const auto pace = drifting(speaker.pace, from + double(recording.size()) / kFramesPerMs / 2, drifts[index]);
-        HiddenCodeSearch::Speaker made { played(sounds[index], musicFirst, pace, from, recording.size()),
-            played(code, first, pace, from, recording.size()) };
-        if (speaker.beforeMs)
-            made.before = *speaker.beforeMs / 1000;
-        wanted.push_back(std::move(made));
-        sounds[index] = {};
-    }
-    const auto found = HiddenCodeSearch::look(recording, wanted, tuning.search);
-    result.musicOutDb = found.musicOutDb;
-    const double player = found.speakers.front().lateSeconds;
-    result.playerMs = result.arrivalMs + player * 1000;
-    for (size_t index = 0; index < speakers.size(); ++index) {
-        const auto& one = found.speakers[index];
-        const double late = (one.lateSeconds - player) * 1000;
-        result.speakers[index] = { late, late - speakers[index].targetMs, one.certainty, drifts[index] + one.driftPpm,
-            one.sure && found.speakers.front().sure };
+        std::vector<HiddenCodeSearch::Speaker> wanted;
+        for (size_t index = 0; index < speakers.size(); ++index) {
+            const auto& speaker = speakers[index];
+            const auto first = musicFirst + HiddenCode::margin;
+            const auto code = HiddenCode::make(speaker.code, first, sounds[index]);
+            const auto pace = drifting(speaker.pace, starts[index] + double(recording.size()) / kFramesPerMs / 2, drifts[index]);
+            HiddenCodeSearch::Speaker made { played(sounds[index], musicFirst, pace, starts[index], recording.size()),
+                played(code, first, pace, starts[index], recording.size()) };
+            if (speaker.beforeMs)
+                made.before = *speaker.beforeMs / 1000 + moved.front() - moved[index];
+            wanted.push_back(std::move(made));
+        }
+        const auto found = HiddenCodeSearch::look(recording, wanted, tuning.search);
+        if (pass < kMostPasses && !(tuning.search.stop && *tuning.search.stop)) {
+            bool again = false;
+            bool another = false;
+            for (size_t index = 0; index < speakers.size(); ++index) {
+                const auto& one = found.speakers[index];
+                if (!one.sure)
+                    continue;
+                another = another || !settled[index];
+                settled[index] = true;
+                if (one.lateSeconds < -tuning.search.early / 2 || one.lateSeconds > tuning.search.echoSeconds / 2) {
+                    moved[index] += one.lateSeconds;
+                    again = true;
+                }
+            }
+            // The player as well, whatever is asked: a louder speaker far off is
+            // taken for the music's place, and then it's the player that is missing.
+            for (size_t index = 0; index < speakers.size(); ++index) {
+                if ((index && !speakers[index].anywhere) || settled[index])
+                    continue;
+                if (moved[index] != 0) {
+                    moved[index] = 0;
+                    again = again || another;
+                    continue;
+                }
+                const auto far = HiddenCodeSearch::farOff(
+                    found.rest, wanted[index].music, tuning.search.reachSeconds, tuning.farSeconds, tuning.search);
+                if (far.certainty >= tuning.farSure) {
+                    moved[index] = far.lateSeconds;
+                    again = true;
+                }
+            }
+            if (again)
+                continue;
+        }
+        result.musicOutDb = found.musicOutDb;
+        const double player = found.speakers.front().lateSeconds + moved.front();
+        result.playerMs = result.arrivalMs + player * 1000;
+        for (size_t index = 0; index < speakers.size(); ++index) {
+            const auto& one = found.speakers[index];
+            const double late = (one.lateSeconds + moved[index] - player) * 1000;
+            result.speakers[index] = { late, late - speakers[index].targetMs, one.certainty, drifts[index] + one.driftPpm,
+                one.sure && found.speakers.front().sure };
+        }
+        break;
     }
     return result;
 }
@@ -204,6 +263,8 @@ QString SyncWindow::save(const QString& directory) const
             { "pace", points } };
         if (speaker.beforeMs)
             one.insert("beforeMs", *speaker.beforeMs);
+        if (speaker.anywhere)
+            one.insert("anywhere", true);
         list.append(one);
     }
     const QJsonObject about { { "startMs", startMs }, { "musicFirst", musicFirst }, { "speakers", list },
@@ -247,6 +308,7 @@ std::optional<SyncWindow> SyncWindow::load(const QString& directory)
         if (one.contains("beforeMs"))
             speaker.beforeMs = one.value("beforeMs").toDouble();
         speaker.targetMs = one.value("targetMs").toDouble();
+        speaker.anywhere = one.value("anywhere").toBool();
         window.speakers.push_back(std::move(speaker));
     }
     return window.speakers.empty() ? std::nullopt : std::optional(std::move(window));

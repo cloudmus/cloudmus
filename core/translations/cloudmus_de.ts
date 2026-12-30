@@ -1219,6 +1219,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Das Mikrofon dort halten, wo Sie hören. Alle Lautsprecher spielen gleichzeitig: Je höher das Klopfen, desto näher das Ende.</translation>
     </message>
     <message>
+        <source>Keeping the speakers in step</source>
+        <translation>Lautsprecher werden synchron gehalten</translation>
+    </message>
+    <message>
         <source>Keyboard shortcuts</source>
         <translation>Tastenkürzel</translation>
     </message>
@@ -1613,6 +1617,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Einmal pro Minute sucht das Mikrofon unter der Musik nach einem unhörbaren Ton und korrigiert Lautsprecher, die auseinandergelaufen sind. Die Lautstärke bleibt, wie sie ist, und nichts Aufgenommenes verlässt dieses Gerät.</translation>
     </message>
     <message>
+        <source>Once a minute the microphone listens to them</source>
+        <translation>Einmal pro Minute hört das Mikrofon ihnen zu</translation>
+    </message>
+    <message>
         <source>Online</source>
         <translation>Online</translation>
     </message>
@@ -1643,6 +1651,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
     <message>
         <source>Open %1 on any device and enter this code:</source>
         <translation>Öffnen Sie %1 auf einem beliebigen Gerät und geben Sie diesen Code ein:</translation>
+    </message>
+    <message>
+        <source>Open CloudMus on the screen for a moment: only then may it start to use the microphone, and go on in the background.</source>
+        <translation>Öffne CloudMus kurz auf dem Bildschirm: Nur dann darf es das Mikrofon in Betrieb nehmen und im Hintergrund weiter nutzen.</translation>
     </message>
     <message>
         <source>Open CloudMus on this device to adjust: in the background it may not use the microphone.</source>
@@ -2523,6 +2535,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Die Lautstärke schwankte ständig: %1. In Ruhe erneut anpassen oder von Hand einstellen.</translation>
     </message>
     <message>
+        <source>The microphone is listening to the speakers.</source>
+        <translation>Das Mikrofon hört den Lautsprechern zu.</translation>
+    </message>
+    <message>
         <source>The music plays here too, together with the player. Keep this page open.</source>
         <translation>Die Musik spielt auch hier, zusammen mit dem Player. Diese Seite offen lassen.</translation>
     </message>
@@ -2929,6 +2945,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>With an Android phone</source>
         <translation>Mit einem Android-Telefon</translation>
+    </message>
+    <message>
+        <source>Working out what the microphone heard.</source>
+        <translation>Es wird ausgewertet, was das Mikrofon gehört hat.</translation>
     </message>
     <message>
         <source>Works with the window out of focus</source>

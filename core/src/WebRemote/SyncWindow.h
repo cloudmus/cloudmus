@@ -33,7 +33,18 @@ struct SyncTuning {
     double clearMs = 25;
     // (an old phone's Bluetooth drifts by some 5 ms from one to the next).
     double agreeMs = 8;
-    double largestMs = 150;
+    // Far off, two may differ by such a part, as an old phone's do: it's brought
+    // about to its place, and what is left is put right by the next.
+    double agreePart = 0.25;
+    double largestMs = 600;
+    // What the owner sets by hand is kept up to so far off the player: more is
+    // heard as an echo, which nobody wants.
+    double byEarMs = 40;
+    // How far from the rest one is looked for that nobody has made out yet: it
+    // came without a correction, or with an old one. Its music tells the place
+    // when it's so clear, and then its code whether it's the one.
+    double farSeconds = 0.5;
+    double farSure = 10;
     // Without it all is measured, saved and logged, and nothing changed.
     bool correct = true;
     HiddenCodeSearch::Options search;
@@ -45,6 +56,8 @@ struct SyncTuning {
     };
     // `before`: how far off it was found the last time, if that was doubtful.
     Verdict judge(double offMs, double certainty, std::optional<double> before) const;
+    // Whether a speaker so late was set so by ear, and not out of step.
+    bool byEar(double lateMs) const;
 
     QJsonObject toJson() const;
     // With what isn't there as it was.
@@ -63,6 +76,7 @@ struct SyncWindow {
         Pace pace;
         std::optional<double> beforeMs = std::nullopt; // against the player, last time
         double targetMs = 0; // where it belongs against the player
+        bool anywhere = false; // to be looked for far off as well
     };
     struct Found {
         double lateMs = 0; // against the player

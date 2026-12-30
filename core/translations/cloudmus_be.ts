@@ -1227,6 +1227,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Трымайце мікрафон там, дзе слухаеце. Калонкі граюць усе адразу: чым вышэй пастукванні, тым бліжэй канец.</translation>
     </message>
     <message>
+        <source>Keeping the speakers in step</source>
+        <translation>Падладжванне калонак</translation>
+    </message>
+    <message>
         <source>Keyboard shortcuts</source>
         <translation>Спалучэнні клавіш</translation>
     </message>
@@ -1621,6 +1625,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Раз на хвіліну мікрафон шукае пад музыкай нячутны гук і папраўляе калонкі, якія разышліся. Гучнасць не мяняецца, а запісанае не пакідае гэтую прыладу.</translation>
     </message>
     <message>
+        <source>Once a minute the microphone listens to them</source>
+        <translation>Раз на хвіліну мікрафон слухае іх</translation>
+    </message>
+    <message>
         <source>Online</source>
         <translation>У сетцы</translation>
     </message>
@@ -1651,6 +1659,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Open %1 on any device and enter this code:</source>
         <translation>Адкрыйце %1 на любой прыладзе і ўвядзіце гэты код:</translation>
+    </message>
+    <message>
+        <source>Open CloudMus on the screen for a moment: only then may it start to use the microphone, and go on in the background.</source>
+        <translation>Адкрыйце CloudMus на экране на хвілінку: толькі так ён можа пачаць слухаць мікрафон, а далей працягне ў фоне.</translation>
     </message>
     <message>
         <source>Open CloudMus on this device to adjust: in the background it may not use the microphone.</source>
@@ -2531,6 +2543,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Гучнасць увесь час мянялася: %1. Наладзьце яшчэ раз у цішыні або задайце яе ўручную.</translation>
     </message>
     <message>
+        <source>The microphone is listening to the speakers.</source>
+        <translation>Мікрафон слухае калонкі.</translation>
+    </message>
+    <message>
         <source>The music plays here too, together with the player. Keep this page open.</source>
         <translation>Музыка будзе іграць і тут, разам з плэерам. Не закрывайце старонку.</translation>
     </message>
@@ -2937,6 +2953,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>With an Android phone</source>
         <translation>З Android-тэлефона</translation>
+    </message>
+    <message>
+        <source>Working out what the microphone heard.</source>
+        <translation>Разбіраем, што пачуў мікрафон.</translation>
     </message>
     <message>
         <source>Works with the window out of focus</source>

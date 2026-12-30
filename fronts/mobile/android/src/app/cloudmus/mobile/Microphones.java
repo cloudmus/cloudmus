@@ -56,9 +56,21 @@ final class Microphones {
         Context context = CmLog.context();
         if (context == null)
             return "no_microphone";
-        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+        if (!permitted(context))
             return "microphone_denied";
-        // Only an app on the screen may; the UI is another process of ours.
+        if (onScreen(context)) {
+            MicrophoneService.startIfWanted(context);
+            return "";
+        }
+        return MicrophoneService.isRunning() ? "" : "in_background";
+    }
+
+    static boolean permitted(Context context) {
+        return context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    // The UI is another process of ours.
+    static boolean onScreen(Context context) {
         ActivityManager activities = context.getSystemService(ActivityManager.class);
         List<ActivityManager.RunningAppProcessInfo> processes
             = activities == null ? null : activities.getRunningAppProcesses();
@@ -66,9 +78,9 @@ final class Microphones {
             for (ActivityManager.RunningAppProcessInfo process : processes) {
                 if (process.uid == android.os.Process.myUid()
                     && process.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND)
-                    return "";
+                    return true;
             }
         }
-        return "in_background";
+        return false;
     }
 }

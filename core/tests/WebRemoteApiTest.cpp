@@ -101,6 +101,8 @@ public:
     {
         if (id != "synthetic")
             return QStringLiteral("no_microphone");
+        if (!refusal.isEmpty())
+            return refusal;
         ++starts;
         recording = {};
         recording.firstSample = Playback::SoundTimeline::Clock::now();
@@ -124,6 +126,7 @@ public:
     int stops = 0;
     bool lostSamples = false;
     float peak = 0;
+    QString refusal;
 };
 
 Track privateTrack(int index)
@@ -1279,8 +1282,13 @@ private slots:
         QVERIFY(plain.size() > 1000);
         QTest::qWait(300);
         QCOMPARE(microphone->starts, 0);
+        QVERIFY(remote().microphoneUse().isEmpty());
 
+        // An app off the screen, on Android: told of, and tried again soon.
+        microphone->refusal = QStringLiteral("in_background");
+        microphone->peak = 0.5F;
         remote().setSyncCheck(true);
+        const auto firstHint = remote().syncCheckHint();
         QTRY_VERIFY(speaker(events).value("tellsPace").toBool());
         QVERIFY(!remote().syncCheckHint().isEmpty());
         const auto coded = chunk();
@@ -1291,10 +1299,19 @@ private slots:
         QCOMPARE(pace("nonsense"), 400);
         QCOMPARE(request("POST", "/api/speaker/pace", key(), "{}", "X-CloudMus-Client: speakerB\r\n").status(), 403);
         // It listens once all plays steadily, and lets go as soon as it doesn't.
-        QTRY_COMPARE_WITH_TIMEOUT(microphone->starts, 1, 16000);
+        QTRY_VERIFY_WITH_TIMEOUT(remote().syncCheckHint() != firstHint, 16000);
+        QVERIFY(remote().microphoneUse().isEmpty());
+        microphone->refusal.clear();
+        QTRY_COMPARE_WITH_TIMEOUT(microphone->starts, 1, 8000);
+        QCOMPARE(remote().syncCheckHint(), firstHint);
         QCOMPARE(microphone->stops, 0);
+        QCOMPARE(remote().microphoneUse(), QStringLiteral("listening"));
+        QVERIFY(!remote().microphoneUseText().isEmpty());
+        QTRY_VERIFY(remote().syncCheckLevel() > 0.5);
         playback.togglePause();
         QTRY_COMPARE(microphone->stops, 1);
+        QTRY_VERIFY(remote().microphoneUse().isEmpty());
+        QCOMPARE(remote().syncCheckLevel(), 0.0);
 
         // Nobody hears a code in the low notes alone.
         QCOMPARE(request("POST", "/api/speaker", key(), R"({"place":"subwoofer"})", guest).status(), 204);

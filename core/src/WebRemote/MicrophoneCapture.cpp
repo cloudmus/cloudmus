@@ -196,8 +196,11 @@ public:
         deviceReady_ = false;
         recording_.samples.resize(written_);
         const double elapsed = std::chrono::duration<double>(lastEnd_ - recording_.firstSample).count();
+        // Android went over to silence without a word if the app has left the
+        // screen meanwhile.
+        const bool refused = access_.refusal && !access_.refusal().isEmpty();
         recording_.interrupted
-            = interrupted() || !written_ || std::abs(elapsed - double(written_) / kSampleRate) > 0.12;
+            = refused || interrupted() || !written_ || std::abs(elapsed - double(written_) / kSampleRate) > 0.12;
         return std::exchange(recording_, { });
     }
 

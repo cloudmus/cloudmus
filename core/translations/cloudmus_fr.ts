@@ -1219,6 +1219,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Gardez le micro là où vous écoutez. Les enceintes jouent toutes à la fois : plus les petits coups sont aigus, plus la fin est proche.</translation>
     </message>
     <message>
+        <source>Keeping the speakers in step</source>
+        <translation>Synchronisation des enceintes</translation>
+    </message>
+    <message>
         <source>Keyboard shortcuts</source>
         <translation>Raccourcis clavier</translation>
     </message>
@@ -1613,6 +1617,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Une fois par minute, le micro cherche un son caché sous la musique et corrige les enceintes qui se sont décalées. Le volume ne change pas et rien de ce qui est enregistré ne quitte cet appareil.</translation>
     </message>
     <message>
+        <source>Once a minute the microphone listens to them</source>
+        <translation>Une fois par minute, le microphone les écoute</translation>
+    </message>
+    <message>
         <source>Online</source>
         <translation>En ligne</translation>
     </message>
@@ -1643,6 +1651,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
     <message>
         <source>Open %1 on any device and enter this code:</source>
         <translation>Ouvrez %1 sur n’importe quel appareil et saisissez ce code :</translation>
+    </message>
+    <message>
+        <source>Open CloudMus on the screen for a moment: only then may it start to use the microphone, and go on in the background.</source>
+        <translation>Ouvrez CloudMus à l&apos;écran un instant : c&apos;est seulement ainsi qu&apos;il peut commencer à utiliser le microphone, puis continuer en arrière-plan.</translation>
     </message>
     <message>
         <source>Open CloudMus on this device to adjust: in the background it may not use the microphone.</source>
@@ -2523,6 +2535,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
         <translation>Le volume n&apos;a cessé de varier : %1. Recommencez dans le silence ou réglez-le à la main.</translation>
     </message>
     <message>
+        <source>The microphone is listening to the speakers.</source>
+        <translation>Le microphone écoute les enceintes.</translation>
+    </message>
+    <message>
         <source>The music plays here too, together with the player. Keep this page open.</source>
         <translation>La musique joue aussi ici, avec le lecteur. Laissez cette page ouverte.</translation>
     </message>
@@ -2929,6 +2945,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
     <message>
         <source>With an Android phone</source>
         <translation>Avec un téléphone Android</translation>
+    </message>
+    <message>
+        <source>Working out what the microphone heard.</source>
+        <translation>Analyse de ce que le microphone a entendu.</translation>
     </message>
     <message>
         <source>Works with the window out of focus</source>

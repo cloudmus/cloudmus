@@ -820,12 +820,13 @@ void MainWindow::bindNowPlaying()
         nowPlayingBar_->setSpeakersState(remoteControl_.enabled() && remoteControl_.speakersAllowed(),
             remoteControl_.speakers().size() > 1,
             remoteControl_.speakerTrouble());
+        nowPlayingBar_->setMicrophoneUse(remoteControl_.microphoneUse(), remoteControl_.microphoneUseText());
     };
     connect(&remoteControl_, &ViewModel::RemoteControl::enabledChanged, this, showSpeakers);
     connect(&remoteControl_, &ViewModel::RemoteControl::speakersAllowedChanged, this, showSpeakers);
     connect(&remoteControl_, &ViewModel::RemoteControl::speakersChanged, this, showSpeakers);
-    connect(&remoteControl_, &ViewModel::RemoteControl::speakerLoadsChanged, this, showSpeakers);
-    connect(&remoteControl_, &ViewModel::RemoteControl::syncCheckHintChanged, this, showSpeakers);
+    connect(&remoteControl_, &ViewModel::RemoteControl::speakerTroubleChanged, this, showSpeakers);
+    connect(&remoteControl_, &ViewModel::RemoteControl::microphoneUseChanged, this, showSpeakers);
     showSpeakers();
 
     // ...and what it says is shown: the toolbar, the hero panel (the

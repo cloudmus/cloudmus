@@ -282,4 +282,11 @@ ColumnLayout {
         platform: room.platform
         visible: room.speakers.length > 1 && room.remote !== null && room.remote.calibrationAvailable === true
     }
+
+    SpeakerSyncCheck {
+        Layout.fillWidth: true
+        remote: room.remote
+        platform: room.platform
+        visible: calibration.visible
+    }
 }
