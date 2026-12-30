@@ -391,6 +391,7 @@ ApplicationWindow {
             onArtistRequested: window.openPlayingArtist()
             onAlbumRequested: window.openPlayingAlbum()
             onCopyRequested: (text) => window.copy(text)
+            onSpeakersRequested: speakerSheet.open()
             Component.onCompleted: window.mainPageItem = this
         }
     }

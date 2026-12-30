@@ -24,6 +24,7 @@ Page {
     // which is see-through.
     readonly property bool auraUnderStatusBar: wide
     readonly property bool auraSpansStatusBar: false
+    signal speakersRequested()
     signal nowPlayingRequested()
     signal nowPlayingCloseRequested()
     // A finger moving it: where it'd be (0 .. 1); let go, at what speed upwards,
@@ -462,6 +463,27 @@ Page {
                     page.trackMenuRequested()
                 }
             }
+            // The speakers' button: beside the track's buttons in the source's
+            // row, in the corner on the track's screen, where those go down to
+            // the title. On a low screen the title's row is right under that
+            // corner, and it's beside the source's button instead.
+            property real _speakersShare: heroSpeakers.allowed ? 1 : 0
+            Behavior on _speakersShare { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+            readonly property real _speakersRoom: Theme.touch * _speakersShare
+            SpeakersButton {
+                id: heroSpeakers
+                objectName: "heroSpeakers"
+                readonly property real _listX: hero.width - page._heroMargin - width - page._awayButtons
+                readonly property real _trackX: trackPanel.compact ? heroGuests._splitX
+                                                                   : hero.width - page._heroMargin - width
+                x: _listX + (_trackX - _listX) * page.screenProgress
+                y: page._heroMargin + (sourceBar.height - height) / 2
+                remote: page.backend.remoteControl
+                opacity: hero._speakersShare
+                visible: opacity > 0
+                enabled: allowed
+                onClicked: page.speakersRequested()
+            }
             property real _guestsFold: heroGuests.hasGuests ? 1 : 0
             Behavior on _guestsFold { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
             SourceBar {
@@ -469,7 +491,7 @@ Page {
                 objectName: "sourceBar"
                 x: page._heroMargin
                 y: page._heroMargin
-                fullWidth: hero.width - page._heroMargin * 2 - page._awayButtons - Theme.dp(8)
+                fullWidth: hero.width - page._heroMargin * 2 - page._awayButtons - hero._speakersRoom - Theme.dp(8)
                 folded: Math.max(page._barFolded, hero._guestsFold)
                 library: page.library
                 onClicked: page.libraryRequested()
@@ -496,8 +518,13 @@ Page {
                 objectName: "heroRemoteGuests"
                 readonly property real _splitX: page._heroMargin + sourceBar.height + Theme.dp(4)
                 readonly property real _expandedX: hero.width - page._heroMargin - implicitWidth
+                                                 - (trackPanel.compact ? 0 : hero._speakersRoom)
                 x: _splitX + (_expandedX - _splitX) * page.screenProgress
                 y: page._heroMargin + (sourceBar.height - _badgeSize) / 2 - _headroom
+                // As in the source's row, the narrower place, in both modes: the
+                // icons don't gather and part as the screen turns.
+                maximumWidth: page.width - page._listFullWidth - page._heroMargin - _splitX
+                              - page._awayButtons - Theme.touch * (heroSpeakers.allowed ? 1 : 0)
                 hostVisible: page.wide && page.visible
                 remote: page.backend.remoteControl
                 bubbleParent: glassLayer

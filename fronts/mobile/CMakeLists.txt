@@ -289,6 +289,7 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/SpeakerCalibration.qml
         qml/SpeakerSyncCheck.qml
         qml/MicrophoneMark.qml
+        qml/SpeakersButton.qml
         qml/SpeakerMark.qml
         qml/SpeakerNetwork.qml
         qml/Meter.qml

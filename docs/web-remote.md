@@ -338,7 +338,9 @@ looking into (`docs/development.md`, "Looking into the check under the music").
 ### In the Android app
 
 In the Android app the phone's own microphone listens, without the system's
-gain control. The app asks for the permission when the calibration is first
+gain control. It isn't Android's fast capture: a GWM head unit wires that to its
+radio tuner, which is silent (`docs/plans/gwm-head-unit.md`, "Microphone"), and the
+microphone's delay doesn't matter here. The app asks for the permission when the calibration is first
 started, and keeps the screen on: Android gives silence to an app that isn't on
 the screen. The phone's own volume stays as it is.
 
