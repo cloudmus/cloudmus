@@ -161,6 +161,20 @@ private slots:
         QTRY_COMPARE(settings_->trackNotifications(), wanted);
     }
 
+    void holidayMoodIsOfferedOnlyInSeason()
+    {
+        const auto cleanup = qScopeGuard([]() { qputenv("CLOUDMUS_HOLIDAY", "0"); });
+        for (const bool season : { false, true }) {
+            qputenv("CLOUDMUS_HOLIDAY", season ? "1" : "0");
+            openAt(QStringLiteral("interface"));
+            // Built once shown.
+            QTRY_VERIFY(dialog_->findChild<QCheckBox*>(QStringLiteral("holidayMood")) != nullptr);
+            auto* check = dialog_->findChild<QCheckBox*>(QStringLiteral("holidayMood"));
+            QCOMPARE(check->isVisible(), season);
+            QVERIFY(check->isChecked());
+        }
+    }
+
     void closingSavesWhatIsStillPending()
     {
         open(Ui::SettingsDialog::ApplyMode::Instant);

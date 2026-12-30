@@ -8,6 +8,7 @@
 #include <functional>
 
 #include "Models.h"
+#include "Snow.h"
 #include "Transition.h"
 
 class QPushButton;
@@ -24,6 +25,7 @@ class CoverArtCache;
 }
 
 namespace ViewModel {
+class AudioPulse;
 class RemoteControl;
 }
 
@@ -59,6 +61,7 @@ class HeroPanel : public QWidget {
 
 public:
     explicit HeroPanel(Covers::CoverArtCache* coverCache, QWidget* parent = nullptr);
+    ~HeroPanel() override;
 
     void setPlaylist(const Playlist& playlist);
     void setNowPlaying(const Track& track);
@@ -84,6 +87,10 @@ public:
     void setFillMode(bool fill);
     // Connected web-remote guests shown at the bottom-left of the panel.
     void setRemoteControl(ViewModel::RemoteControl* remote);
+    // The holidays' snow on the playing track's cover: it jumps to the beats
+    // of `pulse`, held only while it falls.
+    void setPulse(ViewModel::AudioPulse* pulse);
+    Holiday::Snow& snow() { return snow_; }
     // Where the cover is, in the panel; empty if there's none.
     QRect coverRectInPanel() const { return coverRect_; }
 
@@ -124,6 +131,7 @@ protected:
     void mousePressEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
     void leaveEvent(QEvent* event) override;
+    void hideEvent(QHideEvent* event) override;
 
 private:
     struct Content {
@@ -155,6 +163,10 @@ private:
         QString icon; // a symbol before its first line; empty: none
     };
     void applyContent(const Content& content);
+    void holdPulse(bool hold);
+    bool snowHit(const QPoint& pos) const;
+    void paintSnowBehind(QPainter& painter) const;
+    void paintSnowInFront(QPainter& painter) const;
     void setTrack(const Track& track, bool showPlayButton);
     void regenerateSizedLayers();
     void renderBackground();
@@ -189,6 +201,9 @@ private:
         LayerTransition<TextLayer>& layer, const QString& text, const QString& icon = QString());
 
     Covers::CoverArtCache* coverCache_;
+    Holiday::Snow snow_;
+    ViewModel::AudioPulse* pulse_ = nullptr;
+    bool holdsPulse_ = false;
 
     QPushButton* playButton_ = nullptr; // needs real clicks — see the class doc
     CircularLoader* playLoader_ = nullptr;
@@ -233,6 +248,7 @@ private:
     Target hoveredLink_;
     Target pressedLink_;
     bool coverPressed_ = false;
+    bool snowPressed_ = false;
     Qt::MouseButton pressedButton_ = Qt::NoButton;
     bool isTrack_ = false;
     QString currentCoverUrl_;

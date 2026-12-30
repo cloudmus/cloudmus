@@ -50,6 +50,8 @@ int main(int argc, char** argv)
     QApplication app(argc, argv);
     // Anything a test saves goes to throwaway locations, not the user's.
     QStandardPaths::setTestModeEnabled(true);
+    // The same all the year round: the holidays come in the tests about them.
+    qputenv("CLOUDMUS_HOLIDAY", "0");
     int failures = 0;
     for (auto make : { Tests::makeWindowHostTest, Tests::makeFocusTest, Tests::makeHotkeysPageTest,
              Tests::makeBatteryPageTest, Tests::makeRemotePageTest, Tests::makeRemoteGuestsStripTest, Tests::makeSourcePageTest, Tests::makePreloadUiTest,

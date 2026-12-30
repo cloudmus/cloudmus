@@ -416,6 +416,10 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     // setTrackListVisible()).
     heroPanel_->setFillMode(true);
     heroPanel_->setRemoteControl(&remoteControl_);
+    heroPanel_->setPulse(&audioPulse_);
+    heroPanel_->snow().setAllowed(settings_.holidayMood());
+    heroPanel_->snow().setPlaying(nowPlaying_.playing());
+    connect(&nowPlaying_, &ViewModel::NowPlaying::playingChanged, &heroPanel_->snow(), &Holiday::Snow::setPlaying);
     connect(heroPanel_, &HeroPanel::playClicked, &activePlaylist_, &ViewModel::ActivePlaylist::play);
     heroPanel_->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(heroPanel_, &HeroPanel::customContextMenuRequested, this, &MainWindow::onHeroContextMenuRequested);
@@ -2539,7 +2543,7 @@ Rpc::Task<void> MainWindow::setTrackInPlaylistAsync(
 
 void MainWindow::showAboutDialog(App::DesktopCore& core)
 {
-    AboutDialog dialog(audioPulse_, logoSound_, core.updateScreen(), this);
+    AboutDialog dialog(audioPulse_, logoSound_, core.updateScreen(), this, settings_.holidayMood());
     about_ = &dialog;
     connect(&dialog, &AboutDialog::checkForUpdatesRequested, this, &MainWindow::checkForUpdatesRequested);
     connect(&dialog, &AboutDialog::updateRequested, this, &MainWindow::updateRequested);
@@ -2569,6 +2573,7 @@ void MainWindow::showSettingsDialog(const QString& openAt)
     // A language chosen on the General page, switched only now: every text
     // of this window and of the dialog is rebuilt by it.
     translator_.setLanguage(settings_.language());
+    heroPanel_->snow().setAllowed(settings_.holidayMood());
     // A glass change from the General page, applied only now: switching
     // it replaces this window (Ui::WindowHost::recreate()), not something
     // to do under a modal dialog parented to it.
