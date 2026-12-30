@@ -138,6 +138,8 @@ public:
     void setAddressProvider(std::function<QStringList()> provider);
     void setVolumeControl(WebRemote::VolumeControl control);
     void systemVolumeChanged();
+    // Whether the remote sets the device's volume (VolumeControl), not the player's.
+    bool hasSystemVolume() const { return api_.systemVolume() >= 0; }
 
 public slots:
     void setEnabled(bool on);

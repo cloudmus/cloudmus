@@ -84,6 +84,9 @@ public:
     void setVolumeControl(VolumeControl control);
     void setPlayerVolume(int percent);
     void volumeChanged(); // the system's was
+    // The one the remote sets; -1: it sets the player's own, as there is no
+    // other or speakers play along.
+    int systemVolume() const;
 
     // HttpServer's handler.
     void handle(Exchange* exchange);
@@ -142,7 +145,6 @@ private:
     void addCover(QJsonObject& object, const QString& sourceId, const std::optional<QString>& url);
     QString sourceName(const QString& sourceId) const;
     QString sourceHandle(const QString& sourceId);
-    int systemVolume() const;
     int playerVolume() const;
 
     int action(const QString& path, const QJsonObject& body, QString& activityText);
