@@ -443,6 +443,7 @@ Page {
                 remote: page.backend.remoteControl
                 overAura: true
                 swipeEnabled: page.gesturesEnabled
+                volumeOnCover: page.wide
                 volumeSwipe: page.wide && page.gesturesEnabled
                 platform: page.platform
                 // The level shows over the whole screen and blurs what's under it,

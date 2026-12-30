@@ -2128,6 +2128,7 @@ private slots:
         };
         drag(120);
         const int lowered = core.nowPlaying().volume();
+        QVERIFY(!panel->property("volumeShown").toBool());
         QVERIFY2(lowered > 0 && lowered < 90, qPrintable(QString::number(lowered)));
         // The next swipe goes on from there.
         drag(-60);
@@ -8322,7 +8323,12 @@ private slots:
         core.remoteControl().setSpeakerVolume(QStringLiteral("mobGuest_000001"), 40);
         QTRY_VERIFY(inRow(1, "speakerVolume") && inRow(1, "speakerVolume")->property("value").toInt() == 40);
         QCOMPARE(inRow(2, "speakerVolume")->property("value").toInt(), 100);
-        // Everyone's, in the player.
+        // Everyone's, in the player; not where a swipe on the cover sets it (a head unit).
+        QTRY_VERIFY(overall->isVisible());
+        auto* panel = window->findChild<QQuickItem*>(QStringLiteral("panel"));
+        QVERIFY(panel && panel->setProperty("volumeOnCover", true));
+        QTRY_VERIFY(!overall->isVisible());
+        panel->setProperty("volumeOnCover", false);
         QTRY_VERIFY(overall->isVisible());
         core.nowPlaying().setVolume(80);
         QTRY_COMPARE(overall->property("value").toInt(), 80);
@@ -8403,11 +8409,11 @@ private slots:
         core.remoteControl().setSpeakersAllowed(false);
         QTRY_COMPARE(core.remoteControl().speakers().size(), 1);
         QTRY_COMPARE(room->property("guestChosen").toBool(), false);
-        // Nothing left to adjust: it goes. The volume stays while it's low.
+        // Nothing left to adjust: it goes, and so does everyone's volume, low as it is.
         QTRY_VERIFY(!speakerSheet->property("visible").toBool());
-        QVERIFY(overall->isVisible());
-        core.nowPlaying().setVolume(100);
+        QVERIFY(core.nowPlaying().volume() < 100);
         QTRY_VERIFY(!overall->isVisible());
+        core.nowPlaying().setVolume(100);
 
         // Activity signal propagates over local and QtRO split modes.
         QTcpSocket actSock;
