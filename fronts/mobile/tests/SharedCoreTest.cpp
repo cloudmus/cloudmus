@@ -8455,6 +8455,122 @@ private slots:
         QVERIFY2(reportableErrors.isEmpty(), qPrintable(reportableErrors.join(QLatin1Char('\n'))));
     }
 
+    void wideScreenHasTheSpeakersButton_data()
+    {
+        QTest::addColumn<QSize>("size");
+        QTest::newRow("headunit") << QSize(1792, 1080);
+        QTest::newRow("smallunit") << QSize(1280, 720);
+        QTest::newRow("phoneonside") << QSize(900, 420);
+        QTest::newRow("smallphoneonside") << QSize(720, 330);
+    }
+
+    // A head unit has no Now Playing page: the way to the speakers is on the
+    // main screen, in both of its modes, clear of all that's around it.
+    void wideScreenHasTheSpeakersButton()
+    {
+        QFETCH(QSize, size);
+        QTemporaryDir dir;
+        App::MobileCore core({ dir.filePath("core.ini") });
+        Ui::Backend backend(core);
+        Ui::Platform platform(dir.path());
+        playFake(core);
+        // The settings are the other tests' too.
+        const auto reset = qScopeGuard([&] {
+            core.remoteControl().setSpeakersAllowed(false);
+            core.remoteControl().setEnabled(false);
+        });
+        core.remoteControl().setSpeakersAllowed(false);
+        core.remoteControl().setEnabled(true);
+        QTRY_VERIFY(core.remoteControl().port() > 0);
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("aura"), new Ui::AuraImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new Ui::CoverImageProvider);
+        engine.addImageProvider(QStringLiteral("emoji"), new Ui::EmojiImageProvider);
+        engine.addImageProvider(QStringLiteral("qr"), new Ui::QrImageProvider);
+        engine.setInitialProperties({
+            { "backend", QVariant::fromValue<QObject*>(&backend) },
+            { "platform", QVariant::fromValue<QObject*>(&platform) },
+        });
+        engine.loadFromModule("Cloudmus.Mobile", "Main");
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(size);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(startScreenGone(window));
+
+        auto* page = window->findChild<QQuickItem*>("playlist");
+        auto* button = window->findChild<QQuickItem*>("heroSpeakers");
+        auto* bar = window->findChild<QQuickItem*>("sourceBar");
+        auto* strip = window->findChild<QQuickItem*>("heroRemoteGuests");
+        auto* toggle = window->findChild<QObject*>("screenModeToggle");
+        auto* sheet = window->findChild<QObject*>("speakerSheet");
+        QVERIFY(page && button && bar && strip && toggle && sheet);
+        const auto turned = [&] { return page->property("screenProgress").toReal(); };
+        // As a test before may have left it.
+        if (turned() > 0)
+            QVERIFY(QMetaObject::invokeMethod(toggle, "clicked"));
+        QTRY_COMPARE(turned(), 0.0);
+
+        QVERIFY(!button->isVisible());
+        core.remoteControl().setSpeakersAllowed(true);
+        QTRY_COMPARE(button->opacity(), 1.0);
+
+        std::vector<std::unique_ptr<QTcpSocket>> guests;
+        const auto join = [&](int number, const QString& emoji) {
+            auto socket = std::make_unique<QTcpSocket>();
+            socket->setProxy(QNetworkProxy::NoProxy);
+            socket->connectToHost(QHostAddress::LocalHost, quint16(core.remoteControl().port()));
+            QVERIFY(socket->waitForConnected());
+            socket->write("GET /api/events?animal=" + QUrl::toPercentEncoding(emoji)
+                + "&manual=1 HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer "
+                + core.core().settings().webRemoteKey().toLatin1() + "\r\nX-CloudMus-Client: heroGuest_00000"
+                + QByteArray::number(number) + "\r\n\r\n");
+            guests.push_back(std::move(socket));
+        };
+        const QString shots = qEnvironmentVariable("CLOUDMUS_MOBILE_SHOTS");
+        const auto check = [&](const char* name) {
+            QTest::qWait(700);
+            if (!shots.isEmpty()) {
+                QDir().mkpath(shots);
+                window->grabWindow().save(
+                    QStringLiteral("%1/speakers-%2-%3.png").arg(shots, QTest::currentDataTag(), name));
+            }
+            const auto scene = [](QQuickItem* item) { return item->mapRectToScene(item->boundingRect()); };
+            QVERIFY(QRectF(QPointF(), QSizeF(size)).contains(scene(button)));
+            // The strip's own top is headroom for its bubbles: only across.
+            if (strip->isVisible()) {
+                const auto its = scene(strip);
+                QVERIFY2(its.right() <= scene(button).left() + 1 || its.left() >= scene(button).right() - 1,
+                    qPrintable(QStringLiteral("%1: over the guests").arg(QLatin1String(name))));
+            }
+            for (const char* other : { "sourceBar", "shuffleButton", "repeatButton", "trackMenuButton", "trackTitle",
+                     "trackCover" }) {
+                auto* item = window->findChild<QQuickItem*>(QLatin1String(other));
+                QVERIFY2(item, other);
+                QVERIFY2(!item->isVisible() || !scene(item).adjusted(1, 1, -1, -1).intersects(scene(button)),
+                    qPrintable(QStringLiteral("%1: over %2").arg(QLatin1String(name), QLatin1String(other))));
+            }
+        };
+        check("list");
+        for (int number = 1; number <= 3; ++number)
+            join(number, QStringList { QStringLiteral("🦊"), QStringLiteral("🐱"), QStringLiteral("🐼") }[number - 1]);
+        QTRY_COMPARE(strip->property("guests").toList().size(), 3);
+        check("list-guests");
+
+        QVERIFY(QMetaObject::invokeMethod(toggle, "clicked"));
+        QTRY_COMPARE(turned(), 1.0);
+        check("track-guests");
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+            button->mapToScene(button->boundingRect().center()).toPoint());
+        QTRY_VERIFY(sheet->property("opened").toBool());
+        QVERIFY(QMetaObject::invokeMethod(sheet, "close"));
+        QTRY_VERIFY(!sheet->property("visible").toBool());
+
+        QVERIFY(QMetaObject::invokeMethod(toggle, "clicked"));
+        QTRY_COMPARE(turned(), 0.0);
+        core.remoteControl().setSpeakersAllowed(false);
+        QTRY_VERIFY(!button->isVisible());
+    }
 
     // What a folder lists: folders first, names as a person counts them,
     // nothing hidden, only the kinds asked for; and why it lists nothing.

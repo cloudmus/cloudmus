@@ -24,7 +24,10 @@ Item {
     property real iconScale: 1.0
 
     readonly property var guests: remote && remote.connectedGuests ? remote.connectedGuests : []
-    readonly property int inlineLimit: remote && remote.inlineGuestLimit > 0 ? remote.inlineGuestLimit : 3
+    // What there is for the row: more guests than fit go into the group icon.
+    property real maximumWidth: Infinity
+    readonly property int inlineLimit: Math.min(remote && remote.inlineGuestLimit > 0 ? remote.inlineGuestLimit : 3,
+                                                Math.max(1, 1 + Math.floor((maximumWidth - _badgeSize) / _rowStep)))
     readonly property int activityMs: remote && remote.activityDisplayMs > 0 ? remote.activityDisplayMs : 2000
     readonly property bool stacked: guests.length > inlineLimit
     readonly property bool hasGuests: guests.length > 0

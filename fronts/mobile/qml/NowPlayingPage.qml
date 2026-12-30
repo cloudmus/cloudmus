@@ -224,27 +224,10 @@ Item {
                         font.pixelSize: Theme.fontBody
                         font.weight: Font.DemiBold
                     }
-                    IconButton {
+                    SpeakersButton {
                         objectName: "nowPlayingSpeakers"
-                        // Rarely needed: only once the owner lets guests play the sound.
-                        visible: page.backend.remoteControl !== null && page.backend.remoteControl.enabled === true
-                                 && page.backend.remoteControl.speakersAllowed === true
-                        iconName: "speaker"
-                        // Lit while somebody plays the sound along, red when it breaks
-                        // off, the network doesn't keep up or one has fallen silent.
-                        color: page.backend.remoteControl && page.backend.remoteControl.speakerTrouble ? Theme.danger
-                               : page.backend.remoteControl && page.backend.remoteControl.speakers
-                               && page.backend.remoteControl.speakers.length > 1 ? Theme.accent : "#FFFFFF"
-                        Accessible.name: qsTr("Speakers")
+                        remote: page.backend.remoteControl
                         onClicked: page.speakersRequested()
-                        MicrophoneMark {
-                            objectName: "nowPlayingMicrophone"
-                            remote: page.backend.remoteControl
-                            size: Theme.dp(16)
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            anchors.margins: Theme.dp(2)
-                        }
                     }
                     // The track's menu, opposite the arrow: beside the title there's
                     // no width to spare. No "stop and close" here: next to "collapse"

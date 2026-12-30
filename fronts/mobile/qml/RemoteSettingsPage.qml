@@ -160,7 +160,7 @@ SettingsSubpage {
                 }
             }
         }
-        // The player's button leads there too, on a phone; a head unit has only this.
+        // The player's button leads there too.
         SettingsRow {
             objectName: "remoteSpeakerRoom"
             shown: page.remoteEnabled && page.remote.speakersAllowed === true
