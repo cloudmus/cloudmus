@@ -315,6 +315,7 @@ add_library(cloudmus-ui STATIC
     src/Ui/TabOrder.cpp
     src/Ui/KeyActivation.cpp
     src/Ui/QueueListView.cpp
+    src/Ui/WheelSwipe.cpp
     src/Ui/CurrentTrackButton.cpp
     src/Ui/ThemeCrossfade.cpp
     src/Ui/Transition.cpp

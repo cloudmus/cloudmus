@@ -339,6 +339,180 @@ private slots:
         QVERIFY(rowImage(4) != before);
     }
 
+    void aRowDraggedSidewaysLeavesTheQueue()
+    {
+        swipe(4, view_->viewport()->width() * 2 / 5);
+        QTRY_COMPARE(view_->model()->rowCount(), kCount - 1);
+        QCOMPARE(title(4), QStringLiteral("t5"));
+        QCOMPARE(view_->currentIndex().row(), 4);
+        swipe(4, -view_->viewport()->width() * 2 / 5);
+        QTRY_COMPARE(view_->model()->rowCount(), kCount - 2);
+        QCOMPARE(title(4), QStringLiteral("t6"));
+    }
+
+    void aRowDraggedSidewaysALittleComesBack()
+    {
+        const int height = view_->sizeHintForRow(0);
+        swipe(4, height - 5);
+        QTest::qWait(400);
+        QCOMPARE(view_->model()->rowCount(), kCount);
+
+        // Further, but held there before it's let go: not thrown.
+        const int further = height + 10;
+        QVERIFY(further < view_->viewport()->width() / 4);
+        startSwipe(4, further);
+        QTest::qWait(200);
+        release(center(4) + QPoint(further, 0));
+        QTest::qWait(400);
+        QCOMPARE(view_->model()->rowCount(), kCount);
+        QCOMPARE(title(4), QStringLiteral("t4"));
+
+        swipe(4, further);
+        QTRY_COMPARE(view_->model()->rowCount(), kCount - 1);
+    }
+
+    void aSwipeTakesOnlyItsRowOutOfTheSelection()
+    {
+        click(4);
+        click(6, Qt::ControlModifier);
+        wheelSwipe(4, view_->viewport()->width() / 2);
+        QTRY_COMPARE(view_->model()->rowCount(), kCount - 1);
+        QCOMPARE(title(5), QStringLiteral("t6"));
+        QVERIFY(view_->selectionModel()->isSelected(view_->model()->index(5, 0)));
+        QCOMPARE(view_->selectionModel()->selectedRows().size(), 1);
+    }
+
+    void theCurrentRowCannotBeSwiped()
+    {
+        swipe(kPlaying, view_->viewport()->width() / 2);
+        wheelSwipe(kPlaying, view_->viewport()->width() / 2);
+        QTest::qWait(400);
+        QCOMPARE(view_->model()->rowCount(), kCount);
+    }
+
+    void theGripOnlyMoves()
+    {
+        const QRect row = view_->visualRect(view_->model()->index(4, 0));
+        const auto* delegate = qobject_cast<Ui::TrackRowDelegate*>(view_->itemDelegate());
+        QVERIFY(delegate);
+        const QPoint grip = delegate->gripHitRect(row).center();
+        QTest::mousePress(view_->viewport(), Qt::LeftButton, {}, grip);
+        moveTo(grip - QPoint(QApplication::startDragDistance() + 2, 0));
+        QVERIFY(view_->isDragging());
+        QVERIFY(!view_->isSwiping());
+        release(grip);
+        QCOMPARE(view_->model()->rowCount(), kCount);
+    }
+
+    void escapeCancelsASwipe()
+    {
+        const int far = view_->viewport()->width() / 2;
+        startSwipe(4, far);
+        QVERIFY(view_->isSwiping());
+        QTest::keyClick(view_, Qt::Key_Escape);
+        QVERIFY(!view_->isSwiping());
+        moveTo(center(4) + QPoint(far + 10, 0));
+        release(center(4) + QPoint(far + 10, 0));
+        QTest::qWait(400);
+        QCOMPARE(view_->model()->rowCount(), kCount);
+        QCOMPARE(view_->selectionModel()->selectedRows().size(), 1);
+    }
+
+    void aSwipeOfARowThatGoesOrPlaysIsCancelled()
+    {
+        const int far = view_->viewport()->width() / 2;
+        startSwipe(5, far);
+        QVERIFY(core_->activePlaylist().removeFromQueue(uid(5)));
+        QVERIFY(!view_->isSwiping());
+        release(center(5) + QPoint(far, 0));
+        QTest::qWait(400);
+        QCOMPARE(view_->model()->rowCount(), kCount - 1);
+
+        startSwipe(5, far);
+        core_->activePlaylist().playRow(5);
+        QVERIFY(!view_->isSwiping());
+        release(center(5) + QPoint(far, 0));
+        QTest::qWait(400);
+        QCOMPARE(view_->model()->rowCount(), kCount - 1);
+    }
+
+    void aFilteredListIsSwiped()
+    {
+        auto* filter = window_->findChild<QLineEdit*>(QStringLiteral("trackListFilter"));
+        filter->setText(QStringLiteral("t1"));
+        QTRY_VERIFY(view_->model()->rowCount() < kCount);
+        const int shown = view_->model()->rowCount();
+        QCOMPARE(title(2), QStringLiteral("t11"));
+        swipe(2, view_->viewport()->width() / 2);
+        QTRY_COMPARE(view_->model()->rowCount(), shown - 1);
+        QCOMPARE(title(2), QStringLiteral("t12"));
+        filter->clear();
+        QCOMPARE(view_->model()->rowCount(), kCount - 1);
+    }
+
+    void twoFingersSwipeARow()
+    {
+        const int far = view_->viewport()->width() / 2;
+        wheelSwipe(5, -far);
+        QTRY_COMPARE(view_->model()->rowCount(), kCount - 1);
+        QCOMPARE(title(5), QStringLiteral("t6"));
+
+        // What it goes on sending by itself is neither a swipe nor a scroll.
+        const QPoint pos = center(5);
+        wheel(pos, {}, Qt::ScrollBegin);
+        wheel(pos, { 30, 2 }, Qt::ScrollUpdate);
+        QVERIFY(view_->isSwiping());
+        wheel(pos, { far, -60 }, Qt::ScrollMomentum);
+        wheel(pos, {}, Qt::ScrollEnd);
+        QTest::qWait(400);
+        QCOMPARE(view_->model()->rowCount(), kCount - 1);
+        QCOMPARE(view_->verticalScrollBar()->value(), 0);
+    }
+
+    void twoFingersSwipeWhereTheSystemTellsNoEnd()
+    {
+        const QPoint pos = center(5);
+        for (int gone = 0; gone < view_->viewport()->width() / 2; gone += 25)
+            wheel(pos, { 25, 0 }, Qt::NoScrollPhase, QPoint(205, 0));
+        QVERIFY(view_->isSwiping());
+        QTRY_COMPARE(view_->model()->rowCount(), kCount - 1);
+        QCOMPARE(title(5), QStringLiteral("t6"));
+    }
+
+    void scrollingIsNoSwipe()
+    {
+        const QPoint pos = center(5);
+        const int far = view_->viewport()->width();
+        // Up and down first: it stays so.
+        wheel(pos, {}, Qt::ScrollBegin);
+        wheel(pos, { 5, -40 }, Qt::ScrollUpdate);
+        wheel(pos, { far, -40 }, Qt::ScrollUpdate);
+        QVERIFY(!view_->isSwiping());
+        wheel(pos, {}, Qt::ScrollEnd);
+        QTRY_VERIFY(view_->verticalScrollBar()->value() > 0);
+        // A mouse's wheel, tilted.
+        for (int i = 0; i < 20; ++i)
+            wheel(pos, {}, Qt::NoScrollPhase, QPoint(120, 0));
+        QVERIFY(!view_->isSwiping());
+        QTest::qWait(400);
+        QCOMPARE(view_->model()->rowCount(), kCount);
+    }
+
+    void aSwipeAtTheEndOfTheListTakesTheRightRow()
+    {
+        view_->scrollToBottom();
+        const int row = kCount - 2;
+        swipe(row, view_->viewport()->width() / 2);
+        QTRY_COMPARE(view_->model()->rowCount(), kCount - 1);
+        QCOMPARE(title(row), QStringLiteral("t39"));
+        QCOMPARE(view_->verticalScrollBar()->value(), view_->verticalScrollBar()->maximum());
+        // Another, with the rows still closing up.
+        swipe(row, view_->viewport()->width() / 2);
+        QTRY_COMPARE(view_->model()->rowCount(), kCount - 2);
+        QCOMPARE(title(row - 1), QStringLiteral("t37"));
+    }
+
+    // The last one: shuffle stays on, as a setting.
     void aShuffledQueueIsEditedInItsPlayOrder()
     {
         const auto queueOrder = [this] {
@@ -397,6 +571,34 @@ private:
         const QPoint target = center(to);
         startDrag(from, to);
         release(target);
+    }
+
+    void startSwipe(int row, int distance)
+    {
+        const QPoint from = center(row);
+        press(row);
+        moveTo(from + QPoint((distance < 0 ? -1 : 1) * (QApplication::startDragDistance() + 2), 0));
+        moveTo(from + QPoint(distance, 3));
+    }
+    void swipe(int row, int distance)
+    {
+        const QPoint to = center(row) + QPoint(distance, 3);
+        startSwipe(row, distance);
+        release(to);
+    }
+    void wheel(const QPoint& pos, const QPoint& pixels, Qt::ScrollPhase phase, const QPoint& angle = {})
+    {
+        QWheelEvent event(pos, view_->viewport()->mapToGlobal(pos), pixels, angle.isNull() ? pixels * 8 : angle,
+            Qt::NoButton, Qt::NoModifier, phase, false);
+        QApplication::sendEvent(view_->viewport(), &event);
+    }
+    void wheelSwipe(int row, int distance)
+    {
+        const QPoint pos = center(row);
+        wheel(pos, {}, Qt::ScrollBegin);
+        for (int i = 0; i < 10; ++i)
+            wheel(pos, { distance / 10, 1 }, Qt::ScrollUpdate);
+        wheel(pos, {}, Qt::ScrollEnd);
     }
 
     // Opens the row's menu and picks `text` from it; false if it's not there.

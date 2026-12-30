@@ -435,6 +435,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     trackListView_->setMouseTracking(true);
     trackListView_->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     trackListScroller_ = SmoothScroller::attach(trackListView_);
+    trackListView_->enableWheelSwipe(); // after the scroller: see WheelSwipe
     ScrollEdgeFade::attach(trackListView_, [] {
         const Theme::Palette& pal = Theme::palette();
         if (!Theme::glassEnabled())
