@@ -7,6 +7,7 @@
 
 #include <functional>
 
+#include "FrameClock.h"
 #include "Models.h"
 #include "Snow.h"
 #include "Transition.h"
@@ -165,6 +166,7 @@ private:
     void applyContent(const Content& content);
     void holdPulse(bool hold);
     bool snowHit(const QPoint& pos) const;
+    void paintBackdrop(QPainter& painter);
     void paintSnowBehind(QPainter& painter) const;
     void paintSnowInFront(QPainter& painter) const;
     void setTrack(const Track& track, bool showPlayButton);
@@ -202,6 +204,7 @@ private:
 
     Covers::CoverArtCache* coverCache_;
     Holiday::Snow snow_;
+    FrameTicker snowTicker_; // while the snow moves
     ViewModel::AudioPulse* pulse_ = nullptr;
     bool holdsPulse_ = false;
 
@@ -225,6 +228,10 @@ private:
     LayerTransition<QPixmap> backgroundLayer_;
     // Static edge falloff over the background layers (see paintEvent()).
     QPixmap edgeFade_;
+    // All of the backdrop as one picture, while the snow has the panel drawn on
+    // every frame: scaling and blending it anew each time is most of the work.
+    QPixmap backdrop_;
+    qint64 backdropOf_ = 0; // the background it was made of
     QColor edgeFadeColor_;
     LayerTransition<CoverLayer> coverLayer_;
     LayerTransition<TextLayer> titleLayer_;

@@ -60,14 +60,36 @@ private slots:
         QVERIFY(!Holiday::isHoliday(QDate(2027, 1, 15)));
         QVERIFY(!Holiday::isHoliday(QDate(2027, 7, 1)));
     }
-    void theDriftGrowsToItsLimit()
+    void theDriftShedsBeforeItGetsThick()
     {
         Snowfall snow = grown();
-        QVERIFY(snow.driftHeight() > 0.75);
-        run(snow, 600000);
-        // With what has just landed on top.
-        QVERIFY(top(snow) >= kCover.top() - kCover.width() * Snowfall::kDriftShare - 8);
-        QVERIFY(top(snow) < kCover.top() - 20);
+        int slides = 0;
+        bool sliding = false;
+        for (int at = 0; at < 600000; at += 33) {
+            snow.step(33);
+            // Some of it always stays, and it never gets to its full height.
+            QVERIFY(snow.driftHeight() > 0.2);
+            QVERIFY(snow.driftHeight() < 0.9);
+            const bool now = !snow.avalanche().isEmpty();
+            slides += now && !sliding;
+            sliding = now;
+        }
+        QVERIFY2(slides >= 5 && slides <= 50, qPrintable(QString::number(slides)));
+    }
+    void aShedPieceLeavesTheRest()
+    {
+        Snowfall snow = grown();
+        run(snow, 2000); // whatever was sliding is down
+        const auto before = snow.drift();
+        snow.shed();
+        run(snow, 1500);
+        const auto after = snow.drift();
+        QCOMPARE(after.size(), before.size());
+        int lower = 0;
+        for (qsizetype i = 0; i < before.size(); ++i)
+            lower += after[i].top > before[i].top + 5;
+        QVERIFY(lower > before.size() / 10);
+        QVERIFY(lower < before.size() * 6 / 10);
     }
     void theDriftKeepsToItsHeadroom()
     {
@@ -139,17 +161,34 @@ private slots:
         snow.setAllowed(true);
         snow.setPlaying(true);
         snow.setTrack(QStringLiteral("a"));
-        QVERIFY(!snow.isRunning());
+        QVERIFY(!snow.running());
         snow.setShown(true);
-        QVERIFY(snow.isRunning());
+        QVERIFY(snow.running());
         QVERIFY(snow.wantsBeats());
         snow.setShown(false);
-        QVERIFY(!snow.isRunning());
+        QVERIFY(!snow.running());
         QVERIFY(!snow.wantsBeats());
         QCOMPARE(wants.count(), 2);
         snow.setShown(true);
         snow.setPlaying(false);
         QVERIFY(!snow.wantsBeats());
+    }
+    void stopsOnceSettledAfterAPause()
+    {
+        Snow snow;
+        snow.setScene(kSize, kCover, 100);
+        snow.setAllowed(true);
+        snow.setPlaying(true);
+        snow.setShown(true);
+        snow.setTrack(QStringLiteral("a"));
+        QTest::qWait(50);
+        snow.frame();
+        QVERIFY(!snow.snowfall().falling().isEmpty());
+        snow.setPlaying(false);
+        QVERIFY(snow.running());
+        // As the display would, to the last flake.
+        QTRY_VERIFY((snow.frame(), !snow.running()));
+        QVERIFY(snow.snowfall().falling().isEmpty());
     }
     void nothingWhenOffOrOutOfSeason()
     {
@@ -158,13 +197,13 @@ private slots:
         snow.setPlaying(true);
         snow.setShown(true);
         snow.setTrack(QStringLiteral("a"));
-        QVERIFY(!snow.isRunning()); // not allowed
+        QVERIFY(!snow.running()); // not allowed
         qputenv("CLOUDMUS_HOLIDAY", "0");
         snow.setAllowed(true);
-        QVERIFY(!snow.isRunning());
+        QVERIFY(!snow.running());
         qputenv("CLOUDMUS_HOLIDAY", "1");
         snow.setTrack(QStringLiteral("b"));
-        QVERIFY(snow.isRunning());
+        QVERIFY(snow.running());
     }
     void liesStillWhileSavingPower()
     {
@@ -175,7 +214,7 @@ private slots:
         snow.setShown(true);
         snow.setTrack(QStringLiteral("a"));
         Power::PowerSaver::instance().setMode(Power::PowerSaver::Mode::On);
-        QVERIFY(!snow.isRunning());
+        QVERIFY(!snow.running());
         QVERIFY(!snow.wantsBeats());
         QVERIFY(!snow.snowfall().drift().isEmpty());
         QVERIFY(snow.snowfall().falling().isEmpty());

@@ -46,9 +46,11 @@ public:
         qreal bottom = 0;
     };
 
-    // The drift's height at the most, of the cover's side.
+    // Where its height tends, of the cover's side. It doesn't get there while
+    // snow falls: past kShedShare of it a piece slides off, leaving some.
     static constexpr qreal kDriftShare = 0.16;
-    // By then nearly all of it is there.
+    static constexpr qreal kShedShare = 0.6;
+    // How long it would take to nearly get there.
     static constexpr qreal kGrowMs = 180000;
 
     explicit Snowfall(quint32 seed = QRandomGenerator::global()->generate());
@@ -64,6 +66,8 @@ public:
     void beat(float strength);
     // The drift slides down, giving way first at `x`; unset: anywhere.
     void collapse(std::optional<qreal> x = std::nullopt);
+    // A piece of it at its highest place does, a thin layer staying there.
+    void shed();
 
     // On the drift, or as near as `slop` over it.
     bool hitsDrift(const QPointF& point, qreal slop = 0) const;
@@ -125,6 +129,7 @@ private:
     void stepFlakes(qreal dtMs);
     void stepDrift(qreal dtMs);
     void stepSlide(qreal dtMs);
+    void slideFrom(qreal x);
     void land(qreal x, qreal radius);
 
     QRandomGenerator random_;
@@ -142,11 +147,15 @@ private:
     QList<Grain> grains_;
     QList<Landed> landed_;
     QList<Chunk> chunks_;
-    // An avalanche going on: for how long, when each column goes, and which have.
+    // An avalanche going on: whether of all the drift, for how long, when each
+    // column goes, which have, and the height each is left with.
     bool sliding_ = false;
+    bool whole_ = false;
     qreal slideMs_ = 0;
     QList<qreal> slideAtMs_;
     QList<bool> gone_;
+    QList<qreal> left_;
+    qreal nextShedMs_ = 0; // not before, of timeMs_
 };
 
 } // namespace Holiday

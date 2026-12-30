@@ -103,6 +103,8 @@ public:
     // any) is at rest and no leaving layers remain.
     void setOnSettled(std::function<void()> onSettled) { onSettled_ = std::move(onSettled); }
 
+    bool settled() const { return leaving_.empty() && (!current_ || !current_->anim); }
+
     T* current() { return current_ ? &current_->value : nullptr; }
     const T* current() const { return current_ ? &current_->value : nullptr; }
 
@@ -176,7 +178,7 @@ private:
             current_->anim.release()->deleteLater();
         }
         target_->update();
-        if (onSettled_ && leaving_.empty() && (!current_ || !current_->anim))
+        if (onSettled_ && settled())
             onSettled_();
     }
 

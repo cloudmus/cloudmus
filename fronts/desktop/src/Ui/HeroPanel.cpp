@@ -184,6 +184,13 @@ HeroPanel::HeroPanel(Covers::CoverArtCache* coverCache, QWidget* parent)
     });
 
     connect(&snow_, &Holiday::Snow::changed, this, qOverload<>(&QWidget::update));
+    connect(&snowTicker_, &FrameTicker::frame, &snow_, &Holiday::Snow::frame);
+    connect(&snow_, &Holiday::Snow::runningChanged, this, [this](bool running) {
+        if (running)
+            snowTicker_.start();
+        else
+            snowTicker_.stop();
+    });
     connect(&snow_, &Holiday::Snow::wantsBeatsChanged, this, &HeroPanel::holdPulse);
 
     setMouseTracking(true); // the artist and the album are links
@@ -616,13 +623,8 @@ void HeroPanel::relayout()
     update();
 }
 
-void HeroPanel::paintEvent(QPaintEvent* event)
+void HeroPanel::paintBackdrop(QPainter& painter)
 {
-    Q_UNUSED(event);
-    QPainter painter(this);
-    painter.setRenderHint(QPainter::Antialiasing);
-    painter.setRenderHint(QPainter::SmoothPixmapTransform);
-
     backgroundLayer_.forEach([&](const QPixmap& pixmap, const LayerState& state) {
         painter.setOpacity(state.opacity);
         painter.drawPixmap(rect(), pixmap);
@@ -642,6 +644,33 @@ void HeroPanel::paintEvent(QPaintEvent* event)
     painter.drawPixmap(rect(), edgeFade_);
 
     Covers::paintMeshAuraVignette(painter, rect());
+}
+
+void HeroPanel::paintEvent(QPaintEvent* event)
+{
+    Q_UNUSED(event);
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+
+    const QPixmap* background = backgroundLayer_.current();
+    const QColor edgeColor = palette().color(QPalette::Window);
+    if (!snow_.running() || !background || !backgroundLayer_.settled()) {
+        backdrop_ = QPixmap();
+        paintBackdrop(painter);
+    } else {
+        const QSize pixels = size() * devicePixelRatioF();
+        if (backdrop_.size() != pixels || backdropOf_ != background->cacheKey() || edgeFadeColor_ != edgeColor) {
+            backdrop_ = QPixmap(pixels);
+            backdrop_.setDevicePixelRatio(devicePixelRatioF());
+            backdrop_.fill(Qt::transparent);
+            QPainter onto(&backdrop_);
+            onto.setRenderHint(QPainter::SmoothPixmapTransform);
+            paintBackdrop(onto);
+            backdropOf_ = background->cacheKey();
+        }
+        painter.drawPixmap(0, 0, backdrop_);
+    }
 
     paintSnowBehind(painter);
 
@@ -721,10 +750,11 @@ void HeroPanel::paintSnowInFront(QPainter& painter) const
     using Column = Holiday::Snowfall::Column;
     const QList<Column> drift = snow_.snowfall().drift();
     if (!drift.isEmpty()) {
-        const auto outline = [&drift](const std::function<qreal(const Column&)>& below) {
+        const auto outline = [&drift](auto above, auto below) {
             QPolygonF polygon;
+            polygon.reserve(drift.size() * 2);
             for (const Column& column : drift)
-                polygon.append(QPointF(column.x, column.top));
+                polygon.append(QPointF(column.x, above(column)));
             for (auto column = drift.crbegin(); column != drift.crend(); ++column)
                 polygon.append(QPointF(column->x, below(*column)));
             return polygon;
@@ -732,16 +762,20 @@ void HeroPanel::paintSnowInFront(QPainter& painter) const
         painter.save();
         painter.setPen(Qt::NoPen);
         // Its lower edge dissolves along its own shape: see-through layers, each
-        // reaching less far down than the one before.
+        // reaching less far down than the one before. Only that edge, and a little
+        // under the body for no seam: filled up to the top, they'd cost more than
+        // the rest of the panel.
+        const auto underBody = [](const Column& column) { return std::max(column.top, column.edge - 1.5); };
         QColor hem = Holiday::kSnowBottom;
         hem.setAlphaF(0.36f);
         painter.setBrush(hem);
         for (int layer = kSnowHemLayers; layer > 0; --layer) {
-            painter.drawPolygon(outline([layer](const Column& column) {
+            painter.drawPolygon(outline(underBody, [layer](const Column& column) {
                 return column.edge + (column.bottom - column.edge) * layer / kSnowHemLayers;
             }));
         }
-        const QPolygonF body = outline([](const Column& column) { return column.edge; });
+        const QPolygonF body = outline(
+            [](const Column& column) { return column.top; }, [](const Column& column) { return column.edge; });
         const QRectF bounds = body.boundingRect();
         QLinearGradient white(bounds.topLeft(), bounds.bottomLeft());
         white.setColorAt(0, Holiday::kSnowTop);

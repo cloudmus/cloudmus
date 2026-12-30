@@ -215,6 +215,10 @@ Item {
             return true
         }
     }
+    FrameAnimation {
+        running: snowfall.running
+        onTriggered: snowfall.frame()
+    }
     onSnowRectChanged: snowfall._place()
     onSwipedSidewaysChanged: if (swipedSideways) snowfall.collapse()
     Connections {

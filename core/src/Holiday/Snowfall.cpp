@@ -22,10 +22,15 @@ constexpr qreal kGustFallMs = 310;
 constexpr qreal kGrowthMs = 75000;
 constexpr qreal kSinkMs = kGrowthMs / 9;
 constexpr qreal kHemReach = 7.6;
+// Pieces that slide off by themselves: how far apart in time, how much of the
+// cover's width each takes, and what share of the height stays there.
+constexpr qreal kShedEveryMs[] = { 12000, 26000 };
+constexpr qreal kShedWidth[] = { 0.28, 0.5 };
+constexpr qreal kShedLeaves[] = { 0.2, 0.4 };
 constexpr int kGrains = 95;
 constexpr int kMaxChunks = 260;
 // The drift that lies there while power is saved.
-constexpr qreal kStillShare = 0.7;
+constexpr qreal kStillShare = 0.5;
 // Lower than this there's nothing to see, or to hit.
 constexpr qreal kLeastDrift = 0.4;
 constexpr qreal kLeastHit = 1.5;
@@ -154,7 +159,7 @@ void Snowfall::stepFlakes(qreal dtMs)
     if (size_.isEmpty())
         return;
     const qreal dt = dtMs / 1000 * flakeScale();
-    const bool landing = mode_ == Mode::Falling && !sliding_ && !cover_.isEmpty();
+    const bool landing = mode_ == Mode::Falling && !(sliding_ && whole_) && !cover_.isEmpty();
     const qreal up = risen();
     for (Falling& flake : flakes_) {
         const qreal fall = (kFarSpeed + (kNearSpeed - kFarSpeed) * flake.depth) * (1 + 1.5 * gust_);
@@ -198,6 +203,8 @@ void Snowfall::stepDrift(qreal dtMs)
         else if (mode_ == Mode::Falling)
             heights_[i] += (full - heights_[i]) * (1 - std::exp(-dtMs / kGrowthMs));
     }
+    if (mode_ == Mode::Falling && timeMs_ >= nextShedMs_ && driftHeight() > kShedShare)
+        shed();
 }
 
 void Snowfall::beat(float strength)
@@ -210,14 +217,42 @@ void Snowfall::beat(float strength)
 
 void Snowfall::collapse(std::optional<qreal> x)
 {
-    if (mode_ == Mode::Off || mode_ == Mode::Still || sliding_ || highest() < kLeastDrift)
+    if (mode_ == Mode::Off || mode_ == Mode::Still || (sliding_ && whole_) || highest() < kLeastDrift)
         return;
+    whole_ = true;
+    left_ = QList<qreal>(kColumns, 0.0);
+    slideFrom(x && !cover_.isEmpty() ? (*x - cover_.left()) / scale() : random(0.3, 0.7) * kSide);
+}
+
+void Snowfall::shed()
+{
+    if (mode_ != Mode::Falling || sliding_ || highest() < kLeastDrift)
+        return;
+    nextShedMs_ = timeMs_ + random(kShedEveryMs[0], kShedEveryMs[1]);
+    whole_ = false;
+    left_ = heights_;
+    const int middle = int(std::max_element(heights_.cbegin(), heights_.cend()) - heights_.cbegin());
+    const qreal reach = random(kShedWidth[0], kShedWidth[1]) * kColumns / 2;
+    const qreal leaves = random(kShedLeaves[0], kShedLeaves[1]);
+    const qreal phase = random(0, 2 * kPi);
+    for (int i = 0; i < kColumns; ++i) {
+        const qreal away = std::abs(i - middle) / reach;
+        if (away >= 1)
+            continue;
+        // Steep at its ends, uneven in between.
+        const qreal taken = std::min(1.0, (1 - away) * 3.5) * (1 + 0.12 * std::sin(i * 0.45 + phase));
+        left_[i] = heights_[i] * std::clamp(1 - (1 - leaves) * taken, 0.0, 1.0);
+    }
+    slideFrom(columnX(middle));
+}
+
+void Snowfall::slideFrom(qreal from)
+{
     sliding_ = true;
     slideMs_ = 0;
     gone_ = QList<bool>(kColumns, false);
     slideAtMs_.clear();
     // Outwards from where it gave way, but in lumps, not as one line.
-    const qreal from = x && !cover_.isEmpty() ? (*x - cover_.left()) / scale() : random(0.3, 0.7) * kSide;
     const qreal phase = random(0, 2 * kPi);
     for (int i = 0; i < kColumns; ++i) {
         const qreal lumps = 90 + 58 * std::sin(i * 0.28 + phase) + 41 * std::sin(i * 0.093) + random(0, 58);
@@ -231,27 +266,32 @@ void Snowfall::stepSlide(qreal dtMs)
     bool left = false;
     for (int i = 0; i < kColumns; ++i) {
         if (gone_[i]) {
-            heights_[i] *= std::exp(-dtMs / 110);
-            left = left || heights_[i] > kLeastDrift;
+            const qreal over = std::max(0.0, heights_[i] - left_[i]);
+            heights_[i] -= over * (1 - std::exp(-dtMs / 110));
+            left = left || over > kLeastDrift;
             continue;
         }
         left = true;
         if (slideMs_ < slideAtMs_[i])
             continue;
         gone_[i] = true;
-        const int pieces = heights_[i] > 9 ? 3 : heights_[i] > 1 ? 1 : 0;
+        const qreal lost = heights_[i] - left_[i];
+        const int pieces = lost > 9 ? 3 : lost > 1 ? 1 : 0;
         for (int piece = 0; piece < pieces && chunks_.size() < kMaxChunks; ++piece) {
             const qreal size = random(0, 1);
-            chunks_.append(Chunk { QPointF(columnX(i) + random(-1.5, 1.5), 1 - random(0, 1) * heights_[i] * risen()),
-                QPointF(random(-4, 4), random(4, 54)), random(170, 430), 1.2 + 4.5 * size * size, 0,
-                random(1000, 1700) });
+            chunks_.append(
+                Chunk { QPointF(columnX(i) + random(-1.5, 1.5), 1 - (heights_[i] - random(0, 1) * lost) * risen()),
+                    QPointF(random(-4, 4), random(4, 54)), random(170, 430), 1.2 + 4.5 * size * size, 0,
+                    random(1000, 1700) });
         }
     }
     if (!left) {
         sliding_ = false;
-        heights_.fill(0);
-        landed_.clear();
-        reshape();
+        if (whole_) {
+            heights_.fill(0);
+            landed_.clear();
+            reshape();
+        }
     }
 }
 

@@ -8,19 +8,13 @@
 namespace Holiday {
 
 namespace {
-// Not the display's rate: snow is slow, and on the desktop each frame draws
-// the whole panel.
-constexpr int kFrameMs = 33;
 // After a stall it goes on from where it was, not a leap further.
-constexpr qint64 kLongestStepMs = 100;
+constexpr qreal kLongestStepMs = 100;
 }
 
 Snow::Snow(QObject* parent)
     : QObject(parent)
 {
-    timer_.setInterval(kFrameMs);
-    timer_.setTimerType(Qt::PreciseTimer);
-    connect(&timer_, &QTimer::timeout, this, &Snow::advance);
     connect(&Power::PowerSaver::instance(), &Power::PowerSaver::changed, this, &Snow::update);
 }
 
@@ -94,12 +88,7 @@ void Snow::update()
             : playing_                               ? Mode::Falling
                                                      : Mode::Resting);
     const bool run = shown_ && !snowfall_.isSettled();
-    if (run && !timer_.isActive()) {
-        clock_.start();
-        timer_.start();
-    } else if (!run) {
-        timer_.stop();
-    }
+    setRunning(run);
     const bool wants = run && snowfall_.mode() == Mode::Falling;
     if (wants != wantsBeats_) {
         wantsBeats_ = wants;
@@ -109,11 +98,26 @@ void Snow::update()
     emit changed();
 }
 
-void Snow::advance()
+void Snow::setRunning(bool running)
 {
-    snowfall_.step(qreal(std::min(clock_.restart(), kLongestStepMs)));
+    if (running == running_)
+        return;
+    running_ = running;
+    if (running)
+        clock_.start();
+    emit runningChanged(running);
+}
+
+void Snow::frame()
+{
+    if (!running_)
+        return;
+    // Not in whole milliseconds: at 90 Hz the rounding alone would be a jerk.
+    const qreal passedMs = clock_.nsecsElapsed() / 1000000.0;
+    clock_.start();
+    snowfall_.step(std::min(passedMs, kLongestStepMs));
     if (snowfall_.isSettled())
-        timer_.stop();
+        setRunning(false);
     emit changed();
 }
 

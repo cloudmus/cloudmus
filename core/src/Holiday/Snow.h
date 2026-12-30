@@ -2,16 +2,17 @@
 
 #include <QElapsedTimer>
 #include <QObject>
-#include <QTimer>
 
 #include "Snowfall.h"
 
 namespace Holiday {
 
-// The snow on the playing track's cover, for both fronts: when it falls, its
-// clock and what it asks of the music. A view tells what it shows, draws
+// The snow on the playing track's cover, for both fronts: when it falls and
+// what it asks of the display and the music. A view tells what it shows, draws
 // snowfall() on every changed(), and holds the music's pulse, passing its
-// beats to beat(), while wantsBeats(). Out of season nothing of it runs.
+// beats to beat(), while wantsBeats(). While running() it calls frame() on every
+// frame of the display. Out of season nothing of it runs, and while saving power
+// (Power::PowerSaver) the drift only lies there.
 class Snow : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool allowed READ allowed WRITE setAllowed NOTIFY stateChanged)
@@ -19,6 +20,7 @@ class Snow : public QObject {
     Q_PROPERTY(bool playing READ playing WRITE setPlaying NOTIFY stateChanged)
     Q_PROPERTY(QString track READ track WRITE setTrack NOTIFY stateChanged)
     Q_PROPERTY(bool wantsBeats READ wantsBeats NOTIFY wantsBeatsChanged)
+    Q_PROPERTY(bool running READ running NOTIFY runningChanged)
     Q_PROPERTY(bool inSeason READ inSeason CONSTANT)
 
 public:
@@ -44,29 +46,33 @@ public:
     Q_INVOKABLE void collapseAt(const QPointF& point);
 
     bool wantsBeats() const { return wantsBeats_; }
+    // Something of it moves, and it's seen.
+    bool running() const { return running_; }
     static bool inSeason();
     const Snowfall& snowfall() const { return snowfall_; }
-    bool isRunning() const { return timer_.isActive(); }
 
 public slots:
     void beat(float strength);
+    // To now, whenever that is.
+    void frame();
 
 signals:
     void changed();
     void stateChanged();
     void wantsBeatsChanged(bool wants);
+    void runningChanged(bool running);
 
 private:
     void update();
-    void advance();
+    void setRunning(bool running);
 
     Snowfall snowfall_;
-    QTimer timer_;
     QElapsedTimer clock_;
     bool allowed_ = false;
     bool shown_ = false;
     bool playing_ = false;
     bool wantsBeats_ = false;
+    bool running_ = false;
     QString track_;
 };
 
