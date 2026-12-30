@@ -436,6 +436,8 @@ Page {
                 // Hidden on a phone, where a cover of this size would be decoded for nothing
                 // at every change of track.
                 nowPlaying: page.wide ? page.nowPlaying : null
+                pulseSource: page.backend
+                snowRect: Qt.rect(-x, -y, hero.width, page.height)
                 playlist: page.playlist
                 remote: page.backend.remoteControl
                 overAura: true

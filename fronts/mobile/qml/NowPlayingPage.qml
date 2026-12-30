@@ -264,6 +264,8 @@ Item {
                 anchors.topMargin: Theme.barHeight + Theme.padding / 2
                 anchors.bottomMargin: Theme.padding * 1.5 + Theme.insetBottom
                 nowPlaying: page.nowPlaying
+                pulseSource: page.backend
+                snowRect: Qt.rect(-trackPanel.x, -trackPanel.y - Theme.insetTop, page.width, page.height + Theme.insetTop)
                 playlist: page.backend.playlist
                 remote: page.backend.remoteControl
                 collapse: 1 - page.progress

@@ -4,6 +4,7 @@ import QtQuick.Controls.Basic
 import QtQuick.Controls.impl
 import QtQuick.Effects
 import QtQuick.Layouts
+import Cloudmus.Mobile
 
 // The track that plays, big: cover, title, position and the transport. With
 // room to the side (`sideBySide`, or `progress` on the way there) the cover is
@@ -168,6 +169,68 @@ Item {
     // which changes on the way.
     property real coverMaxSide: 0
 
+    // The holidays' snow: falling behind the cover, a drift on its top edge.
+    // Where it falls, in the panel's coordinates.
+    property rect snowRect: Qt.rect(0, 0, width, height)
+    // Ui::Backend: the music's pulse, for the drift to jump to.
+    property QtObject pulseSource: null
+    Snow {
+        id: snowfall
+        objectName: "snow"
+        allowed: Theme.holidayMood
+        // Not in the mini player, nor on the way to it.
+        shown: panel.visible && panel.collapse <= 0 && Qt.application.state === Qt.ApplicationActive
+        playing: panel.nowPlaying !== null && panel.nowPlaying.playing === true
+        track: panel.nowPlaying && panel.nowPlaying.hasTrack === true
+            ? panel.nowPlaying.title + "\n" + panel.nowPlaying.artist : ""
+        property bool _holding: false
+        function _hold(on) {
+            if (on === _holding || !panel.pulseSource)
+                return
+            _holding = on
+            if (on)
+                panel.pulseSource.holdPulse()
+            else
+                panel.pulseSource.releasePulse()
+        }
+        onWantsBeatsChanged: _hold(wantsBeats)
+        Component.onDestruction: _hold(false)
+
+        // The cover as it's shown, its breath included, in the scene's coordinates.
+        readonly property real _side: coverBox.width * coverBox.scale
+        readonly property rect _cover: Qt.rect(coverBox.x + (coverBox.width - _side) / 2 - panel.snowRect.x,
+                                               coverBox.y + (coverBox.height - _side) / 2 - panel.snowRect.y, _side, _side)
+        function _place() {
+            setScene(Qt.size(panel.snowRect.width, panel.snowRect.height), _cover,
+                     Math.max(0, _cover.y + panel.snowRect.y + Theme.dp(8)))
+        }
+        on_CoverChanged: _place()
+        Component.onCompleted: _place()
+        // Whether a tap at `point`, in `item`, was on the drift: then it comes down.
+        function takesTap(item, point) {
+            if (!shown || !hitsDrift(item.mapToItem(snowInFront, point.x, point.y), Theme.dp(10)))
+                return false
+            collapse()
+            return true
+        }
+    }
+    onSnowRectChanged: snowfall._place()
+    onSwipedSidewaysChanged: if (swipedSideways) snowfall.collapse()
+    Connections {
+        target: panel.pulseSource ? panel.pulseSource.pulse : null
+        ignoreUnknownSignals: true
+        function onBeat(strength) { snowfall.beat(strength) }
+    }
+    SnowLayer {
+        x: panel.snowRect.x
+        y: panel.snowRect.y
+        width: panel.snowRect.width
+        height: panel.snowRect.height
+        opacity: panel._fullOnly
+        visible: opacity > 0
+        snow: snowfall
+    }
+
     // The picture stays one size, scaled to what's asked for: its mask's texture
     // isn't made anew each frame, nor the picture decoded again at the other end.
     Item {
@@ -198,7 +261,9 @@ Item {
         TapHandler {
             enabled: panel.trackScreen !== null && panel.nowPlaying !== null && panel.nowPlaying.coverUrl !== ""
                 && panel._atRest && panel.collapse <= 0
-            onTapped: {
+            onTapped: (point) => {
+                if (snowfall.takesTap(coverBox, point.position))
+                    return
                 panel.trackScreen.showPlaying()
                 panel.trackScreen.requestLargeCover()
                 coverPicture.open()
@@ -443,6 +508,30 @@ Item {
                 }
             }
         }
+    }
+    SnowLayer {
+        id: snowInFront
+        objectName: "snowInFront"
+        x: panel.snowRect.x
+        y: panel.snowRect.y
+        width: panel.snowRect.width
+        height: panel.snowRect.height
+        opacity: panel._fullOnly
+        visible: opacity > 0
+        snow: snowfall
+        front: true
+    }
+    // The part of the drift that stands over the cover; the rest is the cover's
+    // own tap (coverBox).
+    Item {
+        id: snowTouch
+        objectName: "snowTouch"
+        visible: snowfall.shown
+        x: coverBox.x
+        width: coverBox.width
+        height: coverBox.width * 0.12 + Theme.dp(10)
+        y: snowfall._cover.y + panel.snowRect.y - height
+        TapHandler { onTapped: (point) => snowfall.takesTap(snowTouch, point.position) }
     }
     // A swipe sideways: the cover goes with the finger, dissolving, shrinking a
     // little and blurring the further it gets, never all that far. Its neighbor

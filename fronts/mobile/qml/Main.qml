@@ -43,6 +43,7 @@ ApplicationWindow {
         property bool ownBrowserOnly: false
         // A phone's mini player over every page, not just the main one.
         property bool miniPlayerEverywhere: true
+        property bool holidayMood: true
         // The first launch's slides (OnboardingPage) have been through.
         property bool onboardingSeen: false
         // Developer tools in Settings: off until the version on the About
@@ -56,6 +57,7 @@ ApplicationWindow {
         value: uiSettings.colorScheme === "auto" ? Qt.styleHints.colorScheme !== Qt.ColorScheme.Light
                                                  : uiSettings.colorScheme === "dark"
     }
+    Binding { target: Theme; property: "holidayMood"; value: uiSettings.holidayMood }
     Binding { target: PowerSaver; property: "mode"; value: uiSettings.powerSaver === "on" ? PowerSaver.On
         : uiSettings.powerSaver === "off" ? PowerSaver.Off : PowerSaver.Auto }
     Binding { target: PowerSaver; property: "fps"; value: Math.round(uiSettings.ambientFps) }
