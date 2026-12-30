@@ -91,6 +91,9 @@ public:
     const QVariantList& speakers() const { return speakers_; }
     QVariantMap speakerLoads() const;
     QVariantMap speakerNetwork() const;
+    // What the owner had better know of at once: a speaker that fell silent, or
+    // the network. Changes with syncCheckHint and speakerLoads.
+    QString speakerTrouble() const;
     QVariantList speakerPlaces() const;
     const QStringList& testedSpeakers() const { return api_.testedSpeakers(); }
     const QVariantMap& calibration() const { return api_.calibration(); }

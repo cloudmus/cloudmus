@@ -309,9 +309,13 @@ the delays, never the volume (`SyncCheck`).
   After the owner changed a correction by hand, the ear is right: the next sure
   window is what is kept from then on.
 
-The line under the switch tells what the last check made of every speaker that isn't
-in step: corrected, to be checked again, not made out, or not playing through; and
-that there was no check for two and a half minutes of music.
+The line under the switch tells what the last check made of every speaker that
+isn't in step: corrected, to be checked again, not made out, not playing through,
+or fallen silent (it plays and was heard well before, but not in two checks in a
+row that hear the player clearly, the second at once, and it wasn't turned down: a
+Bluetooth speaker that hung or lost its phone). The last turns the player's
+speaker button red as well. It also tells that there was no check for two and a
+half minutes of music.
 
 With `CLOUDMUS_CALIBRATION_DIR` set, every window is kept in its `sync` folder for
 looking into (`docs/development.md`, "Looking into the check under the music").

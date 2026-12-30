@@ -140,6 +140,22 @@ QVariantMap RemoteControl::speakerNetwork() const
         { "text", tr("%1% · %2 Mbit/s").arg(percent).arg(QLocale().toString(mbps, 'f', 1)) }, { "hint", hint } };
 }
 
+QString RemoteControl::speakerTrouble() const
+{
+    QStringList silent;
+    const auto found = syncCheck() ? api_.syncCheck().value("speakers").toMap() : QVariantMap();
+    for (auto iter = found.cbegin(); iter != found.cend(); ++iter) {
+        const auto name = speakerName(iter.key());
+        if (!name.isEmpty() && iter->toMap().value("found") == QLatin1String("silent"))
+            silent.append(name);
+    }
+    if (silent.isEmpty())
+        return speakerNetwork().value("hint").toString();
+    silent.sort();
+    return tr("Plays but isn't heard: %1. See whether that speaker is on, its volume up and its Bluetooth connected.")
+        .arg(silent.join(QLatin1Char(' ')));
+}
+
 void RemoteControl::updateSpeakers()
 {
     auto speakers = api_.speakerMembers();
@@ -286,6 +302,8 @@ QString RemoteControl::describeSyncCheck() const
         } else if (verdict == u"doubtful") {
             notes.append(tr("%1 seems %2 ms off, to be checked again")
                              .arg(name, QString::number(qRound(std::abs(speaker.value("offMs").toDouble())))));
+        } else if (verdict == u"silent") {
+            notes.append(tr("%1 plays but isn't heard: see to that speaker").arg(name));
         } else if (verdict == u"unheard") {
             notes.append(tr("%1 wasn't made out").arg(name));
         } else if (verdict == u"broken") {

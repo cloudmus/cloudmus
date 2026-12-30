@@ -39,6 +39,9 @@ constexpr auto kSeekEvery = 2500ms;
 constexpr qsizetype kKeptWindows = 30;
 // A larger change makes a page start its sound anew.
 constexpr double kSmoothMs = 25;
+// Chance alone gives about so much; over it something is there, if faint.
+constexpr double kNothingHeard = 6.5;
+constexpr double kTurnedDown = 0.85;
 // So much music without a check, and something is in its way.
 constexpr int kDelayedTicks = 150'000 / kTickMs;
 
@@ -59,6 +62,22 @@ QByteArray soundOf(Playback::PcmDecoder& decoder, qint64 first, qint64 frames)
 }
 
 } // namespace
+
+SilenceWatch::Found SilenceWatch::note(
+    const QString& speaker, const SyncWindow::Found& found, int volume, const SyncTuning& tuning)
+{
+    const auto known = known_.find(speaker);
+    if (found.sure) {
+        if (known != known_.end())
+            *known = { volume };
+        else if (found.certainty >= tuning.clear)
+            known_.insert(speaker, { volume });
+        return Found::Heard;
+    }
+    if (known == known_.end() || found.certainty >= kNothingHeard || volume < known->volume * kTurnedDown)
+        return Found::Unheard;
+    return ++known->missed == 1 ? Found::Lost : Found::Silent;
+}
 
 SyncCheck::SyncCheck(Playback::AudioPlayer& player, Surroundings surroundings)
     : player_(player)
@@ -104,6 +123,7 @@ void SyncCheck::setOn(bool on)
         sideStream_.clear();
         paces_.clear();
         doubted_.clear();
+        silence_.clear();
         status_.clear();
         setStatus(QStringLiteral("off"));
     }
@@ -164,6 +184,12 @@ void SyncCheck::forget(const QString& client)
 {
     paces_.remove(client);
     doubted_.remove(client);
+    silence_.forget(client);
+    auto speakers = status_.value("speakers").toMap();
+    if (speakers.remove(client)) {
+        status_.insert("speakers", speakers);
+        emit statusChanged();
+    }
 }
 
 void SyncCheck::again(Clock::duration after) { nextAt_ = Clock::now() + after; }
@@ -485,25 +511,36 @@ bool SyncCheck::apply(const SyncWindow::Result& result)
         const auto& id = listened->window.speakers[index].id;
         qCInfo(lcSyncCheck).noquote() << (id.isEmpty() ? QStringLiteral("player") : id.left(6)) << "late ms" << found.lateMs
                                       << "off ms" << found.offMs << "certainty" << found.certainty << "drift ppm"
-                                      << found.driftPpm << (found.sure ? "sure" : "unsure") << "corrected ms" << corrected;
+                                      << found.driftPpm << (found.sure ? "sure" : "unsure") << verdict << "corrected ms" << corrected;
         speakers.insert(id,
-            QVariantMap { { "found", QString::fromLatin1(found.sure ? verdict : "unheard") }, { "offMs", found.offMs },
+            QVariantMap { { "found", QString::fromLatin1(verdict) }, { "offMs", found.offMs },
                 { "correctedMs", corrected } });
     };
     qCInfo(lcSyncCheck).noquote() << "checked: music heard after ms" << result.arrivalMs << "taken out dB"
                                   << result.musicOutDb << listened->folder;
-    describe(0, "in_step");
+    const bool playerHeard = result.speakers.front().sure;
+    describe(0, playerHeard ? "in_step" : "unheard");
+    const bool clearly = result.speakers.front().certainty >= listened->window.tuning.clear;
     bool soon = false;
     const auto& tuning = listened->window.tuning;
     for (size_t index = 1; index < result.speakers.size(); ++index) {
         const auto& found = result.speakers[index];
         const auto& guest = listened->guests[qsizetype(index) - 1];
+        // In a quiet passage or a far microphone everyone is hard to make out:
+        // that one is silent shows only when the player is clearly heard.
+        const auto silence = found.sure || clearly ? silence_.note(guest.id, found, guest.volume, tuning) : SilenceWatch::Found::Unheard;
+        if (silence != SilenceWatch::Found::Heard) {
+            soon = soon || silence == SilenceWatch::Found::Lost;
+            describe(index, silence == SilenceWatch::Found::Silent ? "silent" : "unheard");
+            continue;
+        }
         const auto now = scene ? std::find_if(scene->guests.cbegin(), scene->guests.cend(),
                                      [&](const Guest& one) { return one.id == guest.id; })
                                : QList<Guest>::const_iterator();
         // Gone, or set by hand meanwhile.
-        const bool same = scene && now != scene->guests.cend() && *now == guest;
-        if (!found.sure || !same) {
+        const bool same = scene && now != scene->guests.cend() && now->weights == guest.weights
+            && now->offsetMs == guest.offsetMs && now->delayMs == guest.delayMs;
+        if (!same) {
             describe(index, "in_step");
             continue;
         }

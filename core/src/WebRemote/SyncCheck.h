@@ -23,6 +23,29 @@ class PcmDecoder;
 
 namespace WebRemote {
 
+// Tells a speaker that has fallen silent, though its page plays on, from one
+// that the microphone hardly makes out anyway.
+class SilenceWatch {
+public:
+    enum class Found {
+        Heard,
+        Unheard,
+        Lost, // was heard well before: worth listening again at once
+        Silent // and again
+    };
+    // `volume`: its own at that time. Turned down since, it may just be too quiet.
+    Found note(const QString& speaker, const SyncWindow::Found& found, int volume, const SyncTuning& tuning);
+    void forget(const QString& speaker) { known_.remove(speaker); }
+    void clear() { known_.clear(); }
+
+private:
+    struct Known {
+        int volume;
+        int missed = 0;
+    };
+    QHash<QString, Known> known_; // those that were heard well
+};
+
 // Keeps the speakers in step while the music plays: once a minute the
 // microphone listens for the codes hidden under it (HiddenCode), and whoever is
 // late or early is put right. Only the delays, never the volume.
@@ -40,7 +63,7 @@ public:
         HiddenCode::Weights weights;
         double offsetMs;
         double delayMs; // of its place in the room
-        bool operator==(const Guest&) const = default;
+        int volume;
     };
     // What plays now.
     struct Scene {
@@ -83,7 +106,8 @@ public:
     // {state: "off" | "waiting" | "listening" | "looking", error, checkedAt,
     //  speakers: {id: {found, offMs, correctedMs}}, delayed: it's long past due}
     // found: "in_step" | "corrected" | "doubtful" | "unheard" | "broken" (it
-    // didn't play through what was listened to)
+    // didn't play through what was listened to) | "silent" (it plays and was
+    // heard before, but not any more)
     const QVariantMap& status() const { return status_; }
 
 signals:
@@ -138,6 +162,7 @@ private:
     // simply together with it; none: to be found out.
     QHash<QString, std::optional<double>> targets_;
     QHash<QString, double> before_;
+    SilenceWatch silence_;
     QHash<QString, double> doubted_; // found off, but not surely yet
 
     // The player's code.

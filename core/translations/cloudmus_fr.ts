@@ -117,6 +117,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>%1 piste(s) sur %2</translation>
     </message>
     <message>
+        <source>%1 plays but isn&apos;t heard: see to that speaker</source>
+        <translation>%1 joue mais ne s&apos;entend pas : vérifiez cette enceinte</translation>
+    </message>
+    <message>
         <source>%1 seems %2 ms off, to be checked again</source>
         <translation>%1 semble décalé de %2 ms, à revérifier</translation>
     </message>
@@ -1804,6 +1808,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
     <message>
         <source>Plays a sound saying what it did</source>
         <translation>Joue un son indiquant ce qui a été fait</translation>
+    </message>
+    <message>
+        <source>Plays but isn&apos;t heard: %1. See whether that speaker is on, its volume up and its Bluetooth connected.</source>
+        <translation>Joue mais ne s&apos;entend pas : %1. Vérifiez que l&apos;enceinte est allumée, assez forte et connectée en Bluetooth.</translation>
     </message>
     <message>
         <source>Plays next: %1</source>

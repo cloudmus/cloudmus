@@ -117,6 +117,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>%1 de %2 faixas</translation>
     </message>
     <message>
+        <source>%1 plays but isn&apos;t heard: see to that speaker</source>
+        <translation>%1 toca, mas não se ouve: verifique essa caixa</translation>
+    </message>
+    <message>
         <source>%1 seems %2 ms off, to be checked again</source>
         <translation>%1 parece %2 ms fora, será verificado de novo</translation>
     </message>
@@ -1804,6 +1808,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>Plays a sound saying what it did</source>
         <translation>Toca um som a dizer o que fez</translation>
+    </message>
+    <message>
+        <source>Plays but isn&apos;t heard: %1. See whether that speaker is on, its volume up and its Bluetooth connected.</source>
+        <translation>Toca, mas não se ouve: %1. Veja se a caixa está ligada, com volume e conectada por Bluetooth.</translation>
     </message>
     <message>
         <source>Plays next: %1</source>

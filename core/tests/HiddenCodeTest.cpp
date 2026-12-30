@@ -8,6 +8,7 @@
 #include <numbers>
 #include <random>
 
+#include "SyncCheck.h"
 #include "SyncWindow.h"
 
 namespace Tests {
@@ -200,6 +201,33 @@ private slots:
         // An old phone, connected anew and drifting on.
         QCOMPARE(tuning.judge(51.4, 200, 47.9), Verdict::Off);
         QCOMPARE(tuning.judge(200, 30, 200.0), Verdict::Doubtful);
+    }
+
+    void tellsWhoFellSilent()
+    {
+        using Found = SilenceWatch::Found;
+        const SyncTuning tuning;
+        SilenceWatch watch;
+        const auto note = [&](double certainty, int volume = 60) {
+            return watch.note("one", { 0, 0, certainty, 0, certainty >= tuning.search.sure }, volume, tuning);
+        };
+        // Never heard well: nothing to miss.
+        QCOMPARE(note(5), Found::Unheard);
+        QCOMPARE(note(9), Found::Heard);
+        QCOMPARE(note(5), Found::Unheard);
+        QCOMPARE(note(5), Found::Unheard);
+        QCOMPARE(note(40), Found::Heard);
+        QCOMPARE(note(7), Found::Unheard); // faint, but there
+        QCOMPARE(note(5), Found::Lost);
+        QCOMPARE(note(5), Found::Silent);
+        QCOMPARE(note(5), Found::Silent);
+        QCOMPARE(note(9), Found::Heard);
+        QCOMPARE(note(5), Found::Lost);
+        QCOMPARE(note(9), Found::Heard);
+        QCOMPARE(note(5, 40), Found::Unheard); // turned down
+        QCOMPARE(note(5, 40), Found::Unheard);
+        watch.forget("one");
+        QCOMPARE(note(5), Found::Unheard);
     }
 
     void isTunedByName()

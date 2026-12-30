@@ -1016,9 +1016,10 @@ std::optional<SyncCheck::Scene> Speakers::syncScene() const
         ownOffsetMs_, { } };
     for (const auto& member : members_) {
         const auto preference = preferences_.value(member);
-        if (checked(member))
+        const int volume = masterVolume_ * preference.volume / 100;
+        if (checked(member) && volume > 0)
             scene.guests.append({ member, codeWeights(*preference.place), preference.offsetMs,
-                double(preference.place->delayMs) });
+                double(preference.place->delayMs), volume });
     }
     return scene;
 }

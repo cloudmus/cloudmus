@@ -117,6 +117,10 @@ Puoi riprovare più tardi o scaricare tu stesso la nuova versione.</translation>
         <translation>%1 brani su %2</translation>
     </message>
     <message>
+        <source>%1 plays but isn&apos;t heard: see to that speaker</source>
+        <translation>%1 suona ma non si sente: controlla quell&apos;altoparlante</translation>
+    </message>
+    <message>
         <source>%1 seems %2 ms off, to be checked again</source>
         <translation>%1 sembra sfasato di %2 ms, da ricontrollare</translation>
     </message>
@@ -1804,6 +1808,10 @@ Accetti di usare i download solo in questo modo?</translation>
     <message>
         <source>Plays a sound saying what it did</source>
         <translation>Riproduce un suono che indica cosa ha fatto</translation>
+    </message>
+    <message>
+        <source>Plays but isn&apos;t heard: %1. See whether that speaker is on, its volume up and its Bluetooth connected.</source>
+        <translation>Suona ma non si sente: %1. Controlla che l&apos;altoparlante sia acceso, con il volume alto e collegato al Bluetooth.</translation>
     </message>
     <message>
         <source>Plays next: %1</source>

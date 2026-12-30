@@ -117,6 +117,10 @@ You can try again later or download the new version yourself.</source>
         <translation>%1 з %2 трэкаў</translation>
     </message>
     <message>
+        <source>%1 plays but isn&apos;t heard: see to that speaker</source>
+        <translation>%1 грае, але не чуваць: праверце калонку</translation>
+    </message>
+    <message>
         <source>%1 seems %2 ms off, to be checked again</source>
         <translation>%1 здаецца, разыходзіцца на %2 мс, будзе пераправерана</translation>
     </message>
@@ -1812,6 +1816,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Plays a sound saying what it did</source>
         <translation>Прайгравае гук пра зробленае</translation>
+    </message>
+    <message>
+        <source>Plays but isn&apos;t heard: %1. See whether that speaker is on, its volume up and its Bluetooth connected.</source>
+        <translation>Грае, але не чуваць: %1. Праверце, ці ўключана калонка, ці не прыглушана гучнасць і ці падключаны Bluetooth.</translation>
     </message>
     <message>
         <source>Plays next: %1</source>

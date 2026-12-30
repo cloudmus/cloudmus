@@ -117,6 +117,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>%1 de %2 pistas</translation>
     </message>
     <message>
+        <source>%1 plays but isn&apos;t heard: see to that speaker</source>
+        <translation>%1 suena pero no se oye: revisa ese altavoz</translation>
+    </message>
+    <message>
         <source>%1 seems %2 ms off, to be checked again</source>
         <translation>%1 parece desfasado %2 ms, se comprobará otra vez</translation>
     </message>
@@ -1804,6 +1808,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Plays a sound saying what it did</source>
         <translation>Reproduce un sonido que indica lo que hizo</translation>
+    </message>
+    <message>
+        <source>Plays but isn&apos;t heard: %1. See whether that speaker is on, its volume up and its Bluetooth connected.</source>
+        <translation>Suena pero no se oye: %1. Mira si el altavoz está encendido, con volumen y conectado por Bluetooth.</translation>
     </message>
     <message>
         <source>Plays next: %1</source>
