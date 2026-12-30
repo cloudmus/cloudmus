@@ -10,6 +10,7 @@
 #include "Languages.h"
 #include "Settings.h"
 #include "Settings/PageWidgets.h"
+#include "Snow.h"
 #include "Spacing.h"
 #include "ThemeCrossfade.h"
 #include "Tokens.h"
@@ -53,6 +54,12 @@ QWidget* InterfacePage::createWidget(QWidget* parent)
         = makeCheck(this, widget, tr("Show a notification when the track changes"), settings_.trackNotifications());
     layout->addWidget(trackNotificationsCheck_);
 
+    // Out of season it would be a riddle, and there's nothing to switch.
+    holidayCheck_ = makeCheck(this, widget, tr("Holiday mood"), settings_.holidayMood());
+    holidayCheck_->setObjectName(QStringLiteral("holidayMood"));
+    holidayCheck_->setVisible(Holiday::Snow::inSeason());
+    layout->addWidget(holidayCheck_);
+
     glassCheck_ = makeCheck(this, widget, tr("Glass background: blur what's behind the window"), glassWanted());
     // Where the app can't ask for the blur itself, the window can still be
     // made see-through for a desktop extension to blur — said so, since
@@ -81,7 +88,7 @@ bool InterfacePage::isDirty() const
         && (colorSchemeCombo_->currentData().toInt() != int(settings_.colorScheme())
             || languageCombo_->currentData().toString() != settings_.language()
             || trackNotificationsCheck_->isChecked() != settings_.trackNotifications()
-            || glassCheck_->isChecked() != glassWanted());
+            || holidayCheck_->isChecked() != settings_.holidayMood() || glassCheck_->isChecked() != glassWanted());
 }
 
 Rpc::Task<bool> InterfacePage::apply()
@@ -98,6 +105,9 @@ Rpc::Task<bool> InterfacePage::apply()
     settings_.setLanguage(languageCombo_->currentData().toString());
     if (trackNotificationsCheck_->isChecked() != settings_.trackNotifications())
         settings_.setTrackNotifications(trackNotificationsCheck_->isChecked());
+    // Only stored, as the language is.
+    if (holidayCheck_->isChecked() != settings_.holidayMood())
+        settings_.setHolidayMood(holidayCheck_->isChecked());
     // Stored only once the user goes against the default, so an untouched
     // setting keeps following the desktop's light/dark scheme.
     if (glassCheck_->isChecked() != glassWanted())

@@ -156,7 +156,8 @@ QScrollArea* peoplePage(QWidget* parent)
 } // namespace
 
 AboutDialog::AboutDialog(
-    ViewModel::AudioPulse& pulse, ViewModel::LogoSound& sound, ViewModel::UpdateScreen& updates, QWidget* parent)
+    ViewModel::AudioPulse& pulse, ViewModel::LogoSound& sound, ViewModel::UpdateScreen& updates, QWidget* parent,
+    bool holidayMood)
     : QDialog(parent)
     , updates_(updates)
 {
@@ -173,7 +174,7 @@ AboutDialog::AboutDialog(
     setWindowModality(Qt::ApplicationModal);
 
     // --- header: logo, name, version (copyable)
-    auto* logoLabel = new PulsingLogo(pulse, sound, kLogoSide, this);
+    auto* logoLabel = new PulsingLogo(pulse, sound, kLogoSide, holidayMood, this);
     logoLabel->setObjectName(QStringLiteral("aboutLogo"));
     logoLabel->setToolTip(tr("Play the CloudMus sound"));
 

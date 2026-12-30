@@ -1,6 +1,7 @@
 <RCC>
     <qresource prefix="/icons">
         <file alias="icons/logo.svg">../../../core/resources/icons/logo.svg</file>
+        <file alias="icons/santa_hat.svg">../../../core/resources/icons/santa_hat.svg</file>
         <file alias="icons/cloud.svg">../../../core/resources/icons/cloud.svg</file>
         <file>icons/small_logo.svg</file>
         <file>icons/tray_icon_dark.svg</file>

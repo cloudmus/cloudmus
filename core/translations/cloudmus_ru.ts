@@ -1143,6 +1143,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Удерживайте ⌘Q для выхода</translation>
     </message>
     <message>
+        <source>Holiday mood</source>
+        <translation>Праздничное настроение</translation>
+    </message>
+    <message>
         <source>Host or IP</source>
         <translation>Хост или IP</translation>
     </message>

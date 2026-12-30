@@ -36,6 +36,7 @@ private:
     QComboBox* colorSchemeCombo_ = nullptr;
     QComboBox* languageCombo_ = nullptr;
     QCheckBox* trackNotificationsCheck_ = nullptr;
+    QCheckBox* holidayCheck_ = nullptr;
     QCheckBox* glassCheck_ = nullptr;
 };
 

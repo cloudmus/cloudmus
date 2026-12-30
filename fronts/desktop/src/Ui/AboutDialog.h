@@ -31,7 +31,8 @@ public:
     // `updates`: what the Overview tab says of them; a check asked for here is
     // answered here.
     AboutDialog(ViewModel::AudioPulse& pulse, ViewModel::LogoSound& sound, ViewModel::UpdateScreen& updates,
-        QWidget* parent = nullptr);
+        QWidget* parent = nullptr,
+        bool holidayMood = false);
 
     QSize sizeHint() const override;
 

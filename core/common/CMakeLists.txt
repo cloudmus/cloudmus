@@ -19,6 +19,12 @@ add_library(cloudmus-common STATIC
 
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Loader/LoaderStyle.h
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Swipe/SwipeOut.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Holiday/Season.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Holiday/Season.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Holiday/Snowfall.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Holiday/Snowfall.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Holiday/Snow.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Holiday/Snow.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Files/AudioFiles.h
 
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/I18n/Languages.cpp
@@ -43,6 +49,7 @@ target_include_directories(cloudmus-common PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Power
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Loader
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Swipe
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Holiday
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Lottie
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Files
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/I18n

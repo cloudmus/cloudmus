@@ -13,6 +13,10 @@ QtObject {
     property real scale: 1.0
     property bool dark: Qt.styleHints.colorScheme !== Qt.ColorScheme.Light
 
+    // Snow and the logo's hat over the New Year (Holiday::Snow): the user's
+    // setting, set by Main.qml. Whether it's the season Snow says.
+    property bool holidayMood: false
+
     function dp(value) { return Math.round(value * scale) }
 
     // False while the app is away, and after it's back until it has caught up

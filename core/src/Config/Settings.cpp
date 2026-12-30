@@ -471,6 +471,10 @@ void Settings::setAmbientFps(int fps)
         settings_.setValue(key, fps);
 }
 
+bool Settings::holidayMood() const { return settings_.value(QStringLiteral("ui/holidayMood"), true).toBool(); }
+
+void Settings::setHolidayMood(bool on) { settings_.setValue(QStringLiteral("ui/holidayMood"), on); }
+
 bool Settings::trackNotifications() const
 {
 #ifdef Q_OS_WIN

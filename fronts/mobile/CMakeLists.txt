@@ -155,6 +155,8 @@ message(STATUS "Version ${CLOUDMUS_APK_VERSION}, APK code ${CLOUDMUS_APK_VERSION
 qt_add_library(cloudmus-mobile-ui STATIC
     src/Ui/LoaderTypes.h
     src/Ui/SwipeTypes.h
+    src/Ui/SnowLayer.cpp
+    src/Ui/SnowLayer.h
     src/Ui/PowerTypes.h
     src/Ui/AuraImageProvider.cpp
     src/Ui/AuraImageProvider.h
@@ -350,8 +352,9 @@ foreach(_icon IN LISTS _icons)
 endforeach()
 set_source_files_properties(${CORE_RES}/icons/logo.svg PROPERTIES QT_RESOURCE_ALIAS logo.svg)
 set_source_files_properties(${CORE_RES}/icons/cloud.svg PROPERTIES QT_RESOURCE_ALIAS cloud.svg)
+set_source_files_properties(${CORE_RES}/icons/santa_hat.svg PROPERTIES QT_RESOURCE_ALIAS santa_hat.svg)
 qt_add_resources(cloudmus-mobile-ui "icons" PREFIX "/icons"
-    FILES ${_icon_files} ${CORE_RES}/icons/logo.svg ${CORE_RES}/icons/cloud.svg)
+    FILES ${_icon_files} ${CORE_RES}/icons/logo.svg ${CORE_RES}/icons/cloud.svg ${CORE_RES}/icons/santa_hat.svg)
 # The About page's license text, people (Ui::Platform), technologies'
 # logos and waving AI agents, as the desktop has them.
 set(_about_files ../../LICENSE ${CORE_RES}/people.json

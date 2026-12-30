@@ -42,6 +42,7 @@
 #include <QCryptographicHash>
 
 #include "AmbientClock.h"
+#include "Snow.h"
 #include "AuraImageProvider.h"
 #include "Backend.h"
 #include "CoverImageProvider.h"
@@ -4663,6 +4664,136 @@ private slots:
         // A tap where it's drawn turns the screen back.
         QTest::mouseClick(window, Qt::LeftButton, {}, arrow.center().toPoint());
         QTRY_COMPARE(panel->property("progress").toReal(), 0.0);
+    }
+
+    // The holidays: the hat on the start screen drops onto the logo and is
+    // tossed by its beats. For a look: CLOUDMUS_MOBILE_SHOTS.
+    void theStartScreensHatHops_data()
+    {
+        QTest::addColumn<bool>("season");
+        QTest::addColumn<bool>("dark");
+        QTest::newRow("dark") << true << true;
+        QTest::newRow("light") << true << false;
+        QTest::newRow("out of season") << false << true;
+    }
+    void theStartScreensHatHops()
+    {
+        QFETCH(bool, season);
+        QFETCH(bool, dark);
+        qputenv("CLOUDMUS_HOLIDAY", season ? "1" : "0");
+        const auto restore = qScopeGuard([]() { qputenv("CLOUDMUS_HOLIDAY", "0"); });
+        QTemporaryDir dir;
+        Ui::Platform platform(dir.path());
+        QQmlApplicationEngine engine;
+        engine.setInitialProperties({ { "platform", QVariant::fromValue<QObject*>(&platform) }, { "dark", dark } });
+        engine.loadData(R"(
+            import QtQuick
+            import Cloudmus.Mobile
+            Window {
+                id: root
+                property QtObject platform
+                property bool dark
+                width: 420; height: 700; visible: true
+                Binding { target: Theme; property: "holidayMood"; value: true }
+                Binding { target: Theme; property: "dark"; value: root.dark }
+                StartSplash { objectName: "splash"; platform: root.platform }
+            }
+        )");
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        auto* splash = window->findChild<QQuickItem*>("splash");
+        auto* hat = findItem(window->contentItem(), QStringLiteral("splashHat"));
+        QVERIFY(splash && hat);
+        QTRY_COMPARE(splash->property("_phase").toString(), QStringLiteral("pulse"));
+        QCOMPARE(hat->isVisible(), season);
+        if (!season)
+            return;
+        QTRY_COMPARE(splash->property("_hatHop").toReal(), 0.0); // it has landed
+        const QString shots = qEnvironmentVariable("CLOUDMUS_MOBILE_SHOTS");
+        const auto shot = [&](const char* name) {
+            if (!shots.isEmpty())
+                window->grabWindow().save(
+                    QStringLiteral("%1/%2-%3.png").arg(shots, QLatin1String(name), QLatin1String(QTest::currentDataTag())));
+        };
+        shot("hat-down");
+        QTRY_VERIFY(splash->property("_hatHop").toReal() > 1);
+        shot("hat-up");
+        QTRY_COMPARE(splash->property("_hatHop").toReal(), 0.0);
+    }
+
+    // The holidays: a tap on the snow lying on the cover brings it down and
+    // doesn't open the picture; the music is listened to only while it falls.
+    void aTapOnTheSnowBringsItDown()
+    {
+        qputenv("CLOUDMUS_HOLIDAY", "1");
+        auto& saver = Power::PowerSaver::instance();
+        const auto restore = qScopeGuard([&]() {
+            qputenv("CLOUDMUS_HOLIDAY", "0");
+            saver.setMode(Power::PowerSaver::Mode::Auto);
+        });
+        QTemporaryDir dir;
+        App::MobileCore core({ dir.filePath("core.ini") });
+        Ui::Backend backend(core);
+        Ui::Platform platform(dir.path());
+        playFake(core);
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("aura"), new Ui::AuraImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new Ui::CoverImageProvider);
+        engine.setInitialProperties({
+            { "backend", QVariant::fromValue<QObject*>(&backend) },
+            { "platform", QVariant::fromValue<QObject*>(&platform) },
+        });
+        engine.loadFromModule("Cloudmus.Mobile", "Main");
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(420, 860);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate(); // it falls only in front
+        QVERIFY(startScreenGone(window));
+        QTRY_VERIFY(window->findChild<QQuickItem*>("nowPlaying") != nullptr);
+        auto* page = window->findChild<QQuickItem*>("nowPlaying");
+        auto* snow = page->findChild<Holiday::Snow*>("snow");
+        QVERIFY(snow);
+        // Not in the mini player.
+        QVERIFY(!snow->shown());
+        QVERIFY(!core.pulseScreen().watching());
+        QVERIFY(QMetaObject::invokeMethod(page, "openRequested"));
+        QTRY_COMPARE(page->property("progress").toReal(), 1.0);
+        // The fake backend's track doesn't really play.
+        snow->setPlaying(true);
+        QTRY_VERIFY(snow->wantsBeats());
+        QTRY_VERIFY(core.pulseScreen().watching());
+
+        // Saving power there's a drift at once; back out of it, it stays.
+        saver.setMode(Power::PowerSaver::Mode::On);
+        QTRY_VERIFY(!core.pulseScreen().watching());
+        saver.setMode(Power::PowerSaver::Mode::Off);
+        QTRY_VERIFY(!snow->snowfall().drift().isEmpty());
+        auto* layer = findItem(page, QStringLiteral("snowInFront"));
+        auto* cover = findItem(page, QStringLiteral("trackCover"));
+        QVERIFY(layer && cover);
+        QTest::qWait(500); // the cover's breath
+        const auto drift = snow->snowfall().drift();
+        const auto& middle = drift.at(drift.size() / 2);
+        const QPointF at = layer->mapToScene(QPointF(middle.x, middle.edge - 4));
+        const QRectF coverAt = cover->mapRectToScene(cover->boundingRect());
+        QVERIFY2(qAbs(at.y() - coverAt.top()) < 40, qPrintable(QStringLiteral("%1 %2").arg(at.y()).arg(coverAt.top())));
+        // For a look: CLOUDMUS_MOBILE_SHOTS (with a GPU, or nothing is drawn).
+        const auto shot = [&](const char* name, int waitMs) {
+            if (const QString shots = qEnvironmentVariable("CLOUDMUS_MOBILE_SHOTS"); !shots.isEmpty()) {
+                QTest::qWait(waitMs);
+                window->grabWindow().save(QStringLiteral("%1/%2.png").arg(shots, QLatin1String(name)));
+            }
+        };
+        shot("snow", 2500);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, at.toPoint());
+        shot("snow-avalanche", 350);
+        QTRY_VERIFY(!snow->hitsDrift(QPointF(middle.x, middle.edge - 4), 0));
+        auto* viewer = page->findChild<QObject*>("trackCoverViewer");
+        QVERIFY(viewer);
+        QTest::qWait(300);
+        QVERIFY(!viewer->property("opened").toBool());
     }
 
     // A phone on its side has no height for a cover above the title: it goes
@@ -9763,6 +9894,8 @@ int main(int argc, char** argv)
     QCoreApplication::setApplicationName(QStringLiteral("cloudmus-mobile-tests"));
     // Anything a test saves goes to throwaway locations, not the user's.
     QStandardPaths::setTestModeEnabled(true);
+    // The same all the year round: the holidays come in the tests about them.
+    qputenv("CLOUDMUS_HOLIDAY", "0");
     SharedCoreTest test;
     return QTest::qExec(&test, argc, argv);
 }

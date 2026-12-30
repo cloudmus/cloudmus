@@ -1135,6 +1135,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Mantenha ⌘Q premido para sair</translation>
     </message>
     <message>
+        <source>Holiday mood</source>
+        <translation>Clima de festa</translation>
+    </message>
+    <message>
         <source>Host or IP</source>
         <translation>Servidor ou IP</translation>
     </message>

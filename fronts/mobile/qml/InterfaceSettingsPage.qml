@@ -11,6 +11,8 @@ SettingsSubpage {
     // Ui::Localizer: the language of the views.
     property QtObject localizer
 
+    Snow { id: season }
+
     SettingsGroup {
         SettingsCell {
             SettingText { title: qsTr("Theme") }
@@ -67,6 +69,14 @@ SettingsSubpage {
             title: qsTr("Mini player on every screen")
             checked: page.ui.miniPlayerEverywhere
             onToggled: (checked) => page.ui.miniPlayerEverywhere = checked
+        }
+        // Out of season it would be a riddle, and there's nothing to switch.
+        SettingSwitch {
+            objectName: "holidayMood"
+            shown: season.inSeason
+            title: qsTr("Holiday mood")
+            checked: page.ui.holidayMood
+            onToggled: (checked) => page.ui.holidayMood = checked
         }
         SettingsCell {
             RowLayout {

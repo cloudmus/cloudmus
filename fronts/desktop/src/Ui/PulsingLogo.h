@@ -23,7 +23,8 @@ class PulsingLogo : public QWidget {
 
 public:
     // `side`: the logo's resting size.
-    PulsingLogo(ViewModel::AudioPulse& pulse, ViewModel::LogoSound& sound, int side, QWidget* parent = nullptr);
+    PulsingLogo(ViewModel::AudioPulse& pulse, ViewModel::LogoSound& sound, int side,
+        bool holidayMood, QWidget* parent = nullptr);
 
     // Where the logo's center is, in this widget's parent's coordinates.
     QPoint centerInParent() const { return geometry().center(); }
@@ -40,6 +41,7 @@ private:
     ViewModel::AudioPulse& pulse_;
     ViewModel::LogoSound& sound_;
     QSvgRenderer renderer_;
+    QSvgRenderer hat_; // loaded only for the holidays
     int side_;
     FrameTicker ticker_;
     QElapsedTimer clock_;
