@@ -79,8 +79,11 @@ private:
     void refreshCalibration();
     void refreshMicrophones();
     QWidget* makeCalibration();
+    // What the microphone hears, on a bar.
+    QProgressBar* makeLevel(QWidget* parent);
     QWidget* makeSyncCheck();
     void refreshSyncCheck();
+    void refreshListening();
     // What the line at the bottom says: the calibration's outcome or how to
     // go about the corrections.
     void updateHint();
@@ -104,6 +107,9 @@ private:
     QComboBox* microphones_ = nullptr;
     QWidget* syncCheckBox_ = nullptr;
     QCheckBox* syncCheck_ = nullptr;
+    QWidget* listeningBox_ = nullptr;
+    QLabel* listeningIcon_ = nullptr;
+    QProgressBar* listeningLevel_ = nullptr;
     QLabel* syncCheckHint_ = nullptr;
     QLabel* hint_ = nullptr;
     // One has run since this is up: its outcome is worth telling.

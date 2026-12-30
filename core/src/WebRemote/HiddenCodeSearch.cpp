@@ -31,6 +31,8 @@ constexpr int kDriftRounds = 2;
 constexpr double kCoarsePpm = 40;
 constexpr double kFinePpm = 10;
 constexpr int kSwayFrames = 4;
+// So short that a clock 300 ppm off hardly blurs the music within.
+constexpr int kFarBlockFrames = kRate;
 constexpr double kFirstArrivalSeconds = 0.03;
 constexpr double kNearStrongest = 0.4;
 constexpr double kOutOfChance = 6;
@@ -388,6 +390,78 @@ double HiddenCodeSearch::arrival(std::span<const float> recording, std::span<con
     return double(std::max_element(sum.begin(), sum.end()) - sum.begin() - reach) / kRate;
 }
 
+HiddenCodeSearch::Found HiddenCodeSearch::farOff(std::span<const float> rest, std::span<const float> music,
+    double beyondSeconds, double reachSeconds, const Options& options)
+{
+    Found found;
+    const int reach = int(reachSeconds * kRate);
+    const int beyond = int(beyondSeconds * kRate);
+    if (reach <= beyond)
+        return found;
+    const int lags = 2 * reach;
+    const int size = Fourier::sizeFor(kFarBlockFrames + lags);
+    Fourier fourier(size);
+    const int low = binAt(HiddenCode::lowestHz, size);
+    const int high = binAt(HiddenCode::highestHz, size);
+    const int length = int(std::min(rest.size(), music.size()));
+    std::vector<int> starts;
+    std::vector<std::vector<float>> responses;
+    for (int start = reach; start + kFarBlockFrames + reach <= length && !stopped(options); start += kFarBlockFrames / 2) {
+        Bins heard(size);
+        Bins played(size);
+        for (int frame = 0; frame < kFarBlockFrames + lags; ++frame)
+            heard[frame] = rest[start - reach + frame];
+        for (int frame = 0; frame < kFarBlockFrames; ++frame)
+            played[frame] = music[start + frame] * float(std::sin(std::numbers::pi * (frame + 0.5) / kFarBlockFrames));
+        fourier(heard, false);
+        fourier(played, false);
+        for (int bin = 0; bin < size; ++bin) {
+            const Bin product = bin >= low && bin < high ? heard[bin] * std::conj(played[bin]) : Bin();
+            const float loud = std::abs(product);
+            heard[bin] = loud > 0 ? product / loud : Bin();
+        }
+        fourier(heard, true);
+        std::vector<float> response(lags);
+        for (int lag = 0; lag < lags; ++lag)
+            response[lag] = std::norm(heard[lag]);
+        responses.push_back(std::move(response));
+        starts.push_back(start);
+    }
+    if (starts.empty())
+        return found;
+
+    const int drifts = int(options.clockPpm / kCoarsePpm);
+    for (int drift = -drifts; drift <= drifts && !stopped(options); ++drift) {
+        std::vector<float> sum(lags);
+        for (size_t block = 0; block < starts.size(); ++block) {
+            const double seconds = (starts[block] + kFarBlockFrames / 2.0 - double(length) / 2) / kRate;
+            const int shift = int(std::lround(seconds * drift * kCoarsePpm * 1e-6 * kRate));
+            const auto& response = responses[block];
+            for (int lag = 0; lag < lags; ++lag) {
+                float most = 0;
+                // Over 15 s half a step of the drift is so much.
+                for (int sway = -4 * kSwayFrames; sway <= 4 * kSwayFrames; sway += 2) {
+                    const int at = lag + shift + sway;
+                    if (at >= 0 && at < lags)
+                        most = std::max(most, response[at]);
+                }
+                sum[lag] += most;
+            }
+        }
+        const double usual = median(sum);
+        std::vector<float> apart(sum);
+        for (auto& value : apart)
+            value = std::abs(value - float(usual));
+        const double spread = std::max(1.4826 * median(std::move(apart)), 1e-30);
+        for (int lag = 0; lag < lags; ++lag) {
+            const double certainty = (sum[lag] - usual) / spread;
+            if (std::abs(lag - reach) > beyond && certainty > found.certainty)
+                found = { double(lag - reach) / kRate, certainty, drift * kCoarsePpm, certainty >= options.sure };
+        }
+    }
+    return found;
+}
+
 std::vector<double> HiddenCodeSearch::drifts(
     std::span<const float> recording, const std::vector<std::vector<float>>& music, const Options& options)
 {
@@ -607,6 +681,7 @@ HiddenCodeSearch::Result HiddenCodeSearch::look(
         found.lateSeconds = double(peak - reach) / kRate;
         found.sure = found.certainty >= options.sure;
     }
+    result.rest = std::move(rest);
     return result;
 }
 

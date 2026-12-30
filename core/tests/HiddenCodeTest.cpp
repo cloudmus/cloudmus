@@ -91,8 +91,30 @@ private slots:
         }
     }
 
+    void tellsHowLateEveryoneIs_data()
+    {
+        QTest::addColumn<double>("playerLoud");
+        QTest::addColumn<double>("secondLate");
+        QTest::addColumn<double>("thirdLate");
+        QTest::addColumn<double>("thirdLoud");
+        QTest::newRow("about together") << 1.0 << 35.2 << 28.0 << 1.0;
+        // Its delay jumped: its music comes before all the rest, over it.
+        QTest::newRow("loud and early") << 1.0 << 35.2 << -34.0 << 1.6;
+        QTest::newRow("far behind") << 1.0 << 35.2 << 126.0 << 0.7;
+        QTest::newRow("a browser without its correction") << 1.0 << 35.2 << 281.0 << 0.8;
+        // The music's place is then where that one is, and the player far off.
+        QTest::newRow("the loudest without its correction") << 1.0 << 35.2 << 221.0 << 3.0;
+        QTest::newRow("everybody in another place") << 1.0 << -150.0 << 190.0 << 2.0;
+        // It is where it should be, only not to be heard for the others.
+        QTest::newRow("the player under one far off") << 0.04 << 35.2 << 341.0 << 1.0;
+    }
+
     void tellsHowLateEveryoneIs()
     {
+        QFETCH(double, playerLoud);
+        QFETCH(double, secondLate);
+        QFETCH(double, thirdLate);
+        QFETCH(double, thirdLoud);
         // The second speaker's page speeds up on the way, the third is in
         // another place of the room, and the fourth isn't heard at all.
         constexpr double seconds = 16;
@@ -109,10 +131,11 @@ private slots:
         };
         window.speakers = { { QString(), 0, { 0.5, 0.5 }, pace(0, 1) }, { "one", 1, { 1, 0 }, pace(100, 1.0002), 4.0 },
             { "two", 2, { 0.35, -0.245 }, pace(0, 1), std::nullopt, 2.0 }, { "three", 3, { 0, 1 }, pace(0, 1) } };
-        const double late[] = { 31, 35.2, 28, 0 };
+        window.speakers[1].anywhere = window.speakers[2].anywhere = true;
+        const double late[] = { 31, secondLate, thirdLate, 0 };
         // The clocks aren't what the pages take them for.
         const double drift[] = { 20e-6, 160e-6, -210e-6, 0 };
-        const double loud[] = { 1, 0.8, 1, 0 };
+        const double loud[] = { playerLoud, 0.8, thirdLoud, 0 };
         window.recording.resize(size_t(seconds * kRate));
         std::mt19937 random(5);
         std::normal_distribution<float> hiss(0, 0.002f);
@@ -147,10 +170,12 @@ private slots:
             QVERIFY(std::abs(result.speakers[index].lateMs - (late[index] - late[0])) < 0.5);
             QVERIFY(std::abs(result.speakers[index].driftPpm - drift[index] * 1e6) <= 30);
         }
-        QVERIFY(std::abs(result.speakers[2].offMs + 5) < 0.5);
+        QVERIFY(std::abs(result.speakers[2].offMs - (thirdLate - late[0] - 2)) < 0.5);
         QVERIFY(!result.speakers[3].sure);
         QVERIFY(result.musicOutDb > 3);
 
+        if (thirdLate != 28)
+            return; // once is enough, it takes long
         QTemporaryDir directory;
         QCOMPARE(window.save(directory.filePath("kept")), QString());
         const auto again = SyncWindow::load(directory.filePath("kept"));
@@ -200,7 +225,17 @@ private slots:
         QCOMPARE(tuning.judge(40, 30, 41.0), Verdict::Off);
         // An old phone, connected anew and drifting on.
         QCOMPARE(tuning.judge(51.4, 200, 47.9), Verdict::Off);
-        QCOMPARE(tuning.judge(200, 30, 200.0), Verdict::Doubtful);
+        // A browser opened anew, without its correction.
+        QCOMPARE(tuning.judge(190, 30, std::nullopt), Verdict::Doubtful);
+        QCOMPARE(tuning.judge(190, 30, 191.0), Verdict::Off);
+        QCOMPARE(tuning.judge(368.5, 97, 379.5), Verdict::Off);
+        QCOMPARE(tuning.judge(326, 88, 368.5), Verdict::Off);
+        QCOMPARE(tuning.judge(368.5, 97, 250.0), Verdict::Doubtful);
+        QCOMPARE(tuning.judge(700, 30, 700.0), Verdict::Doubtful);
+        // The ear likes one a little late, but not an echo.
+        QVERIFY(tuning.byEar(-15));
+        QVERIFY(!tuning.byEar(343));
+        QVERIFY(!tuning.byEar(-343));
     }
 
     void tellsWhoFellSilent()

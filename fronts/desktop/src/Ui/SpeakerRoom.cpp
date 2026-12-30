@@ -701,6 +701,19 @@ void SpeakerRoom::refreshNetwork()
         updateHint();
 }
 
+QProgressBar* SpeakerRoom::makeLevel(QWidget* parent)
+{
+    auto* level = new QProgressBar(parent);
+    level->setAccessibleName(tr("Microphone"));
+    level->setRange(0, 1000);
+    level->setTextVisible(false);
+    level->setProperty("themed", true);
+    level->setProperty("meter", true);
+    level->setProperty("level", true);
+    level->setFixedHeight(Theme::Metrics::meterHeight);
+    return level;
+}
+
 QWidget* SpeakerRoom::makeCalibration()
 {
     calibrationBox_ = new QWidget(this);
@@ -747,15 +760,8 @@ QWidget* SpeakerRoom::makeCalibration()
     auto* microphone = new QLabel(levelBox_);
     microphone->setPixmap(Theme::icon(QStringLiteral("mic"), Theme::IconColor::InkSecondary, 16).pixmap(16, 16));
     levelRow->addWidget(microphone);
-    level_ = new QProgressBar(levelBox_);
+    level_ = makeLevel(levelBox_);
     level_->setObjectName(QStringLiteral("speakerMicrophoneLevel"));
-    level_->setAccessibleName(tr("Microphone"));
-    level_->setRange(0, 1000);
-    level_->setTextVisible(false);
-    level_->setProperty("themed", true);
-    level_->setProperty("meter", true);
-    level_->setProperty("level", true);
-    level_->setFixedHeight(Theme::Metrics::meterHeight);
     levelRow->addWidget(level_, 1);
     auto* bars = new QVBoxLayout;
     bars->setSpacing(Theme::Spacing::space1);
@@ -782,7 +788,29 @@ QWidget* SpeakerRoom::makeSyncCheck()
                               "those that drifted apart. The volume stays as it is, and nothing recorded leaves this "
                               "device."));
     connect(syncCheck_, &QCheckBox::toggled, &remote_, &ViewModel::RemoteControl::setSyncCheck);
-    layout->addWidget(syncCheck_);
+    // The microphone beside it while it's on, with what it hears.
+    listeningBox_ = new QWidget(syncCheckBox_);
+    listeningBox_->setObjectName(QStringLiteral("speakerListening"));
+    auto* listening = new QHBoxLayout(listeningBox_);
+    listening->setContentsMargins(0, 0, 0, 0);
+    listening->setSpacing(Theme::Spacing::space1);
+    listeningIcon_ = new QLabel(listeningBox_);
+    listening->addWidget(listeningIcon_);
+    listeningLevel_ = makeLevel(listeningBox_);
+    listeningLevel_->setFixedWidth(64);
+    listening->addWidget(listeningLevel_);
+    auto policy = listeningBox_->sizePolicy();
+    policy.setRetainSizeWhenHidden(true);
+    listeningBox_->setSizePolicy(policy);
+    auto* row = new QHBoxLayout;
+    row->setSpacing(Theme::Spacing::space2);
+    row->addWidget(syncCheck_, 1);
+    row->addWidget(listeningBox_);
+    layout->addLayout(row);
+    connect(&remote_, &ViewModel::RemoteControl::microphoneUseChanged, this, &SpeakerRoom::refreshListening);
+    connect(&remote_, &ViewModel::RemoteControl::syncCheckLevelChanged, this,
+        [this]() { listeningLevel_->setValue(qRound(remote_.syncCheckLevel() * 1000)); });
+    refreshListening();
     syncCheckHint_ = new QLabel(syncCheckBox_);
     syncCheckHint_->setObjectName(QStringLiteral("speakerSyncCheckHint"));
     syncCheckHint_->setFont(Theme::font(Theme::TextStyle::Caption));
@@ -795,6 +823,18 @@ QWidget* SpeakerRoom::makeSyncCheck()
     connect(&remote_, &ViewModel::RemoteControl::syncCheckHintChanged, this, &SpeakerRoom::refreshSyncCheck);
     refreshSyncCheck();
     return syncCheckBox_;
+}
+
+void SpeakerRoom::refreshListening()
+{
+    const QString use = remote_.microphoneUse();
+    // The calibration has a meter of its own.
+    const bool calibrating = remote_.calibration().value(QStringLiteral("state")) == QLatin1String("running");
+    listeningBox_->setVisible(!use.isEmpty() && !calibrating);
+    const auto color = use == QLatin1String("listening") ? Theme::IconColor::Accent : Theme::IconColor::InkSecondary;
+    listeningIcon_->setPixmap(Theme::icon(QStringLiteral("mic"), color, 16).pixmap(16, 16));
+    listeningLevel_->setValue(qRound(remote_.syncCheckLevel() * 1000));
+    listeningBox_->setToolTip(remote_.microphoneUseText());
 }
 
 void SpeakerRoom::refreshSyncCheck()

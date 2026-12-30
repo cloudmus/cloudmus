@@ -99,6 +99,7 @@ public:
     // The owner has set the correction by ear: how it's heard then is right.
     void trustEar(const QString& client);
     void trustEarForAll();
+    bool trustsEar(const QString& client) const { return targets_.contains(client); }
     // They were all measured by the microphone and are in step.
     void trustCalibration();
     void forget(const QString& client);
@@ -109,10 +110,13 @@ public:
     // didn't play through what was listened to) | "silent" (it plays and was
     // heard before, but not any more)
     const QVariantMap& status() const { return status_; }
+    // Of the microphone, 0 to 1; 0 while it isn't listening.
+    double level() const { return meter_.level(); }
 
 signals:
     void toggled();
     void statusChanged();
+    void levelChanged();
     // The codes are of another loudness from now on.
     void codesChanged();
     void corrected(const QString& client, double offsetMs);
@@ -133,6 +137,8 @@ private:
 
     void tick();
     void readSide();
+    void setIdle(bool idle);
+    void setLevel(std::optional<float> peak);
     void dropWindow();
     void playCode(const Scene& scene);
     void alignCode(const Scene& scene, Clock::time_point now);
@@ -163,6 +169,7 @@ private:
     QHash<QString, std::optional<double>> targets_;
     QHash<QString, double> before_;
     SilenceWatch silence_;
+    QHash<QString, int> missed_; // so many times in a row not made out
     QHash<QString, double> doubted_; // found off, but not surely yet
 
     // The player's code.
@@ -186,6 +193,7 @@ private:
     Clock::time_point listenedSince_;
     int playedTicks_ = 0; // since the last check
     MicrophoneCapture::Recording recording_;
+    MicrophoneMeter meter_;
     std::optional<Listened> listened_;
     std::future<SyncWindow::Result> looking_;
     std::atomic_bool leaving_ = false;

@@ -1831,6 +1831,11 @@ private slots:
         Ui::Backend backend(core);
         Ui::Platform platform(dir.path());
         playFake(core);
+        // The settings are the other tests' too.
+        const auto reset = qScopeGuard([&] {
+            core.remoteControl().setSpeakersAllowed(false);
+            core.remoteControl().setEnabled(false);
+        });
         core.remoteControl().setEnabled(true);
         QQmlApplicationEngine engine;
         engine.addImageProvider(QStringLiteral("aura"), new Ui::AuraImageProvider);
@@ -8048,6 +8053,92 @@ private slots:
         QCOMPARE(offset->property("_shown").toDouble(), 5.0);
     }
 
+    // The permission first; refused, it stays off and says why. Then the
+    // microphone is seen while it listens.
+    void speakersAreKeptInStepByTheMicrophone()
+    {
+        QQmlApplicationEngine engine;
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImageProvider(QStringLiteral("emoji"), new Ui::EmojiImageProvider);
+        engine.loadData(R"(
+            import QtQuick
+            import QtQuick.Controls.Basic
+            import Cloudmus.Mobile
+            ApplicationWindow {
+                width: 420; height: 460; visible: true
+                color: Theme.surface100
+                property alias remote: remote
+                property alias platform: platform
+                QtObject {
+                    id: platform
+                    property int asked: 0
+                    signal microphoneAnswered(bool granted)
+                    function requestMicrophone() { asked++ }
+                }
+                QtObject {
+                    id: remote
+                    property bool syncCheck: false
+                    property string syncCheckHint: "In step: 🦊"
+                    property real syncCheckLevel: 0
+                    property string microphoneUse: ""
+                    property string microphoneUseText: microphoneUse
+                    property var calibration: ({ state: "idle" })
+                    function setSyncCheck(on) { syncCheck = on }
+                }
+                SpeakerSyncCheck {
+                    objectName: "check"
+                    x: 16; y: 16; width: 388
+                    remote: remote
+                    platform: platform
+                }
+            }
+        )", QUrl(QStringLiteral("qrc:/test/SpeakerSyncCheckHost.qml")));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        auto* remote = window->property("remote").value<QObject*>();
+        auto* platform = window->property("platform").value<QObject*>();
+        auto* check = findItem(window->contentItem(), QStringLiteral("check"));
+        QVERIFY(remote && platform && check);
+        auto* toggle = findItem(check, QStringLiteral("speakerSyncCheck"));
+        auto* listening = findItem(check, QStringLiteral("speakerListening"));
+        auto* hint = findItem(check, QStringLiteral("speakerSyncCheckHint"));
+        auto* level = findItem(check, QStringLiteral("speakerListeningLevel"));
+        QVERIFY(toggle && listening && hint && level);
+        QVERIFY(!hint->isVisible() && !listening->isVisible());
+
+        clickCenter(window, toggle);
+        QTRY_COMPARE(platform->property("asked").toInt(), 1);
+        QVERIFY(QMetaObject::invokeMethod(platform, "microphoneAnswered", Q_ARG(bool, false)));
+        QVERIFY(!remote->property("syncCheck").toBool());
+        QTRY_VERIFY(hint->isVisible());
+
+        QTest::qWait(QGuiApplication::styleHints()->mouseDoubleClickInterval());
+        clickCenter(window, toggle);
+        QTRY_COMPARE(platform->property("asked").toInt(), 2);
+        QVERIFY(QMetaObject::invokeMethod(platform, "microphoneAnswered", Q_ARG(bool, true)));
+        QVERIFY(remote->property("syncCheck").toBool());
+        QCOMPARE(hint->property("content").toString(), remote->property("syncCheckHint").toString());
+
+        remote->setProperty("syncCheckLevel", 0.6);
+        remote->setProperty("microphoneUse", QStringLiteral("listening"));
+        QTRY_VERIFY(listening->isVisible() && level->isVisible());
+        QCOMPARE(level->property("value").toDouble(), 0.6);
+        if (const QString shots = qEnvironmentVariable("CLOUDMUS_MOBILE_SHOTS"); !shots.isEmpty()) {
+            QTest::qWait(600);
+            QVERIFY(window->grabWindow().save(QDir(shots).filePath(QStringLiteral("speaker-listening.png"))));
+        }
+        remote->setProperty("microphoneUse", QStringLiteral("looking"));
+        QTRY_VERIFY(!level->isVisible() && listening->isVisible());
+        // The calibration shows its own.
+        remote->setProperty("microphoneUse", QStringLiteral("listening"));
+        remote->setProperty("calibration", QVariantMap { { "state", "running" } });
+        QTRY_VERIFY(!listening->isVisible());
+        remote->setProperty("calibration", QVariantMap());
+        remote->setProperty("microphoneUse", QString());
+        QTRY_VERIFY(!listening->isVisible());
+    }
+
     void remoteGuestsStripAndBlocking_data()
     {
         QTest::addColumn<bool>("split");
@@ -8187,6 +8278,13 @@ private slots:
             sock->connectToHost(QHostAddress::LocalHost, quint16(port));
             QTRY_COMPARE(core.remoteControl().speakers().size(), qsizetype(joins.size()) + 1);
         }
+        // Android's service that gives the microphone with the screen off is
+        // there only while there's something to listen to.
+        QVERIFY(core.listeningNotice().title.isEmpty());
+        core.remoteControl().setSyncCheck(true);
+        QVERIFY(!core.listeningNotice().title.isEmpty() && !core.listeningNotice().channelName.isEmpty());
+        core.remoteControl().setSyncCheck(false);
+        QVERIFY(core.listeningNotice().title.isEmpty());
         auto* speakerSheet = window->findChild<QObject*>(QStringLiteral("speakerSheet"));
         QVERIFY(speakerSheet && QMetaObject::invokeMethod(speakerSheet, "open"));
         QTRY_VERIFY(speakerSheet->property("opened").toBool());

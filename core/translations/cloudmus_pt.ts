@@ -1219,6 +1219,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Mantenha o microfone onde ouve. As colunas tocam todas ao mesmo tempo: quanto mais agudas as batidas, mais perto do fim.</translation>
     </message>
     <message>
+        <source>Keeping the speakers in step</source>
+        <translation>A sincronizar as colunas</translation>
+    </message>
+    <message>
         <source>Keyboard shortcuts</source>
         <translation>Atalhos de teclado</translation>
     </message>
@@ -1613,6 +1617,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Uma vez por minuto, o microfone procura um som escondido sob a música e corrige as caixas que se desencontraram. O volume não muda e nada do que é gravado sai deste dispositivo.</translation>
     </message>
     <message>
+        <source>Once a minute the microphone listens to them</source>
+        <translation>Uma vez por minuto o microfone ouve-as</translation>
+    </message>
+    <message>
         <source>Online</source>
         <translation>Em linha</translation>
     </message>
@@ -1643,6 +1651,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
     <message>
         <source>Open %1 on any device and enter this code:</source>
         <translation>Abra o %1 em qualquer dispositivo e introduza este código:</translation>
+    </message>
+    <message>
+        <source>Open CloudMus on the screen for a moment: only then may it start to use the microphone, and go on in the background.</source>
+        <translation>Abra o CloudMus no ecrã por um momento: só assim pode começar a usar o microfone e continuar em segundo plano.</translation>
     </message>
     <message>
         <source>Open CloudMus on this device to adjust: in the background it may not use the microphone.</source>
@@ -2523,6 +2535,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
         <translation>O volume não parava de mudar: %1. Ajuste de novo em silêncio ou defina-o à mão.</translation>
     </message>
     <message>
+        <source>The microphone is listening to the speakers.</source>
+        <translation>O microfone está a ouvir as colunas.</translation>
+    </message>
+    <message>
         <source>The music plays here too, together with the player. Keep this page open.</source>
         <translation>A música também toca aqui, em conjunto com o leitor. Mantenha esta página aberta.</translation>
     </message>
@@ -2929,6 +2945,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>With an Android phone</source>
         <translation>Com um telemóvel Android</translation>
+    </message>
+    <message>
+        <source>Working out what the microphone heard.</source>
+        <translation>A analisar o que o microfone ouviu.</translation>
     </message>
     <message>
         <source>Works with the window out of focus</source>

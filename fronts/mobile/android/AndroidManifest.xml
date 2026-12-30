@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <!-- SignInService: kept while a sign-in's code is confirmed in a browser. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- MicrophoneService: keeping the speakers in step with the screen off. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -155,6 +157,14 @@
             android:name="app.cloudmus.mobile.SignInService"
             android:process=":playback"
             android:foregroundServiceType="dataSync"
+            android:exported="false" />
+
+        <!-- The microphone with the screen off, while the speakers are kept in
+             step by it: see MicrophoneService (mediaPlayback: its way out). -->
+        <service
+            android:name="app.cloudmus.mobile.MicrophoneService"
+            android:process=":playback"
+            android:foregroundServiceType="microphone|mediaPlayback"
             android:exported="false" />
 
         <!-- Covers for a media browser in another app: see CoverProvider. -->

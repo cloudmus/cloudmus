@@ -64,9 +64,6 @@ constexpr double kChordLeadSeconds = 1.5;
 constexpr double kTailSeconds = 5;
 // The outputs' latency, and the ends of the chord in the room.
 constexpr double kChordRestSeconds = 0.4;
-// The microphone's meter: its lowest level and how fast it falls back.
-constexpr double kMeterFloorDb = -60;
-constexpr double kMeterFall = 0.12;
 // Even a quiet room gives more than this; a muted microphone, nothing.
 constexpr float kSilentPeak = 1e-4f;
 constexpr auto kSilentAfter = 1500ms;
@@ -261,7 +258,10 @@ bool Speakers::configure(const QString& client, const QJsonObject& settings, boo
         cancelCalibration();
     if (preference.offsetMs != previous.offsetMs) {
         preference.glides = false;
-        check_.trustEar(client);
+        // One that comes with its page is only remembered: a Bluetooth
+        // speaker's delay is another one by now, and nobody has heard it yet.
+        if (contains(client))
+            check_.trustEar(client);
         qCInfo(lcSpeakers) << "correction of" << client.left(6) << "from ms" << previous.offsetMs << "to"
                            << preference.offsetMs;
     }
@@ -1057,7 +1057,7 @@ void Speakers::setCalibration(const QString& state, double progress, const QStri
 {
     const QVariantMap value { { "state", state }, { "progress", progress }, { "error", error },
         { "speakers", speakers }, { "spreadMs", spreadMs }, { "quiet", quiet }, { "loud", loud },
-        { "uneven", uneven }, { "limited", limited }, { "level", state == QLatin1String("running") ? microphoneLevel_ : 0.0 },
+        { "uneven", uneven }, { "limited", limited }, { "level", state == QLatin1String("running") ? microphoneMeter_.level() : 0.0 },
         { "silent", microphoneSilent_ }, { "signals", signals_ },
         { "sounding", state == QLatin1String("running") ? sounding_ : QStringList() } };
     if (calibration_ == value)
@@ -1187,7 +1187,7 @@ void Speakers::openCalibration(const QString& microphone)
         failToCalibrate(error);
         return;
     }
-    microphoneLevel_ = 0;
+    microphoneMeter_.reset();
     microphoneSilent_ = false;
     signals_.clear();
     sounding_.clear();
@@ -1282,8 +1282,7 @@ void Speakers::updateMicrophoneLevel()
     auto& run = *calibrationRun_;
     const float peak = capture_->takePeak();
     run.loudest = std::max(run.loudest, peak);
-    const double level = peak > 0 ? std::clamp(1 - 20 * std::log10(double(peak)) / kMeterFloorDb, 0.0, 1.0) : 0;
-    microphoneLevel_ = std::max(level, microphoneLevel_ - kMeterFall);
+    microphoneMeter_.add(peak);
     microphoneSilent_ = run.loudest < kSilentPeak && Clock::now() - run.started >= kSilentAfter;
 }
 
@@ -1428,7 +1427,7 @@ bool Speakers::startChord(double position)
         || !player_.setCalibrationFilter(CalibrationSignal::playerChordFilter(at)))
         return false;
     stopCapture();
-    microphoneLevel_ = 0;
+    microphoneMeter_.reset();
     sounding_.clear();
     run.chordAt = at;
     run.deadline = Clock::now() + kCalibrationStartup + 1s;

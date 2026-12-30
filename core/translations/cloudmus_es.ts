@@ -1219,6 +1219,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Mantenga el micrófono donde escucha. Los altavoces suenan todos a la vez: cuanto más agudos los golpecitos, más cerca está el final.</translation>
     </message>
     <message>
+        <source>Keeping the speakers in step</source>
+        <translation>Sincronizando los altavoces</translation>
+    </message>
+    <message>
         <source>Keyboard shortcuts</source>
         <translation>Atajos de teclado</translation>
     </message>
@@ -1613,6 +1617,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Una vez por minuto el micrófono busca un sonido oculto bajo la música y corrige los altavoces que se han desfasado. El volumen no cambia y nada de lo grabado sale de este dispositivo.</translation>
     </message>
     <message>
+        <source>Once a minute the microphone listens to them</source>
+        <translation>Una vez por minuto el micrófono los escucha</translation>
+    </message>
+    <message>
         <source>Online</source>
         <translation>En línea</translation>
     </message>
@@ -1643,6 +1651,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
     <message>
         <source>Open %1 on any device and enter this code:</source>
         <translation>Abre %1 en cualquier dispositivo e introduce este código:</translation>
+    </message>
+    <message>
+        <source>Open CloudMus on the screen for a moment: only then may it start to use the microphone, and go on in the background.</source>
+        <translation>Abre CloudMus en la pantalla un momento: solo así puede empezar a usar el micrófono y seguir en segundo plano.</translation>
     </message>
     <message>
         <source>Open CloudMus on this device to adjust: in the background it may not use the microphone.</source>
@@ -2523,6 +2535,10 @@ Do you agree to use downloads only this way?</source>
         <translation>El volumen no dejaba de cambiar: %1. Ajuste de nuevo en silencio o fíjelo a mano.</translation>
     </message>
     <message>
+        <source>The microphone is listening to the speakers.</source>
+        <translation>El micrófono está escuchando los altavoces.</translation>
+    </message>
+    <message>
         <source>The music plays here too, together with the player. Keep this page open.</source>
         <translation>La música también suena aquí, junto con el reproductor. Deja esta página abierta.</translation>
     </message>
@@ -2929,6 +2945,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>With an Android phone</source>
         <translation>Con un teléfono Android</translation>
+    </message>
+    <message>
+        <source>Working out what the microphone heard.</source>
+        <translation>Analizando lo que ha oído el micrófono.</translation>
     </message>
     <message>
         <source>Works with the window out of focus</source>

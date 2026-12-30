@@ -271,7 +271,7 @@ private:
         { "speakers", QStringList() }, { "spreadMs", 0.0 }, { "quiet", QStringList() }, { "loud", false },
         { "uneven", QStringList() }, { "limited", QStringList() }, { "level", 0.0 }, { "silent", false },
         { "signals", QVariantMap() }, { "sounding", QStringList() } };
-    double microphoneLevel_ = 0;
+    MicrophoneMeter microphoneMeter_;
     bool microphoneSilent_ = false;
     QStringList sounding_; // whose note is heard now
     QVariantMap signals_; // by the speaker's id: {db over the noise, level 0..1, good}

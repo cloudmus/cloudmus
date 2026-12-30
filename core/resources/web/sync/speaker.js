@@ -993,11 +993,12 @@ export class Speaker {
             if (!this.playing) this.begin(next / rate);
             const when = next / rate;
             const buffer = context.createBuffer(2, length, rate);
-            this.schedule(buffer, when, last, track, cursor);
-            const queued = [...this.playing.sources.values()].at(-1);
-            if (this.event.tellsPace) this.pace.add(when, track.stream, cursor - track.base);
-            cursor = reader.render(buffer, cursor, step);
-            queued.peak = SoundMeter.peak(buffer);
+            const from = cursor;
+            // Before it's scheduled: Firefox takes the sound at start(), and
+            // what is written later is never heard.
+            cursor = reader.render(buffer, from, step);
+            this.schedule(buffer, when, last, track, from);
+            if (this.event.tellsPace) this.pace.add(when, track.stream, from - track.base);
             next += length;
             Object.assign(this.playing, {next, cursor, finished: last});
             reader.discard(cursor - historyFrames);
@@ -1046,7 +1047,7 @@ export class Speaker {
         } else {
             source.connect(branch);
         }
-        sources.set(source, {when, buffer, track, cursor, tail, peak: 0});
+        sources.set(source, {when, buffer, track, cursor, tail, peak: SoundMeter.peak(buffer)});
         source.onended = () => {
             source.disconnect();
             tail?.disconnect();

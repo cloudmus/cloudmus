@@ -35,6 +35,8 @@
 namespace Ui {
 
 namespace {
+constexpr int kMicrophoneMarkSize = 14;
+
 QString formatDuration(qint64 ms)
 {
     const qint64 totalSeconds = qMax<qint64>(0, ms) / 1000;
@@ -354,6 +356,12 @@ NowPlayingBar::NowPlayingBar(QWidget* parent)
         speakersButton_->setChecked(!checked);
         emit speakersClicked(speakersButton_);
     });
+    microphoneMark_ = new QLabel(speakersButton_);
+    microphoneMark_->setObjectName(QStringLiteral("microphoneMark"));
+    microphoneMark_->setAttribute(Qt::WA_TransparentForMouseEvents);
+    microphoneMark_->setFixedSize(kMicrophoneMarkSize, kMicrophoneMarkSize);
+    microphoneMark_->move(speakersButton_->width() - kMicrophoneMarkSize, speakersButton_->height() - kMicrophoneMarkSize);
+    microphoneMark_->hide();
     slidersRow->addWidget(speakersButton_);
     slidersRow->addWidget(quietButton_);
     slidersRow->addWidget(volumeSlider_);
@@ -590,7 +598,27 @@ void NowPlayingBar::setSpeakersState(bool visible, bool playing, const QString& 
     speakersButton_->setVisible(visible);
     speakersButton_->setChecked(playing);
     static_cast<IconHoverButton*>(speakersButton_)->setAlert(!trouble.isEmpty());
-    speakersButton_->setToolTip(trouble.isEmpty() ? tr("Speakers") : trouble);
+    speakersTrouble_ = trouble;
+    refreshSpeakersToolTip();
+}
+
+void NowPlayingBar::setMicrophoneUse(const QString& use, const QString& text)
+{
+    microphoneMark_->setVisible(!use.isEmpty());
+    if (!use.isEmpty()) {
+        const auto color = use == QLatin1String("listening") ? Theme::IconColor::Accent : Theme::IconColor::InkSecondary;
+        microphoneMark_->setPixmap(Theme::icon(QStringLiteral("mic"), color, kMicrophoneMarkSize)
+                                       .pixmap(kMicrophoneMarkSize, kMicrophoneMarkSize));
+    }
+    microphoneText_ = text;
+    refreshSpeakersToolTip();
+}
+
+void NowPlayingBar::refreshSpeakersToolTip()
+{
+    speakersButton_->setToolTip(!speakersTrouble_.isEmpty() ? speakersTrouble_
+            : !microphoneText_.isEmpty()                    ? microphoneText_
+                                                            : tr("Speakers"));
 }
 
 void NowPlayingBar::updatePlayPauseIcon()

@@ -472,6 +472,23 @@ private slots:
         QCOMPARE_GT(peak, 0.2);
     }
 
+    // Only what the owner sets while it plays was set by ear: what its page
+    // remembered from another day may be off, and the check has to put it right.
+    void aRememberedCorrectionIsNotTakenForTheEars()
+    {
+        Playback::AudioPlayer player(nullptr, "null");
+        WebRemote::Speakers speakers(player);
+        speakers.setAllowed(true);
+        QVERIFY(speakers.configure("one", { { "on", true }, { "offsetMs", -396 } }, true));
+        QVERIFY(!speakers.syncCheck().trustsEar("one"));
+        QVERIFY(speakers.configure("one", { { "offsetMs", -390 } }, true));
+        QVERIFY(speakers.syncCheck().trustsEar("one"));
+        // Its page opened anew brings the same along.
+        speakers.leave("one");
+        QVERIFY(speakers.configure("one", { { "on", true }, { "offsetMs", -390 } }, true));
+        QVERIFY(speakers.syncCheck().trustsEar("one"));
+    }
+
     void compressedRequestsShareOneEncoding()
     {
         using Status = WebRemote::Speakers::SoundStatus;

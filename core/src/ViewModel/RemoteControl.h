@@ -50,6 +50,16 @@ class RemoteControl : public QObject {
     // under it; off by default, as it listens to the room.
     Q_PROPERTY(bool syncCheck READ syncCheck WRITE setSyncCheck NOTIFY syncCheckChanged)
     Q_PROPERTY(QString syncCheckHint READ syncCheckHint NOTIFY syncCheckHintChanged)
+    // Whether the microphone is on just now, for the calibration or the check:
+    // "listening", "looking" (it's off, what was heard is being worked out) or
+    // empty; and that in words.
+    Q_PROPERTY(QString microphoneUse READ microphoneUse NOTIFY microphoneUseChanged)
+    Q_PROPERTY(QString microphoneUseText READ microphoneUseText NOTIFY microphoneUseChanged)
+    // What it hears during the check, 0 to 1; the calibration has a `level` of its own.
+    Q_PROPERTY(double syncCheckLevel READ syncCheckLevel NOTIFY syncCheckLevelChanged)
+    // What the owner had better know of at once: a speaker that fell silent, or
+    // the network. Empty: nothing.
+    Q_PROPERTY(QString speakerTrouble READ speakerTrouble NOTIFY speakerTroubleChanged)
     Q_PROPERTY(QString microphone READ microphone NOTIFY microphoneChanged)
     Q_PROPERTY(QVariantList speakerPlaces READ speakerPlaces NOTIFY speakerPlacesChanged)
     Q_PROPERTY(int speakerOffsetMaxMs READ speakerOffsetMaxMs CONSTANT)
@@ -91,9 +101,7 @@ public:
     const QVariantList& speakers() const { return speakers_; }
     QVariantMap speakerLoads() const;
     QVariantMap speakerNetwork() const;
-    // What the owner had better know of at once: a speaker that fell silent, or
-    // the network. Changes with syncCheckHint and speakerLoads.
-    QString speakerTrouble() const;
+    const QString& speakerTrouble() const { return speakerTrouble_; }
     QVariantList speakerPlaces() const;
     const QStringList& testedSpeakers() const { return api_.testedSpeakers(); }
     const QVariantMap& calibration() const { return api_.calibration(); }
@@ -101,8 +109,10 @@ public:
     bool calibrationAvailable() const { return api_.calibrationAvailable(); }
     const QVariantList& microphones() const { return microphones_; }
     QString microphone() const;
+    QString microphoneUse() const { return microphoneUse_; }
+    QString microphoneUseText() const;
+    double syncCheckLevel() const { return api_.syncCheckLevel(); }
     bool syncCheck() const;
-    void setSyncCheck(bool on);
     // How it's getting on; empty while it's off.
     const QString& syncCheckHint() const { return syncCheckHint_; }
     void setCalibrationCapture(std::unique_ptr<WebRemote::MicrophoneCapture> capture);
@@ -142,6 +152,7 @@ public slots:
     void testSpeaker(QString id);
     void refreshMicrophones();
     void setMicrophone(QString id);
+    void setSyncCheck(bool on);
     void startCalibration();
     void cancelCalibration();
     // A new key: the links given out before stop working, open pages too.
@@ -169,6 +180,9 @@ signals:
     void microphoneChanged();
     void syncCheckChanged();
     void syncCheckHintChanged();
+    void syncCheckLevelChanged();
+    void microphoneUseChanged();
+    void speakerTroubleChanged();
     void speakerPlacesChanged();
     void runningChanged();
     void linksChanged();
@@ -195,6 +209,9 @@ private:
     void updateSpeakers();
     void updateCalibrationHint();
     void updateSyncCheckHint();
+    void updateMicrophoneUse();
+    void updateSpeakerTrouble();
+    QString describeSpeakerTrouble() const;
     QString describeSyncCheck() const;
     QString speakerName(const QString& id) const;
     QString describeCalibration() const;
@@ -206,6 +223,8 @@ private:
     QVariantList microphones_;
     QString calibrationHint_;
     QString syncCheckHint_;
+    QString microphoneUse_;
+    QString speakerTrouble_;
     std::function<QStringList()> addressProvider_;
     QList<WebRemote::Interface> interfaces_;
     QElapsedTimer interfacesAge_;

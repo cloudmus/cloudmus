@@ -180,6 +180,10 @@ async function setup(t, {rate = 48000, latency = 0, outputRate = 1, timeRate = 1
             const source = new Node();
             source.start = when => {
                 source.when = when;
+                // As Firefox does: what is written into the buffer afterwards isn't heard.
+                const {buffer} = source;
+                const taken = [0, 1].map(channel => buffer.getChannelData(channel).slice());
+                source.buffer = {...buffer, getChannelData: channel => taken[channel]};
                 this.sources.push(source);
             };
             source.stop = when => { source.stopsAt = when; };

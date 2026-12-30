@@ -21,6 +21,8 @@ using namespace std::chrono_literals;
 namespace {
 
 constexpr int kTickMs = 100;
+// With nothing to check there's no hurry, and a phone's battery to spare.
+constexpr int kIdleTickMs = 1000;
 constexpr int kReadingMs = 10; // as the music's is read
 constexpr int kRate = HiddenCode::rate;
 // A guest has fetched so much ahead, without a code or with another one.
@@ -42,6 +44,8 @@ constexpr double kSmoothMs = 25;
 // Chance alone gives about so much; over it something is there, if faint.
 constexpr double kNothingHeard = 6.5;
 constexpr double kTurnedDown = 0.85;
+// A speaker that isn't made out is looked for far off so many times in a row.
+constexpr int kFarSearches = 3;
 // So much music without a check, and something is in its way.
 constexpr int kDelayedTicks = 150'000 / kTickMs;
 
@@ -111,8 +115,7 @@ void SyncCheck::setOn(bool on)
         scenery_.clear();
         nextAt_ = { };
         playedTicks_ = 0;
-        timer_.start();
-        readingTimer_.start();
+        setIdle(false);
         setStatus(QStringLiteral("waiting"));
     } else {
         interrupt();
@@ -123,6 +126,7 @@ void SyncCheck::setOn(bool on)
         sideStream_.clear();
         paces_.clear();
         doubted_.clear();
+        missed_.clear();
         silence_.clear();
         status_.clear();
         setStatus(QStringLiteral("off"));
@@ -149,7 +153,28 @@ void SyncCheck::interrupt()
     if (auto* microphone = surroundings_.microphone())
         microphone->stop();
     phase_ = Phase::Waiting;
+    setLevel(std::nullopt);
     again(kRetry);
+}
+
+void SyncCheck::setIdle(bool idle)
+{
+    timer_.start(idle ? kIdleTickMs : kTickMs);
+    if (idle)
+        readingTimer_.stop();
+    else
+        readingTimer_.start();
+}
+
+void SyncCheck::setLevel(std::optional<float> peak)
+{
+    const double before = meter_.level();
+    if (peak)
+        meter_.add(*peak);
+    else
+        meter_.reset();
+    if (meter_.level() != before)
+        emit levelChanged();
 }
 
 // What was heard till now can't be used, though what is being looked into can.
@@ -185,6 +210,8 @@ void SyncCheck::forget(const QString& client)
     paces_.remove(client);
     doubted_.remove(client);
     silence_.forget(client);
+    missed_.remove(client);
+    before_.remove(client); // it comes back with another delay
     auto speakers = status_.value("speakers").toMap();
     if (speakers.remove(client)) {
         status_.insert("speakers", speakers);
@@ -246,8 +273,12 @@ void SyncCheck::tick()
         scenery_.clear();
         silenceCode();
         setStatus(QStringLiteral("waiting"));
+        if (readingTimer_.isActive())
+            setIdle(true);
         return;
     }
+    if (!readingTimer_.isActive())
+        setIdle(false);
     if (++playedTicks_ == kDelayedTicks) {
         qCInfo(lcSyncCheck) << "no check for long, code in place" << bool(sideAligned_) << "of s"
                             << double(scene->totalFrames) / kRate;
@@ -286,10 +317,13 @@ void SyncCheck::tick()
             interrupt();
             break;
         }
+        setLevel(microphone->takePeak());
         if (now - listenedSince_ < std::chrono::duration<double>(tuning_.seconds))
             break;
         recording_ = microphone->stop();
+        setLevel(std::nullopt);
         phase_ = Phase::Gathering;
+        setStatus(QStringLiteral("looking"));
         listenedSince_ = now;
         break;
     }
@@ -410,7 +444,8 @@ void SyncCheck::startListening(const Scene& scene, Clock::time_point now)
     if (!error.isEmpty()) {
         qCInfo(lcSyncCheck) << "can't listen:" << error;
         setStatus(QStringLiteral("waiting"), error);
-        again(30s);
+        // Back on the screen it may at any moment.
+        again(error == u"in_background" ? std::chrono::duration_cast<Clock::duration>(kRetry) : 30s);
         return;
     }
     listenedSince_ = now;
@@ -460,7 +495,7 @@ void SyncCheck::look(const Scene& scene)
         const auto before = before_.constFind(guest.id);
         window.speakers.push_back({ guest.id, codeOf(guest.id), guest.weights, Pace(std::move(points)),
             before != before_.cend() ? std::optional(*before) : std::nullopt,
-            targets_.value(guest.id, 0.0).value_or(0) });
+            targets_.value(guest.id, 0.0).value_or(0), missed_.value(guest.id) < kFarSearches });
         listened.guests.append(guest);
     }
     if (listened.guests.isEmpty()) {
@@ -496,7 +531,6 @@ void SyncCheck::look(const Scene& scene)
     listened_->window.recording = { };
     listened_->window.music = { };
     phase_ = Phase::Looking;
-    setStatus(QStringLiteral("looking"));
 }
 
 bool SyncCheck::apply(const SyncWindow::Result& result)
@@ -517,7 +551,7 @@ bool SyncCheck::apply(const SyncWindow::Result& result)
                 { "correctedMs", corrected } });
     };
     qCInfo(lcSyncCheck).noquote() << "checked: music heard after ms" << result.arrivalMs << "taken out dB"
-                                  << result.musicOutDb << listened->folder;
+                                  << result.musicOutDb << "player after ms" << result.playerMs << listened->folder;
     const bool playerHeard = result.speakers.front().sure;
     describe(0, playerHeard ? "in_step" : "unheard");
     const bool clearly = result.speakers.front().certainty >= listened->window.tuning.clear;
@@ -526,6 +560,11 @@ bool SyncCheck::apply(const SyncWindow::Result& result)
     for (size_t index = 1; index < result.speakers.size(); ++index) {
         const auto& found = result.speakers[index];
         const auto& guest = listened->guests[qsizetype(index) - 1];
+        // Looked for all over the place, until it's clear that it isn't there.
+        if (found.sure)
+            missed_.remove(guest.id);
+        else if (playerHeard)
+            ++missed_[guest.id];
         // In a quiet passage or a far microphone everyone is hard to make out:
         // that one is silent shows only when the player is clearly heard.
         const auto silence = found.sure || clearly ? silence_.note(guest.id, found, guest.volume, tuning) : SilenceWatch::Found::Unheard;
@@ -546,11 +585,15 @@ bool SyncCheck::apply(const SyncWindow::Result& result)
         }
         const auto target = targets_.constFind(guest.id);
         if (target != targets_.cend() && !target->has_value()) {
-            targets_.insert(guest.id, found.lateMs);
-            before_.insert(guest.id, found.lateMs);
-            qCInfo(lcSyncCheck) << "set by ear, kept so:" << guest.id.left(6) << found.lateMs;
-            describe(index, "in_step");
-            continue;
+            if (tuning.byEar(found.lateMs)) {
+                targets_.insert(guest.id, found.lateMs);
+                before_.insert(guest.id, found.lateMs);
+                qCInfo(lcSyncCheck) << "set by ear, kept so:" << guest.id.left(6) << found.lateMs;
+                describe(index, "in_step");
+                continue;
+            }
+            qCInfo(lcSyncCheck) << "set by hand, but out of step:" << guest.id.left(6) << found.lateMs;
+            targets_.erase(target);
         }
         using Verdict = SyncTuning::Verdict;
         const auto doubted = doubted_.constFind(guest.id);

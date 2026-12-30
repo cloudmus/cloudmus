@@ -167,10 +167,10 @@ out from the same recording.
 
 Adjusting while the music plays turned out to be needed: a Bluetooth speaker's
 delay drifts by some 10 ms in a quarter of an hour. The channels sound alike, so
-each speaker has a noise of its own hidden under the music (written, on the
-desktop, off by default: [`../web-remote.md`](../web-remote.md), "In step while the
-music plays"). Open: how it does in a real room over an evening, the Android app,
-true subwoofers.
+each speaker has a noise of its own hidden under the music (written, off by
+default: [`../web-remote.md`](../web-remote.md), "In step while the
+music plays"). Open: how it does in a real room over an evening, true
+subwoofers.
 
 ## Joining
 
