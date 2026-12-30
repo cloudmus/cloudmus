@@ -458,6 +458,7 @@ if(BUILD_TESTING AND NOT ANDROID)
             tests/PlaybackPreloadTest.cpp
             tests/PlaylistEditingTest.cpp
             tests/LoaderStyleTest.cpp
+            tests/SwipeOutTest.cpp
             tests/PowerSaverTest.cpp
             tests/PowerTimingTest.cpp
             tests/PreloaderTest.cpp

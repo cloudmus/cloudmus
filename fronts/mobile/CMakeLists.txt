@@ -154,6 +154,7 @@ message(STATUS "Version ${CLOUDMUS_APK_VERSION}, APK code ${CLOUDMUS_APK_VERSION
 # tests drive the same pages the app shows.
 qt_add_library(cloudmus-mobile-ui STATIC
     src/Ui/LoaderTypes.h
+    src/Ui/SwipeTypes.h
     src/Ui/PowerTypes.h
     src/Ui/AuraImageProvider.cpp
     src/Ui/AuraImageProvider.h
