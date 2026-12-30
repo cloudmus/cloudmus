@@ -20,6 +20,7 @@
 #include <QTest>
 #include <cmath>
 #include <numbers>
+#include <random>
 
 #ifdef Q_OS_LINUX
 #include <fcntl.h>
@@ -1232,6 +1233,79 @@ private slots:
         playback.playAt(0);
         QTRY_COMPARE(startedSpy.size(), 1);
         QTRY_VERIFY(positionSpy.size() > 0);
+    }
+
+    void theCheckUnderTheMusicIsOnlyThereWhenAskedFor()
+    {
+        start();
+        auto capture = std::make_unique<FakeCalibrationCapture>();
+        auto* microphone = capture.get();
+        remote().setCalibrationCapture(std::move(capture));
+        remote().setMicrophone("synthetic");
+        auto& playback = core_->playback();
+        playback.setOutput("null", 0);
+        playback.setEdges(0, 0);
+        QTemporaryDir directory;
+        const auto path = directory.filePath("noise.wav");
+        auto wav = FakeUpstream::silence(60, 48000, 2);
+        std::mt19937 random(3);
+        for (qsizetype at = 44; at < wav.size(); at += 2)
+            qToLittleEndian(qint16(int(random() % 8000) - 4000), wav.data() + at);
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly) && file.write(wav) == wav.size());
+        file.close();
+        auto track = privateTrack(0);
+        track.durationMs = 60000;
+        playback.loadQueue({ { kSource, track, false, path } }, 0);
+        QTRY_VERIFY(playback.isPlaying());
+
+        remote().setSpeakersAllowed(true);
+        const QByteArray guest = "X-CloudMus-Client: speakerA\r\n";
+        Client events(remote().port(), "GET", "/api/events", key(), guest);
+        QTRY_COMPARE(remote().clients(), 1);
+        QCOMPARE(request("POST", "/api/speaker", key(), R"({"on":true,"formats":["flac"]})", guest).status(), 204);
+        QTRY_VERIFY(speaker(events).contains("totalFrames"));
+        const auto chunk = [&] {
+            return request("GET", "/api/sound/" + speaker(events).value("stream").toString().toLatin1()
+                    + "?format=flac&from=48000", key(), { }, guest).body();
+        };
+        const auto pace = [&](const QByteArray& body) {
+            return request("POST", "/api/speaker/pace", key(), body, guest).status();
+        };
+        QVERIFY(!remote().syncCheck());
+        QVERIFY(!speaker(events).value("tellsPace").toBool());
+        QVERIFY(remote().syncCheckHint().isEmpty());
+        const auto plain = chunk();
+        QVERIFY(plain.size() > 1000);
+        QTest::qWait(300);
+        QCOMPARE(microphone->starts, 0);
+
+        remote().setSyncCheck(true);
+        QTRY_VERIFY(speaker(events).value("tellsPace").toBool());
+        QVERIFY(!remote().syncCheckHint().isEmpty());
+        const auto coded = chunk();
+        QVERIFY(coded != plain);
+        QCOMPARE(chunk(), coded);
+        QCOMPARE(pace(R"({"stream":"a","run":1,"clock":[1,1000],"points":[[1.5,0],[1.75,12000]]})"), 204);
+        QCOMPARE(pace(R"({"stream":"a","run":1,"clock":[1],"points":[]})"), 400);
+        QCOMPARE(pace("nonsense"), 400);
+        QCOMPARE(request("POST", "/api/speaker/pace", key(), "{}", "X-CloudMus-Client: speakerB\r\n").status(), 403);
+        // It listens once all plays steadily, and lets go as soon as it doesn't.
+        QTRY_COMPARE_WITH_TIMEOUT(microphone->starts, 1, 16000);
+        QCOMPARE(microphone->stops, 0);
+        playback.togglePause();
+        QTRY_COMPARE(microphone->stops, 1);
+
+        // Nobody hears a code in the low notes alone.
+        QCOMPARE(request("POST", "/api/speaker", key(), R"({"place":"subwoofer"})", guest).status(), 204);
+        QTRY_VERIFY(!speaker(events).value("tellsPace").toBool());
+        QCOMPARE(chunk(), plain);
+        QCOMPARE(request("POST", "/api/speaker", key(), R"({"place":"stereo"})", guest).status(), 204);
+        QTRY_VERIFY(speaker(events).value("tellsPace").toBool());
+        remote().setSyncCheck(false);
+        QTRY_VERIFY(!speaker(events).value("tellsPace").toBool());
+        QCOMPARE(chunk(), plain);
+        QVERIFY(remote().syncCheckHint().isEmpty());
     }
 
     void speakerFollowsPlaybackAndGaplessPromotion()

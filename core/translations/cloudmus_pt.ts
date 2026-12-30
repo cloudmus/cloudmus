@@ -52,6 +52,15 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>O %1 não pode guardar faixas</translation>
     </message>
     <message>
+        <source>%1 corrected by %2 ms</source>
+        <extracomment>A speaker and by how much its delay was changed: &quot;🐼 corrected by +3 ms&quot;</extracomment>
+        <translation>%1 corrigido em %2 ms</translation>
+    </message>
+    <message>
+        <source>%1 didn&apos;t play without a break</source>
+        <translation>%1 teve falhas no som</translation>
+    </message>
+    <message>
         <source>%1 FPS</source>
         <translation>%1 FPS</translation>
     </message>
@@ -108,12 +117,20 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>%1 de %2 faixas</translation>
     </message>
     <message>
+        <source>%1 seems %2 ms off, to be checked again</source>
+        <translation>%1 parece %2 ms fora, será verificado de novo</translation>
+    </message>
+    <message>
         <source>%1 tracks</source>
         <translation>%1 faixas</translation>
     </message>
     <message>
         <source>%1 used</source>
         <translation>%1 em uso</translation>
+    </message>
+    <message>
+        <source>%1 wasn&apos;t made out</source>
+        <translation>%1 não deu para distinguir</translation>
     </message>
     <message>
         <source>%1 works</source>
@@ -464,6 +481,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Cache</translation>
     </message>
     <message>
+        <source>Can&apos;t check yet: the sound keeps breaking off, or the tracks are too short.</source>
+        <translation>Ainda não dá para verificar: o som falha com frequência ou as faixas são curtas demais.</translation>
+    </message>
+    <message>
         <source>Can&apos;t create the folder %1</source>
         <translation>Não foi possível criar a pasta %1</translation>
     </message>
@@ -522,6 +543,18 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
     <message>
         <source>Check music storage</source>
         <translation>Verificar o armazenamento de música</translation>
+    </message>
+    <message>
+        <source>Checked at %1: %2.</source>
+        <translation>Verificado às %1: %2.</translation>
+    </message>
+    <message>
+        <source>Checked at %1: in step.</source>
+        <translation>Verificado às %1: em sincronia.</translation>
+    </message>
+    <message>
+        <source>Checked at %1: this device&apos;s own sound wasn&apos;t made out, so there was nothing to compare with.</source>
+        <translation>Verificado às %1: não deu para distinguir o som deste dispositivo, então não havia com o que comparar.</translation>
     </message>
     <message>
         <source>Checking… The speakers play all at once.</source>
@@ -1154,6 +1187,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Manter livre no disco</translation>
     </message>
     <message>
+        <source>Keep in step by the microphone while the music plays</source>
+        <translation>Manter a sincronia pelo microfone enquanto a música toca</translation>
+    </message>
+    <message>
         <source>Keep the microphone where you listen. The speakers play all at once: the higher the knocks, the nearer the end.</source>
         <translation>Mantenha o microfone onde ouve. As colunas tocam todas ao mesmo tempo: quanto mais agudas as batidas, mais perto do fim.</translation>
     </message>
@@ -1440,6 +1477,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Nenhuma</translation>
     </message>
     <message>
+        <source>Not checked since %1: the sound keeps breaking off, or the tracks are too short.</source>
+        <translation>Sem verificação desde %1: o som falha com frequência ou as faixas são curtas demais.</translation>
+    </message>
+    <message>
         <source>Not enough free space on the disk</source>
         <translation>Espaço livre em disco insuficiente</translation>
     </message>
@@ -1542,6 +1583,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
     <message>
         <source>On this device</source>
         <translation>Neste dispositivo</translation>
+    </message>
+    <message>
+        <source>Once a minute the microphone listens for a sound hidden under the music and corrects those that drifted apart. The volume stays as it is, and nothing recorded leaves this device.</source>
+        <translation>Uma vez por minuto, o microfone procura um som escondido sob a música e corrige as caixas que se desencontraram. O volume não muda e nada do que é gravado sai deste dispositivo.</translation>
     </message>
     <message>
         <source>Online</source>
@@ -1705,6 +1750,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
         <translation>Reproduzir tudo</translation>
     </message>
     <message>
+        <source>Play as a speaker</source>
+        <translation>Reproduzir como coluna</translation>
+    </message>
+    <message>
         <source>Play next</source>
         <translation>Reproduzir a seguir</translation>
     </message>
@@ -1755,14 +1804,6 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>Plays a sound saying what it did</source>
         <translation>Toca um som a dizer o que fez</translation>
-    </message>
-    <message>
-        <source>Play as a speaker</source>
-        <translation>Reproduzir como coluna</translation>
-    </message>
-    <message>
-        <source>Stop playing as a speaker</source>
-        <translation>Deixar de reproduzir como coluna</translation>
     </message>
     <message>
         <source>Plays next: %1</source>
@@ -2314,6 +2355,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
         <translation>Parar</translation>
     </message>
     <message>
+        <source>Stop playing as a speaker</source>
+        <translation>Deixar de reproduzir como coluna</translation>
+    </message>
+    <message>
         <source>Storage</source>
         <translation>Armazenamento</translation>
     </message>
@@ -2364,6 +2409,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>Tap to remove it and free about 200 MB. You stay signed in.</source>
         <translation>Toque para o remover e libertar cerca de 200 MB. A sessão mantém-se iniciada.</translation>
+    </message>
+    <message>
+        <source>Tap “Play on this device” on its screen</source>
+        <translation>Toque em «Reproduzir neste dispositivo» no ecrã dele</translation>
     </message>
     <message>
         <source>Technologies</source>
@@ -2426,6 +2475,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
         <translation>O ficheiro transferido não é um pacote de aplicação válido.</translation>
     </message>
     <message>
+        <source>The first check comes in about a minute of music.</source>
+        <translation>A primeira verificação vem após cerca de um minuto de música.</translation>
+    </message>
+    <message>
         <source>The interface, on the desktop and on phones</source>
         <translation>A interface, no computador e nos telemóveis</translation>
     </message>
@@ -2464,6 +2517,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>The owner disconnected this device.</source>
         <translation>O proprietário desconectou este dispositivo.</translation>
+    </message>
+    <message>
+        <source>The player asks this device to play the music too. The browser needs a tap for that.</source>
+        <translation>O leitor pede a este dispositivo que também reproduza a música. O navegador precisa de um toque para isso.</translation>
     </message>
     <message>
         <source>The proxy was removed: using the system connection.</source>
@@ -2560,14 +2617,6 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>This device as a speaker</source>
         <translation>Este dispositivo como coluna</translation>
-    </message>
-    <message>
-        <source>Tap “Play on this device” on its screen</source>
-        <translation>Toque em «Reproduzir neste dispositivo» no ecrã dele</translation>
-    </message>
-    <message>
-        <source>The player asks this device to play the music too. The browser needs a tap for that.</source>
-        <translation>O leitor pede a este dispositivo que também reproduza a música. O navegador precisa de um toque para isso.</translation>
     </message>
     <message>
         <source>This device is no longer a speaker</source>

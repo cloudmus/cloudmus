@@ -405,6 +405,40 @@ private slots:
         QTRY_VERIFY(panel.isNull());
     }
 
+    void theCheckUnderTheMusicIsSwitchedOnByHand()
+    {
+        setAddresses({ QStringLiteral("192.168.1.5") });
+        remote().setCalibrationCapture(std::make_unique<FakeMicrophone>());
+        remote().setEnabled(true);
+        remote().setSpeakersAllowed(true);
+        QPointer<Ui::SpeakersPanel> panel = new Ui::SpeakersPanel(remote());
+        QWidget button;
+        button.show();
+        panel->popup(&button);
+        auto* check = panel->findChild<QCheckBox*>(QStringLiteral("speakerSyncCheck"));
+        auto* hint = panel->findChild<QLabel*>(QStringLiteral("speakerSyncCheckHint"));
+        QVERIFY(check != nullptr && hint != nullptr);
+        QVERIFY(!check->isVisible());
+        QTcpSocket events;
+        send(events, "GET /api/events?animal=" + QUrl::toPercentEncoding(QStringLiteral("🦊")) + "&manual=1", { });
+        QTRY_COMPARE(remote().clients(), 1);
+        QTcpSocket join;
+        send(join, "POST /api/speaker", R"({"on":true})");
+        QTRY_VERIFY(check->isVisible());
+        QVERIFY(!check->isChecked());
+        QVERIFY(hint->text().isEmpty());
+        check->click();
+        QVERIFY(remote().syncCheck());
+        QVERIFY(core_->settings().webRemoteSyncCheck());
+        QVERIFY(!hint->text().isEmpty());
+        shoot(*panel, QStringLiteral("speakers-sync-check"));
+        check->click();
+        QVERIFY(!remote().syncCheck());
+        QVERIFY(hint->text().isEmpty());
+        panel->close();
+        QTRY_VERIFY(panel.isNull());
+    }
+
     void theMicrophonesLevelIsSeenWhileAdjusting()
     {
         setAddresses({ QStringLiteral("192.168.1.5") });

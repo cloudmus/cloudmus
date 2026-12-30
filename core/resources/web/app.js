@@ -1593,6 +1593,9 @@ const speaker = new Speaker({
   sendTelemetry: (report) => ask("/api/speaker/telemetry", {
     method: "POST", body: JSON.stringify(report), keepalive: true, signal: AbortSignal.timeout(5000),
   }),
+  sendPace: (report) => ask("/api/speaker/pace", {
+    method: "POST", body: JSON.stringify(report), signal: AbortSignal.timeout(5000),
+  }),
   onState: (state) => {
     speaking.state = state;
     speaking.draw();

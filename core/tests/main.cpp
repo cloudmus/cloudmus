@@ -19,6 +19,7 @@ QObject* makeConnectivityTest();
 QObject* makeCoverArtCacheTest();
 QObject* makeDeliveryLoadTest();
 QObject* makeDownloadsTest();
+QObject* makeHiddenCodeTest();
 QObject* makeI18nTest();
 QObject* makeImageCaptionTest();
 QObject* makeIntroArtTest();
@@ -83,6 +84,7 @@ int main(int argc, char** argv)
              Tests::makeCoverArtCacheTest,
              Tests::makeDeliveryLoadTest,
              Tests::makeDownloadsTest,
+             Tests::makeHiddenCodeTest,
              Tests::makeI18nTest,
              Tests::makeImageCaptionTest,
              Tests::makeIntroArtTest,

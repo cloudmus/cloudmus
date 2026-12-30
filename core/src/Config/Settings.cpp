@@ -240,6 +240,16 @@ void Settings::setWebRemoteMicrophone(const QString& id)
     settings_.setValue(QStringLiteral("webRemote/microphone"), id);
 }
 
+bool Settings::webRemoteSyncCheck() const
+{
+    return settings_.value(QStringLiteral("webRemote/syncCheck"), false).toBool();
+}
+
+void Settings::setWebRemoteSyncCheck(bool on)
+{
+    settings_.setValue(QStringLiteral("webRemote/syncCheck"), on);
+}
+
 bool Settings::webRemoteSpeakersAllowed() const
 {
     return settings_.value(QStringLiteral("webRemote/speakersAllowed"), false).toBool();

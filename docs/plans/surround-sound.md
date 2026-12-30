@@ -165,8 +165,12 @@ out from the same recording.
 - Only the app can record: a browser gives a plain HTTP page no microphone. The
   speakers' browsers don't need one.
 
-Adjusting from the music itself is possible but harder, as the channels sound
-alike. Only if stage 0 shows that it's needed.
+Adjusting while the music plays turned out to be needed: a Bluetooth speaker's
+delay drifts by some 10 ms in a quarter of an hour. The channels sound alike, so
+each speaker has a noise of its own hidden under the music (written, on the
+desktop, off by default: [`../web-remote.md`](../web-remote.md), "In step while the
+music plays"). Open: how it does in a real room over an evening, the Android app,
+true subwoofers.
 
 ## Joining
 

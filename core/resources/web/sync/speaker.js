@@ -2,6 +2,7 @@ import {Awake, SpeakerMedia} from "./awake.js";
 import {AudioClock, CommonClock} from "./clock.js";
 import {SoundDecoder} from "./decode.js";
 import {SoundMeter} from "./meter.js";
+import {Pace} from "./pace.js";
 import {pcmRate, PcmReader} from "./pcm.js";
 import {Telemetry} from "./telemetry.js";
 
@@ -37,6 +38,12 @@ const retryMarginMs = 500;
 // longer than the short gap is worth.
 const jumpMs = 30;
 const jumpAfterMs = 1000;
+// While the microphone measures the speakers a gap matters to nobody, and a
+// sound that is being slewed can't be made out by it.
+const calibratingJumpMs = 8;
+// A correction by the microphone that is small enough for that is put right by
+// slewing: nobody changed anything, so nothing should be heard of it.
+const glideMs = 25;
 // The output can slip at once, as an old phone's does when its screen goes off.
 // So many readings in a row this far from the delay in use tell of that, once
 // they keep on: such a phone's timestamps also stray for half a second with
@@ -145,12 +152,12 @@ function fetchAhead(event, hidden) {
 
 // getTime(signal) returns parsed JSON;
 // getSound({stream, format, from, frames, report}, signal) returns {bytes, frames};
-// sendTelemetry(report), if any, returns a promise.
+// sendTelemetry(report) and sendPace(report), if any, return a promise.
 // The caller owns membership and delivers SSE payloads through update().
 // A new start() belongs inside the user's tap handler.
 export class Speaker {
     constructor({
-        getTime, getSound, sendTelemetry, now = () => performance.now(),
+        getTime, getSound, sendTelemetry, sendPace, now = () => performance.now(),
         AudioContext = globalThis.AudioContext || globalThis.webkitAudioContext,
         decoder = new SoundDecoder(),
         onState = () => {}, onMediaAction,
@@ -160,6 +167,7 @@ export class Speaker {
     }) {
         Object.assign(this, {getTime, getSound, now, AudioContext, decoder, onState, document, onLatency});
         this.knownLatency = knownLatencyMs > 0 && knownLatencyMs <= maxLatencyMs ? knownLatencyMs : null;
+        this.pace = new Pace(sendPace);
         this.awake = new Awake({document, wakeLock: navigator?.wakeLock});
         this.media = new SpeakerMedia(document, navigator, onMediaAction);
         this.telemetry = new Telemetry({
@@ -242,8 +250,10 @@ export class Speaker {
             return;
         }
         if (!this.context) return;
+        const glides = event.glides && !event.calibrating && !old?.calibrating &&
+            Math.abs(event.offsetMs - old?.offsetMs) <= glideMs;
         const sameClock = old?.revision === event.revision && Boolean(old?.anchor) === Boolean(event.anchor) &&
-            old?.offsetMs === event.offsetMs;
+            (old?.offsetMs === event.offsetMs || glides);
         const promoted = sameClock && old?.next?.stream === event.stream &&
             this.tracks.find(track => track.stream === event.stream);
         if (!sameClock || old?.stream !== event.stream && !promoted) {
@@ -253,6 +263,7 @@ export class Speaker {
             if (this.document?.hidden) this.tick();
             return;
         }
+        if (old.offsetMs !== event.offsetMs) this.telemetry.event("glide", old.offsetMs, event.offsetMs);
         if (promoted) {
             this.telemetry.event("next-track");
             this.track = promoted;
@@ -724,9 +735,14 @@ export class Speaker {
         this.retired.push({until, branch: previous});
     }
 
+    // By the player's clock, as far as the browser knows of its output.
+    heardAt(audioTime) {
+        return this.clock.toServer(this.audioClock.toLocal(audioTime) + this.latency);
+    }
+
     frameAt(audioTime) {
         const {anchor, offsetMs, recipe} = this.event;
-        const heard = this.clock.toServer(this.audioClock.toLocal(audioTime) + this.latency);
+        const heard = this.heardAt(audioTime);
         return (this.track?.base ?? 0) + anchor.frame + (heard - anchor.time - offsetMs - Math.min(recipe.delayMs, 0)) * framesPerMs * anchor.rate;
     }
 
@@ -941,12 +957,13 @@ export class Speaker {
         let next = this.playing?.next ?? safe + Math.max(0, Math.ceil(-target / nominal));
         let cursor = this.playing?.cursor ?? Math.max(0, this.frameAt(next / rate));
         const error = (cursor - this.frameAt(next / rate)) / (framesPerMs * anchor.rate);
-        if (this.playing && this.slipped && Math.abs(error) >= jumpMs) {
+        const jump = this.event.calibrating ? calibratingJumpMs : jumpMs;
+        if (this.playing && this.slipped && Math.abs(error) >= jump) {
             this.realign(error);
             return this.report("waiting");
         }
         this.slipped = false;
-        if (!this.playing || Math.abs(error) < jumpMs) {
+        if (!this.playing || Math.abs(error) < jump) {
             this.farSince = null;
         } else if (now - (this.farSince ??= now) > jumpAfterMs) {
             this.realign(error);
@@ -970,6 +987,7 @@ export class Speaker {
             const buffer = context.createBuffer(2, length, rate);
             this.schedule(buffer, when, last, track, cursor);
             const queued = [...this.playing.sources.values()].at(-1);
+            if (this.event.tellsPace) this.pace.add(when, track.stream, cursor - track.base);
             cursor = reader.render(buffer, cursor, step);
             queued.peak = SoundMeter.peak(buffer);
             next += length;
@@ -980,10 +998,13 @@ export class Speaker {
             this.reset();
             return this.report("silent");
         }
+        if (this.playing && this.event.tellsPace)
+            this.pace.tell(now, current, time => this.heardAt(time));
         this.report(this.playing ? "playing" : "waiting", this.playing ? error : null);
     }
 
     begin(when) {
+        this.pace.begin();
         const bus = gain(this.context, 0);
         bus.connect(this.input);
         bus.gain.setValueAtTime(0, when);

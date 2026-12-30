@@ -45,6 +45,10 @@ class RemoteControl : public QObject {
     Q_PROPERTY(QString calibrationHint READ calibrationHint NOTIFY calibrationHintChanged)
     Q_PROPERTY(bool calibrationAvailable READ calibrationAvailable CONSTANT)
     Q_PROPERTY(QVariantList microphones READ microphones NOTIFY microphonesChanged)
+    // Keeps the speakers in step while the music plays, by a sound nobody hears
+    // under it; off by default, as it listens to the room.
+    Q_PROPERTY(bool syncCheck READ syncCheck WRITE setSyncCheck NOTIFY syncCheckChanged)
+    Q_PROPERTY(QString syncCheckHint READ syncCheckHint NOTIFY syncCheckHintChanged)
     Q_PROPERTY(QString microphone READ microphone NOTIFY microphoneChanged)
     Q_PROPERTY(QVariantList speakerPlaces READ speakerPlaces NOTIFY speakerPlacesChanged)
     Q_PROPERTY(int speakerOffsetMaxMs READ speakerOffsetMaxMs CONSTANT)
@@ -93,6 +97,10 @@ public:
     bool calibrationAvailable() const { return api_.calibrationAvailable(); }
     const QVariantList& microphones() const { return microphones_; }
     QString microphone() const;
+    bool syncCheck() const;
+    void setSyncCheck(bool on);
+    // How it's getting on; empty while it's off.
+    const QString& syncCheckHint() const { return syncCheckHint_; }
     void setCalibrationCapture(std::unique_ptr<WebRemote::MicrophoneCapture> capture);
     int speakerOffsetMaxMs() const { return WebRemote::speakerOffsetMaxMs; }
     int speakerOffsetStepMs() const { return WebRemote::speakerOffsetStepMs; }
@@ -155,6 +163,8 @@ signals:
     void calibrationHintChanged();
     void microphonesChanged();
     void microphoneChanged();
+    void syncCheckChanged();
+    void syncCheckHintChanged();
     void speakerPlacesChanged();
     void runningChanged();
     void linksChanged();
@@ -180,6 +190,9 @@ private:
     void refreshInterfaces();
     void updateSpeakers();
     void updateCalibrationHint();
+    void updateSyncCheckHint();
+    QString describeSyncCheck() const;
+    QString speakerName(const QString& id) const;
     QString describeCalibration() const;
 
     App::Core& core_;
@@ -188,6 +201,7 @@ private:
     QVariantList speakers_;
     QVariantList microphones_;
     QString calibrationHint_;
+    QString syncCheckHint_;
     std::function<QStringList()> addressProvider_;
     QList<WebRemote::Interface> interfaces_;
     QElapsedTimer interfacesAge_;

@@ -2,6 +2,7 @@
 
 #include <QAbstractButton>
 #include <QApplication>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -345,8 +346,10 @@ SpeakerRoom::SpeakerRoom(ViewModel::RemoteControl& remote, QWidget* parent)
     layout->addWidget(rowsBox_);
     layout->addWidget(makeNetwork());
 
-    if (remote_.calibrationAvailable())
+    if (remote_.calibrationAvailable()) {
         layout->addWidget(makeCalibration());
+        layout->addWidget(makeSyncCheck());
+    }
 
     hint_ = new QLabel(this);
     hint_->setFont(Theme::font(Theme::TextStyle::BodySecondary));
@@ -610,6 +613,8 @@ void SpeakerRoom::refresh()
     loads_->setVisible(speakers.size() > 2); // a single one's is the total
     if (calibrationBox_)
         calibrationBox_->setVisible(guests);
+    if (syncCheckBox_)
+        syncCheckBox_->setVisible(guests);
     refreshNetwork();
     if (!sameRows)
         emit rowsChanged();
@@ -761,6 +766,40 @@ QWidget* SpeakerRoom::makeCalibration()
     refreshMicrophones();
     refreshCalibration();
     return calibrationBox_;
+}
+
+QWidget* SpeakerRoom::makeSyncCheck()
+{
+    syncCheckBox_ = new QWidget(this);
+    auto* layout = new QVBoxLayout(syncCheckBox_);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(Theme::Spacing::space1);
+    syncCheck_ = new QCheckBox(tr("Keep in step by the microphone while the music plays"), syncCheckBox_);
+    syncCheck_->setObjectName(QStringLiteral("speakerSyncCheck"));
+    syncCheck_->setFont(Theme::font(Theme::TextStyle::Body));
+    syncCheck_->setToolTip(tr("Once a minute the microphone listens for a sound hidden under the music and corrects "
+                              "those that drifted apart. The volume stays as it is, and nothing recorded leaves this "
+                              "device."));
+    connect(syncCheck_, &QCheckBox::toggled, &remote_, &ViewModel::RemoteControl::setSyncCheck);
+    layout->addWidget(syncCheck_);
+    syncCheckHint_ = new QLabel(syncCheckBox_);
+    syncCheckHint_->setObjectName(QStringLiteral("speakerSyncCheckHint"));
+    syncCheckHint_->setFont(Theme::font(Theme::TextStyle::Caption));
+    syncCheckHint_->setProperty("hint", true);
+    syncCheckHint_->setWordWrap(true);
+    // Its line is kept, for the popup not to change its size with it.
+    syncCheckHint_->setMinimumHeight(syncCheckHint_->fontMetrics().lineSpacing());
+    layout->addWidget(syncCheckHint_);
+    connect(&remote_, &ViewModel::RemoteControl::syncCheckChanged, this, &SpeakerRoom::refreshSyncCheck);
+    connect(&remote_, &ViewModel::RemoteControl::syncCheckHintChanged, this, &SpeakerRoom::refreshSyncCheck);
+    refreshSyncCheck();
+    return syncCheckBox_;
+}
+
+void SpeakerRoom::refreshSyncCheck()
+{
+    syncCheck_->setChecked(remote_.syncCheck());
+    syncCheckHint_->setText(remote_.syncCheckHint());
 }
 
 void SpeakerRoom::refreshMicrophones()

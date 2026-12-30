@@ -93,6 +93,8 @@ add_library(cloudmus-core STATIC
 
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Playback/AudioPlayer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Playback/AudioFileProbe.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Playback/SideStream.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Playback/WaveFile.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Playback/PcmDecoder.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Playback/SoundTimeline.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Playback/StreamRelay.cpp
@@ -166,6 +168,13 @@ add_library(cloudmus-core STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/CalibrationCode.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/CalibrationSignal.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/CalibrationTuning.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Fourier.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/MusicFrames.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/HiddenCode.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/HiddenCodeSearch.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/PlayedPace.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/SyncWindow.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/SyncCheck.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/DeliveryLoad.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/MicrophoneCapture.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Addresses.cpp
@@ -221,6 +230,7 @@ set(webRemoteFiles
     web/sync/pcm.js
     web/sync/speaker.js
     web/sync/meter.js
+    web/sync/pace.js
     web/sync/telemetry.js
     fonts/Manrope-Regular.ttf
     fonts/Manrope-SemiBold.ttf
@@ -424,6 +434,7 @@ if(BUILD_TESTING AND NOT ANDROID)
             tests/CoverArtCacheTest.cpp
             tests/DeliveryLoadTest.cpp
             tests/DownloadsTest.cpp
+            tests/HiddenCodeTest.cpp
             tests/I18nTest.cpp
             tests/ImageCaptionTest.cpp
             tests/IntroArtTest.cpp
@@ -464,6 +475,9 @@ if(BUILD_TESTING AND NOT ANDROID)
             tests/WebRemoteServerTest.cpp
         )
         target_link_libraries(cloudmus-core-tests PRIVATE cloudmus-core-test-support)
+        # Looks again into what the check under the music kept (docs/development.md).
+        add_executable(cloudmus-sync-lab tools/SyncLab.cpp)
+        target_link_libraries(cloudmus-sync-lab PRIVATE cloudmus-core)
         # The test files' own directory: TrackFileTest finds data/ by it.
         add_test(NAME cloudmus-core-tests COMMAND cloudmus-core-tests)
     endif()

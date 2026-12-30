@@ -95,6 +95,15 @@ QJsonObject recipe(const SpeakerPlace& place, int master, int trim)
         object.insert("lowpassHz", place.mix.lowpassHz);
     return object;
 }
+
+// Of a speaker that plays the low notes alone, no code would be heard.
+bool carriesCode(const SpeakerPlace& place) { return place.mix.lowpassHz == 0; }
+
+HiddenCode::Weights codeWeights(const SpeakerPlace& place)
+{
+    const auto& mix = place.mix;
+    return { (mix.left[0] + mix.right[0]) / 2, (mix.left[1] + mix.right[1]) / 2 };
+}
 } // namespace
 
 const std::array<SpeakerPlace, 9>& speakerPlaces()
@@ -142,6 +151,7 @@ Speakers::Speakers(Playback::AudioPlayer& player)
             && !(calibrationRun_ && calibrationRun_->playback))
             publishMembers();
     })
+    , check_(player, { [this] { return syncScene(); }, [this] { return capture_.get(); } })
 {
     soundWorker_.setMaxThreadCount(1);
     timer_.setInterval(10);
@@ -170,6 +180,9 @@ Speakers::Speakers(Playback::AudioPlayer& player)
         else
             failToCalibrate("no_track");
     });
+    connect(&check_, &SyncCheck::corrected, this, &Speakers::correct);
+    connect(&check_, &SyncCheck::toggled, this, &Speakers::publishMembers);
+    connect(&check_, &SyncCheck::codesChanged, this, &Speakers::dropChunks);
     connect(&player_, &Playback::AudioPlayer::calibrationInterrupted, this, &Speakers::interruptCalibration);
     connect(&player_, &Playback::AudioPlayer::soundChanged, this, &Speakers::playerChanged);
     connect(&player_, &Playback::AudioPlayer::soundDiscontinuity, this, &Speakers::resetTimeline);
@@ -246,9 +259,12 @@ bool Speakers::configure(const QString& client, const QJsonObject& settings, boo
     const bool timingChanged = preference.place != previous.place || preference.offsetMs != previous.offsetMs;
     if (joining || (contains(client) && timingChanged))
         cancelCalibration();
-    if (preference.offsetMs != previous.offsetMs)
+    if (preference.offsetMs != previous.offsetMs) {
+        preference.glides = false;
+        check_.trustEar(client);
         qCInfo(lcSpeakers) << "correction of" << client.left(6) << "from ms" << previous.offsetMs << "to"
                            << preference.offsetMs;
+    }
     if (preference != previous)
         preferences_.insert(client, preference);
 
@@ -318,6 +334,7 @@ void Speakers::setOwnOffset(double ms)
     const auto offset = clampedSpeakerOffset(ms);
     if (ownOffsetMs_ == offset)
         return;
+    check_.trustEarForAll();
     cancelCalibration();
     qCInfo(lcSpeakers) << "correction of the player from ms" << ownOffsetMs_ << "to" << offset;
     ownOffsetMs_ = offset;
@@ -410,6 +427,7 @@ void Speakers::leave(const QString& client)
     dropSoundRequests(client);
     tooQuiet_.removeOne(client);
     guestTests_.remove(client);
+    check_.forget(client);
     if (members_.isEmpty())
         release();
     emit changed(client, state(client));
@@ -719,6 +737,8 @@ QJsonObject Speakers::state(const QString& client) const
         { "revision", qint64(lastRevision_ + timingRevision_) },
         { "calibrating", bool(calibrationRun_) },
         { "tooQuiet", tooQuiet(client) },
+        { "tellsPace", checked(client) },
+        { "glides", preference.glides },
     };
     if (const int number = guestTests_.value(client)) {
         const int volume = std::max(kTestMinimumVolume, masterVolume_ * preference.volume / 100);
@@ -862,7 +882,9 @@ void Speakers::compressedSound(
         reply(SoundStatus::Gone, { }, 0);
         return;
     }
-    const ChunkKey key { handle, format.format, firstFrame };
+    const auto& weights = codeWeights(*preferences_.value(client).place);
+    const bool coded = decoder && checked(client);
+    const ChunkKey key { handle, format.format, firstFrame, coded ? check_.codeOf(client) : 0 };
     // Not std::ranges: the AppImage's libstdc++ 10 doesn't take a QList.
     const auto cached = std::find_if(
         encodedChunks_.begin(), encodedChunks_.end(), [&key](const EncodedChunk& chunk) { return chunk.key == key; });
@@ -886,7 +908,9 @@ void Speakers::compressedSound(
     // would change the sound under the same handle once decoding catches up.
     const auto needed
         = total ? std::min(*total - firstFrame, qint64(format.chunk + format.tail)) : format.chunk + format.tail;
-    if (!frames || available - firstFrame < needed) {
+    // The code is made from the music around as well.
+    const auto awaited = total ? std::min(*total - firstFrame, needed + HiddenCode::margin) : needed + HiddenCode::margin;
+    if (!frames || available - firstFrame < (coded ? awaited : needed)) {
         reply(SoundStatus::Ready, { }, 0);
         return;
     }
@@ -896,6 +920,14 @@ void Speakers::compressedSound(
     if (!pcm || pcm->size() != count * Playback::PcmDecoder::bytesPerFrame) {
         reply(SoundStatus::Ready, { }, 0);
         return;
+    }
+    if (coded) {
+        constexpr auto frameBytes = Playback::PcmDecoder::bytesPerFrame;
+        const auto before = std::min(start, qint64(HiddenCode::margin));
+        QByteArray around((HiddenCode::margin - before) * frameBytes, char(0));
+        around += decoder->readFrames(start - before, before + count + HiddenCode::margin);
+        around = around.leftJustified((count + 2 * HiddenCode::margin) * frameBytes, char(0), true);
+        *pcm = HiddenCode::under(around, key.code, start, weights, check_.levelDb());
     }
     if (format.lead)
         pcm->prepend(QByteArray((format.lead - firstFrame + start) * Playback::PcmDecoder::bytesPerFrame, char(0)));
@@ -932,7 +964,7 @@ void Speakers::finishSound(const ChunkKey& key, QByteArray bytes, int frames)
         });
         int count = 0;
         for (auto iter = encodedChunks_.rbegin(); iter != encodedChunks_.rend(); ++iter) {
-            if (iter->key.handle == key.handle && iter->key.format == key.format && ++count == kCachedChunks) {
+            if (iter->key.handle == key.handle && iter->key.format == key.format && iter->key.code == key.code && ++count == kCachedChunks) {
                 encodedChunks_.erase(std::next(iter).base());
                 break;
             }
@@ -964,6 +996,48 @@ void Speakers::dropSoundRequests(const QString& client)
         guest.reply(client.isEmpty() ? SoundStatus::Gone : SoundStatus::Left, { }, 0);
 }
 
+void Speakers::dropChunks() { encodedChunks_.clear(); }
+
+// Whether its sound carries a code to find it by.
+bool Speakers::checked(const QString& client) const
+{
+    const auto preference = preferences_.value(client);
+    return check_.isOn() && !calibrationRun_ && contains(client) && carriesCode(*preference.place)
+        && formatFor(preference).format != SoundFormat::Pcm;
+}
+
+std::optional<SyncCheck::Scene> Speakers::syncScene() const
+{
+    const auto timing = anchor();
+    const auto total = current_.decoder ? current_.decoder->totalFrames() : std::nullopt;
+    if (calibrationRun_ || !timing || !total || promotionUntil_ || !carriesCode(*ownPlace_))
+        return std::nullopt;
+    SyncCheck::Scene scene { current_.handle, current_.decoder.get(), *total, *timing, codeWeights(*ownPlace_),
+        ownOffsetMs_, { } };
+    for (const auto& member : members_) {
+        const auto preference = preferences_.value(member);
+        if (checked(member))
+            scene.guests.append({ member, codeWeights(*preference.place), preference.offsetMs,
+                double(preference.place->delayMs) });
+    }
+    return scene;
+}
+
+void Speakers::correct(const QString& client, double offsetMs)
+{
+    if (!contains(client) || calibrationRun_)
+        return;
+    auto& preference = preferences_[client];
+    const double before = std::exchange(preference.offsetMs, clampedSpeakerOffset(offsetMs));
+    if (preference.offsetMs == before)
+        return;
+    preference.glides = true;
+    qCInfo(lcSpeakers) << "correction of" << client.left(6) << "by the microphone from ms" << before << "to"
+                       << preference.offsetMs;
+    emit changed(client, state(client));
+    emit membersChanged();
+}
+
 QVariantList Speakers::microphones() const
 {
     return capture_ ? capture_->devices() : QVariantList();
@@ -972,6 +1046,7 @@ QVariantList Speakers::microphones() const
 void Speakers::setCalibrationCapture(std::unique_ptr<MicrophoneCapture> capture)
 {
     cancelCalibration();
+    check_.interrupt();
     capture_ = std::move(capture);
 }
 
@@ -1105,6 +1180,7 @@ void Speakers::openCalibration(const QString& microphone)
         failToCalibrate("no_track");
         return;
     }
+    check_.interrupt();
     const QString error = capture_->start(microphone, end + 2 * kCalibrationStartup.count());
     if (!error.isEmpty()) {
         failToCalibrate(error);
@@ -1399,12 +1475,15 @@ void Speakers::finishCalibration(bool restorePosition)
             uneven.append(id);
         if (index) {
             auto& preference = preferences_[id];
+            preference.glides = false;
             if (speaker.hasCorrection)
                 preference.offsetMs = clampedSpeakerOffset(ownOffsetMs_ + speaker.correctionMs);
             preference.volume = *trims[index];
         }
     }
     tooQuiet_ = missing + quiet;
+    if (missing.isEmpty() && unsteady.isEmpty())
+        check_.trustCalibration();
     if (trims.first())
         setOwnTrim(*trims.first());
     publish();

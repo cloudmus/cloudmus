@@ -246,6 +246,7 @@ Api::Api(App::Core& core, QObject* parent)
     });
     connect(&speakers_, &Speakers::loadsChanged, this, &Api::speakerLoadsChanged);
     connect(&speakers_, &Speakers::calibrationChanged, this, &Api::calibrationChanged);
+    connect(&speakers_.syncCheck(), &SyncCheck::statusChanged, this, &Api::syncCheckChanged);
     connect(&speakers_, &Speakers::testedChanged, this, &Api::testedSpeakersChanged);
     speakers_.setFormat(core_.settings().webRemoteSpeakerFormat());
     speakers_.setOwnTrim(core_.settings().webRemoteSpeakerTrim());
@@ -1324,8 +1325,9 @@ void Api::handleSpeaker(Exchange* exchange, const QString& clientId)
     const bool configure = request.path == QStringLiteral("/api/speaker");
     const bool calibrate = request.path == QStringLiteral("/api/speaker/calibrate");
     const bool telemetry = request.path == QStringLiteral("/api/speaker/telemetry");
+    const bool pace = request.path == QStringLiteral("/api/speaker/pace");
     const bool time = request.path == QStringLiteral("/api/time");
-    if (request.method != (configure || calibrate || telemetry ? "POST" : "GET") || exchange->isHeadRequest()) {
+    if (request.method != (configure || calibrate || telemetry || pace ? "POST" : "GET") || exchange->isHeadRequest()) {
         error(exchange, 405, QStringLiteral("method"));
     } else if (clientId.isEmpty()) {
         error(exchange, 400, QStringLiteral("request"));
@@ -1364,6 +1366,12 @@ void Api::handleSpeaker(Exchange* exchange, const QString& clientId)
             error(exchange, 400, QStringLiteral("request"));
         else if (!speakers_.logTelemetry(clientId, body.object()))
             error(exchange, 429, QStringLiteral("telemetry"));
+        else
+            noContent(exchange);
+    } else if (pace) {
+        const auto body = QJsonDocument::fromJson(request.body);
+        if (request.body.size() > kMaxTelemetryBytes || !speakers_.syncCheck().addPace(clientId, body.object()))
+            error(exchange, 400, QStringLiteral("request"));
         else
             noContent(exchange);
     } else if (calibrate) {
@@ -1502,7 +1510,7 @@ void Api::handle(Exchange* exchange)
 
     if (path == QStringLiteral("/api/time") || path == QStringLiteral("/api/speaker")
         || path == QStringLiteral("/api/speaker/calibrate") || path == QStringLiteral("/api/speaker/telemetry")
-        || path.startsWith(QStringLiteral("/api/sound/"))) {
+        || path == QStringLiteral("/api/speaker/pace") || path.startsWith(QStringLiteral("/api/sound/"))) {
         handleSpeaker(exchange, clientId);
         return;
     }

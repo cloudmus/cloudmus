@@ -383,11 +383,34 @@ reaches the backends too (docs/protocol.md §7.8).
 |---|---|
 | `CLOUDMUS_DEV_BACKENDS=1` | Discover backends from this checkout |
 | `CLOUDMUS_QT_DEBUG=1` | Write `debug.log` in the [desktop log directory](../README.md#file-locations), same as `--debug` |
-| `CLOUDMUS_CALIBRATION_DIR=<dir>` | Keep what the microphone records while the speakers are adjusted, as raw 32-bit float mono; the log tells what was found in each window of it |
+| `CLOUDMUS_CALIBRATION_DIR=<dir>` | Keep what the microphone records while the speakers are adjusted, as raw 32-bit float mono; the log tells what was found in each window of it. Also what the check under the music heard, see below |
 | `CLOUDMUS_UPDATE_CONNECTIONS=N` | Qt front: download an update over N connections at once (1–6) instead of 5 |
 | `CLOUDMUS_HOTKEYS_BACKEND=kglobalaccel\|portal\|x11\|none` | Qt front: use one global-hotkeys mechanism whatever the desktop (to try the portal on KDE, say) |
 | `CLOUDMUS_TUI_DEBUG=1` | TUI debug log, `./cloudmus-tui-debug.log` |
 | `CLOUDMUS_LOCAL_FOLDER_MUSIC_DIR` | Overrides the local-folder backend's music folder |
+
+## Looking into the check under the music
+
+With `CLOUDMUS_CALIBRATION_DIR` set, the desktop keeps the last 30 windows of
+*Keep in step by the microphone while the music plays* in its `sync` folder, one
+folder each: `recording.f32` (the microphone, 48 kHz mono), `music.s16` (the
+track's part), `window.json` (what was played when, and the settings) and
+`result.json`. The log tells the same under `cloudmus.synccheck`.
+
+`sync/tuning.json` is read before every window, so the running player can be tuned
+without a build: `levelDb` (the code against the music), `seconds`, `everySeconds`,
+`sure` and the rest of `SyncTuning`; `window.json` has them all with their values. `"correct": false` measures without changing
+anything.
+
+`cloudmus-sync-lab` (built with `CLOUDMUS_BUILD_CORE_TESTS`) finds the speakers in
+what was kept anew, by the player's own code, with other settings if asked:
+
+```bash
+build/bin/cloudmus-sync-lab "$CLOUDMUS_CALIBRATION_DIR/sync"
+build/bin/cloudmus-sync-lab "$CLOUDMUS_CALIBRATION_DIR/sync/20261230-024500" sure=7 echoSeconds=0.15
+```
+
+The recordings are of the room, voices included: delete them when done.
 
 ## Crash reports
 

@@ -52,6 +52,15 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>%1 ne peut pas enregistrer de titres</translation>
     </message>
     <message>
+        <source>%1 corrected by %2 ms</source>
+        <extracomment>A speaker and by how much its delay was changed: &quot;🐼 corrected by +3 ms&quot;</extracomment>
+        <translation>%1 corrigé de %2 ms</translation>
+    </message>
+    <message>
+        <source>%1 didn&apos;t play without a break</source>
+        <translation>%1 a eu des coupures de son</translation>
+    </message>
+    <message>
         <source>%1 FPS</source>
         <translation>%1 IPS</translation>
     </message>
@@ -108,12 +117,20 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>%1 piste(s) sur %2</translation>
     </message>
     <message>
+        <source>%1 seems %2 ms off, to be checked again</source>
+        <translation>%1 semble décalé de %2 ms, à revérifier</translation>
+    </message>
+    <message>
         <source>%1 tracks</source>
         <translation>%1 pistes</translation>
     </message>
     <message>
         <source>%1 used</source>
         <translation>%1 utilisés</translation>
+    </message>
+    <message>
+        <source>%1 wasn&apos;t made out</source>
+        <translation>%1 impossible à distinguer</translation>
     </message>
     <message>
         <source>%1 works</source>
@@ -464,6 +481,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Mise en cache</translation>
     </message>
     <message>
+        <source>Can&apos;t check yet: the sound keeps breaking off, or the tracks are too short.</source>
+        <translation>Vérification impossible pour l&apos;instant : le son se coupe sans cesse ou les pistes sont trop courtes.</translation>
+    </message>
+    <message>
         <source>Can&apos;t create the folder %1</source>
         <translation>Impossible de créer le dossier %1</translation>
     </message>
@@ -522,6 +543,18 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
     <message>
         <source>Check music storage</source>
         <translation>Vérifier le stockage de la musique</translation>
+    </message>
+    <message>
+        <source>Checked at %1: %2.</source>
+        <translation>Vérifié à %1 : %2.</translation>
+    </message>
+    <message>
+        <source>Checked at %1: in step.</source>
+        <translation>Vérifié à %1 : synchronisées.</translation>
+    </message>
+    <message>
+        <source>Checked at %1: this device&apos;s own sound wasn&apos;t made out, so there was nothing to compare with.</source>
+        <translation>Vérifié à %1 : le son de cet appareil n&apos;a pas pu être distingué, il n&apos;y avait donc rien à comparer.</translation>
     </message>
     <message>
         <source>Checking… The speakers play all at once.</source>
@@ -1154,6 +1187,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Laisser libre sur le disque</translation>
     </message>
     <message>
+        <source>Keep in step by the microphone while the music plays</source>
+        <translation>Garder la synchro au micro pendant la musique</translation>
+    </message>
+    <message>
         <source>Keep the microphone where you listen. The speakers play all at once: the higher the knocks, the nearer the end.</source>
         <translation>Gardez le micro là où vous écoutez. Les enceintes jouent toutes à la fois : plus les petits coups sont aigus, plus la fin est proche.</translation>
     </message>
@@ -1440,6 +1477,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
         <translation>Aucun</translation>
     </message>
     <message>
+        <source>Not checked since %1: the sound keeps breaking off, or the tracks are too short.</source>
+        <translation>Pas vérifié depuis %1 : le son se coupe sans cesse ou les pistes sont trop courtes.</translation>
+    </message>
+    <message>
         <source>Not enough free space on the disk</source>
         <translation>Espace disque insuffisant</translation>
     </message>
@@ -1542,6 +1583,10 @@ Vous pouvez réessayer plus tard ou télécharger vous-même la nouvelle version
     <message>
         <source>On this device</source>
         <translation>Sur cet appareil</translation>
+    </message>
+    <message>
+        <source>Once a minute the microphone listens for a sound hidden under the music and corrects those that drifted apart. The volume stays as it is, and nothing recorded leaves this device.</source>
+        <translation>Une fois par minute, le micro cherche un son caché sous la musique et corrige les enceintes qui se sont décalées. Le volume ne change pas et rien de ce qui est enregistré ne quitte cet appareil.</translation>
     </message>
     <message>
         <source>Online</source>
@@ -1705,6 +1750,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
         <translation>Tout lire</translation>
     </message>
     <message>
+        <source>Play as a speaker</source>
+        <translation>Jouer comme enceinte</translation>
+    </message>
+    <message>
         <source>Play next</source>
         <translation>Lire ensuite</translation>
     </message>
@@ -1755,14 +1804,6 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
     <message>
         <source>Plays a sound saying what it did</source>
         <translation>Joue un son indiquant ce qui a été fait</translation>
-    </message>
-    <message>
-        <source>Play as a speaker</source>
-        <translation>Jouer comme enceinte</translation>
-    </message>
-    <message>
-        <source>Stop playing as a speaker</source>
-        <translation>Ne plus jouer comme enceinte</translation>
     </message>
     <message>
         <source>Plays next: %1</source>
@@ -2314,6 +2355,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
         <translation>Arrêter</translation>
     </message>
     <message>
+        <source>Stop playing as a speaker</source>
+        <translation>Ne plus jouer comme enceinte</translation>
+    </message>
+    <message>
         <source>Storage</source>
         <translation>Stockage</translation>
     </message>
@@ -2364,6 +2409,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
     <message>
         <source>Tap to remove it and free about 200 MB. You stay signed in.</source>
         <translation>Touchez pour le supprimer et libérer environ 200 Mo. Vous restez connecté.</translation>
+    </message>
+    <message>
+        <source>Tap “Play on this device” on its screen</source>
+        <translation>Touchez « Lire sur cet appareil » sur son écran</translation>
     </message>
     <message>
         <source>Technologies</source>
@@ -2426,6 +2475,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
         <translation>Le fichier téléchargé n’est pas un paquet d’application valide.</translation>
     </message>
     <message>
+        <source>The first check comes in about a minute of music.</source>
+        <translation>La première vérification arrive après environ une minute de musique.</translation>
+    </message>
+    <message>
         <source>The interface, on the desktop and on phones</source>
         <translation>L’interface, sur ordinateur et sur téléphone</translation>
     </message>
@@ -2464,6 +2517,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
     <message>
         <source>The owner disconnected this device.</source>
         <translation>Le propriétaire a déconnecté cet appareil.</translation>
+    </message>
+    <message>
+        <source>The player asks this device to play the music too. The browser needs a tap for that.</source>
+        <translation>Le lecteur demande à cet appareil de jouer aussi la musique. Le navigateur a besoin d’un appui pour cela.</translation>
     </message>
     <message>
         <source>The proxy was removed: using the system connection.</source>
@@ -2560,14 +2617,6 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
     <message>
         <source>This device as a speaker</source>
         <translation>Cet appareil comme enceinte</translation>
-    </message>
-    <message>
-        <source>Tap “Play on this device” on its screen</source>
-        <translation>Touchez « Lire sur cet appareil » sur son écran</translation>
-    </message>
-    <message>
-        <source>The player asks this device to play the music too. The browser needs a tap for that.</source>
-        <translation>Le lecteur demande à cet appareil de jouer aussi la musique. Le navigateur a besoin d’un appui pour cela.</translation>
     </message>
     <message>
         <source>This device is no longer a speaker</source>

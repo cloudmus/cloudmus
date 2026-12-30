@@ -52,6 +52,15 @@ You can try again later or download the new version yourself.</source>
         <translation>%1 не ўмее захоўваць трэкі</translation>
     </message>
     <message>
+        <source>%1 corrected by %2 ms</source>
+        <extracomment>A speaker and by how much its delay was changed: &quot;🐼 corrected by +3 ms&quot;</extracomment>
+        <translation>%1 папраўлена на %2 мс</translation>
+    </message>
+    <message>
+        <source>%1 didn&apos;t play without a break</source>
+        <translation>%1 гук перарываўся</translation>
+    </message>
+    <message>
         <source>%1 FPS</source>
         <translation>%1 кадраў/с</translation>
     </message>
@@ -108,12 +117,20 @@ You can try again later or download the new version yourself.</source>
         <translation>%1 з %2 трэкаў</translation>
     </message>
     <message>
+        <source>%1 seems %2 ms off, to be checked again</source>
+        <translation>%1 здаецца, разыходзіцца на %2 мс, будзе пераправерана</translation>
+    </message>
+    <message>
         <source>%1 tracks</source>
         <translation>Трэкаў: %1</translation>
     </message>
     <message>
         <source>%1 used</source>
         <translation>Занята: %1</translation>
+    </message>
+    <message>
+        <source>%1 wasn&apos;t made out</source>
+        <translation>%1 не ўдалося расчуць</translation>
     </message>
     <message>
         <source>%1 works</source>
@@ -469,6 +486,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Кэшаванне</translation>
     </message>
     <message>
+        <source>Can&apos;t check yet: the sound keeps breaking off, or the tracks are too short.</source>
+        <translation>Пакуль не ўдаецца праверыць: гук часта перарываецца або трэкі занадта кароткія.</translation>
+    </message>
+    <message>
         <source>Can&apos;t create the folder %1</source>
         <translation>Не атрымалася стварыць тэчку %1</translation>
     </message>
@@ -527,6 +548,18 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Check music storage</source>
         <translation>Праверыць сховішча музыкі</translation>
+    </message>
+    <message>
+        <source>Checked at %1: %2.</source>
+        <translation>Праверана ў %1: %2.</translation>
+    </message>
+    <message>
+        <source>Checked at %1: in step.</source>
+        <translation>Праверана ў %1: калонкі гучаць разам.</translation>
+    </message>
+    <message>
+        <source>Checked at %1: this device&apos;s own sound wasn&apos;t made out, so there was nothing to compare with.</source>
+        <translation>Праверана ў %1: не ўдалося расчуць саму гэту прыладу, параўноўваць няма з чым.</translation>
     </message>
     <message>
         <source>Checking… The speakers play all at once.</source>
@@ -1162,6 +1195,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Пакідаць вольным на дыску</translation>
     </message>
     <message>
+        <source>Keep in step by the microphone while the music plays</source>
+        <translation>Папраўляць па мікрафоне, пакуль грае музыка</translation>
+    </message>
+    <message>
         <source>Keep the microphone where you listen. The speakers play all at once: the higher the knocks, the nearer the end.</source>
         <translation>Трымайце мікрафон там, дзе слухаеце. Калонкі граюць усе адразу: чым вышэй пастукванні, тым бліжэй канец.</translation>
     </message>
@@ -1448,6 +1485,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Няма</translation>
     </message>
     <message>
+        <source>Not checked since %1: the sound keeps breaking off, or the tracks are too short.</source>
+        <translation>Не правяралася з %1: гук часта перарываецца або трэкі занадта кароткія.</translation>
+    </message>
+    <message>
         <source>Not enough free space on the disk</source>
         <translation>Недастаткова вольнага месца на дыску</translation>
     </message>
@@ -1550,6 +1591,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>On this device</source>
         <translation>На гэтай прыладзе</translation>
+    </message>
+    <message>
+        <source>Once a minute the microphone listens for a sound hidden under the music and corrects those that drifted apart. The volume stays as it is, and nothing recorded leaves this device.</source>
+        <translation>Раз на хвіліну мікрафон шукае пад музыкай нячутны гук і папраўляе калонкі, якія разышліся. Гучнасць не мяняецца, а запісанае не пакідае гэтую прыладу.</translation>
     </message>
     <message>
         <source>Online</source>
@@ -1713,6 +1758,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Прайграць усё</translation>
     </message>
     <message>
+        <source>Play as a speaker</source>
+        <translation>Іграць як калонка</translation>
+    </message>
+    <message>
         <source>Play next</source>
         <translation>Іграць наступным</translation>
     </message>
@@ -1763,14 +1812,6 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Plays a sound saying what it did</source>
         <translation>Прайгравае гук пра зробленае</translation>
-    </message>
-    <message>
-        <source>Play as a speaker</source>
-        <translation>Іграць як калонка</translation>
-    </message>
-    <message>
-        <source>Stop playing as a speaker</source>
-        <translation>Больш не іграць як калонка</translation>
     </message>
     <message>
         <source>Plays next: %1</source>
@@ -2322,6 +2363,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Стоп</translation>
     </message>
     <message>
+        <source>Stop playing as a speaker</source>
+        <translation>Больш не іграць як калонка</translation>
+    </message>
+    <message>
         <source>Storage</source>
         <translation>Сховішча</translation>
     </message>
@@ -2372,6 +2417,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Tap to remove it and free about 200 MB. You stay signed in.</source>
         <translation>Націсніце, каб выдаліць і вызваліць каля 200 МБ. Уваход захаваецца.</translation>
+    </message>
+    <message>
+        <source>Tap “Play on this device” on its screen</source>
+        <translation>Націсніце «Іграць на гэтай прыладзе» на яе экране</translation>
     </message>
     <message>
         <source>Technologies</source>
@@ -2434,6 +2483,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Спампаваны файл не з’яўляецца карэктным пакетам праграмы.</translation>
     </message>
     <message>
+        <source>The first check comes in about a minute of music.</source>
+        <translation>Першая праверка — прыкладна праз хвіліну музыкі.</translation>
+    </message>
+    <message>
         <source>The interface, on the desktop and on phones</source>
         <translation>Інтэрфейс на камп’ютары і на тэлефонах</translation>
     </message>
@@ -2472,6 +2525,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>The owner disconnected this device.</source>
         <translation>Уладальнік адключыў гэтую прыладу.</translation>
+    </message>
+    <message>
+        <source>The player asks this device to play the music too. The browser needs a tap for that.</source>
+        <translation>Плэер просіць гэту прыладу таксама іграць музыку. Для гэтага браўзеру патрэбны націск.</translation>
     </message>
     <message>
         <source>The proxy was removed: using the system connection.</source>
@@ -2568,14 +2625,6 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>This device as a speaker</source>
         <translation>Гэта прылада як калонка</translation>
-    </message>
-    <message>
-        <source>Tap “Play on this device” on its screen</source>
-        <translation>Націсніце «Іграць на гэтай прыладзе» на яе экране</translation>
-    </message>
-    <message>
-        <source>The player asks this device to play the music too. The browser needs a tap for that.</source>
-        <translation>Плэер просіць гэту прыладу таксама іграць музыку. Для гэтага браўзеру патрэбны націск.</translation>
     </message>
     <message>
         <source>This device is no longer a speaker</source>

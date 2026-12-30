@@ -31,6 +31,7 @@
 #include "PcmDecoder.h"
 #include "StreamDownload.h"
 #include "StreamRelay.h"
+#include "WaveFile.h"
 
 namespace Playback {
 
@@ -79,29 +80,11 @@ constexpr uint64_t kHoldReply = 1;
 
 // Stereo silence as a file, for a guest's decoder reads it as any other. Its
 // zeros are left to the file system, which mostly doesn't even store them.
-constexpr qint64 kWavHeaderBytes = 44;
-
-QByteArray wavHeader(quint16 channels, quint32 bytes)
-{
-    constexpr quint32 rate = 48000;
-    const quint16 frameBytes = channels * 2;
-    QByteArray header;
-    QDataStream out(&header, QIODevice::WriteOnly);
-    out.setByteOrder(QDataStream::LittleEndian);
-    out.writeRawData("RIFF", 4);
-    out << quint32(kWavHeaderBytes - 8 + bytes);
-    out.writeRawData("WAVEfmt ", 8);
-    out << quint32(16) << quint16(1) << channels << rate << quint32(rate * frameBytes) << frameBytes << quint16(16);
-    out.writeRawData("data", 4);
-    out << bytes;
-    return header;
-}
-
 std::unique_ptr<QTemporaryFile> makeSilence(int seconds)
 {
     const quint32 bytes = quint32(seconds) * 48000 * 4;
     auto file = std::make_unique<QTemporaryFile>(QDir::tempPath() + QStringLiteral("/cloudmus-silence-XXXXXX.wav"));
-    if (!file->open() || file->write(wavHeader(2, bytes)) != kWavHeaderBytes || !file->resize(kWavHeaderBytes + bytes)) {
+    if (!file->open() || file->write(waveHeader(2, bytes)) != waveHeaderBytes || !file->resize(waveHeaderBytes + bytes)) {
         qCWarning(lcAudioPlayer) << "no silence to play:" << file->errorString();
         return { };
     }
@@ -112,7 +95,7 @@ std::unique_ptr<QTemporaryFile> makeSilence(int seconds)
 std::unique_ptr<QTemporaryFile> makeSound(const QByteArray& pcm, quint16 channels)
 {
     auto file = std::make_unique<QTemporaryFile>(QDir::tempPath() + QStringLiteral("/cloudmus-sound-XXXXXX.wav"));
-    if (!file->open() || file->write(wavHeader(channels, quint32(pcm.size()))) != kWavHeaderBytes
+    if (!file->open() || file->write(waveHeader(channels, quint32(pcm.size()))) != waveHeaderBytes
         || file->write(pcm) != pcm.size() || !file->flush()) {
         qCWarning(lcAudioPlayer) << "no sound to play:" << file->errorString();
         return { };
@@ -1232,7 +1215,7 @@ void AudioPlayer::changeCalibration(qint64 firstFrame, const QByteArray& sound)
     if (!calibrationFile_)
         return;
     QFile file(calibrationFile_->fileName());
-    if (!file.open(QIODevice::ReadWrite) || !file.seek(kWavHeaderBytes + firstFrame * 4) || file.write(sound) != sound.size())
+    if (!file.open(QIODevice::ReadWrite) || !file.seek(waveHeaderBytes + firstFrame * 4) || file.write(sound) != sound.size())
         qCWarning(lcAudioPlayer) << "couldn't change the calibration:" << file.errorString();
 }
 
@@ -1254,6 +1237,26 @@ void AudioPlayer::setCalibrationVolume(int volume)
     applyVolume();
 }
 
+QByteArray AudioPlayer::optionText(const char* name) const
+{
+    char* value = mpv_get_property_string(mpv_, name);
+    const QByteArray text(value);
+    mpv_free(value);
+    return text;
+}
+
+std::unique_ptr<SideStream> AudioPlayer::sideStream() const
+{
+    return std::make_unique<SideStream>(optionText("ao"), optionText("audio-device"));
+}
+
+double AudioPlayer::outputVolume() const
+{
+    double volume = 0;
+    mpv_get_property(mpv_, "volume", MPV_FORMAT_DOUBLE, &volume);
+    return volume;
+}
+
 void AudioPlayer::playOver(const QByteArray& sound, int volume)
 {
     auto file = makeSound(sound, 1);
@@ -1265,10 +1268,8 @@ void AudioPlayer::playOver(const QByteArray& sound, int volume)
             return;
         // Where the music goes.
         for (const char* option : { "ao", "audio-device" }) {
-            char* value = mpv_get_property_string(mpv_, option);
-            if (value)
-                mpv_set_option_string(over_, option, value);
-            mpv_free(value);
+            if (const auto value = optionText(option); !value.isEmpty())
+                mpv_set_option_string(over_, option, value.constData());
         }
         mpv_set_option_string(over_, "vid", "no");
         mpv_set_option_string(over_, "audio-client-name", "CloudMus");

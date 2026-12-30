@@ -1,4 +1,5 @@
 #include "CalibrationCode.h"
+#include "Fourier.h"
 
 #include <algorithm>
 #include <array>
@@ -11,9 +12,6 @@
 namespace WebRemote {
 
 namespace {
-
-using Bin = std::complex<float>;
-using Bins = std::vector<Bin>;
 
 constexpr int kFirstBin = CalibrationCode::lowestHz * CalibrationCode::periodSeconds;
 constexpr int kBins = (CalibrationCode::highestHz - CalibrationCode::lowestHz) * CalibrationCode::periodSeconds;
@@ -60,66 +58,6 @@ constexpr int kSwaySteps = 144; // each way
 constexpr int kSwayChange = 14; // from a block to the next at most
 constexpr int kSwayRounds = 4;
 constexpr int kSwayPasses = 2;
-
-// Of any length made of small factors, by Stockham's method.
-class Fourier {
-public:
-    explicit Fourier(int size)
-        : roots_(size)
-        , scratch_(size)
-    {
-        for (int index = 0; index < size; ++index)
-            roots_[index] = Bin(std::polar(1.0, -2 * std::numbers::pi * index / size));
-        for (int left = size; left > 1; left /= int(factors_.back()))
-            factors_.push_back(left % 4 == 0 ? 4 : left % 5 == 0 ? 5 : left % 3 == 0 ? 3 : 2);
-    }
-
-    // The inverse isn't scaled.
-    void operator()(Bins& values, bool inverse)
-    {
-        if (inverse)
-            conjugate(values);
-        const size_t total = values.size();
-        size_t size = total;
-        size_t stride = 1;
-        for (const size_t factor : factors_) {
-            const size_t part = size / factor;
-            for (size_t k = 0; k < part; ++k) {
-                for (size_t j = 0; j < factor; ++j) {
-                    std::array<Bin, 5> weights;
-                    for (size_t i = 0; i < factor; ++i)
-                        weights[i] = roots_[(i * j % factor * (total / factor) + j * k * stride) % total];
-                    const auto* from = values.data() + stride * k;
-                    auto* to = scratch_.data() + stride * (factor * k + j);
-                    std::fill_n(to, stride, Bin());
-                    for (size_t i = 0; i < factor; ++i) {
-                        const auto* added = from + stride * part * i;
-                        const float a = weights[i].real();
-                        const float b = weights[i].imag();
-                        for (size_t q = 0; q < stride; ++q)
-                            to[q] += Bin(added[q].real() * a - added[q].imag() * b, added[q].real() * b + added[q].imag() * a);
-                    }
-                }
-            }
-            values.swap(scratch_);
-            size = part;
-            stride *= factor;
-        }
-        if (inverse)
-            conjugate(values);
-    }
-
-private:
-    static void conjugate(Bins& values)
-    {
-        for (auto& value : values)
-            value = std::conj(value);
-    }
-
-    Bins roots_;
-    Bins scratch_;
-    std::vector<size_t> factors_;
-};
 
 std::vector<float> strokes()
 {

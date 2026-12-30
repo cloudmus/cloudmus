@@ -19,6 +19,7 @@
 #include "DeliveryLoad.h"
 #include "MicrophoneCapture.h"
 #include "SoundEncoder.h"
+#include "SyncCheck.h"
 #include "Throttle.h"
 
 namespace Playback {
@@ -78,6 +79,11 @@ public:
     void cancelCalibration();
     void setCalibrationCapture(std::unique_ptr<MicrophoneCapture> capture);
 
+    // Keeping them in step while the music plays, by the microphone: only when
+    // the owner asked for it.
+    SyncCheck& syncCheck() { return check_; }
+    const SyncCheck& syncCheck() const { return check_; }
+
     QJsonObject state(const QString& client) const;
     // Null means there is no such handle. A valid empty body is a value.
     std::optional<QByteArray> sound(const QString& client, const QString& handle, qint64 firstFrame, qint64 frames) const;
@@ -117,6 +123,8 @@ private:
         double offsetMs = 0;
         int volume = 100;
         QList<SoundFormat> formats;
+        // The page gets there without a gap: nobody waits to hear it.
+        bool glides = false;
         bool operator==(const Preference&) const = default;
     };
     struct Stream {
@@ -128,10 +136,11 @@ private:
         QString handle;
         SoundFormat format;
         qint64 firstFrame;
+        int code = 0; // under the music, whose; 0: none
         bool operator==(const ChunkKey&) const = default;
         friend size_t qHash(const ChunkKey& key, size_t seed) noexcept
         {
-            return qHashMulti(seed, key.handle, key.format, key.firstFrame);
+            return qHashMulti(seed, key.handle, key.format, key.firstFrame, key.code);
         }
     };
     struct EncodedChunk {
@@ -175,6 +184,10 @@ private:
     void finishSound(const ChunkKey& key, QByteArray bytes, int frames);
     void dropSoundRequests(const QString& client = { });
 
+    std::optional<SyncCheck::Scene> syncScene() const;
+    bool checked(const QString& client) const;
+    void dropChunks();
+    void correct(const QString& client, double offsetMs);
     void tick();
     void updateLoads();
     void updateCalibration();
@@ -263,6 +276,7 @@ private:
     QStringList sounding_; // whose note is heard now
     QVariantMap signals_; // by the speaker's id: {db over the noise, level 0..1, good}
     std::optional<CalibrationRun> calibrationRun_;
+    SyncCheck check_;
     QStringList tooQuiet_;
     QStringList tested_;
     QTimer testTimer_;

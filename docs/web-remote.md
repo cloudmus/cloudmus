@@ -271,6 +271,51 @@ mix, balance and delay for each place apply when the track resumes from its
 original position and pause state. Changing track, seeking, pausing or
 changing the speaker setup interrupts the measurement.
 
+### In step while the music plays
+
+A Bluetooth speaker's delay drifts by some 10 ms in a quarter of an hour, and the
+browser doesn't see it. The desktop's *Keep in step by the microphone while the
+music plays* (off by default; without it there is no code in the sound, and the
+microphone is left alone) checks once a minute and puts right who drifted: only
+the delays, never the volume (`SyncCheck`).
+
+- **The code** (`HiddenCode`) is a noise of each speaker's own with the music's
+  spectrum of every 21 ms, 17 dB below it: not heard in a trial, while 8 dB below
+  was. It depends only on the speaker's number and the place in the track, so the
+  same chunk is always the same. The guests' is mixed into the chunks as they are
+  served, with the place's weights, so that it's under what that speaker plays. The
+  player's goes out by a second quiet stream (`Playback::SideStream`) held within
+  15 ms of the music, silent until it's there. The subwoofer can't carry one, nor
+  can a page that takes only uncompressed sound.
+- **What was played when**: a page plays a little faster or slower to stay in step,
+  so while its state says `tellsPace` it reports how it played
+  (`sync/pace.js`, `PlayedPace`).
+- **A window** (`SyncWindow`) is 30 s of the microphone. The music is looked for
+  first, up to half a second either way, and then taken out of the recording: it's
+  known, so it is fitted for each frequency with the room's echoes, anew every 3 s.
+  Before that the search finds how much each speaker's clock is off what its page
+  tells, up to 320 ppm, by which drift takes out the most: a page's idea of its own
+  clock wanders by 100–200 ppm, and at that hardly any music would come out.
+  In what remains `HiddenCodeSearch` finds the codes, up to 60 ms around. A peak
+  has a certainty; chance alone gives up to 6, and 7.5 counts as sure.
+- **The correction** is against the player's own code, so the microphone's delay
+  doesn't matter. Up to 6 ms is applied at once, and up to 25 ms if it was heard
+  clearly (a certainty of 15); anything else only when the next window, which then
+  comes at once, finds the same. The state then says `glides`,
+  and the page slews there without a gap (up to 25 ms).
+- Where a speaker belongs: together with the player, as the calibration has it.
+  After the owner changed a correction by hand, the ear is right: the next sure
+  window is what is kept from then on.
+
+The line under the switch tells what the last check made of every speaker that isn't
+in step: corrected, to be checked again, not made out, or not playing through; and
+that there was no check for two and a half minutes of music.
+
+With `CLOUDMUS_CALIBRATION_DIR` set, every window is kept in its `sync` folder for
+looking into (`docs/development.md`, "Looking into the check under the music").
+
+### In the Android app
+
 In the Android app the phone's own microphone listens, without the system's
 gain control. The app asks for the permission when the calibration is first
 started, and keeps the screen on: Android gives silence to an app that isn't on
@@ -371,6 +416,7 @@ failed or can't be reached). Actions answer 204. `null` fields are left out.
 | `POST /api/speaker` | Any of `{"on": true, "place": "rearLeft", "offsetMs": -100, "volume": 60, "formats": ["opus", "flac"]}`. Joining needs an open event stream. `on: false` leaves. 403 `speakers_off` if the owner hasn't allowed speakers. |
 | `POST /api/speaker` | `{"waiting": true}`: asked to play (see `speaker-ask`), the page needs a tap first. The owner is told by a bubble at the guest's badge. |
 | `POST /api/speaker/telemetry` | An object of up to 8 KB for the log (see above). 403 `speaker` without membership, 429 for more than 30 a minute. |
+| `POST /api/speaker/pace` | While the state says `tellsPace`: `{"stream": …, "run": 3, "clock": [context s, ms], "points": [[context s, frame], …]}`, up to 100 points: which frame was scheduled when by the page's audio clock, and when, by the player's clock, a moment of it is heard. `run` counts the times the sound started anew. 400 if it makes no sense, 403 `speaker` without membership. |
 | `GET /api/sound/<stream>?from=0&frames=48000` | `application/octet-stream`, signed 16-bit little-endian stereo at 48 kHz (4 bytes a frame). Up to 48,000 frames per request. Can be short or empty while decoding, or at the end. 403 `speakers_off` when disabled or `speaker` without membership. 410 `gone` for an expired or unknown handle. |
 | `GET /api/sound/<stream>?format=opus&from=48000` | `audio/ogg` (`opus`) or `audio/flac` (`flac`): the chunk that starts there, `from` a multiple of the event's `format.chunk`. `X-Sound-Frames` is how many of its frames are valid: fewer at the end of the track; 0 with an empty body while that much isn't decoded yet, or past the end. 400 for another `from`, 415 `format` for an unknown one. Any sound request may tell of the last one: `took` (ms), `got` (frames, 0 if it failed), `size` (bytes), with `buffer` (ms of sound in hand) and `misses` (times the sound broke off so far) |
 | `POST /api/guest` | `{"animal": "🐼"}` — updates the guest's animal emoji |

@@ -17,6 +17,7 @@
 #include <optional>
 
 #include "LevelFeed.h"
+#include "SideStream.h"
 #include "SoundTimeline.h"
 
 class QTimer;
@@ -167,6 +168,10 @@ public:
     // Over whatever plays or doesn't, through an output of its own: mono,
     // 48 kHz, 16 bits.
     void playOver(const QByteArray& sound, int volume);
+    // Another sound along with the music, to where that goes.
+    std::unique_ptr<SideStream> sideStream() const;
+    // As the output has it now, ducked and trimmed.
+    double outputVolume() const;
     void endCalibration(bool restorePosition);
     // The readings the speakers have got to since the last call, oldest
     // first; none while off.
@@ -294,6 +299,7 @@ private:
     double duckFrom_ = 1.0;
     double duckTarget_ = 1.0;
     int duckSpanMs_ = 1;
+    QByteArray optionText(const char* name) const;
     bool heard() const;
 
     int fadeMs_ = 0;

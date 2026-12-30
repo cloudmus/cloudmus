@@ -323,6 +323,19 @@ test("same revision slews the PCM cursor without replacing scheduled sources", a
     assert.ok(Math.abs(player.state.errorMs) < error / 3);
 });
 
+test("while the microphone measures, an error is put right at once and not slewed", async t => {
+    for (const calibrating of [false, true]) {
+        const {player, run} = await setup(t);
+        player.update({...event, calibrating});
+        await run(2200);
+        const bus = player.playing.bus;
+        player.update({...event, calibrating, anchor: {...event.anchor, frame: event.anchor.frame + 960}});
+        await run(1600);
+        assert.equal(player.playing.bus === bus, !calibrating);
+        assert.equal(Math.abs(player.state.errorMs) < 1, calibrating);
+    }
+});
+
 test("revision, pause and interruption cancel the old schedule and realign", async t => {
     const {context, player, requests, run} = await setup(t);
     player.update(event);
@@ -1396,6 +1409,40 @@ test("music lost on its way out is started anew, and the log tells", async t => 
     await it.run(12000);
     assert.equal(it.player.playing.bus, again);
     assert.ok(sent.some(report => JSON.stringify(report).includes('"muted"')));
+});
+
+test("a small correction by the microphone is reached without a gap", async t => {
+    const it = await setup(t);
+    it.player.update(event);
+    await it.run(3000);
+    const {bus} = it.player.playing;
+    it.player.update({...event, offsetMs: 9, glides: true});
+    await it.run(12000);
+    assert.equal(it.player.playing.bus, bus);
+    assert.ok(Math.abs(it.player.state.errorMs) < 1);
+    it.player.update({...event, offsetMs: 18});
+    assert.notEqual(it.player.playing?.bus, bus);
+});
+
+test("tells how it played while asked to", async t => {
+    const told = [];
+    const it = await setup(t, {sendPace: async report => { told.push(report); }});
+    it.player.update(event);
+    await it.run(5000);
+    assert.equal(told.length, 0);
+    it.player.update({...event, tellsPace: true});
+    await it.run(9000);
+    assert.ok(told.length >= 3 && told.length <= 5);
+    assert.equal(new Set(told.map(({run}) => run)).size, 1);
+    const [when, heard] = told[0].clock;
+    for (const {stream, points} of told) {
+        assert.equal(stream, event.stream);
+        for (const [at, frame] of points)
+            assert.ok(Math.abs(frame - (event.anchor.frame + (heard + (at - when) * 1000 - event.anchor.time) * 48)) < 48 * 3);
+    }
+    it.player.update({...event, tellsPace: true, offsetMs: 100});
+    await it.run(5000);
+    assert.equal(told.at(-1).run, told[0].run + 1);
 });
 
 test("a silent passage is not a fault", async t => {

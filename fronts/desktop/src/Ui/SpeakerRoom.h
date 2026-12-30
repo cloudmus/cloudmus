@@ -5,6 +5,7 @@
 #include <QVariantMap>
 #include <QWidget>
 
+class QCheckBox;
 class QComboBox;
 class QGridLayout;
 class QLabel;
@@ -78,6 +79,8 @@ private:
     void refreshCalibration();
     void refreshMicrophones();
     QWidget* makeCalibration();
+    QWidget* makeSyncCheck();
+    void refreshSyncCheck();
     // What the line at the bottom says: the calibration's outcome or how to
     // go about the corrections.
     void updateHint();
@@ -99,6 +102,9 @@ private:
     QWidget* levelBox_ = nullptr;
     QProgressBar* level_ = nullptr;
     QComboBox* microphones_ = nullptr;
+    QWidget* syncCheckBox_ = nullptr;
+    QCheckBox* syncCheck_ = nullptr;
+    QLabel* syncCheckHint_ = nullptr;
     QLabel* hint_ = nullptr;
     // One has run since this is up: its outcome is worth telling.
     bool calibrationSeen_ = false;

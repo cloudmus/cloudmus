@@ -52,6 +52,15 @@ You can try again later or download the new version yourself.</source>
         <translation>%1 не умеет сохранять треки</translation>
     </message>
     <message>
+        <source>%1 corrected by %2 ms</source>
+        <extracomment>A speaker and by how much its delay was changed: &quot;🐼 corrected by +3 ms&quot;</extracomment>
+        <translation>%1 подправлено на %2 мс</translation>
+    </message>
+    <message>
+        <source>%1 didn&apos;t play without a break</source>
+        <translation>%1 звук прерывался</translation>
+    </message>
+    <message>
         <source>%1 FPS</source>
         <translation>%1 кадр/с</translation>
     </message>
@@ -108,12 +117,20 @@ You can try again later or download the new version yourself.</source>
         <translation>%1 из %2 треков</translation>
     </message>
     <message>
+        <source>%1 seems %2 ms off, to be checked again</source>
+        <translation>%1 похоже, расходится на %2 мс, будет перепроверено</translation>
+    </message>
+    <message>
         <source>%1 tracks</source>
         <translation>Треков: %1</translation>
     </message>
     <message>
         <source>%1 used</source>
         <translation>Занято: %1</translation>
+    </message>
+    <message>
+        <source>%1 wasn&apos;t made out</source>
+        <translation>%1 не удалось расслышать</translation>
     </message>
     <message>
         <source>%1 works</source>
@@ -469,6 +486,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Кэширование</translation>
     </message>
     <message>
+        <source>Can&apos;t check yet: the sound keeps breaking off, or the tracks are too short.</source>
+        <translation>Пока не удаётся проверить: звук часто прерывается или треки слишком короткие.</translation>
+    </message>
+    <message>
         <source>Can&apos;t create the folder %1</source>
         <translation>Не удалось создать папку %1</translation>
     </message>
@@ -527,6 +548,18 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Check music storage</source>
         <translation>Проверить хранилище музыки</translation>
+    </message>
+    <message>
+        <source>Checked at %1: %2.</source>
+        <translation>Проверено в %1: %2.</translation>
+    </message>
+    <message>
+        <source>Checked at %1: in step.</source>
+        <translation>Проверено в %1: колонки звучат вместе.</translation>
+    </message>
+    <message>
+        <source>Checked at %1: this device&apos;s own sound wasn&apos;t made out, so there was nothing to compare with.</source>
+        <translation>Проверено в %1: не удалось расслышать само это устройство, сравнивать не с чем.</translation>
     </message>
     <message>
         <source>Checking… The speakers play all at once.</source>
@@ -1162,6 +1195,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Оставлять свободным на диске</translation>
     </message>
     <message>
+        <source>Keep in step by the microphone while the music plays</source>
+        <translation>Подправлять по микрофону, пока играет музыка</translation>
+    </message>
+    <message>
         <source>Keep the microphone where you listen. The speakers play all at once: the higher the knocks, the nearer the end.</source>
         <translation>Держите микрофон там, где слушаете. Колонки играют все сразу: чем выше постукивания, тем ближе конец.</translation>
     </message>
@@ -1448,6 +1485,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Нет</translation>
     </message>
     <message>
+        <source>Not checked since %1: the sound keeps breaking off, or the tracks are too short.</source>
+        <translation>Не проверялось с %1: звук часто прерывается или треки слишком короткие.</translation>
+    </message>
+    <message>
         <source>Not enough free space on the disk</source>
         <translation>Недостаточно свободного места на диске</translation>
     </message>
@@ -1550,6 +1591,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>On this device</source>
         <translation>На этом устройстве</translation>
+    </message>
+    <message>
+        <source>Once a minute the microphone listens for a sound hidden under the music and corrects those that drifted apart. The volume stays as it is, and nothing recorded leaves this device.</source>
+        <translation>Раз в минуту микрофон ищет под музыкой неслышный звук и подправляет колонки, которые разошлись. Громкость не меняется, а записанное не покидает это устройство.</translation>
     </message>
     <message>
         <source>Online</source>
@@ -1713,6 +1758,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Воспроизвести все</translation>
     </message>
     <message>
+        <source>Play as a speaker</source>
+        <translation>Играть как колонка</translation>
+    </message>
+    <message>
         <source>Play next</source>
         <translation>Играть следующим</translation>
     </message>
@@ -1763,14 +1812,6 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Plays a sound saying what it did</source>
         <translation>Проигрывает звук о сделанном</translation>
-    </message>
-    <message>
-        <source>Play as a speaker</source>
-        <translation>Играть как колонка</translation>
-    </message>
-    <message>
-        <source>Stop playing as a speaker</source>
-        <translation>Больше не играть как колонка</translation>
     </message>
     <message>
         <source>Plays next: %1</source>
@@ -2322,6 +2363,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Стоп</translation>
     </message>
     <message>
+        <source>Stop playing as a speaker</source>
+        <translation>Больше не играть как колонка</translation>
+    </message>
+    <message>
         <source>Storage</source>
         <translation>Хранилище</translation>
     </message>
@@ -2372,6 +2417,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Tap to remove it and free about 200 MB. You stay signed in.</source>
         <translation>Нажмите, чтобы удалить и освободить около 200 МБ. Вход сохранится.</translation>
+    </message>
+    <message>
+        <source>Tap “Play on this device” on its screen</source>
+        <translation>Нажмите «Играть на этом устройстве» на его экране</translation>
     </message>
     <message>
         <source>Technologies</source>
@@ -2434,6 +2483,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Скачанный файл не является корректным пакетом приложения.</translation>
     </message>
     <message>
+        <source>The first check comes in about a minute of music.</source>
+        <translation>Первая проверка — примерно через минуту музыки.</translation>
+    </message>
+    <message>
         <source>The interface, on the desktop and on phones</source>
         <translation>Интерфейс на компьютере и на телефонах</translation>
     </message>
@@ -2472,6 +2525,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>The owner disconnected this device.</source>
         <translation>Владелец отключил это устройство.</translation>
+    </message>
+    <message>
+        <source>The player asks this device to play the music too. The browser needs a tap for that.</source>
+        <translation>Плеер просит это устройство тоже играть музыку. Для этого браузеру нужно нажатие.</translation>
     </message>
     <message>
         <source>The proxy was removed: using the system connection.</source>
@@ -2568,14 +2625,6 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>This device as a speaker</source>
         <translation>Это устройство как колонка</translation>
-    </message>
-    <message>
-        <source>Tap “Play on this device” on its screen</source>
-        <translation>Нажмите «Играть на этом устройстве» на его экране</translation>
-    </message>
-    <message>
-        <source>The player asks this device to play the music too. The browser needs a tap for that.</source>
-        <translation>Плеер просит это устройство тоже играть музыку. Для этого браузеру нужно нажатие.</translation>
     </message>
     <message>
         <source>This device is no longer a speaker</source>

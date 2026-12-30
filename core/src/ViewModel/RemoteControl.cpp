@@ -1,6 +1,8 @@
 #include "RemoteControl.h"
 
 #include <QCoreApplication>
+#include <QDateTime>
+#include <QLocale>
 #include <QVariantMap>
 
 #include <algorithm>
@@ -42,6 +44,10 @@ RemoteControl::RemoteControl(App::Core& core, QObject* parent)
     connect(&core_.translator(), &I18n::Translator::languageChanged, this, &RemoteControl::speakerLoadsChanged);
     connect(&api_, &WebRemote::Api::speakerLoadsChanged, this, &RemoteControl::speakerLoadsChanged);
     connect(&core_.translator(), &I18n::Translator::languageChanged, this, &RemoteControl::updateCalibrationHint);
+    connect(&core_.translator(), &I18n::Translator::languageChanged, this, &RemoteControl::updateSyncCheckHint);
+    connect(&api_, &WebRemote::Api::syncCheckChanged, this, &RemoteControl::updateSyncCheckHint);
+    api_.setSyncCheckMicrophone(microphone());
+    api_.setSyncCheck(syncCheck());
     api_.setBlockedGuests(core_.settings().webRemoteBlockedGuests());
     connect(&api_, &WebRemote::Api::clientsChanged, this, &RemoteControl::clientsChanged);
     connect(&api_, &WebRemote::Api::guestsChanged, this, &RemoteControl::connectedGuestsChanged);
@@ -135,6 +141,7 @@ void RemoteControl::updateSpeakers()
     speakers_ = std::move(speakers);
     emit speakersChanged();
     updateCalibrationHint();
+    updateSyncCheckHint();
 }
 
 void RemoteControl::updateCalibrationHint()
@@ -155,9 +162,9 @@ QString RemoteControl::describeCalibration() const
         QStringList names;
         const auto ids = calibration.value(key).toStringList();
         for (const auto& item : speakers_) {
-            const auto speaker = item.toMap();
-            if (ids.contains(speaker.value("id").toString()))
-                names.append(speaker.value("own").toBool() ? tr("This device") : speaker.value("emoji").toString());
+            const auto id = item.toMap().value("id").toString();
+            if (ids.contains(id))
+                names.append(speakerName(id));
         }
         return names.join(QStringLiteral(", "));
     };
@@ -214,6 +221,73 @@ QString RemoteControl::describeCalibration() const
     if (error == u"interrupted")
         return tr("Interrupted: nothing was changed.");
     return { };
+}
+
+QString RemoteControl::speakerName(const QString& id) const
+{
+    for (const auto& item : speakers_) {
+        const auto speaker = item.toMap();
+        if (speaker.value("id").toString() == id)
+            return speaker.value("own").toBool() ? tr("This device") : speaker.value("emoji").toString();
+    }
+    return { };
+}
+
+void RemoteControl::updateSyncCheckHint()
+{
+    auto hint = describeSyncCheck();
+    if (syncCheckHint_ == hint)
+        return;
+    syncCheckHint_ = std::move(hint);
+    emit syncCheckHintChanged();
+}
+
+QString RemoteControl::describeSyncCheck() const
+{
+    if (!syncCheck())
+        return { };
+    const auto& status = api_.syncCheck();
+    const auto error = status.value("error").toString();
+    if (error == u"no_microphone")
+        return tr("No microphone found.");
+    if (!error.isEmpty())
+        return tr("The system doesn't let CloudMus use the microphone.");
+    const auto checkedAt = status.value("checkedAt").toDateTime();
+    const auto time = QLocale().toString(checkedAt.time(), QLocale::ShortFormat);
+    if (status.value("delayed").toBool()) {
+        return checkedAt.isValid()
+            ? tr("Not checked since %1: the sound keeps breaking off, or the tracks are too short.").arg(time)
+            : tr("Can't check yet: the sound keeps breaking off, or the tracks are too short.");
+    }
+    if (!checkedAt.isValid())
+        return tr("The first check comes in about a minute of music.");
+    const auto found = status.value("speakers").toMap();
+    // Without the player there's nothing to compare the others with.
+    if (found.value(QString()).toMap().value("found") == QLatin1String("unheard"))
+        return tr("Checked at %1: this device's own sound wasn't made out, so there was nothing to compare with.").arg(time);
+    QStringList notes;
+    for (auto iter = found.cbegin(); iter != found.cend(); ++iter) {
+        const auto name = speakerName(iter.key());
+        if (name.isEmpty())
+            continue;
+        const auto speaker = iter->toMap();
+        const auto verdict = speaker.value("found").toString();
+        if (verdict == u"corrected") {
+            const double ms = speaker.value("correctedMs").toDouble();
+            //: A speaker and by how much its delay was changed: "🐼 corrected by +3 ms"
+            notes.append(tr("%1 corrected by %2 ms").arg(name, (ms > 0 ? QStringLiteral("+") : QStringLiteral("−")) + QString::number(qRound(std::abs(ms)))));
+        } else if (verdict == u"doubtful") {
+            notes.append(tr("%1 seems %2 ms off, to be checked again")
+                             .arg(name, QString::number(qRound(std::abs(speaker.value("offMs").toDouble())))));
+        } else if (verdict == u"unheard") {
+            notes.append(tr("%1 wasn't made out").arg(name));
+        } else if (verdict == u"broken") {
+            notes.append(tr("%1 didn't play without a break").arg(name));
+        }
+    }
+    if (notes.isEmpty())
+        return tr("Checked at %1: in step.").arg(time);
+    return tr("Checked at %1: %2.").arg(time, notes.join(QStringLiteral(" · ")));
 }
 
 void RemoteControl::setSpeakerFormat(QString format)
@@ -284,7 +358,20 @@ void RemoteControl::setMicrophone(QString id)
     if (microphone() == id)
         return;
     core_.settings().setWebRemoteMicrophone(id);
+    api_.setSyncCheckMicrophone(id);
     emit microphoneChanged();
+}
+
+bool RemoteControl::syncCheck() const { return core_.settings().webRemoteSyncCheck(); }
+
+void RemoteControl::setSyncCheck(bool on)
+{
+    if (syncCheck() == on)
+        return;
+    core_.settings().setWebRemoteSyncCheck(on);
+    api_.setSyncCheck(on);
+    emit syncCheckChanged();
+    updateSyncCheckHint();
 }
 
 void RemoteControl::startCalibration() { api_.startCalibration(microphone()); }

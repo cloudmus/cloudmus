@@ -1,0 +1,223 @@
+#include <QJsonArray>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QtEndian>
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+#include <random>
+
+#include "SyncWindow.h"
+
+namespace Tests {
+
+using namespace WebRemote;
+
+namespace {
+
+constexpr int kRate = HiddenCode::rate;
+
+// Chords and beats with a hiss of their own, differently in either channel.
+QByteArray makeMusic(double seconds)
+{
+    std::mt19937 random(7);
+    std::normal_distribution<double> noise(0, 1);
+    QByteArray music(qsizetype(seconds * kRate) * 4, Qt::Uninitialized);
+    double left = 0;
+    double right = 0;
+    for (qsizetype frame = 0; frame < music.size() / 4; ++frame) {
+        const double time = double(frame) / kRate;
+        const double beat = std::exp(-8 * std::fmod(time, 0.43));
+        const double note = 220 * std::pow(2, std::floor(std::fmod(time * 1.7, 12)) / 12);
+        double tone = 0;
+        for (int partial = 1; partial < 12; ++partial)
+            tone += std::sin(2 * std::numbers::pi * note * partial * time) / partial;
+        left = 0.5 * left + noise(random) * (0.02 + 0.12 * beat);
+        right = 0.5 * right + noise(random) * (0.02 + 0.12 * beat);
+        qToLittleEndian(qint16(std::clamp(9000 * tone * 0.3 + 14000 * left, -32000.0, 32000.0)), music.data() + frame * 4);
+        qToLittleEndian(qint16(std::clamp(9000 * tone * 0.2 + 14000 * right, -32000.0, 32000.0)), music.data() + frame * 4 + 2);
+    }
+    return music;
+}
+
+double loudness(const std::vector<float>& sound)
+{
+    double sum = 0;
+    for (const float value : sound)
+        sum += double(value) * value;
+    return std::sqrt(sum / double(sound.size()));
+}
+
+} // namespace
+
+class HiddenCodeTest : public QObject {
+    Q_OBJECT
+
+private slots:
+    void isTheSameWhateverStretchIsAsked()
+    {
+        constexpr int margin = HiddenCode::margin;
+        const auto music = HiddenCode::mixed(makeMusic(3), { 0.5, 0.5 });
+        const auto part = [&](size_t from, size_t count) {
+            return HiddenCode::make(3, qint64(from), std::span(music).subspan(from - margin, count + 2 * margin));
+        };
+        const auto whole = part(10000, 60000);
+        const auto inside = part(23456, 7000);
+        QCOMPARE(inside.size(), size_t(7000));
+        for (size_t frame = 0; frame < inside.size(); ++frame)
+            QVERIFY(std::abs(inside[frame] - whole[13456 + frame]) < 1e-4);
+        const auto another = HiddenCode::make(4, 10000, std::span(music).subspan(10000 - margin, 60000 + 2 * margin));
+        double both = 0;
+        for (size_t frame = 0; frame < whole.size(); ++frame)
+            both += double(whole[frame]) * another[frame];
+        QVERIFY(std::abs(both) / double(whole.size()) < 0.05 * loudness(whole) * loudness(another));
+    }
+
+    void addsUpInTheSpeaker()
+    {
+        const auto music = makeMusic(2);
+        for (const HiddenCode::Weights weights : { HiddenCode::Weights { 0.35, -0.245 }, { 0.5, 0.5 }, { 0, 1 } }) {
+            const auto coded = HiddenCode::under(music, 2, HiddenCode::margin, weights, -10);
+            const auto plain = music.mid(HiddenCode::margin * 4, coded.size());
+            QCOMPARE(coded.size(), music.size() - 2 * HiddenCode::margin * 4);
+            auto difference = HiddenCode::mixed(coded, weights);
+            const auto before = HiddenCode::mixed(plain, weights);
+            for (size_t frame = 0; frame < before.size(); ++frame)
+                difference[frame] -= before[frame];
+            const auto code = HiddenCode::make(2, HiddenCode::margin, HiddenCode::mixed(music, weights));
+            QVERIFY(std::abs(loudness(difference) / loudness(code) - std::pow(10, -0.5)) < 0.03);
+        }
+    }
+
+    void tellsHowLateEveryoneIs()
+    {
+        // The second speaker's page speeds up on the way, the third is in
+        // another place of the room, and the fourth isn't heard at all.
+        constexpr double seconds = 16;
+        SyncWindow window;
+        window.tuning.seconds = seconds;
+        window.startMs = 5'000'000;
+        window.musicFirst = 20000;
+        window.music = makeMusic(seconds + 3);
+        const double from = window.startMs;
+        const double frame = 20000 + 1.2 * kRate;
+        const auto pace = [&](double shift, double rate) {
+            return Pace({ { from - 1000, frame - 48000 + shift }, { from + 8000, frame + 8 * 48000 + shift },
+                { from + 20000, frame + 8 * 48000 + shift + 12 * 48000 * rate } });
+        };
+        window.speakers = { { QString(), 0, { 0.5, 0.5 }, pace(0, 1) }, { "one", 1, { 1, 0 }, pace(100, 1.0002), 4.0 },
+            { "two", 2, { 0.35, -0.245 }, pace(0, 1), std::nullopt, 2.0 }, { "three", 3, { 0, 1 }, pace(0, 1) } };
+        const double late[] = { 31, 35.2, 28, 0 };
+        // The clocks aren't what the pages take them for.
+        const double drift[] = { 20e-6, 160e-6, -210e-6, 0 };
+        const double loud[] = { 1, 0.8, 1, 0 };
+        window.recording.resize(size_t(seconds * kRate));
+        std::mt19937 random(5);
+        std::normal_distribution<float> hiss(0, 0.002f);
+        for (size_t index = 0; index < 3; ++index) {
+            const auto& speaker = window.speakers[index];
+            const auto coded = HiddenCode::mixed(HiddenCode::under(window.music, speaker.code,
+                                                     window.musicFirst + HiddenCode::margin, speaker.weights, -14),
+                speaker.weights);
+            // The sound itself and the room after it.
+            for (const auto& [after, strength] : { std::pair(0.0, 1.0), { 7.0, 0.5 }, { 19.0, 0.3 } }) {
+                for (size_t sample = 0; sample < window.recording.size(); ++sample) {
+                    const double at = speaker.pace.frameAt(from + double(sample) / 48 - late[index] - after
+                                          - drift[index] * (double(sample) / 48 - seconds * 500))
+                        - double(window.musicFirst + HiddenCode::margin);
+                    const auto whole = size_t(at);
+                    if (at >= 0 && whole + 1 < coded.size())
+                        window.recording[sample] += float(0.4 * loud[index] * strength
+                            * (coded[whole] + (at - double(whole)) * (coded[whole + 1] - coded[whole])));
+                }
+            }
+        }
+        for (auto& sample : window.recording)
+            sample += hiss(random);
+
+        const auto result = window.find();
+        QCOMPARE(result.speakers.size(), size_t(4));
+        for (const auto& one : result.speakers)
+            qInfo() << one.lateMs << one.offMs << one.certainty << one.sure;
+        qInfo() << result.arrivalMs << result.musicOutDb;
+        for (size_t index = 0; index < 3; ++index) {
+            QVERIFY(result.speakers[index].sure);
+            QVERIFY(std::abs(result.speakers[index].lateMs - (late[index] - late[0])) < 0.5);
+            QVERIFY(std::abs(result.speakers[index].driftPpm - drift[index] * 1e6) <= 30);
+        }
+        QVERIFY(std::abs(result.speakers[2].offMs + 5) < 0.5);
+        QVERIFY(!result.speakers[3].sure);
+        QVERIFY(result.musicOutDb > 3);
+
+        QTemporaryDir directory;
+        QCOMPARE(window.save(directory.filePath("kept")), QString());
+        const auto again = SyncWindow::load(directory.filePath("kept"));
+        QVERIFY(again);
+        QCOMPARE(again->find().toJson(), result.toJson());
+    }
+
+    void aPageTellsHowItPlayed()
+    {
+        PlayedPace pace;
+        // Its clock is off by an hour and wavers.
+        const auto report = [&](int run, double second) {
+            QJsonArray points;
+            for (int step = 0; step < 8; ++step) {
+                const double when = second + 0.5 + step * 0.25;
+                points.append(QJsonArray { when, (when - 100) * 48100 });
+            }
+            const double waver = int(second) % 4 ? 0.4 : -0.4;
+            return pace.add({ { "stream", "track" }, { "run", run },
+                { "clock", QJsonArray { second, second * 1000 + 3'600'000 + waver } }, { "points", points } });
+        };
+        for (int second = 100; second < 140; second += 2)
+            QVERIFY(report(1, second));
+        const auto played = pace.between("track", 3'600'000 + 104'000, 3'600'000 + 134'000);
+        QVERIFY(played);
+        QVERIFY(std::abs(played->frameAt(3'600'000 + 120'000) - 20 * 48100) < 48);
+        QVERIFY(!pace.between("another", 3'600'000 + 104'000, 3'600'000 + 134'000));
+        QVERIFY(!pace.between("track", 3'600'000 + 104'000, 3'600'000 + 150'000));
+        // Started anew in between.
+        QVERIFY(report(2, 141));
+        QVERIFY(!pace.between("track", 3'600'000 + 104'000, 3'600'000 + 134'000));
+        QVERIFY(!pace.add({ { "stream", "track" }, { "run", 1 }, { "clock", "now" } }));
+        QVERIFY(!pace.add({}));
+    }
+
+    void judgesWhatItHeard()
+    {
+        using Verdict = SyncTuning::Verdict;
+        const SyncTuning tuning;
+        QCOMPARE(tuning.judge(1, 8, std::nullopt), Verdict::InStep);
+        QCOMPARE(tuning.judge(-5, 8, std::nullopt), Verdict::Off);
+        QCOMPARE(tuning.judge(-14, 8, std::nullopt), Verdict::Doubtful);
+        QCOMPARE(tuning.judge(-14, 8, -4.0), Verdict::Doubtful);
+        QCOMPARE(tuning.judge(-14, 8, -12.0), Verdict::Off);
+        QCOMPARE(tuning.judge(-14, 30, std::nullopt), Verdict::Off);
+        QCOMPARE(tuning.judge(40, 30, std::nullopt), Verdict::Doubtful);
+        QCOMPARE(tuning.judge(40, 30, 41.0), Verdict::Off);
+        // An old phone, connected anew and drifting on.
+        QCOMPARE(tuning.judge(51.4, 200, 47.9), Verdict::Off);
+        QCOMPARE(tuning.judge(200, 30, 200.0), Verdict::Doubtful);
+    }
+
+    void isTunedByName()
+    {
+        SyncTuning tuning;
+        tuning.apply({ { "levelDb", -12 }, { "sure", 9 }, { "correct", false }, { "nothing", 1 } });
+        QCOMPARE(tuning.levelDb, -12.0);
+        QCOMPARE(tuning.search.sure, 9.0);
+        QVERIFY(!tuning.correct);
+        QCOMPARE(tuning.seconds, SyncTuning().seconds);
+        SyncTuning same;
+        same.apply(tuning.toJson());
+        QCOMPARE(same.toJson(), tuning.toJson());
+    }
+};
+
+QObject* makeHiddenCodeTest() { return new HiddenCodeTest; }
+
+} // namespace Tests
+
+#include "HiddenCodeTest.moc"
