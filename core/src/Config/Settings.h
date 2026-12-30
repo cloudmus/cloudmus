@@ -192,6 +192,10 @@ public:
     bool trackNotifications() const;
     void setTrackNotifications(bool on);
 
+    // Snow on the playing cover over the New Year (Holiday::Snow).
+    bool holidayMood() const;
+    void setHolidayMood(bool on);
+
     // One hotkey as the user set it (Hotkeys::actions() names them by id).
     // `key` is a QKeySequence in portable text, empty for none.
     struct HotkeyConfig {

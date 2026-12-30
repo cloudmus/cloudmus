@@ -109,6 +109,10 @@ cmake --build fronts/desktop/build
 CLOUDMUS_DEV_BACKENDS=1 ./fronts/desktop/build/bin/cloudmus-qt
 ```
 
+From December 20 to January 14 it snows on the playing track's cover and the
+logo wears a hat (`core/src/Holiday/`). `CLOUDMUS_HOLIDAY=1` brings that out at
+any time of the year, `CLOUDMUS_HOLIDAY=0` keeps it away.
+
 The build is faster with `ccache` and `mold` (or `lld`) installed: CMake uses
 them when it finds them, with no flags. The Qt and standard headers are
 precompiled either way. Each can be switched off with

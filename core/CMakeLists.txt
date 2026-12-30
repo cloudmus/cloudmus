@@ -445,6 +445,7 @@ if(BUILD_TESTING AND NOT ANDROID)
             tests/DownloadsTest.cpp
             tests/HiddenCodeTest.cpp
             tests/HighlightsFeedTest.cpp
+            tests/HolidayTest.cpp
             tests/HighlightsScreenTest.cpp
             tests/I18nTest.cpp
             tests/ImageCaptionTest.cpp

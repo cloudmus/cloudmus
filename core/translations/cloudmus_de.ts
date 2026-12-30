@@ -1135,6 +1135,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Zum Beenden ⌘Q gedrückt halten</translation>
     </message>
     <message>
+        <source>Holiday mood</source>
+        <translation>Festtagsstimmung</translation>
+    </message>
+    <message>
         <source>Host or IP</source>
         <translation>Host oder IP</translation>
     </message>
