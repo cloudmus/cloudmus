@@ -12,6 +12,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPushButton>
+#include <QRadialGradient>
 #include <QResizeEvent>
 #include <QTimer>
 
@@ -81,9 +82,39 @@ constexpr int kAlbumMaxLines = 2;
 
 // How near over the snow on the cover a click still counts as on it.
 constexpr int kSnowSlop = 4;
+constexpr int kSnowHemLayers = 7;
 
 const QColor kWhiteText = QColor(255, 255, 255);
 const QColor kWhiteSubtext = QColor(255, 255, 255, 220);
+
+// Round and soft, from one picture stretched to each.
+void paintFlakes(QPainter& painter, const QList<Holiday::Snowfall::Flake>& flakes)
+{
+    using Holiday::Snowfall;
+    static const QPixmap soft = []() {
+        constexpr int side = 32;
+        QPixmap picture(side, side);
+        picture.fill(Qt::transparent);
+        QRadialGradient light(QPointF(side, side) / 2, side / 2.0);
+        QColor clear = Holiday::kSnowTop;
+        clear.setAlpha(0);
+        light.setColorAt(0, Holiday::kSnowTop);
+        light.setColorAt(Snowfall::kSolid / Snowfall::kSoft, Holiday::kSnowTop);
+        light.setColorAt(1, clear);
+        QPainter(&picture).fillRect(picture.rect(), light);
+        return picture;
+    }();
+    if (flakes.isEmpty())
+        return;
+    painter.save();
+    for (const auto& flake : flakes) {
+        const qreal radius = flake.radius * Snowfall::kSoft;
+        painter.setOpacity(flake.opacity);
+        painter.drawPixmap(QRectF(flake.center - QPointF(radius, radius), QSizeF(radius, radius) * 2), soft,
+            QRectF(soft.rect()));
+    }
+    painter.restore();
+}
 } // namespace
 
 HeroPanel::HeroPanel(Covers::CoverArtCache* coverCache, QWidget* parent)
@@ -683,51 +714,44 @@ void HeroPanel::paintEvent(QPaintEvent* event)
     }
 }
 
-void HeroPanel::paintSnowBehind(QPainter& painter) const
-{
-    const QList<Holiday::Snowfall::Flake> flakes = snow_.snowfall().falling();
-    if (flakes.isEmpty())
-        return;
-    painter.save();
-    painter.setPen(Qt::NoPen);
-    painter.setBrush(Qt::white);
-    for (const auto& flake : flakes) {
-        painter.setOpacity(flake.opacity);
-        painter.drawEllipse(flake.center, flake.radius, flake.radius);
-    }
-    painter.restore();
-}
+void HeroPanel::paintSnowBehind(QPainter& painter) const { paintFlakes(painter, snow_.snowfall().falling()); }
 
 void HeroPanel::paintSnowInFront(QPainter& painter) const
 {
-    const QList<Holiday::Snowfall::Column> drift = snow_.snowfall().drift();
-    const QList<Holiday::Snowfall::Flake> avalanche = snow_.snowfall().avalanche();
-    if (drift.isEmpty() && avalanche.isEmpty())
-        return;
-    painter.save();
-    painter.setPen(Qt::NoPen);
+    using Column = Holiday::Snowfall::Column;
+    const QList<Column> drift = snow_.snowfall().drift();
     if (!drift.isEmpty()) {
-        QPolygonF outline;
-        for (const auto& column : drift)
-            outline.append(QPointF(column.x, column.top));
-        for (auto column = drift.crbegin(); column != drift.crend(); ++column)
-            outline.append(QPointF(column->x, column->bottom));
-        const QRectF bounds = outline.boundingRect();
-        // Its shadow, for it to stand out on a white cover.
-        painter.setBrush(QColor(20, 35, 60, 60));
-        painter.drawPolygon(outline.translated(0, 1.5));
+        const auto outline = [&drift](const std::function<qreal(const Column&)>& below) {
+            QPolygonF polygon;
+            for (const Column& column : drift)
+                polygon.append(QPointF(column.x, column.top));
+            for (auto column = drift.crbegin(); column != drift.crend(); ++column)
+                polygon.append(QPointF(column->x, below(*column)));
+            return polygon;
+        };
+        painter.save();
+        painter.setPen(Qt::NoPen);
+        // Its lower edge dissolves along its own shape: see-through layers, each
+        // reaching less far down than the one before.
+        QColor hem = Holiday::kSnowBottom;
+        hem.setAlphaF(0.36f);
+        painter.setBrush(hem);
+        for (int layer = kSnowHemLayers; layer > 0; --layer) {
+            painter.drawPolygon(outline([layer](const Column& column) {
+                return column.edge + (column.bottom - column.edge) * layer / kSnowHemLayers;
+            }));
+        }
+        const QPolygonF body = outline([](const Column& column) { return column.edge; });
+        const QRectF bounds = body.boundingRect();
         QLinearGradient white(bounds.topLeft(), bounds.bottomLeft());
         white.setColorAt(0, Holiday::kSnowTop);
         white.setColorAt(1, Holiday::kSnowBottom);
         painter.setBrush(white);
-        painter.drawPolygon(outline);
+        painter.drawPolygon(body);
+        painter.restore();
+        paintFlakes(painter, snow_.snowfall().powder());
     }
-    painter.setBrush(Holiday::kSnowTop);
-    for (const auto& piece : avalanche) {
-        painter.setOpacity(piece.opacity);
-        painter.drawEllipse(piece.center, piece.radius, piece.radius);
-    }
-    painter.restore();
+    paintFlakes(painter, snow_.snowfall().avalanche());
 }
 
 bool HeroPanel::snowHit(const QPoint& pos) const { return snow_.hitsDrift(pos, kSnowSlop); }
@@ -869,9 +893,8 @@ void HeroPanel::mouseReleaseEvent(QMouseEvent* event)
             emit linkImageRequested(target.link, artists_.value(target.artist), linkRects(target).value(0));
     }
     pressedLink_ = { };
-    // The snow may have jumped from under the mouse since: the press is enough.
     if (same && snowPressed_)
-        snow_.collapse();
+        snow_.collapseAt(event->position());
     snowPressed_ = false;
     if (same && coverPressed_ && coverClickable(event->position().toPoint()))
         emit coverClicked(coverRect_);

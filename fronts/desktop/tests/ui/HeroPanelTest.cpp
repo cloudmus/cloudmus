@@ -87,7 +87,7 @@ private slots:
             QSignalSpy opened(&hero, &Ui::HeroPanel::coverClicked);
             QTest::mouseClick(&hero, Qt::LeftButton, { }, onSnowOverCover);
             QCOMPARE(opened.count(), 0);
-            QVERIFY(!hero.snow().hitsDrift(onSnow, 0));
+            QTRY_VERIFY(!hero.snow().hitsDrift(onSnow, 0));
             QTest::mouseClick(&hero, Qt::LeftButton, { }, cover.center());
             QCOMPARE(opened.count(), 1);
             QVERIFY(pulse.isActive());

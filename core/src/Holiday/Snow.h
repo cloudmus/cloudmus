@@ -40,6 +40,8 @@ public:
     Q_INVOKABLE void setScene(const QSizeF& size, const QRectF& cover, qreal headroom);
     Q_INVOKABLE bool hitsDrift(const QPointF& point, qreal slop) const { return snowfall_.hitsDrift(point, slop); }
     Q_INVOKABLE void collapse();
+    // From where it was touched.
+    Q_INVOKABLE void collapseAt(const QPointF& point);
 
     bool wantsBeats() const { return wantsBeats_; }
     static bool inSeason();

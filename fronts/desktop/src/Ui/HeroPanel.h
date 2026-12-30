@@ -87,7 +87,7 @@ public:
     void setFillMode(bool fill);
     // Connected web-remote guests shown at the bottom-left of the panel.
     void setRemoteControl(ViewModel::RemoteControl* remote);
-    // The holidays' snow on the playing track's cover: it jumps to the beats
+    // The holidays' snow on the playing track's cover: it sways to the beats
     // of `pulse`, held only while it falls.
     void setPulse(ViewModel::AudioPulse* pulse);
     Holiday::Snow& snow() { return snow_; }

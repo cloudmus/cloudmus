@@ -172,7 +172,7 @@ Item {
     // The holidays' snow: falling behind the cover, a drift on its top edge.
     // Where it falls, in the panel's coordinates.
     property rect snowRect: Qt.rect(0, 0, width, height)
-    // Ui::Backend: the music's pulse, for the drift to jump to.
+    // Ui::Backend: the music's pulse, for the snowfall to sway to.
     property QtObject pulseSource: null
     Snow {
         id: snowfall
@@ -208,9 +208,10 @@ Item {
         Component.onCompleted: _place()
         // Whether a tap at `point`, in `item`, was on the drift: then it comes down.
         function takesTap(item, point) {
-            if (!shown || !hitsDrift(item.mapToItem(snowInFront, point.x, point.y), Theme.dp(10)))
+            const at = item.mapToItem(snowInFront, point.x, point.y)
+            if (!shown || !hitsDrift(at, Theme.dp(10)))
                 return false
-            collapse()
+            collapseAt(at)
             return true
         }
     }
@@ -529,7 +530,7 @@ Item {
         visible: snowfall.shown
         x: coverBox.x
         width: coverBox.width
-        height: coverBox.width * 0.12 + Theme.dp(10)
+        height: coverBox.width * 0.2 + Theme.dp(10)
         y: snowfall._cover.y + panel.snowRect.y - height
         TapHandler { onTapped: (point) => snowfall.takesTap(snowTouch, point.position) }
     }

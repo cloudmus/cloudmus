@@ -7,15 +7,18 @@
 #include <QRectF>
 #include <QSizeF>
 
+#include <optional>
+
 namespace Holiday {
 
 // The drift's color, from its top down.
 inline constexpr QColor kSnowTop { 255, 255, 255 };
-inline constexpr QColor kSnowBottom { 214, 228, 243 };
+inline constexpr QColor kSnowBottom { 232, 241, 250 };
 
-// Snow falling behind a cover and the drift that grows on its top edge: where
-// everything is, with no drawing and no clock of its own (Snow has that one).
-// Sizes are in the view's logical pixels.
+// Snow falling behind a cover, landing on its top edge and lying there as a
+// drift: where everything is, with no drawing and no clock of its own (Snow has
+// that one). In the view's logical pixels; the drift and the flakes are sized
+// by the cover, so that it looks the same large and small.
 class Snowfall {
 public:
     enum class Mode {
@@ -25,75 +28,104 @@ public:
         Still // saving power: only a drift that never moves
     };
 
-    // A round piece of snow, `opacity` 0..1.
+    // A soft round piece of snow, `opacity` 0..1: solid to kSolid of its radius,
+    // fading out by kSoft of it.
     struct Flake {
         QPointF center;
         qreal radius = 0;
         qreal opacity = 0;
     };
-    // The drift across the cover, left to right: its top and bottom at `x`.
+    static constexpr qreal kSolid = 0.35;
+    static constexpr qreal kSoft = 1.25;
+    // The drift across the cover, left to right: solid from `top` to `edge`,
+    // then dissolving down to `bottom`.
     struct Column {
         qreal x = 0;
         qreal top = 0;
+        qreal edge = 0;
         qreal bottom = 0;
     };
 
-    // The drift's height at the most, of the cover's side, and how long that takes.
-    static constexpr qreal kDriftShare = 0.12;
+    // The drift's height at the most, of the cover's side.
+    static constexpr qreal kDriftShare = 0.16;
+    // By then nearly all of it is there.
     static constexpr qreal kGrowMs = 180000;
-    // A beat this strong always tosses the drift up...
-    static constexpr float kStrongBeat = 0.6f;
-    // ...and any that was heard does (Playback::BeatDetector gives those it
-    // only guessed less) once the drift has lain this long: in much of dance
-    // music none is stronger.
-    static constexpr float kHeardBeat = 0.25f;
-    static constexpr qreal kHopRestMs = 4000;
 
     explicit Snowfall(quint32 seed = QRandomGenerator::global()->generate());
 
     // `cover`: empty for none. `headroom`: how far over it the drift may rise;
-    // what doesn't fit hangs down over the cover's edge.
+    // what doesn't fit lies lower, over the cover.
     void setScene(const QSizeF& size, const QRectF& cover, qreal headroom);
     void setMode(Mode mode);
     Mode mode() const { return mode_; }
 
     void step(qreal dtMs);
-    // A beat of the music, which may toss the drift up.
-    void kick(float strength);
-    // The drift comes down as an avalanche.
-    void collapse();
+    // A beat of the music, 0..1: the falling snow sways with it. The drift lies.
+    void beat(float strength);
+    // The drift slides down, giving way first at `x`; unset: anywhere.
+    void collapse(std::optional<qreal> x = std::nullopt);
 
     // On the drift, or as near as `slop` over it.
     bool hitsDrift(const QPointF& point, qreal slop = 0) const;
     // Nothing moves and nothing will until something happens.
     bool isSettled() const;
-    // 0..1 of its full height.
+    // 0..1 of its full height, where it's highest.
     qreal driftHeight() const;
 
-    // Behind the cover, and in front of it.
+    // Behind the cover...
     QList<Flake> falling() const;
+    // ...and in front of it, in this order: the drift, the loose snow on its
+    // top with the flakes that have just landed, and what slides down.
     QList<Column> drift() const;
+    QList<Flake> powder() const;
     QList<Flake> avalanche() const;
 
 private:
+    // The drift is worked out on a cover this wide, then scaled to the real one.
+    static constexpr qreal kSide = 240;
+    static constexpr int kColumns = 121;
+
     struct Falling {
-        // Shares of the scene, so that a resize keeps them spread out.
-        qreal x = 0;
-        qreal y = 0;
+        QPointF at; // shares of the scene, so that a resize keeps them spread out
         qreal depth = 0; // 0 far .. 1 near: larger and faster
         qreal phase = 0;
+        bool lands = false; // on the drift, rather than passing behind the cover
     };
-    struct Chunk {
-        QPointF at;
-        QPointF velocity; // px/s
+    // These three on the cover of kSide, down from its top edge.
+    struct Grain {
+        qreal x = 0;
+        qreal depth = 0;
+        qreal radius = 0;
+    };
+    struct Landed {
+        qreal x = 0;
         qreal radius = 0;
         qreal ageMs = 0;
     };
+    struct Chunk {
+        QPointF at;
+        QPointF velocity; // per second
+        qreal gravity = 0;
+        qreal radius = 0;
+        qreal ageMs = 0;
+        qreal lifeMs = 0;
+    };
 
     qreal random(qreal from, qreal to);
+    qreal scale() const { return cover_.width() / kSide; }
+    qreal flakeScale() const;
+    static qreal columnX(int column);
+    static int columnAt(qreal x);
+    qreal highest() const;
+    // How much of the drift's height goes over the cover.
+    qreal risen() const;
     void reshape();
-    void fillFlakes();
-    void throwChunk(const Column& from, qreal up);
+    void clearMotion();
+    void respawn(Falling& flake, bool anywhere);
+    void stepFlakes(qreal dtMs);
+    void stepDrift(qreal dtMs);
+    void stepSlide(qreal dtMs);
+    void land(qreal x, qreal radius);
 
     QRandomGenerator random_;
     Mode mode_ = Mode::Off;
@@ -103,13 +135,18 @@ private:
     QList<Falling> flakes_;
     qreal presence_ = 0; // the flakes' opacity, 0..1
     qreal timeMs_ = 0;
-    qreal grown_ = 0; // of kGrowMs, 0..1
-    QList<qreal> bumps_; // the drift's shape: each column's share of the height
-    QList<qreal> icing_; // and how far it hangs over the edge
-    qreal hop_ = 0; // px over the cover
-    qreal hopVelocity_ = 0;
-    qreal hoppedMs_ = -kHopRestMs; // when it last did, of timeMs_
+    qreal gust_ = 0; // after a beat, 0..1
+    QList<qreal> heights_; // of each column
+    QList<qreal> shape_; // each column's share of the height
+    QList<qreal> hem_; // and how far its lower edge reaches
+    QList<Grain> grains_;
+    QList<Landed> landed_;
     QList<Chunk> chunks_;
+    // An avalanche going on: for how long, when each column goes, and which have.
+    bool sliding_ = false;
+    qreal slideMs_ = 0;
+    QList<qreal> slideAtMs_;
+    QList<bool> gone_;
 };
 
 } // namespace Holiday

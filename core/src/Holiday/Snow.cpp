@@ -71,10 +71,16 @@ void Snow::collapse()
     update();
 }
 
+void Snow::collapseAt(const QPointF& point)
+{
+    snowfall_.collapse(point.x());
+    update();
+}
+
 void Snow::beat(float strength)
 {
     if (wantsBeats_)
-        snowfall_.kick(strength);
+        snowfall_.beat(strength);
 }
 
 void Snow::update()

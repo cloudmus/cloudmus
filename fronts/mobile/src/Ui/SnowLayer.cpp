@@ -15,7 +15,7 @@ namespace {
 using Vertex = QSGGeometry::ColoredPoint2D;
 
 constexpr int kSides = 10;
-// The soft rim that stands in for antialiasing, px.
+// The rim that stands in for antialiasing, px.
 constexpr qreal kFeather = 0.8;
 
 Vertex vertex(const QPointF& at, const QColor& color, qreal opacity)
@@ -44,34 +44,38 @@ void addDisc(QList<Vertex>& to, const Holiday::Snowfall::Flake& flake)
         return around;
     }();
     const QColor& color = Holiday::kSnowTop;
-    const qreal inside = std::max(0.0, flake.radius - kFeather / 2);
+    const qreal inside = flake.radius * Holiday::Snowfall::kSolid;
+    const qreal outside = flake.radius * Holiday::Snowfall::kSoft;
     const Vertex center = vertex(flake.center, color, flake.opacity);
     for (int i = 0; i < kSides; ++i) {
         const Vertex from = vertex(flake.center + directions[i] * inside, color, flake.opacity);
         const Vertex to_ = vertex(flake.center + directions[i + 1] * inside, color, flake.opacity);
         to << center << from << to_;
-        addQuad(to, from, to_, vertex(flake.center + directions[i] * (inside + kFeather), color, 0),
-            vertex(flake.center + directions[i + 1] * (inside + kFeather), color, 0));
+        addQuad(to, from, to_, vertex(flake.center + directions[i] * outside, color, 0),
+            vertex(flake.center + directions[i + 1] * outside, color, 0));
     }
 }
 
 void addDrift(QList<Vertex>& to, const QList<Holiday::Snowfall::Column>& drift)
 {
-    const QPointF rim(0, kFeather);
-    // Under it a shadow, for it to stand out on a white cover.
-    const QColor shadow(20, 35, 60);
-    const QPointF fall(0, 3);
+    using Holiday::kSnowBottom;
+    using Holiday::kSnowTop;
     for (qsizetype i = 1; i < drift.size(); ++i) {
-        const QPointF top[] = { { drift[i - 1].x, drift[i - 1].top }, { drift[i].x, drift[i].top } };
-        const QPointF bottom[] = { { drift[i - 1].x, drift[i - 1].bottom }, { drift[i].x, drift[i].bottom } };
-        addQuad(to, vertex(bottom[0], shadow, 0.35), vertex(bottom[1], shadow, 0.35),
-            vertex(bottom[0] + fall, shadow, 0), vertex(bottom[1] + fall, shadow, 0));
-        addQuad(to, vertex(top[0] - rim, Holiday::kSnowTop, 0), vertex(top[1] - rim, Holiday::kSnowTop, 0),
-            vertex(top[0], Holiday::kSnowTop, 1), vertex(top[1], Holiday::kSnowTop, 1));
-        addQuad(to, vertex(top[0], Holiday::kSnowTop, 1), vertex(top[1], Holiday::kSnowTop, 1),
-            vertex(bottom[0], Holiday::kSnowBottom, 1), vertex(bottom[1], Holiday::kSnowBottom, 1));
-        addQuad(to, vertex(bottom[0], Holiday::kSnowBottom, 1), vertex(bottom[1], Holiday::kSnowBottom, 1),
-            vertex(bottom[0] + rim, Holiday::kSnowBottom, 0), vertex(bottom[1] + rim, Holiday::kSnowBottom, 0));
+        const auto& left = drift[i - 1];
+        const auto& right = drift[i];
+        // One band of it between two heights, `from` and `to` each side.
+        const auto band = [&](qreal leftFrom, qreal rightFrom, const QColor& color, qreal opacity, qreal leftTo,
+                              qreal rightTo, const QColor& toColor, qreal toOpacity) {
+            addQuad(to, vertex({ left.x, leftFrom }, color, opacity), vertex({ right.x, rightFrom }, color, opacity),
+                vertex({ left.x, leftTo }, toColor, toOpacity), vertex({ right.x, rightTo }, toColor, toOpacity));
+        };
+        band(left.top - kFeather, right.top - kFeather, kSnowTop, 0, left.top, right.top, kSnowTop, 1);
+        band(left.top, right.top, kSnowTop, 1, left.edge, right.edge, kSnowBottom, 1);
+        // Solid for the first half of what hangs down, then dissolving.
+        const qreal leftHalf = (left.edge + left.bottom) / 2;
+        const qreal rightHalf = (right.edge + right.bottom) / 2;
+        band(left.edge, right.edge, kSnowBottom, 1, leftHalf, rightHalf, kSnowBottom, 0.85);
+        band(leftHalf, rightHalf, kSnowBottom, 0.85, left.bottom + kFeather, right.bottom + kFeather, kSnowBottom, 0);
     }
 }
 
@@ -101,8 +105,11 @@ QSGNode* SnowLayer::updatePaintNode(QSGNode* old, UpdatePaintNodeData*)
     QList<Vertex> vertices;
     if (snow_) {
         const Holiday::Snowfall& snowfall = snow_->snowfall();
-        if (front_)
+        if (front_) {
             addDrift(vertices, snowfall.drift());
+            for (const auto& flake : snowfall.powder())
+                addDisc(vertices, flake);
+        }
         for (const auto& flake : front_ ? snowfall.avalanche() : snowfall.falling())
             addDisc(vertices, flake);
     }

@@ -63,38 +63,39 @@ private slots:
     void theDriftGrowsToItsLimit()
     {
         Snowfall snow = grown();
-        QCOMPARE(snow.driftHeight(), 1.0);
-        const qreal highest = top(snow);
-        QVERIFY(highest < kCover.top());
-        QVERIFY(highest >= kCover.top() - kCover.width() * Snowfall::kDriftShare);
-        run(snow, 60000);
-        QCOMPARE(top(snow), highest);
+        QVERIFY(snow.driftHeight() > 0.75);
+        run(snow, 600000);
+        // With what has just landed on top.
+        QVERIFY(top(snow) >= kCover.top() - kCover.width() * Snowfall::kDriftShare - 8);
+        QVERIFY(top(snow) < kCover.top() - 20);
     }
     void theDriftKeepsToItsHeadroom()
     {
         Snowfall snow = grown();
         snow.setScene(kSize, kCover, 5);
         QVERIFY(top(snow) >= kCover.top() - 5);
+        // The rest of it lies over the cover, and can be hit there.
+        QVERIFY(snow.hitsDrift(QPointF(kCover.center().x(), kCover.top() + 10)));
     }
-    void beatsTossIt()
+    void flakesLandOnTheDrift()
     {
         Snowfall snow = grown();
-        const qreal lying = top(snow);
-        const auto tossedBy = [&](float strength) {
-            snow.kick(strength);
-            snow.step(33);
-            const bool tossed = top(snow) < lying;
-            run(snow, 1000);
-            return tossed && top(snow) == lying;
-        };
-        // One only guessed at never does.
-        QVERIFY(!tossedBy(Snowfall::kHeardBeat - 0.1f));
-        QVERIFY(tossedBy(Snowfall::kHeardBeat));
-        // Then only strong ones, until it has lain for a while.
-        QVERIFY(!tossedBy(Snowfall::kHeardBeat));
-        QVERIFY(tossedBy(Snowfall::kStrongBeat));
-        run(snow, Snowfall::kHopRestMs);
-        QVERIFY(tossedBy(Snowfall::kHeardBeat));
+        const qsizetype loose = snow.powder().size();
+        snow.setMode(Snowfall::Mode::Resting);
+        run(snow, 5000);
+        // Those that had just landed are one with it now.
+        QVERIFY(snow.powder().size() < loose);
+    }
+    void aBeatSwaysTheSnowfallAndNotTheDrift()
+    {
+        Snowfall still = grown();
+        Snowfall swayed = grown(); // the same seed, so the same snow
+        QCOMPARE(top(swayed), top(still));
+        swayed.beat(1);
+        still.step(16);
+        swayed.step(16);
+        QVERIFY(swayed.falling().first().center.y() > still.falling().first().center.y());
+        QVERIFY(qAbs(top(swayed) - top(still)) < 2);
     }
     void anAvalancheTakesItAll()
     {
@@ -102,12 +103,22 @@ private slots:
         const QPointF middle(kCover.center().x(), kCover.top() - 3);
         QVERIFY(snow.hitsDrift(middle));
         QVERIFY(!snow.hitsDrift(kCover.center()));
-        snow.collapse();
+        snow.setMode(Snowfall::Mode::Resting);
+        snow.collapse(middle.x());
+        QVERIFY(!snow.isSettled());
+        run(snow, 330);
+        // It only goes down.
+        const auto pieces = snow.avalanche();
+        QVERIFY(!pieces.isEmpty());
+        snow.step(33);
+        const auto later = snow.avalanche();
+        for (qsizetype i = 0; i < pieces.size(); ++i)
+            QVERIFY(later.at(i).center.y() > pieces.at(i).center.y());
+        run(snow, 6000);
         QVERIFY(snow.drift().isEmpty());
-        QVERIFY(!snow.hitsDrift(middle));
-        QVERIFY(!snow.avalanche().isEmpty());
-        run(snow, 3000);
         QVERIFY(snow.avalanche().isEmpty());
+        QVERIFY(!snow.hitsDrift(middle));
+        QVERIFY(snow.isSettled());
     }
     void settlesOnceResting()
     {

@@ -4776,7 +4776,7 @@ private slots:
         QTest::qWait(500); // the cover's breath
         const auto drift = snow->snowfall().drift();
         const auto& middle = drift.at(drift.size() / 2);
-        const QPointF at = layer->mapToScene(QPointF(middle.x, (middle.top + middle.bottom) / 2));
+        const QPointF at = layer->mapToScene(QPointF(middle.x, middle.edge - 4));
         const QRectF coverAt = cover->mapRectToScene(cover->boundingRect());
         QVERIFY2(qAbs(at.y() - coverAt.top()) < 40, qPrintable(QStringLiteral("%1 %2").arg(at.y()).arg(coverAt.top())));
         // For a look: CLOUDMUS_MOBILE_SHOTS (with a GPU, or nothing is drawn).
@@ -4788,8 +4788,8 @@ private slots:
         };
         shot("snow", 2500);
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, at.toPoint());
-        QTRY_VERIFY(snow->snowfall().drift().isEmpty());
-        shot("snow-avalanche", 200);
+        shot("snow-avalanche", 350);
+        QTRY_VERIFY(!snow->hitsDrift(QPointF(middle.x, middle.edge - 4), 0));
         auto* viewer = page->findChild<QObject*>("trackCoverViewer");
         QVERIFY(viewer);
         QTest::qWait(300);
