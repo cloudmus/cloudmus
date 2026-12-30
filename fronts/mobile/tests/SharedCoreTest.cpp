@@ -4666,6 +4666,62 @@ private slots:
         QTRY_COMPARE(panel->property("progress").toReal(), 0.0);
     }
 
+    // The holidays: the hat on the start screen drops onto the logo and is
+    // tossed by its beats. For a look: CLOUDMUS_MOBILE_SHOTS.
+    void theStartScreensHatHops_data()
+    {
+        QTest::addColumn<bool>("season");
+        QTest::addColumn<bool>("dark");
+        QTest::newRow("dark") << true << true;
+        QTest::newRow("light") << true << false;
+        QTest::newRow("out of season") << false << true;
+    }
+    void theStartScreensHatHops()
+    {
+        QFETCH(bool, season);
+        QFETCH(bool, dark);
+        qputenv("CLOUDMUS_HOLIDAY", season ? "1" : "0");
+        const auto restore = qScopeGuard([]() { qputenv("CLOUDMUS_HOLIDAY", "0"); });
+        QTemporaryDir dir;
+        Ui::Platform platform(dir.path());
+        QQmlApplicationEngine engine;
+        engine.setInitialProperties({ { "platform", QVariant::fromValue<QObject*>(&platform) }, { "dark", dark } });
+        engine.loadData(R"(
+            import QtQuick
+            import Cloudmus.Mobile
+            Window {
+                id: root
+                property QtObject platform
+                property bool dark
+                width: 420; height: 700; visible: true
+                Binding { target: Theme; property: "holidayMood"; value: true }
+                Binding { target: Theme; property: "dark"; value: root.dark }
+                StartSplash { objectName: "splash"; platform: root.platform }
+            }
+        )");
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        auto* splash = window->findChild<QQuickItem*>("splash");
+        auto* hat = findItem(window->contentItem(), QStringLiteral("splashHat"));
+        QVERIFY(splash && hat);
+        QTRY_COMPARE(splash->property("_phase").toString(), QStringLiteral("pulse"));
+        QCOMPARE(hat->isVisible(), season);
+        if (!season)
+            return;
+        QTRY_COMPARE(splash->property("_hatHop").toReal(), 0.0); // it has landed
+        const QString shots = qEnvironmentVariable("CLOUDMUS_MOBILE_SHOTS");
+        const auto shot = [&](const char* name) {
+            if (!shots.isEmpty())
+                window->grabWindow().save(
+                    QStringLiteral("%1/%2-%3.png").arg(shots, QLatin1String(name), QLatin1String(QTest::currentDataTag())));
+        };
+        shot("hat-down");
+        QTRY_VERIFY(splash->property("_hatHop").toReal() > 1);
+        shot("hat-up");
+        QTRY_COMPARE(splash->property("_hatHop").toReal(), 0.0);
+    }
+
     // The holidays: a tap on the snow lying on the cover brings it down and
     // doesn't open the picture; the music is listened to only while it falls.
     void aTapOnTheSnowBringsItDown()
