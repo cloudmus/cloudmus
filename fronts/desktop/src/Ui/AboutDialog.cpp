@@ -162,6 +162,7 @@ AboutDialog::AboutDialog(
 {
     setWindowTitle(tr("About CloudMus"));
     setProperty("themed", true); // see StyleSheet.cpp's dialogsBlock() for why
+    setProperty("themedControls", true);
     heightAnimation_.setEasingCurve(QEasingCurve::OutCubic);
     heightAnimation_.setDuration(kHeightMs);
     connect(&heightAnimation_, &QVariantAnimation::valueChanged, this,

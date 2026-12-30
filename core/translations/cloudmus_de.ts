@@ -52,6 +52,15 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>%1 kann keine Titel speichern</translation>
     </message>
     <message>
+        <source>%1 corrected by %2 ms</source>
+        <extracomment>A speaker and by how much its delay was changed: &quot;🐼 corrected by +3 ms&quot;</extracomment>
+        <translation>%1 um %2 ms korrigiert</translation>
+    </message>
+    <message>
+        <source>%1 didn&apos;t play without a break</source>
+        <translation>%1 spielte nicht ohne Unterbrechung</translation>
+    </message>
+    <message>
         <source>%1 FPS</source>
         <translation>%1 FPS</translation>
     </message>
@@ -88,6 +97,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>%1 Hörer</translation>
     </message>
     <message>
+        <source>%1 ms</source>
+        <translation>%1 ms</translation>
+    </message>
+    <message>
         <source>%1 of %2</source>
         <translation>%1 von %2</translation>
     </message>
@@ -104,12 +117,24 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>%1 von %2 Titeln</translation>
     </message>
     <message>
+        <source>%1 plays but isn&apos;t heard: see to that speaker</source>
+        <translation>%1 spielt, ist aber nicht zu hören: Lautsprecher prüfen</translation>
+    </message>
+    <message>
+        <source>%1 seems %2 ms off, to be checked again</source>
+        <translation>%1 scheint %2 ms danebenzuliegen, wird noch einmal geprüft</translation>
+    </message>
+    <message>
         <source>%1 tracks</source>
         <translation>%1 Titel</translation>
     </message>
     <message>
         <source>%1 used</source>
         <translation>%1 belegt</translation>
+    </message>
+    <message>
+        <source>%1 wasn&apos;t made out</source>
+        <translation>%1 nicht herauszuhören</translation>
     </message>
     <message>
         <source>%1 works</source>
@@ -142,6 +167,11 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
     <message>
         <source>%1%</source>
         <translation>%1 %</translation>
+    </message>
+    <message>
+        <source>%1% · %2 Mbit/s</source>
+        <extracomment>How busy the network is, and how much goes through it: &quot;35% · 0.9 Mbit/s&quot;</extracomment>
+        <translation>%1% · %2 Mbit/s</translation>
     </message>
     <message>
         <source>%1: %2</source>
@@ -207,6 +237,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
     <message>
         <source>A new version of CloudMus is available</source>
         <translation>Eine neue Version von CloudMus ist verfügbar</translation>
+    </message>
+    <message>
+        <source>A phone or a computer that scans the code or opens the link becomes a remote: it can play, skip and change the queue. If you allow it below, it&apos;s a speaker too. Your playlists and likes aren&apos;t shown.</source>
+        <translation>Ein Telefon oder Computer, der den Code scannt oder den Link öffnet, wird zur Fernbedienung: Er kann Musik abspielen, überspringen und die Warteschlange ändern. Wenn Sie es unten erlauben, ist er auch ein Lautsprecher. Ihre Playlists und Likes werden nicht gezeigt.</translation>
     </message>
     <message>
         <source>A short tour of CloudMus</source>
@@ -289,6 +323,18 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
     <message>
         <source>Address in the code: %1 (network %2 of %3). If the phone can&apos;t open it, try another network.</source>
         <translation>Adresse im Code: %1 (Netzwerk %2 von %3). Wenn das Telefon sie nicht öffnen kann, versuchen Sie ein anderes Netzwerk.</translation>
+    </message>
+    <message>
+        <source>Adjust by microphone</source>
+        <translation>Per Mikrofon abstimmen</translation>
+    </message>
+    <message>
+        <source>Adjusted: all are equally loud. %1 can&apos;t go any louder, so the others were turned down to it. For more loudness turn it up there, on the device or on its speaker, and adjust again.</source>
+        <translation>Angepasst: alle sind gleich laut. %1 kann nicht lauter, darum wurden die anderen darauf abgestimmt. Für mehr Lautstärke dort am Gerät oder an seinem Lautsprecher aufdrehen und erneut anpassen.</translation>
+    </message>
+    <message>
+        <source>Adjusted: all the speakers are heard together and equally loud where the microphone is.</source>
+        <translation>Fertig: Beim Mikrofon sind alle Lautsprecher gleichzeitig und gleich laut zu hören.</translation>
     </message>
     <message>
         <source>AI coding agent by Anthropic</source>
@@ -375,10 +421,6 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Anderes Netzwerk</translation>
     </message>
     <message>
-        <source>Anyone who scans the code or gets the link can play, skip and change the queue. Your playlists and likes aren&apos;t shown.</source>
-        <translation>Wer den Code scannt oder den Link bekommt, kann Musik abspielen, überspringen und die Warteschlange ändern. Ihre Playlists und Likes werden nicht gezeigt.</translation>
-    </message>
-    <message>
         <source>App</source>
         <translation>App</translation>
     </message>
@@ -393,6 +435,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
     <message>
         <source>Artists</source>
         <translation>Künstler</translation>
+    </message>
+    <message>
+        <source>As loud as it goes. To make it louder, turn it up on the device itself or on its speaker.</source>
+        <translation>Lauter geht es nicht. Am Gerät selbst oder an seinem Lautsprecher aufdrehen.</translation>
     </message>
     <message>
         <source>Authors</source>
@@ -443,6 +489,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Zwischenspeicherung</translation>
     </message>
     <message>
+        <source>Can&apos;t check yet: the sound keeps breaking off, or the tracks are too short.</source>
+        <translation>Noch keine Prüfung möglich: Der Ton bricht immer wieder ab oder die Titel sind zu kurz.</translation>
+    </message>
+    <message>
         <source>Can&apos;t create the folder %1</source>
         <translation>Der Ordner %1 kann nicht erstellt werden</translation>
     </message>
@@ -475,6 +525,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Funktionen</translation>
     </message>
     <message>
+        <source>Center</source>
+        <translation>Mitte</translation>
+    </message>
+    <message>
         <source>Change global shortcuts in the desktop&apos;s settings.</source>
         <translation>Globale Tastenkürzel ändern Sie in den Einstellungen des Desktops.</translation>
     </message>
@@ -487,6 +541,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Prüfen</translation>
     </message>
     <message>
+        <source>Check again</source>
+        <translation>Noch einmal prüfen</translation>
+    </message>
+    <message>
         <source>Check for updates</source>
         <translation>Nach Updates suchen</translation>
     </message>
@@ -495,8 +553,24 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Musikspeicher prüfen</translation>
     </message>
     <message>
+        <source>Checked at %1: %2.</source>
+        <translation>Geprüft um %1: %2.</translation>
+    </message>
+    <message>
+        <source>Checked at %1: in step.</source>
+        <translation>Geprüft um %1: im Takt.</translation>
+    </message>
+    <message>
+        <source>Checked at %1: this device&apos;s own sound wasn&apos;t made out, so there was nothing to compare with.</source>
+        <translation>Geprüft um %1: Der Ton dieses Geräts war nicht herauszuhören, daher fehlte der Vergleich.</translation>
+    </message>
+    <message>
         <source>Checking…</source>
         <translation>Wird geprüft…</translation>
+    </message>
+    <message>
+        <source>Checking… The speakers play all at once.</source>
+        <translation>Prüfung… Alle Lautsprecher spielen gleichzeitig.</translation>
     </message>
     <message>
         <source>Choose a file</source>
@@ -641,6 +715,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
     <message>
         <source>Copy version</source>
         <translation>Version kopieren</translation>
+    </message>
+    <message>
+        <source>Correction</source>
+        <translation>Korrektur</translation>
     </message>
     <message>
         <source>Couldn&apos;t be started</source>
@@ -888,6 +966,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>z. B. SOCKS zu Hause</translation>
     </message>
     <message>
+        <source>Earlier</source>
+        <translation>Früher</translation>
+    </message>
+    <message>
         <source>Enabled</source>
         <translation>Aktiviert</translation>
     </message>
@@ -956,6 +1038,11 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Schließen Sie die Anmeldung im geöffneten Fenster ab.</translation>
     </message>
     <message>
+        <source>FLAC: lossless</source>
+        <extracomment>How the sound goes to the speakers; Opus and FLAC are names</extracomment>
+        <translation>FLAC: verlustfrei</translation>
+    </message>
+    <message>
         <source>For blur on GNOME, add &quot;cloudmus-qt&quot; to the Blur my Shell extension&apos;s applications.</source>
         <translation>Für Unschärfe unter GNOME fügen Sie „cloudmus-qt“ zu den Anwendungen der Erweiterung Blur my Shell hinzu.</translation>
     </message>
@@ -964,12 +1051,28 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Nur für den eigenen Gebrauch.</translation>
     </message>
     <message>
+        <source>Front</source>
+        <translation>Vorne</translation>
+    </message>
+    <message>
+        <source>Front left</source>
+        <translation>Vorne links</translation>
+    </message>
+    <message>
+        <source>Front right</source>
+        <translation>Vorne rechts</translation>
+    </message>
+    <message>
         <source>Get started</source>
         <translation>Loslegen</translation>
     </message>
     <message>
         <source>Getting %1 ready to sign in…</source>
         <translation>%1 bereitet die Anmeldung vor…</translation>
+    </message>
+    <message>
+        <source>Getting in step…</source>
+        <translation>Wird angeglichen…</translation>
     </message>
     <message>
         <source>Getting started</source>
@@ -1056,6 +1159,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Wenn der Player einen Platz in Ihrem Alltag gefunden hat, geben Sie ihm doch einen Stern auf GitHub. Für Sie ist es ein Klick, für den Autor eine große Freude.</translation>
     </message>
     <message>
+        <source>If this speaker is heard late, move towards the minus until the echo is gone. Bluetooth speakers need it.</source>
+        <translation>Wenn dieser Lautsprecher zu spät zu hören ist, Richtung Minus schieben, bis das Echo verschwindet. Bluetooth-Lautsprecher brauchen das.</translation>
+    </message>
+    <message>
         <source>In the browser</source>
         <translation>Im Browser</translation>
     </message>
@@ -1080,6 +1187,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Oberfläche</translation>
     </message>
     <message>
+        <source>Interrupted: nothing was changed.</source>
+        <translation>Unterbrochen: Es wurde nichts geändert.</translation>
+    </message>
+    <message>
         <source>Introduction</source>
         <translation>Einführung</translation>
     </message>
@@ -1096,6 +1207,14 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Auf dem Datenträger frei lassen</translation>
     </message>
     <message>
+        <source>Keep in step by the microphone while the music plays</source>
+        <translation>Per Mikrofon im Takt halten, während die Musik läuft</translation>
+    </message>
+    <message>
+        <source>Keep the microphone where you listen. The speakers play all at once: the higher the knocks, the nearer the end.</source>
+        <translation>Das Mikrofon dort halten, wo Sie hören. Alle Lautsprecher spielen gleichzeitig: Je höher das Klopfen, desto näher das Ende.</translation>
+    </message>
+    <message>
         <source>Keyboard shortcuts</source>
         <translation>Tastenkürzel</translation>
     </message>
@@ -1108,12 +1227,20 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Gehört</translation>
     </message>
     <message>
+        <source>Later</source>
+        <translation>Später</translation>
+    </message>
+    <message>
         <source>Launch CloudMus when you log in</source>
         <translation>CloudMus bei der Anmeldung starten</translation>
     </message>
     <message>
-        <source>Let devices on this network control the music</source>
-        <translation>Geräte in diesem Netzwerk die Musik steuern lassen</translation>
+        <source>Let devices on this network connect</source>
+        <translation>Geräte in diesem Netzwerk verbinden lassen</translation>
+    </message>
+    <message>
+        <source>Let guests play the sound on their devices</source>
+        <translation>Gäste dürfen den Ton auf ihren Geräten abspielen</translation>
     </message>
     <message>
         <source>License</source>
@@ -1184,8 +1311,16 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Lange Animationen laufen mit %1 FPS.</translation>
     </message>
     <message>
+        <source>Loud enough now</source>
+        <translation>Jetzt laut genug</translation>
+    </message>
+    <message>
         <source>Manually</source>
         <translation>Manuell</translation>
+    </message>
+    <message>
+        <source>max</source>
+        <translation>max.</translation>
     </message>
     <message>
         <source>MB</source>
@@ -1195,6 +1330,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
     <message>
         <source>Memory for covers</source>
         <translation>Arbeitsspeicher für Cover</translation>
+    </message>
+    <message>
+        <source>Microphone</source>
+        <translation>Mikrofon</translation>
     </message>
     <message>
         <source>Mini player on every screen</source>
@@ -1294,6 +1433,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Keine Beschreibung.</translation>
     </message>
     <message>
+        <source>No microphone found.</source>
+        <translation>Kein Mikrofon gefunden.</translation>
+    </message>
+    <message>
         <source>No music here</source>
         <translation>Hier ist keine Musik</translation>
     </message>
@@ -1338,6 +1481,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Keine Quellen</translation>
     </message>
     <message>
+        <source>No speakers yet. Open the remote on another device, then its player, and tap the speaker icon at the top.</source>
+        <translation>Noch keine Lautsprecher. Öffne die Fernbedienung auf einem anderen Gerät, dann dort den Player, und tippe oben auf das Lautsprechersymbol.</translation>
+    </message>
+    <message>
         <source>No tracks</source>
         <translation>Keine Titel</translation>
     </message>
@@ -1350,12 +1497,24 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Keine</translation>
     </message>
     <message>
+        <source>Not checked since %1: the sound keeps breaking off, or the tracks are too short.</source>
+        <translation>Seit %1 nicht geprüft: Der Ton bricht immer wieder ab oder die Titel sind zu kurz.</translation>
+    </message>
+    <message>
         <source>Not enough free space on the disk</source>
         <translation>Nicht genügend freier Speicherplatz auf dem Datenträger</translation>
     </message>
     <message>
         <source>Not enough space on the device to install the update.</source>
         <translation>Nicht genug Speicherplatz auf dem Gerät, um das Update zu installieren.</translation>
+    </message>
+    <message>
+        <source>Not heard even at its loudest: %1. Turn it up there, on the device or on its speaker, or bring the microphone closer, and adjust again.</source>
+        <translation>Selbst bei voller Lautstärke nicht zu hören: %1. Dort am Gerät oder an seinem Lautsprecher aufdrehen oder das Mikrofon näher bringen und erneut anpassen.</translation>
+    </message>
+    <message>
+        <source>Not heard over the noise</source>
+        <translation>Im Rauschen nicht zu hören</translation>
     </message>
     <message>
         <source>Not now</source>
@@ -1372,6 +1531,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
     <message>
         <source>Not supported by this desktop.</source>
         <translation>Wird von diesem Desktop nicht unterstützt.</translation>
+    </message>
+    <message>
+        <source>Nothing at all comes from the microphone. Check that it&apos;s on and not muted, or choose another one under the button that adjusts them.</source>
+        <translation>Vom Mikrofon kommt überhaupt nichts. Prüfe, ob es eingeschaltet und nicht stummgeschaltet ist, oder wähle unter der Taste zum Abstimmen ein anderes.</translation>
     </message>
     <message>
         <source>Nothing found</source>
@@ -1442,6 +1605,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Auf diesem Gerät</translation>
     </message>
     <message>
+        <source>Once a minute the microphone listens for a sound hidden under the music and corrects those that drifted apart. The volume stays as it is, and nothing recorded leaves this device.</source>
+        <translation>Einmal pro Minute sucht das Mikrofon unter der Musik nach einem unhörbaren Ton und korrigiert Lautsprecher, die auseinandergelaufen sind. Die Lautstärke bleibt, wie sie ist, und nichts Aufgenommenes verlässt dieses Gerät.</translation>
+    </message>
+    <message>
         <source>Online</source>
         <translation>Online</translation>
     </message>
@@ -1472,6 +1639,10 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
     <message>
         <source>Open %1 on any device and enter this code:</source>
         <translation>Öffnen Sie %1 auf einem beliebigen Gerät und geben Sie diesen Code ein:</translation>
+    </message>
+    <message>
+        <source>Open CloudMus on this device to adjust: in the background it may not use the microphone.</source>
+        <translation>Öffne CloudMus auf diesem Gerät, um abzustimmen: Im Hintergrund darf es das Mikrofon nicht verwenden.</translation>
     </message>
     <message>
         <source>Open file</source>
@@ -1518,8 +1689,21 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
         <translation>Optional</translation>
     </message>
     <message>
+        <source>Opus sounds the same to most ears and takes a third of the network FLAC does.</source>
+        <translation>Opus klingt für die meisten Ohren gleich und belastet das Netz nur ein Drittel so stark wie FLAC.</translation>
+    </message>
+    <message>
+        <source>Opus: light</source>
+        <extracomment>How the sound goes to the speakers; Opus and FLAC are names</extracomment>
+        <translation>Opus: sparsam</translation>
+    </message>
+    <message>
         <source>Or days</source>
         <translation>Oder Tage</translation>
+    </message>
+    <message>
+        <source>Overall volume</source>
+        <translation>Gesamtlautstärke</translation>
     </message>
     <message>
         <source>Overview</source>
@@ -1536,6 +1720,14 @@ Sie können es später erneut versuchen oder die neue Version selbst herunterlad
     <message>
         <source>Pause</source>
         <translation>Pause</translation>
+    </message>
+    <message>
+        <source>Phones and computers with the remote open can play the music together with this device, each as a speaker in the room.</source>
+        <translation>Telefone und Computer mit geöffneter Fernbedienung können die Musik zusammen mit diesem Gerät abspielen, jedes als Lautsprecher im Raum.</translation>
+    </message>
+    <message>
+        <source>Phones and computers with the remote open can play the music together with this device, each as a speaker in the room. They are set up from the speaker button in the player.</source>
+        <translation>Telefone und Computer mit geöffneter Fernbedienung können die Musik zusammen mit diesem Gerät abspielen, jedes als Lautsprecher im Raum. Eingerichtet werden sie über die Lautsprecher-Taste im Player.</translation>
     </message>
     <message>
         <source>Pick a source on the left and sign in</source>
@@ -1558,6 +1750,10 @@ Do you agree to use downloads only this way?</source>
 Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     </message>
     <message>
+        <source>Place in the room</source>
+        <translation>Platz im Raum</translation>
+    </message>
+    <message>
         <source>Play</source>
         <translation>Wiedergabe</translation>
     </message>
@@ -1570,8 +1766,16 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Wiedergabe / Pause</translation>
     </message>
     <message>
+        <source>Play a test sound</source>
+        <translation>Testton abspielen</translation>
+    </message>
+    <message>
         <source>Play all</source>
         <translation>Alle abspielen</translation>
+    </message>
+    <message>
+        <source>Play as a speaker</source>
+        <translation>Als Lautsprecher spielen</translation>
     </message>
     <message>
         <source>Play next</source>
@@ -1580,6 +1784,14 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>Play next: %1</source>
         <translation>Als Nächstes: %1</translation>
+    </message>
+    <message>
+        <source>Play on this device</source>
+        <translation>Auf diesem Gerät abspielen</translation>
+    </message>
+    <message>
+        <source>Play something first: the notes sound in place of the music.</source>
+        <translation>Zuerst etwas abspielen: Die Töne erklingen anstelle der Musik.</translation>
     </message>
     <message>
         <source>Play the CloudMus sound</source>
@@ -1598,6 +1810,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Player</translation>
     </message>
     <message>
+        <source>Playing together with the player</source>
+        <translation>Spielt zusammen mit dem Player</translation>
+    </message>
+    <message>
         <source>Playing: %1</source>
         <translation>Spielt: %1</translation>
     </message>
@@ -1612,6 +1828,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>Plays a sound saying what it did</source>
         <translation>Spielt einen Ton ab, der sagt, was getan wurde</translation>
+    </message>
+    <message>
+        <source>Plays but isn&apos;t heard: %1. See whether that speaker is on, its volume up and its Bluetooth connected.</source>
+        <translation>Spielt, ist aber nicht zu hören: %1. Sieh nach, ob der Lautsprecher an, laut genug und per Bluetooth verbunden ist.</translation>
     </message>
     <message>
         <source>Plays Lottie animations</source>
@@ -1698,6 +1918,18 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Weiterlesen</translation>
     </message>
     <message>
+        <source>Rear</source>
+        <translation>Hinten</translation>
+    </message>
+    <message>
+        <source>Rear left</source>
+        <translation>Hinten links</translation>
+    </message>
+    <message>
+        <source>Rear right</source>
+        <translation>Hinten rechts</translation>
+    </message>
+    <message>
         <source>Recently played tracks stay out of the radio.</source>
         <translation>Kürzlich gespielte Titel kommen im Radio nicht vor.</translation>
     </message>
@@ -1716,6 +1948,14 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>Reload wave</source>
         <translation>Welle neu laden</translation>
+    </message>
+    <message>
+        <source>Remote and speakers</source>
+        <translation>Fernbedienung und Boxen</translation>
+    </message>
+    <message>
+        <source>Remote and speakers settings</source>
+        <translation>Einstellungen für Fernbedienung und Boxen</translation>
     </message>
     <message>
         <source>Remove</source>
@@ -1796,6 +2036,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>Reset</source>
         <translation>Zurücksetzen</translation>
+    </message>
+    <message>
+        <source>Reset the correction to zero</source>
+        <translation>Korrektur auf null zurücksetzen</translation>
     </message>
     <message>
         <source>Restore defaults</source>
@@ -1891,12 +2135,12 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Skalierung</translation>
     </message>
     <message>
-        <source>Scan the code in CloudMus again: Settings, Web remote.</source>
-        <translation>Scannen Sie den Code in CloudMus erneut: Einstellungen, Web-Fernbedienung.</translation>
+        <source>Scan the code in CloudMus again: Settings, Remote and speakers.</source>
+        <translation>Scannen Sie den Code in CloudMus erneut: Einstellungen, Fernbedienung und Boxen.</translation>
     </message>
     <message>
-        <source>Scan the code in CloudMus: Settings, Web remote.</source>
-        <translation>Scannen Sie den Code in CloudMus: Einstellungen, Web-Fernbedienung.</translation>
+        <source>Scan the code in CloudMus: Settings, Remote and speakers.</source>
+        <translation>Scannen Sie den Code in CloudMus: Einstellungen, Fernbedienung und Boxen.</translation>
     </message>
     <message>
         <source>Scan the code with your phone&apos;s camera and sign in on the phone. Both devices have to be on one network.</source>
@@ -2059,6 +2303,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Anmeldung</translation>
     </message>
     <message>
+        <source>Signal over the noise: %1 dB</source>
+        <translation>Signal über dem Rauschen: %1 dB</translation>
+    </message>
+    <message>
         <source>Signing in to %1</source>
         <translation>Anmeldung bei %1</translation>
     </message>
@@ -2087,6 +2335,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Ton</translation>
     </message>
     <message>
+        <source>Sound for the speakers</source>
+        <translation>Ton für die Lautsprecher</translation>
+    </message>
+    <message>
         <source>Source</source>
         <translation>Quelle</translation>
     </message>
@@ -2097,6 +2349,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>Sources</source>
         <translation>Quellen</translation>
+    </message>
+    <message>
+        <source>Speakers</source>
+        <translation>Lautsprecher</translation>
     </message>
     <message>
         <source>Star on GitHub</source>
@@ -2123,8 +2379,16 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Start und Infobereich</translation>
     </message>
     <message>
+        <source>Stereo</source>
+        <translation>Stereo</translation>
+    </message>
+    <message>
         <source>Stop</source>
         <translation>Stopp</translation>
+    </message>
+    <message>
+        <source>Stop playing as a speaker</source>
+        <translation>Nicht mehr als Lautsprecher spielen</translation>
     </message>
     <message>
         <source>Storage</source>
@@ -2147,6 +2411,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Absenden</translation>
     </message>
     <message>
+        <source>Subwoofer</source>
+        <translation>Subwoofer</translation>
+    </message>
+    <message>
         <source>Support CloudMus</source>
         <translation>CloudMus unterstützen</translation>
     </message>
@@ -2159,6 +2427,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>System</translation>
     </message>
     <message>
+        <source>System default</source>
+        <translation>Systemstandard</translation>
+    </message>
+    <message>
         <source>Taken by another program: works only in the CloudMus window.</source>
         <translation>Von einem anderen Programm belegt: funktioniert nur im CloudMus-Fenster.</translation>
     </message>
@@ -2169,6 +2441,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>Tap to remove it and free about 200 MB. You stay signed in.</source>
         <translation>Tippen, um es zu entfernen und etwa 200 MB freizugeben. Sie bleiben angemeldet.</translation>
+    </message>
+    <message>
+        <source>Tap “Play on this device” on its screen</source>
+        <translation>Tippen Sie auf seinem Bildschirm auf „Auf diesem Gerät abspielen“</translation>
     </message>
     <message>
         <source>Technologies</source>
@@ -2189,6 +2465,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>The CloudMus Sign-in installed here is signed with another key than this CloudMus. Remove it, then install the one from the same release.</source>
         <translation>Das hier installierte CloudMus Sign-in ist mit einem anderen Schlüssel signiert als dieses CloudMus. Entferne es und installiere das aus demselben Release.</translation>
+    </message>
+    <message>
+        <source>The delay keeps changing: %1. Try again, or set the correction by hand.</source>
+        <translation>Die Verzögerung ändert sich ständig: %1. Versuche es noch einmal oder stelle die Korrektur von Hand ein.</translation>
     </message>
     <message>
         <source>The desktop could not set up the global shortcuts.</source>
@@ -2227,8 +2507,20 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Die heruntergeladene Datei ist kein gültiges App-Paket.</translation>
     </message>
     <message>
+        <source>The first check comes in about a minute of music.</source>
+        <translation>Die erste Prüfung kommt nach etwa einer Minute Musik.</translation>
+    </message>
+    <message>
         <source>The interface, on the desktop and on phones</source>
         <translation>Die Oberfläche, am Desktop und auf Smartphones</translation>
+    </message>
+    <message>
+        <source>The loudness of this one kept changing: %1. Keep quiet and adjust again, or set its volume by hand.</source>
+        <translation>Die Lautstärke schwankte ständig: %1. In Ruhe erneut anpassen oder von Hand einstellen.</translation>
+    </message>
+    <message>
+        <source>The music plays here too, together with the player. Keep this page open.</source>
+        <translation>Die Musik spielt auch hier, zusammen mit dem Player. Diese Seite offen lassen.</translation>
     </message>
     <message>
         <source>The music service didn&apos;t answer.</source>
@@ -2239,12 +2531,28 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Die Backends der Musikdienste</translation>
     </message>
     <message>
+        <source>The network doesn&apos;t keep up: the sound may break off. Choose Opus in the settings, or move this device to 5 GHz Wi-Fi or a cable.</source>
+        <translation>Das Netz kommt nicht mit: Der Ton kann aussetzen. Wähle in den Einstellungen Opus oder verbinde dieses Gerät mit 5-GHz-WLAN oder per Kabel.</translation>
+    </message>
+    <message>
+        <source>The network doesn&apos;t keep up: the sound may break off. Move this device to 5 GHz Wi-Fi or a cable, or the speakers closer to the router.</source>
+        <translation>Das Netz kommt nicht mit: Der Ton kann aussetzen. Verbinde dieses Gerät mit 5-GHz-WLAN oder per Kabel oder stelle die Lautsprecher näher an den Router.</translation>
+    </message>
+    <message>
+        <source>The others keep in step with this device. If its own sound is heard late, as with a Bluetooth speaker, move towards the minus.</source>
+        <translation>Die anderen richten sich nach diesem Gerät. Wenn sein eigener Ton zu spät zu hören ist, etwa über einen Bluetooth-Lautsprecher, Richtung Minus schieben.</translation>
+    </message>
+    <message>
         <source>The owner blocked this device from controlling CloudMus.</source>
         <translation>Der Besitzer hat dieses Gerät für die Steuerung von CloudMus gesperrt.</translation>
     </message>
     <message>
         <source>The owner disconnected this device.</source>
         <translation>Der Besitzer hat dieses Gerät getrennt.</translation>
+    </message>
+    <message>
+        <source>The player asks this device to play the music too. The browser needs a tap for that.</source>
+        <translation>Der Player bittet dieses Gerät, die Musik mitzuspielen. Der Browser braucht dafür ein Tippen.</translation>
     </message>
     <message>
         <source>The proxy was removed: using the system connection.</source>
@@ -2275,6 +2583,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Das Anmeldefenster konnte nicht geöffnet werden.</translation>
     </message>
     <message>
+        <source>The sound has just broken off: %1. If it does so again, bring that device closer to the router.</source>
+        <translation>Der Ton ist gerade abgerissen: %1. Falls das wieder passiert, bring dieses Gerät näher an den Router.</translation>
+    </message>
+    <message>
         <source>The source couldn&apos;t be started.</source>
         <translation>Die Quelle konnte nicht gestartet werden.</translation>
     </message>
@@ -2285,6 +2597,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>The store downloads the update, then restarts CloudMus in the new version.</source>
         <translation>Der Store lädt das Update herunter und startet CloudMus dann in der neuen Version neu.</translation>
+    </message>
+    <message>
+        <source>The system doesn&apos;t let CloudMus use the microphone.</source>
+        <translation>Das System erlaubt CloudMus nicht, das Mikrofon zu verwenden.</translation>
     </message>
     <message>
         <source>The track couldn&apos;t be downloaded</source>
@@ -2301,6 +2617,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>There is no file here it can open. Go into another folder.</source>
         <translation>Hier ist keine passende Datei. Öffne einen anderen Ordner.</translation>
+    </message>
+    <message>
+        <source>This browser can&apos;t play the sound</source>
+        <translation>Dieser Browser kann den Ton nicht abspielen</translation>
     </message>
     <message>
         <source>This build can&apos;t install updates by itself</source>
@@ -2325,6 +2645,22 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>This desktop has no way for an app to have global shortcuts.</source>
         <translation>Auf diesem Desktop können Anwendungen keine globalen Tastenkürzel verwenden.</translation>
+    </message>
+    <message>
+        <source>This device</source>
+        <translation>Dieses Gerät</translation>
+    </message>
+    <message>
+        <source>This device as a speaker</source>
+        <translation>Dieses Gerät als Lautsprecher</translation>
+    </message>
+    <message>
+        <source>This device is no longer a speaker</source>
+        <translation>Dieses Gerät ist kein Lautsprecher mehr</translation>
+    </message>
+    <message>
+        <source>This device is too quiet next to the others. Turn up its own volume and check again.</source>
+        <translation>Dieses Gerät ist leiser als die anderen. Drehe es selbst lauter und prüfe noch einmal.</translation>
     </message>
     <message>
         <source>This device isn&apos;t connected to a network. Connect it to Wi-Fi or a cable, or turn on its hotspot.</source>
@@ -2401,6 +2737,14 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>Today</source>
         <translation>Heute</translation>
+    </message>
+    <message>
+        <source>Too loud for the microphone. Turn the speakers down or move the microphone away, and adjust again.</source>
+        <translation>Zu laut für das Mikrofon. Die Lautsprecher leiser stellen oder das Mikrofon weiter weg legen und erneut anpassen.</translation>
+    </message>
+    <message>
+        <source>Too much noise to measure this one: %1. Make it quieter around, turn it up or bring the microphone closer, and adjust again.</source>
+        <translation>Zu viel Lärm für die Messung: %1. Sorge für Ruhe, mach lauter oder stelle das Mikrofon näher heran und stimme noch einmal ab.</translation>
     </message>
     <message>
         <source>Tracks</source>
@@ -2555,10 +2899,6 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Warten auf die Bestätigung des Codes %1</translation>
     </message>
     <message>
-        <source>Web remote</source>
-        <translation>Web-Fernbedienung</translation>
-    </message>
-    <message>
         <source>Welcome to CloudMus</source>
         <translation>Willkommen bei CloudMus</translation>
     </message>
@@ -2573,6 +2913,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>What&apos;s New in CloudMus %1</source>
         <translation>Neuerungen in CloudMus %1</translation>
+    </message>
+    <message>
+        <source>Who plays what in the room, how loud, and adjusting by microphone.</source>
+        <translation>Wer was im Raum spielt, wie laut, und die Einstellung per Mikrofon.</translation>
     </message>
     <message>
         <source>With a code</source>

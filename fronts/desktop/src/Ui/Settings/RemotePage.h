@@ -5,6 +5,7 @@
 #include "Settings/Page.h"
 
 class QCheckBox;
+class QComboBox;
 class QLabel;
 class QPushButton;
 class QSpinBox;
@@ -50,6 +51,10 @@ private:
     QPointer<QWidget> widget_;
     QPointer<QTimer> refreshTimer_;
     QPointer<QCheckBox> enabledCheck_;
+    QPointer<QCheckBox> speakersCheck_;
+    QPointer<QWidget> formatBox_; // while they are allowed
+    QPointer<QComboBox> formatCombo_;
+    QPointer<QWidget> speakersSection_;
     QPointer<QLabel> errorLabel_;
     QPointer<QWidget> runningSection_;
     QPointer<QWidget> codeSection_;

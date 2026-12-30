@@ -93,6 +93,10 @@ add_library(cloudmus-core STATIC
 
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Playback/AudioPlayer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Playback/AudioFileProbe.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Playback/SideStream.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Playback/WaveFile.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Playback/PcmDecoder.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Playback/SoundTimeline.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Playback/StreamRelay.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Playback/DiskSpace.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Playback/NetworkPool.cpp
@@ -167,9 +171,23 @@ add_library(cloudmus-core STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Update/UpdateChecker.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Update/UpdateDownloader.cpp
 
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/CalibrationCode.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/CalibrationSignal.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/CalibrationTuning.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Fourier.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/MusicFrames.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/HiddenCode.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/HiddenCodeSearch.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/PlayedPace.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/SyncWindow.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/SyncCheck.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/DeliveryLoad.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/MicrophoneCapture.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Addresses.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Api.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Guests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/SoundEncoder.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Speakers.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Handles.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/HttpServer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Key.cpp
@@ -212,10 +230,19 @@ set(webRemoteFiles
     web/index.html
     web/app.js
     web/style.css
+    web/sync/awake.js
+    web/sync/clock.js
+    web/sync/decode.js
+    web/sync/pcm.js
+    web/sync/speaker.js
+    web/sync/meter.js
+    web/sync/pace.js
+    web/sync/telemetry.js
     fonts/Manrope-Regular.ttf
     fonts/Manrope-SemiBold.ttf
     fonts/Manrope-Bold.ttf
     icons/logo.svg
+    icons/symbols/add.svg
     icons/symbols/album.svg
     icons/symbols/arrow_back.svg
     icons/symbols/arrow_downward.svg
@@ -234,12 +261,15 @@ set(webRemoteFiles
     icons/symbols/playlist_add.svg
     icons/symbols/playlist_play.svg
     icons/symbols/public.svg
+    icons/symbols/remove.svg
     icons/symbols/repeat.svg
     icons/symbols/repeat_one.svg
     icons/symbols/search.svg
     icons/symbols/shuffle.svg
     icons/symbols/skip_next.svg
     icons/symbols/skip_previous.svg
+    icons/symbols/mic.svg
+    icons/symbols/speaker.svg
     icons/symbols/videocam.svg
     icons/symbols/volume_down.svg
     icons/symbols/volume_up.svg
@@ -272,6 +302,16 @@ target_include_directories(cloudmus-core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Highlights
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote
 )
+
+target_include_directories(cloudmus-core SYSTEM PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party/miniaudio)
+if(APPLE)
+    target_link_libraries(cloudmus-core PRIVATE "-framework AudioToolbox" "-framework AudioUnit"
+        "-framework CoreAudio" "-framework CoreFoundation")
+elseif(WIN32)
+    target_link_libraries(cloudmus-core PRIVATE cfgmgr32)
+elseif(UNIX AND NOT ANDROID)
+    target_link_libraries(cloudmus-core PRIVATE ${CMAKE_DL_LIBS})
+endif()
 
 target_link_libraries(cloudmus-core PUBLIC
     cloudmus-common
@@ -318,6 +358,59 @@ else()
     target_link_libraries(cloudmus-core PUBLIC tag)
 endif()
 
+# Keep the guest codecs the same across platforms, even if libmpv has its
+# own copies. The third-party options are local to this function.
+function(cloudmus_add_speaker_codecs)
+    include(FetchContent)
+    set(BUILD_SHARED_LIBS OFF)
+    set(BUILD_TESTING OFF)
+    set(CMAKE_AUTOMOC OFF)
+    set(CMAKE_AUTORCC OFF)
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+    set(CMAKE_C_VISIBILITY_PRESET hidden)
+    set(OPUS_BUILD_SHARED_LIBRARY OFF)
+    set(OPUS_BUILD_TESTING OFF)
+    set(OPUS_BUILD_PROGRAMS OFF)
+    set(BUILD_PROGRAMS OFF)
+    set(BUILD_EXAMPLES OFF)
+    set(BUILD_DOCS OFF)
+    set(BUILD_CXXLIBS OFF)
+    set(WITH_OGG OFF)
+    set(INSTALL_MANPAGES OFF)
+    set(ENABLE_MULTITHREADING OFF)
+    # GitHub first: the AppImage's Debian 11 doesn't trust xiph.org's certificate.
+    FetchContent_Declare(opus
+        URL https://github.com/xiph/opus/releases/download/v1.5.2/opus-1.5.2.tar.gz
+            https://downloads.xiph.org/releases/opus/opus-1.5.2.tar.gz
+        URL_HASH SHA256=65c1d2f78b9f2fb20082c38cbe47c951ad5839345876e46941612ee87f9a7ce1
+        DOWNLOAD_EXTRACT_TIMESTAMP ON)
+    set(flac_release flac-1.5.0)
+    if(CMAKE_HOST_WIN32)
+        # CMake under Wine cannot extract the Unicode names in FLAC's test
+        # fixtures. Extract the sources and CMake support files we build.
+        set(flac_extract DOWNLOAD_NO_EXTRACT ON
+            PATCH_COMMAND "${CMAKE_COMMAND}" -E tar xf "<DOWNLOADED_FILE>" --
+                "${flac_release}/CMakeLists.txt" "${flac_release}/cmake"
+                "${flac_release}/config.cmake.h.in" "${flac_release}/flac-config.cmake.in"
+                "${flac_release}/include" "${flac_release}/src" "${flac_release}/COPYING.Xiph"
+            COMMAND "${CMAKE_COMMAND}" -E copy_directory "${flac_release}" .
+            COMMAND "${CMAKE_COMMAND}" -E rm -r "${flac_release}")
+    else()
+        set(flac_extract DOWNLOAD_EXTRACT_TIMESTAMP ON)
+    endif()
+    FetchContent_Declare(flac
+        URL https://github.com/xiph/flac/releases/download/1.5.0/${flac_release}.tar.xz
+            https://downloads.xiph.org/releases/flac/${flac_release}.tar.xz
+        URL_HASH SHA256=f2c1c76592a82ffff8413ba3c4a1299b6c7ab06c734dee03fd88630485c2b920
+        ${flac_extract})
+    FetchContent_MakeAvailable(opus flac)
+    set_property(DIRECTORY "${opus_SOURCE_DIR}" PROPERTY EXCLUDE_FROM_ALL TRUE)
+    set_property(DIRECTORY "${flac_SOURCE_DIR}" PROPERTY EXCLUDE_FROM_ALL TRUE)
+    target_compile_definitions(opus PRIVATE OPUS_EXPORT=)
+    target_link_libraries(cloudmus-core PRIVATE Opus::opus FLAC::FLAC)
+endfunction()
+cloudmus_add_speaker_codecs()
+
 # --- tests (QtTest). cloudmus-core-test-support — the fake backend and the
 # helpers — is for the fronts' own tests too. cloudmus-core-tests, the core's
 # own, are built when the including project asks (the desktop front does):
@@ -344,9 +437,13 @@ if(BUILD_TESTING AND NOT ANDROID)
             tests/AudioFileProbeTest.cpp
             tests/AudioPulseTest.cpp
             tests/CachingTest.cpp
+            tests/CalibrationSignalTest.cpp
+            tests/CalibrationTuningTest.cpp
             tests/ConnectivityTest.cpp
             tests/CoverArtCacheTest.cpp
+            tests/DeliveryLoadTest.cpp
             tests/DownloadsTest.cpp
+            tests/HiddenCodeTest.cpp
             tests/HighlightsFeedTest.cpp
             tests/HighlightsScreenTest.cpp
             tests/I18nTest.cpp
@@ -357,6 +454,7 @@ if(BUILD_TESTING AND NOT ANDROID)
             tests/OutboxTest.cpp
             tests/ParallelDownloadTest.cpp
             tests/PathsTest.cpp
+            tests/PcmDecoderTest.cpp
             tests/PlaybackPreloadTest.cpp
             tests/PlaylistEditingTest.cpp
             tests/LoaderStyleTest.cpp
@@ -372,6 +470,7 @@ if(BUILD_TESTING AND NOT ANDROID)
             tests/SavedItemsTest.cpp
             tests/SearchTest.cpp
             tests/SequenceTest.cpp
+            tests/SoundTimelineTest.cpp
             tests/SourceSessionTest.cpp
             tests/SourceSettingsTest.cpp
             tests/SourcesTest.cpp
@@ -387,6 +486,9 @@ if(BUILD_TESTING AND NOT ANDROID)
             tests/WebRemoteServerTest.cpp
         )
         target_link_libraries(cloudmus-core-tests PRIVATE cloudmus-core-test-support)
+        # Looks again into what the check under the music kept (docs/development.md).
+        add_executable(cloudmus-sync-lab tools/SyncLab.cpp)
+        target_link_libraries(cloudmus-sync-lab PRIVATE cloudmus-core)
         # The test files' own directory: TrackFileTest finds data/ by it.
         add_test(NAME cloudmus-core-tests COMMAND cloudmus-core-tests)
     endif()

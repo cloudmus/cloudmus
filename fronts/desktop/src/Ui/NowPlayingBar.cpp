@@ -96,6 +96,13 @@ public:
         refreshIcon();
     }
 
+    // Red, whatever else its state says.
+    void setAlert(bool alert)
+    {
+        if (std::exchange(alert_, alert) != alert)
+            refreshIcon();
+    }
+
 protected:
     void enterEvent(QEnterEvent* event) override
     {
@@ -137,6 +144,10 @@ private:
     void refreshIcon()
     {
         const int side = Theme::Metrics::iconGlyphSize;
+        if (alert_) {
+            setIcon(Theme::iconWithColor(iconName_, Theme::palette().danger, side));
+            return;
+        }
         // Theme::icon() carries the disabled look itself, whatever the
         // hover/checked state here.
         setIcon(Theme::icon(iconName_, underMouse() ? hoverColor() : restColor(), side));
@@ -144,6 +155,7 @@ private:
 
     QString iconName_;
     Scheme scheme_;
+    bool alert_ = false;
     CircularLoader* loader_ = nullptr;
 };
 
@@ -331,6 +343,18 @@ NowPlayingBar::NowPlayingBar(QWidget* parent)
     refreshToolTips();
     quietButton_->setAccessibleName(tr("Quiet mode"));
     connect(quietButton_, &QPushButton::clicked, this, &NowPlayingBar::quietToggled);
+    speakersButton_ = new IconHoverButton(QStringLiteral("speaker"), IconHoverButton::Scheme::Neutral, this);
+    speakersButton_->setObjectName(QStringLiteral("speakersButton"));
+    speakersButton_->setToolTip(tr("Speakers"));
+    speakersButton_->setAccessibleName(tr("Speakers"));
+    speakersButton_->setCheckable(true);
+    speakersButton_->hide();
+    connect(speakersButton_, &QPushButton::clicked, this, [this](bool checked) {
+        // Lit by setSpeakersState() only, not by the press.
+        speakersButton_->setChecked(!checked);
+        emit speakersClicked(speakersButton_);
+    });
+    slidersRow->addWidget(speakersButton_);
     slidersRow->addWidget(quietButton_);
     slidersRow->addWidget(volumeSlider_);
 
@@ -559,6 +583,14 @@ void NowPlayingBar::refreshToolTips()
         quietButton_->setToolTip(tip(tr("Quiet mode"), Action::ToggleQuiet));
     }
     downloadButton_->setToolTip(downloadsActive_ ? tr("Downloads") : tip(tr("Save to downloads"), Action::Download));
+}
+
+void NowPlayingBar::setSpeakersState(bool visible, bool playing, const QString& trouble)
+{
+    speakersButton_->setVisible(visible);
+    speakersButton_->setChecked(playing);
+    static_cast<IconHoverButton*>(speakersButton_)->setAlert(!trouble.isEmpty());
+    speakersButton_->setToolTip(trouble.isEmpty() ? tr("Speakers") : trouble);
 }
 
 void NowPlayingBar::updatePlayPauseIcon()

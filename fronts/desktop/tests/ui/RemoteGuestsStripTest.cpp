@@ -1,5 +1,6 @@
 #include <QAction>
 #include <QApplication>
+#include <QDir>
 #include <QFile>
 #include <QHostAddress>
 #include <QMenu>
@@ -39,13 +40,38 @@ struct GuestConn {
     }
 };
 
+// A GET whose reply isn't read.
+struct GuestRequest {
+    QTcpSocket socket;
+
+    GuestRequest(int port, const QByteArray& key, const QByteArray& clientId, const QByteArray& path)
+    {
+        const QByteArray req = "GET " + path + " HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer " + key
+            + "\r\nX-CloudMus-Client: " + clientId + "\r\n\r\n";
+        socket.setProxy(QNetworkProxy::NoProxy);
+        QObject::connect(&socket, &QTcpSocket::connected, &socket, [this, req]() { socket.write(req); });
+        socket.connectToHost(QHostAddress::LocalHost, quint16(port));
+    }
+};
+
+// A picture of it on the panel, when asked for.
+void saveStrip(QWidget& hero, const QWidget& strip, const QString& name)
+{
+    const QString dir = qEnvironmentVariable("CLOUDMUS_REMOTE_SHOTS");
+    if (dir.isEmpty())
+        return;
+    QTest::qWait(400);
+    const QRect area(strip.mapTo(&hero, QPoint()), strip.size());
+    hero.grab(area.adjusted(-20, -20, 40, 10)).save(dir + u'/' + name + QStringLiteral(".png"));
+}
+
 void sendPost(
     int port, const QByteArray& key, const QByteArray& clientId, const QByteArray& path, const QByteArray& body)
 {
     QTcpSocket socket;
     socket.setProxy(QNetworkProxy::NoProxy);
     const QByteArray req = "POST " + path + " HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer " + key
-        + "\r\nX-CloudMus-Client: " + clientId + "\r\nContent-Type: application/json\r\nContent-Length: "
+        + "\r\nX-CloudMus-Client: " + clientId + "\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: "
         + QByteArray::number(body.size()) + "\r\n\r\n" + body;
     QByteArray reply;
     QObject::connect(&socket, &QTcpSocket::connected, &socket, [&socket, req]() { socket.write(req); });
@@ -106,6 +132,16 @@ private slots:
         QVERIFY(!strip->isStacked());
         QVERIFY(!strip->isTrayOpen());
 
+        // One of them plays the sound along, and its network chokes.
+        core_->remoteControl().setSpeakersAllowed(true);
+        sendPost(port, key, "guest_row_0002", "/api/speaker", R"({"on":true})");
+        QTRY_COMPARE(core_->remoteControl().speakers().size(), 2);
+        saveStrip(*hero_, *strip, QStringLiteral("guests-speaker"));
+        GuestRequest choking(port, key, "guest_row_0002",
+            "/api/sound/none?format=opus&from=0&got=48000&size=36000&buffer=0&misses=0&took=2500");
+        QTRY_VERIFY(core_->remoteControl().speakerNetwork().value(QStringLiteral("strained")).toBool());
+        saveStrip(*hero_, *strip, QStringLiteral("guests-speaker-strained"));
+
         // Activity triggers ValueBubble and hides after ~1s.
         sendPost(port, key, "guest_row_0002", "/api/player/volume", "{\"volume\":65}");
         QTRY_VERIFY(strip->isActivityVisible());
@@ -141,7 +177,7 @@ private slots:
         App::DesktopCore desktopCore;
         Ui::MainWindow window(desktopCore);
         for (const QAction* action : window.findChildren<QAction*>()) {
-            QVERIFY2(!action->text().contains(QStringLiteral("Web remote"), Qt::CaseInsensitive),
+            QVERIFY2(!action->text().contains(QStringLiteral("Remote and speakers"), Qt::CaseInsensitive),
                 qPrintable(action->text()));
         }
     }

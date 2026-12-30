@@ -294,14 +294,14 @@ ApplicationWindow {
         }
 
         function canGoBack() {
-            return window.onboardingOpen || depth > 1 || nowPlayingSheet.shown || trackSheet.visible
+            return window.onboardingOpen || depth > 1 || nowPlayingSheet.shown || window.sheetShown
                 || (currentItem !== null && currentItem.reordering === true)
         }
         function goBack() {
             if (onboarding.item)
                 onboarding.item.close()
-            else if (trackSheet.visible)
-                trackSheet.close()
+            else if (window.sheetShown)
+                window.closeSheets()
             else if (nowPlayingSheet.shown)
                 nowPlayingSheet.close()
             else if (!(currentItem && currentItem.backInside && currentItem.backInside()))
@@ -353,13 +353,14 @@ ApplicationWindow {
             backend: window.backend
             platform: window.platform
             progress: nowPlayingSheet.progress
-            swipeEnabled: !trackSheet.visible
+            swipeEnabled: !window.sheetShown
             onOpenRequested: nowPlayingSheet.open()
             onCloseRequested: nowPlayingSheet.close()
             onTrackMenuRequested: trackSheet.open()
             onArtistRequested: window.openPlayingArtist()
             onAlbumRequested: window.openPlayingAlbum()
             onCopyRequested: (text) => window.copy(text)
+            onSpeakersRequested: speakerSheet.open()
             onDragged: (share) => nowPlayingSheet.follow(share)
             onDragEnded: (velocity, fromOpen) => nowPlayingSheet.settleAfterDrag(velocity, fromOpen)
         }
@@ -371,7 +372,7 @@ ApplicationWindow {
             objectName: "playlist"
             onSearchEverywhereRequested: (query) => window.openSearch(query)
             backend: window.backend
-            gesturesEnabled: !trackSheet.visible && !Popups.shown && !window.onboardingOpen
+            gesturesEnabled: !window.sheetShown && !Popups.shown && !window.onboardingOpen
             platform: window.platform
             nowPlayingProgress: nowPlayingSheet.progress
             onNowPlayingRequested: nowPlayingSheet.open()
@@ -639,6 +640,19 @@ ApplicationWindow {
         backend: window.backend
         platform: window.platform
     }
+    SpeakerSheet {
+        id: speakerSheet
+        objectName: "speakerSheet"
+        behind: pages
+        remote: window.backend.remoteControl
+        platform: window.platform
+        onSettingsRequested: window.openRemoteSettings()
+    }
+    readonly property bool sheetShown: trackSheet.visible || speakerSheet.visible
+    function closeSheets() {
+        trackSheet.close()
+        speakerSheet.close()
+    }
     // What the app has to tell the user, over everything.
     ToastStack {
         id: appToast
@@ -688,7 +702,7 @@ ApplicationWindow {
         if (!_openedTrackPending || !_trackShowable)
             return
         _openedTrackPending = false
-        trackSheet.close()
+        closeSheets()
         stack.pop(null)
         stack.currentItem.showTrack()
         nowPlayingSheet.open()
@@ -704,7 +718,7 @@ ApplicationWindow {
     // The Downloads page, from the main screen's indicator, Settings, or the
     // notification: on top of where the user is, once.
     function openDownloads() {
-        trackSheet.close()
+        closeSheets()
         nowPlayingSheet.close()
         if (stack.currentItem && stack.currentItem.objectName === "downloadsPage")
             return
@@ -770,7 +784,7 @@ ApplicationWindow {
             return
         }
         updates.reopen()
-        trackSheet.close()
+        closeSheets()
         nowPlayingSheet.close()
         if (stack.currentItem && stack.currentItem.objectName === "updatePage")
             return
@@ -960,10 +974,19 @@ ApplicationWindow {
             onProxyRequested: (proxy) => stack.open(proxyPage, proxy)
         }
     }
+    function openRemoteSettings() {
+        nowPlayingSheet.close()
+        const open = stack.find((item) => item.objectName === "remoteSettings")
+        if (!open)
+            stack.open(remoteSettingsPage)
+        else if (open !== stack.currentItem)
+            stack.pop(open)
+    }
     Component {
         id: remoteSettingsPage
         RemoteSettingsPage {
             objectName: "remoteSettings"
+            onSpeakersRequested: speakerSheet.open()
             onCloseRequested: stack.close()
         }
     }
@@ -1057,7 +1080,7 @@ ApplicationWindow {
             objectName: "onboarding"
             fadeIn: !window._onboardingAtLaunch
             onLibraryRequested: {
-                trackSheet.close()
+                window.closeSheets()
                 nowPlayingSheet.close()
                 stack.pop(null)
                 window.openLibrary()

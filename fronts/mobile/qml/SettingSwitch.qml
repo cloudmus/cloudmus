@@ -18,12 +18,15 @@ SettingsCell {
         AppSwitch {
             objectName: "switch"
             checked: cell.checked
-            onToggled: cell.toggled(checked)
+            interactive: false
+            down: tap.pressed
+            Accessible.name: cell.title
+            onToggled: (checked) => cell.toggled(checked)
         }
     }
-    TapHandler {
+    StillTap {
         id: tap
-        onTapped: cell.toggled(!cell.checked)
+        onConfirmed: cell.toggled(!cell.checked)
     }
     // The handler sits in the cell's column; the ripple covers the whole cell.
     Ripple {

@@ -27,6 +27,33 @@ class RemoteControl : public QObject {
     Q_OBJECT
     // The setting; off by default. running: it is on and listening.
     Q_PROPERTY(bool enabled READ enabled NOTIFY enabledChanged)
+    Q_PROPERTY(bool speakersAllowed READ speakersAllowed NOTIFY speakersAllowedChanged)
+    Q_PROPERTY(QString speakerFormat READ speakerFormat WRITE setSpeakerFormat NOTIFY speakerFormatChanged)
+    // [{id, name}]: what it can be.
+    Q_PROPERTY(QVariantList speakerFormats READ speakerFormats NOTIFY speakerFormatsChanged)
+    Q_PROPERTY(QVariantList speakers READ speakers NOTIFY speakersChanged)
+    // How busy the network is with each guest's sound, by id: {percent,
+    // strained, text}; strained: its sound broke off or is about to. Those that haven't fetched anything lately aren't in it.
+    Q_PROPERTY(QVariantMap speakerLoads READ speakerLoads NOTIFY speakerLoadsChanged)
+    // The worst of them and what all take together: {percent, strained,
+    // overloaded, text, hint}; overloaded: the network is what doesn't keep up,
+    // `hint`: what's wrong and what to do, only while strained. Empty: unknown.
+    Q_PROPERTY(QVariantMap speakerNetwork READ speakerNetwork NOTIFY speakerLoadsChanged)
+    // Whose test sound is heard now, by their ids.
+    Q_PROPERTY(QStringList testedSpeakers READ testedSpeakers NOTIFY testedSpeakersChanged)
+    Q_PROPERTY(QVariantMap calibration READ calibration NOTIFY calibrationChanged)
+    // Its outcome, or what to do meanwhile, in words; empty before the first.
+    Q_PROPERTY(QString calibrationHint READ calibrationHint NOTIFY calibrationHintChanged)
+    Q_PROPERTY(bool calibrationAvailable READ calibrationAvailable CONSTANT)
+    Q_PROPERTY(QVariantList microphones READ microphones NOTIFY microphonesChanged)
+    // Keeps the speakers in step while the music plays, by a sound nobody hears
+    // under it; off by default, as it listens to the room.
+    Q_PROPERTY(bool syncCheck READ syncCheck WRITE setSyncCheck NOTIFY syncCheckChanged)
+    Q_PROPERTY(QString syncCheckHint READ syncCheckHint NOTIFY syncCheckHintChanged)
+    Q_PROPERTY(QString microphone READ microphone NOTIFY microphoneChanged)
+    Q_PROPERTY(QVariantList speakerPlaces READ speakerPlaces NOTIFY speakerPlacesChanged)
+    Q_PROPERTY(int speakerOffsetMaxMs READ speakerOffsetMaxMs CONSTANT)
+    Q_PROPERTY(int speakerOffsetStepMs READ speakerOffsetStepMs CONSTANT)
     Q_PROPERTY(bool running READ running NOTIFY runningChanged)
     // "http://192.168.1.5:8787/#<key>", one for each address of this device,
     // the likeliest to be reached first; empty while not running or with no
@@ -58,6 +85,29 @@ public:
     ~RemoteControl() override;
 
     bool enabled() const;
+    bool speakersAllowed() const;
+    QString speakerFormat() const;
+    QVariantList speakerFormats() const;
+    const QVariantList& speakers() const { return speakers_; }
+    QVariantMap speakerLoads() const;
+    QVariantMap speakerNetwork() const;
+    // What the owner had better know of at once: a speaker that fell silent, or
+    // the network. Changes with syncCheckHint and speakerLoads.
+    QString speakerTrouble() const;
+    QVariantList speakerPlaces() const;
+    const QStringList& testedSpeakers() const { return api_.testedSpeakers(); }
+    const QVariantMap& calibration() const { return api_.calibration(); }
+    const QString& calibrationHint() const { return calibrationHint_; }
+    bool calibrationAvailable() const { return api_.calibrationAvailable(); }
+    const QVariantList& microphones() const { return microphones_; }
+    QString microphone() const;
+    bool syncCheck() const;
+    void setSyncCheck(bool on);
+    // How it's getting on; empty while it's off.
+    const QString& syncCheckHint() const { return syncCheckHint_; }
+    void setCalibrationCapture(std::unique_ptr<WebRemote::MicrophoneCapture> capture);
+    int speakerOffsetMaxMs() const { return WebRemote::speakerOffsetMaxMs; }
+    int speakerOffsetStepMs() const { return WebRemote::speakerOffsetStepMs; }
     bool running() const;
     const QStringList& links() const { return links_; }
     QString shownLink() const;
@@ -81,6 +131,19 @@ public:
 
 public slots:
     void setEnabled(bool on);
+    void setSpeakersAllowed(bool allowed);
+    void setSpeakerFormat(QString format);
+    void setSpeakerPlace(QString id, QString place);
+    void setSpeakerOffset(QString id, double ms);
+    void setSpeakerVolume(QString id, int percent);
+    // Whether a guest's device plays the sound along.
+    void setGuestIsSpeaker(QString id, bool on);
+    // Plays a short sound there, over the music.
+    void testSpeaker(QString id);
+    void refreshMicrophones();
+    void setMicrophone(QString id);
+    void startCalibration();
+    void cancelCalibration();
     // A new key: the links given out before stop working, open pages too.
     void newCode();
     void showNextLink();
@@ -94,6 +157,19 @@ public slots:
 
 signals:
     void enabledChanged();
+    void speakersAllowedChanged();
+    void speakerFormatChanged();
+    void speakerFormatsChanged();
+    void speakerLoadsChanged();
+    void speakersChanged();
+    void calibrationChanged();
+    void testedSpeakersChanged();
+    void calibrationHintChanged();
+    void microphonesChanged();
+    void microphoneChanged();
+    void syncCheckChanged();
+    void syncCheckHintChanged();
+    void speakerPlacesChanged();
     void runningChanged();
     void linksChanged();
     void shownLinkChanged();
@@ -116,10 +192,20 @@ private:
     void updateLinks();
     void setError(const QString& error);
     void refreshInterfaces();
+    void updateSpeakers();
+    void updateCalibrationHint();
+    void updateSyncCheckHint();
+    QString describeSyncCheck() const;
+    QString speakerName(const QString& id) const;
+    QString describeCalibration() const;
 
     App::Core& core_;
     WebRemote::Api api_;
     WebRemote::HttpServer server_;
+    QVariantList speakers_;
+    QVariantList microphones_;
+    QString calibrationHint_;
+    QString syncCheckHint_;
     std::function<QStringList()> addressProvider_;
     QList<WebRemote::Interface> interfaces_;
     QElapsedTimer interfacesAge_;

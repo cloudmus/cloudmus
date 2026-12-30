@@ -204,6 +204,7 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/AppSwitch.qml
         qml/AuraBackground.qml
         qml/BodyText.qml
+        qml/EmojiText.qml
         qml/CatalogHeader.qml
         qml/NothingFound.qml
         qml/CapabilityTags.qml
@@ -263,6 +264,8 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/SourceSettingsPage.qml
         qml/Stepper.qml
         qml/StartSplash.qml
+        qml/Sheet.qml
+        qml/StillTap.qml
         qml/TrackSheet.qml
         qml/AxisSwipe.qml
         qml/TrackTitleBlock.qml
@@ -279,6 +282,13 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/SectionHeading.qml
         qml/SeekBar.qml
         qml/SourceBar.qml
+        qml/SpeakerRoom.qml
+        qml/SpeakerCalibration.qml
+        qml/SpeakerMark.qml
+        qml/SpeakerNetwork.qml
+        qml/Meter.qml
+        qml/SpeakerSheet.qml
+        qml/SpeakerWave.qml
         qml/SourceLogo.qml
         qml/SettingsPage.qml
         qml/SettingsSubpage.qml
@@ -329,8 +339,8 @@ qt_add_shaders(cloudmus-mobile-ui "shaders"
 
 set(_icons battery_saver block group smartphone usb_drive folder album arrow_back arrow_downward arrow_upward check chevron_right close cloud_off content_copy delete expand_less expand_more favorite favorite_border file_download heart_off
     heart_off_outline history more_horiz more_vert music_note open_in_new pause play_arrow playlist_add playlist_play
-    cloudmus person radio refresh repeat repeat_one search shuffle skip_next skip_previous star star_border tune
-    visibility visibility_off public warning logout volume_down volume_up upgrade info fullscreen videocam)
+    cloudmus person radio refresh repeat repeat_one search shuffle skip_next skip_previous speaker star star_border tune
+    visibility visibility_off public warning logout volume_down volume_up upgrade info fullscreen videocam mic undo)
 set(_icon_files)
 foreach(_icon IN LISTS _icons)
     set(_file ${CORE_RES}/icons/symbols/${_icon}.svg)

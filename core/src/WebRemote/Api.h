@@ -15,6 +15,7 @@
 #include "Handles.h"
 #include "HttpServer.h"
 #include "Settings.h"
+#include "Speakers.h"
 #include "Throttle.h"
 
 namespace App {
@@ -23,7 +24,9 @@ class Core;
 
 namespace WebRemote {
 
-// The system's volume where it isn't the player's own (Android).
+// The system's volume where it isn't the player's own (Android). It's what the
+// remote sets while this device plays alone. With other speakers it's this
+// one's only, as theirs are, and the remote sets the player's own for them all.
 struct VolumeControl {
     std::function<int()> level; // 0..100; -1: use the player's own volume
     std::function<void(int)> set;
@@ -48,10 +51,37 @@ public:
     explicit Api(App::Core& core, QObject* parent = nullptr);
 
     void setKey(const QString& key);
+    void setSpeakersAllowed(bool allowed);
+    QVariantList speakerMembers() const;
+    const QHash<QString, DeliveryLoad::State>& speakerLoads() const { return speakers_.loads(); }
+    void setSpeakerFormat(const QString& format) { speakers_.setFormat(format); }
+    void setOwnSpeakerPlace(const QString& place) { speakers_.setOwnPlace(place); }
+    void setOwnSpeakerOffset(double ms) { speakers_.setOwnOffset(ms); }
+    void setOwnSpeakerTrim(int percent) { speakers_.setOwnTrim(percent); }
+    void testSpeaker(const QString& clientId) { speakers_.test(clientId); }
+    const QStringList& testedSpeakers() const { return speakers_.tested(); }
+    void setGuestSpeaker(const QString& clientId, const QJsonObject& settings);
+    // Switches the guest's part as a speaker. Only its page can start the sound,
+    // so to switch it on is to ask the page.
+    void setGuestIsSpeaker(const QString& clientId, bool on);
+    void clearSpeakers() { speakers_.clear(); }
+    const QVariantMap& calibration() const { return speakers_.calibration(); }
+    bool calibrationAvailable() const { return speakers_.calibrationAvailable(); }
+    QVariantList microphones() const { return speakers_.microphones(); }
+    void startCalibration(const QString& microphone) { speakers_.startCalibration(microphone); }
+    void cancelCalibration() { speakers_.cancelCalibration(); }
+    const QVariantMap& syncCheck() const { return speakers_.syncCheck().status(); }
+    void setSyncCheck(bool on) { speakers_.syncCheck().setOn(on); }
+    void setSyncCheckMicrophone(const QString& id) { speakers_.syncCheck().setMicrophone(id); }
+    void setCalibrationCapture(std::unique_ptr<MicrophoneCapture> capture)
+    {
+        speakers_.setCalibrationCapture(std::move(capture));
+    }
     // "192.168.1.5:8787": for an open page to find this device by when the
     // network it was on is gone.
     void setHosts(const QStringList& hosts) { hosts_ = hosts; }
     void setVolumeControl(VolumeControl control);
+    void setPlayerVolume(int percent);
     void volumeChanged(); // the system's was
 
     // HttpServer's handler.
@@ -69,6 +99,13 @@ public:
 signals:
     void clientsChanged();
     void guestsChanged();
+    void speakerMembersChanged();
+    void speakerLoadsChanged();
+    void calibrationChanged();
+    void syncCheckChanged();
+    void testedSpeakersChanged();
+    // A guest found too quiet has turned its volume up.
+    void calibrationRequested();
     void blockedGuestsChanged();
     void guestActivity(const QString& clientId, const QString& emoji, const QString& text);
     // A client with the key came in by this address of ours.
@@ -85,6 +122,7 @@ private:
 
     bool isBlocked(const QString& clientId, const QString& peerIp) const;
     qsizetype findGuest(const QString& clientId) const;
+    void handleSpeaker(Exchange* exchange, const QString& clientId);
     void openEvents(Exchange* exchange, const QString& clientId, const QString& peerIp);
     void removeStream(const QString& clientId, const QPointer<Exchange>& stream);
     void broadcast(const QByteArray& event, const QJsonObject& data);
@@ -103,6 +141,7 @@ private:
     QString sourceName(const QString& sourceId) const;
     QString sourceHandle(const QString& sourceId);
     int systemVolume() const;
+    int playerVolume() const;
 
     int action(const QString& path, const QJsonObject& body, QString& activityText);
     void search(Exchange* exchange);
@@ -115,6 +154,7 @@ private:
     void cover(Exchange* exchange, const Handles::Item& item);
 
     App::Core& core_;
+    Speakers speakers_;
     QString key_;
     QStringList hosts_;
     VolumeControl volume_;

@@ -14,7 +14,15 @@ RowLayout {
     property string suffix
     // What `from` is called when it means something of its own: "Off", "Auto".
     property string fromText
+    // Run through the numbers to a new value: for one the app sets by itself.
+    property bool gliding: false
     signal moved(int value)
+
+    property real _shown: value
+    Behavior on _shown {
+        enabled: stepper.gliding
+        NumberAnimation { duration: Theme.durationGlide; easing.type: Easing.OutCubic }
+    }
 
     spacing: Theme.dp(4)
     Layout.fillWidth: false
@@ -56,7 +64,7 @@ RowLayout {
         Layout.minimumWidth: Theme.dp(72)
         horizontalAlignment: Text.AlignHCenter
         text: stepper.value === stepper.from && stepper.fromText
-              ? stepper.fromText : stepper.value + stepper.suffix
+              ? stepper.fromText : Math.round(stepper._shown) + stepper.suffix
         color: Theme.ink
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontBody

@@ -1,6 +1,9 @@
 // The web remote's page (docs/web-remote.md). No framework and no build step:
 // the app embeds these files as they are.
 
+import { SoundDecoder } from "/sync/decode.js";
+import { Speaker } from "/sync/speaker.js";
+
 const ROW = 64;
 const CHUNK = 100;
 // Rows drawn past the edges of the screen.
@@ -16,6 +19,8 @@ const MAX_ZOOM = 4;
 const KEY_STORE = "cloudmus-key";
 const CLIENT_STORE = "cloudmus-client-id";
 const ANIMAL_STORE = "cloudmus-animal";
+const SPEAKER_STORE = "cloudmus-speaker";
+const LATENCY_STORE = "cloudmus-speaker-latency";
 let animals = [
   "🦊", "🐱", "🐶", "🐻", "🐼", "🐨", "🐯", "🦁", "🐮", "🐷", "🐸", "🐵", "🐰", "🐹",
   "🐭", "🐺", "🦝", "🦔", "🦉", "🐧", "🦆", "🐢", "🐙", "🐳", "🐝", "🦋", "🦄", "🦕",
@@ -1414,6 +1419,10 @@ function buildPlayer() {
       act("player/repeat", { mode: modes[(modes.indexOf(player.state.repeat) + 1) % modes.length] });
     }),
     volume: slider(t("Volume"), sendVolume, sendVolume),
+    speaker: iconButton("speaker", t("This device as a speaker"), () => {
+      speaking.invited = false;
+      speakerSheet();
+    }),
     more: iconButton("more_vert", t("More"), () => trackSheet(player.state.track, { entry: { fixed: true } })),
     plays: [0, 1].map(() => iconButton("play_arrow", t("Play"), toggle, ".play")),
     moves: [],
@@ -1423,7 +1432,7 @@ function buildPlayer() {
     parts.moves.push(button);
     return button;
   };
-  parts.head = el(".head", {}, parts.fold, parts.more);
+  parts.head = el(".head", {}, parts.fold, el(".head-end", {}, parts.speaker, parts.more));
   parts.open.append(parts.barCover, el(".names", {}, parts.barTitle, parts.barArtist));
   parts.volumeBox = el(".volume", {}, icon("volume_down"), parts.volume, icon("volume_up"));
   playerBox.setAttribute("aria-label", t("Player"));
@@ -1454,8 +1463,11 @@ function showPlayer() {
   if (up || wide.matches || !player.state.track) return;
   up = true;
   folds += 1;
-  playerBox.classList.add("open");
-  void playerBox.offsetHeight; // folded first, to slide up from there
+  // Folded first, to slide up from there, and at once: getting there would be
+  // a transition too, one that starts from the top.
+  playerBox.classList.add("open", "pulled");
+  void playerBox.offsetHeight;
+  playerBox.classList.remove("pulled");
   playerBox.classList.add("up");
   behind(true);
   parts.fold.focus({ preventScroll: true });
@@ -1526,6 +1538,7 @@ function drawPlayer() {
   }
   for (const button of parts.moves) button.disabled = !track;
   parts.more.hidden = !track;
+  drawSpeakerButton();
   parts.shuffle.hidden = radio === true;
   parts.shuffle.classList.toggle("on", shuffle === true);
   parts.shuffle.setAttribute("aria-pressed", String(shuffle === true));
@@ -1549,6 +1562,239 @@ function drawPosition() {
   parts.passed.textContent = durationMs ? time(at) : "";
 }
 
+// --- this device as a speaker
+// Remember the room place, timing correction and volume for the next join.
+const speaking = { wanted: false, event: null, state: { status: "stopped" }, saved: { place: "stereo", offsetMs: 0, volume: 100 }, draw: () => {} };
+try { Object.assign(speaking.saved, JSON.parse(localStorage.getItem(SPEAKER_STORE) || "{}")); } catch { /* as it is */ }
+const OFFSET_MAX = 1000;
+const decoder = new SoundDecoder();
+let knownLatencyMs = 0;
+try { knownLatencyMs = Number(localStorage.getItem(LATENCY_STORE)); } catch { /* measured anew */ }
+const speaker = new Speaker({
+  decoder,
+  knownLatencyMs,
+  onLatency: (ms) => { try { localStorage.setItem(LATENCY_STORE, ms); } catch { /* for this time only */ } },
+  getTime: (signal) => get("/api/time", signal),
+  getSound: async ({ stream, format, from, frames, report }, signal) => {
+    const params = new URLSearchParams({ format, from });
+    if (frames !== undefined) params.set("frames", frames);
+    if (report) {
+      for (const [name, value] of Object.entries(report)) {
+        if (value !== undefined) params.set(name, value);
+      }
+    }
+    const response = await ask(`/api/sound/${stream}?${params}`, { signal });
+    const bytes = await response.arrayBuffer();
+    const header = response.headers.get("X-Sound-Frames");
+    return {
+      bytes,
+      frames: format === "pcm" ? bytes.byteLength / 4 : (/^\d+$/.test(header ?? "") ? Number(header) : NaN),
+    };
+  },
+  sendTelemetry: (report) => ask("/api/speaker/telemetry", {
+    method: "POST", body: JSON.stringify(report), keepalive: true, signal: AbortSignal.timeout(5000),
+  }),
+  sendPace: (report) => ask("/api/speaker/pace", {
+    method: "POST", body: JSON.stringify(report), signal: AbortSignal.timeout(5000),
+  }),
+  onState: (state) => {
+    speaking.state = state;
+    speaking.draw();
+  },
+  // The buttons of the lock screen: the player's, but for stop.
+  onMediaAction: (action) => action === "stop" ? stopSpeaker() : act(`player/${action}`),
+});
+
+// The front of the room at the top, the listener's back at the bottom.
+const placeName = (place) => ({
+  frontLeft: t("Front left"), center: t("Center"), frontRight: t("Front right"),
+  front: t("Front"), stereo: t("Stereo"), subwoofer: t("Subwoofer"),
+  rearLeft: t("Rear left"), rear: t("Rear"), rearRight: t("Rear right"),
+}[place]);
+const ROOM = ["frontLeft", "center", "frontRight", "front", "stereo", "subwoofer", "rearLeft", "rear", "rearRight"];
+
+const joinSpeakers = async () => {
+  const formats = await decoder.supported();
+  return speaking.wanted && act("speaker", { on: true, ...speaking.saved, formats });
+};
+async function startSpeaker() {
+  speaking.wanted = true;
+  speaking.invited = false;
+  drawSpeakerButton();
+  speaking.draw();
+  try {
+    // Before anything is waited for: a browser starts sound only from a tap.
+    const started = speaker.start();
+    void decoder.supported();
+    await started;
+  } catch {
+    if (!speaking.wanted) return; // stopped meanwhile
+    stopSpeaker();
+    toast(t("This browser can't play the sound"));
+    return;
+  }
+  if (speaking.wanted && !await joinSpeakers()) stopSpeaker();
+}
+function stopSpeaker(tell = true) {
+  if (!speaking.wanted) return;
+  speaking.wanted = false;
+  speaking.event = null;
+  speaker.stop();
+  if (tell) act("speaker", { on: false });
+  drawSpeakerButton();
+  speaking.draw();
+}
+// Switched on at the player. A browser lets a page start the sound by itself
+// only once it has been tapped, some only from the tap.
+function onSpeakerAsk() {
+  if (speaking.wanted) return;
+  const invite = () => {
+    speaking.invited = true;
+    speakerSheet();
+    act("speaker", { waiting: true });
+  };
+  if (!navigator.userActivation?.hasBeenActive) {
+    invite();
+    return;
+  }
+  startSpeaker();
+  setTimeout(() => {
+    if (!speaking.wanted || speaker.context?.state === "running") return;
+    stopSpeaker();
+    invite();
+  }, 1500);
+}
+let speakerEdits = Promise.resolve();
+let pendingSpeakerEdits = 0;
+let speakerEditSettle = null;
+
+function saveSpeakerSettings() {
+  try { localStorage.setItem(SPEAKER_STORE, JSON.stringify(speaking.saved)); } catch { /* for this time only */ }
+}
+
+function takeSpeakerSettings() {
+  // The calibration tries corrections out: they aren't this device's until it's over.
+  if (!speaking.wanted || !speaking.event?.on || speaking.event.calibrating) return;
+  const { place, offsetMs, volume = 100 } = speaking.event;
+  if (place === speaking.saved.place && offsetMs === speaking.saved.offsetMs && volume === speaking.saved.volume) return;
+  Object.assign(speaking.saved, { place, offsetMs, volume });
+  saveSpeakerSettings();
+}
+
+function onSpeaker(event) {
+  if (!speaking.wanted) return;
+  if (!event.on) {
+    stopSpeaker(false);
+    toast(t("This device is no longer a speaker"));
+    return;
+  }
+  const wasTooQuiet = !!speaking.event?.tooQuiet;
+  speaking.event = event;
+  if (!pendingSpeakerEdits && speakerEditSettle === null) takeSpeakerSettings();
+  speaker.update(event);
+  speaking.draw();
+  if (wasTooQuiet === !!event.tooQuiet) return;
+  drawSpeakerButton();
+  // Only a hand on this device can help, so ask here and not just at the player.
+  // An open sheet hides the toasts and tells it by itself.
+  if (sheet.open) return;
+  if (event.tooQuiet) speakerSheet();
+  else toast(t("Loud enough now"));
+}
+function setSpeaker(change) {
+  Object.assign(speaking.saved, change);
+  saveSpeakerSettings();
+  if (speaking.wanted) {
+    ++pendingSpeakerEdits;
+    clearTimeout(speakerEditSettle);
+    speakerEditSettle = null;
+    const answered = () => {
+      if (--pendingSpeakerEdits) return;
+      // The last event leaves the server before the POST reply but travels
+      // separately. Give it a moment to catch up before showing the result.
+      speakerEditSettle = setTimeout(() => {
+        speakerEditSettle = null;
+        takeSpeakerSettings();
+        speaking.draw();
+      }, 150);
+    };
+    // Preserve the order of edits even when HTTP would use separate sockets.
+    speakerEdits = speakerEdits.then(() => speaking.wanted && act("speaker", change)).then(answered, answered);
+  }
+  speaking.draw();
+}
+
+function drawSpeakerButton() {
+  parts.speaker.hidden = !player.state.speakers;
+  if (player.state.speakers) void decoder.supported();
+  parts.speaker.classList.toggle("on", speaking.wanted);
+  parts.speaker.classList.toggle("asks", !!speaking.event?.tooQuiet);
+  parts.speaker.setAttribute("aria-pressed", String(speaking.wanted));
+}
+
+function speakerSheet() {
+  asked += 1;
+  const toggle = el("button.button", { type: "button", onclick: () => speaking.wanted ? stopSpeaker() : startSpeaker() });
+  const status = el("p.sheet-note", { role: "status" });
+  let toldQuiet = false;
+  const quietText = el("p");
+  const recheck = el("button.button", { type: "button", onclick: async () => {
+    recheck.disabled = true;
+    await act("speaker/calibrate");
+    speaking.draw();
+  } }, t("Check again"));
+  const quiet = el(".too-quiet", { role: "status" }, quietText, recheck);
+  const test = el("button.quiet-button", { type: "button", onclick: () => speaker.playTest() }, icon("music_note"), t("Play a test sound"));
+  const places = ROOM.map((place) => el("button.place", {
+    type: "button", onclick: () => setSpeaker({ place }),
+  }, placeName(place)));
+  const offset = slider(t("Correction"), (value) => { shown.textContent = signed(value); }, (value) => setSpeaker({ offsetMs: value }));
+  const shown = el("output");
+  const signed = (value) => t("%1 ms", (value > 0 ? "+" : "") + Math.round(value));
+  offset.min = -OFFSET_MAX;
+  offset.max = OFFSET_MAX;
+  const nudge = (name, label, by) => iconButton(name, label, () =>
+    setSpeaker({ offsetMs: Math.max(-OFFSET_MAX, Math.min(OFFSET_MAX, speaking.saved.offsetMs + by)) }));
+  speaking.draw = () => {
+    if (!sheet.contains(toggle)) return;
+    test.hidden = !speaking.wanted;
+    test.disabled = !!speaking.event?.calibrating;
+    toggle.textContent = speaking.wanted ? t("Stop") : t("Play on this device");
+    status.textContent = !speaking.wanted
+      ? speaking.invited ? t("The player asks this device to play the music too. The browser needs a tap for that.")
+        : t("The music plays here too, together with the player. Keep this page open.")
+      : { playing: t("Playing together with the player"), silent: t("Nothing is playing") }[speaking.state.status] || t("Getting in step…");
+    const { tooQuiet = false, calibrating = false } = speaking.event || {};
+    toldQuiet = speaking.wanted && (toldQuiet || tooQuiet);
+    quiet.hidden = !toldQuiet;
+    recheck.hidden = !tooQuiet;
+    quietText.textContent = !tooQuiet ? t("Loud enough now") : calibrating
+      ? t("Checking… The speakers play all at once.")
+      : t("This device is too quiet next to the others. Turn up its own volume and check again.");
+    recheck.disabled = calibrating;
+    places.forEach((button, i) => {
+      const chosen = ROOM[i] === speaking.saved.place;
+      button.classList.toggle("selected", chosen);
+      button.setAttribute("aria-pressed", String(chosen));
+    });
+    if (!offset.held()) {
+      offset.show(speaking.saved.offsetMs);
+      shown.textContent = signed(speaking.saved.offsetMs);
+    }
+  };
+  openSheet(
+    el("h2.sheet-title", {}, t("This device as a speaker")),
+    quiet,
+    status,
+    el(".sheet-body", {}, toggle, test),
+    el("h3.sheet-label", {}, t("Place in the room")),
+    el(".room", {}, ...places),
+    el("h3.sheet-label", {}, t("Correction"), shown),
+    el(".offset", {}, nudge("remove", t("Earlier"), -5), offset, nudge("add", t("Later"), 5)),
+    el("p.sheet-note", {}, t("If this speaker is heard late, move towards the minus until the echo is gone. Bluetooth speakers need it.")));
+  speaking.draw();
+}
+
 // --- what the app tells
 let stream = null;
 let failures = 0;
@@ -1560,9 +1806,14 @@ function onEvent(name, data) {
   if (name === "player") {
     player.state = data;
     player.at = performance.now();
+    speaker.setMediaTitle(data.track ? [data.track.title, names(data.track.artists)].filter(Boolean).join(" — ") : "");
     drawPlayer();
   } else if (name === "queue") {
     queue.update(data);
+  } else if (name === "speaker") {
+    onSpeaker(data);
+  } else if (name === "speaker-ask") {
+    onSpeakerAsk();
   } else if (name === "kicked") {
     if (data.reason === "blocked") blocked();
     else disconnected();
@@ -1606,6 +1857,7 @@ async function listen(manual = false) {
   // Another one took its place already.
   if (stream !== abort || over) return;
   failures += 1;
+  if (failures === 1) speaker.telemetry.event("connection-lost");
   if (failures > 1) offline();
   if (failures > 1) findElsewhere();
   retry = setTimeout(() => listen(false), RETRY_MS[Math.min(failures, RETRY_MS.length) - 1]);
@@ -1614,8 +1866,11 @@ async function listen(manual = false) {
 function online() {
   const was = failures;
   failures = 0;
+  if (was) speaker.telemetry.event("connected");
   $("offline").hidden = true;
   if (was) queue.reload();
+  // Leaving goes with the connection; the sound here goes on meanwhile.
+  if (speaking.wanted) joinSpeakers().then((joined) => { if (!joined) onSpeaker({ on: false }); });
   get("/api/hello").then((hello) => {
     hosts = hello.hosts || [];
     if (Array.isArray(hello.animals) && hello.animals.length) {
@@ -1655,7 +1910,8 @@ async function findElsewhere() {
 }
 
 // A phone stops a page that's out of sight, and what it was told.
-document.addEventListener("visibilitychange", () => { if (!document.hidden) listen(false); });
+// As a speaker it's kept running, and a new connection would only break the sound.
+document.addEventListener("visibilitychange", () => { if (!document.hidden && speaking.state.status !== "playing") listen(false); });
 addEventListener("online", () => listen(false));
 // Another link opened in this tab.
 addEventListener("hashchange", () => { if (location.hash.slice(1) !== key) location.reload(); });
@@ -1665,7 +1921,7 @@ function expired() {
   stream?.abort();
   clearTimeout(retry);
   try { localStorage.removeItem(KEY_STORE); } catch { /* none there */ }
-  notice(t("This link doesn't work any more"), t("Scan the code in CloudMus again: Settings, Web remote."));
+  notice(t("This link doesn't work any more"), t("Scan the code in CloudMus again: Settings, Remote and speakers."));
 }
 function disconnected() {
   over = true;
@@ -1690,6 +1946,7 @@ function blocked() {
   notice(t("Access blocked"), t("The owner blocked this device from controlling CloudMus."));
 }
 function notice(title, text, extra) {
+  stopSpeaker(false);
   $("app").hidden = true;
   sheet.close();
   viewer.box.close();
@@ -1714,7 +1971,7 @@ async function start() {
     $(id).setAttribute("aria-label", label);
   }
   if (!key) {
-    notice(t("Open the remote by its code"), t("Scan the code in CloudMus: Settings, Web remote."));
+    notice(t("Open the remote by its code"), t("Scan the code in CloudMus: Settings, Remote and speakers."));
     return;
   }
   $("to-current").append(icon("arrow_downward"));

@@ -74,6 +74,9 @@ jclass bridgeClass = nullptr;
 jclass storageClass = nullptr;
 jclass localAddressesClass = nullptr;
 jmethodID localHostsMethod = nullptr;
+jclass microphonesClass = nullptr;
+jmethodID microphoneInputsMethod = nullptr;
+jmethodID microphoneRefusalMethod = nullptr;
 jmethodID openContentMethod = nullptr;
 jmethodID publishMethod = nullptr;
 jmethodID remuxOpusMethod = nullptr;
@@ -441,24 +444,50 @@ bool isTrackSaved(const QString& subfolder, const QString& baseName)
     return !failed && saved;
 }
 
-QStringList localHosts()
+// A static method's String[], with nothing for a null.
+QStringList callForStrings(jclass owner, jmethodID method, const char* what)
 {
     JNIEnv* env = Android::Jni::env();
-    const auto array = static_cast<jobjectArray>(env->CallStaticObjectMethod(localAddressesClass, localHostsMethod));
-    if (Android::Jni::checkException(env, "LocalAddresses.hosts") || array == nullptr)
+    const auto array = static_cast<jobjectArray>(env->CallStaticObjectMethod(owner, method));
+    if (Android::Jni::checkException(env, what) || array == nullptr)
         return {};
-    QStringList hosts;
+    QStringList strings;
     const jsize count = env->GetArrayLength(array);
-    hosts.reserve(count);
+    strings.reserve(count);
     for (jsize i = 0; i < count; ++i) {
         auto item = static_cast<jstring>(env->GetObjectArrayElement(array, i));
         if (item != nullptr) {
-            hosts.append(toQString(env, item));
+            strings.append(toQString(env, item));
             env->DeleteLocalRef(item);
         }
     }
     env->DeleteLocalRef(array);
-    return hosts;
+    return strings;
+}
+
+QStringList localHosts() { return callForStrings(localAddressesClass, localHostsMethod, "LocalAddresses.hosts"); }
+
+// Microphones.java gives four strings for each.
+QVariantList microphoneInputs()
+{
+    const QStringList found = callForStrings(microphonesClass, microphoneInputsMethod, "Microphones.inputs");
+    QVariantList inputs;
+    for (qsizetype i = 0; i + 3 < found.size(); i += 4) {
+        inputs.append(QVariantMap { { QStringLiteral("nativeId"), found[i].toInt() }, { QStringLiteral("id"), found[i + 1] },
+            { QStringLiteral("name"), found[i + 2] }, { QStringLiteral("bluetooth"), !found[i + 3].isEmpty() } });
+    }
+    return inputs;
+}
+
+QString microphoneRefusal()
+{
+    JNIEnv* env = Android::Jni::env();
+    const auto reason = static_cast<jstring>(env->CallStaticObjectMethod(microphonesClass, microphoneRefusalMethod));
+    if (Android::Jni::checkException(env, "Microphones.refusal") || reason == nullptr)
+        return {};
+    const QString text = toQString(env, reason);
+    env->DeleteLocalRef(reason);
+    return text;
 }
 
 void reportRemote(App::MobileCore& core)
@@ -580,6 +609,8 @@ void runCore(QString filesDir, QString cacheDir, QString libraryDir, QString nat
             Android::Jni::checkException(env, "CoreBridge.setMediaVolume");
         },
     });
+    core.remoteControl().setCalibrationCapture(
+        WebRemote::MicrophoneCapture::create({ microphoneInputs, microphoneRefusal }));
     // Without it no stream or cover loads, and nothing else says why.
     qInfo() << "TLS:" << QSslSocket::activeBackend() << QSslSocket::supportsSsl()
             << QSslSocket::sslLibraryVersionString();
@@ -751,6 +782,15 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*)
     env->DeleteLocalRef(addresses);
     localHostsMethod = env->GetStaticMethodID(localAddressesClass, "hosts", "()[Ljava/lang/String;");
     if (Android::Jni::checkException(env, "LocalAddresses.hosts"))
+        return JNI_ERR;
+    jclass microphones = env->FindClass("app/cloudmus/mobile/Microphones");
+    if (Android::Jni::checkException(env, "FindClass Microphones") || !microphones)
+        return JNI_ERR;
+    microphonesClass = static_cast<jclass>(env->NewGlobalRef(microphones));
+    env->DeleteLocalRef(microphones);
+    microphoneInputsMethod = env->GetStaticMethodID(microphonesClass, "inputs", "()[Ljava/lang/String;");
+    microphoneRefusalMethod = env->GetStaticMethodID(microphonesClass, "refusal", "()Ljava/lang/String;");
+    if (Android::Jni::checkException(env, "Microphones"))
         return JNI_ERR;
     onReadyMethod = env->GetStaticMethodID(bridgeClass, "onCoreReady", "()V");
     onStoppedMethod = env->GetStaticMethodID(bridgeClass, "onStopped", "()V");

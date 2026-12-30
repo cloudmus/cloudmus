@@ -55,6 +55,7 @@
 #include "Debounce.h"
 #include "DownloadPaths.h"
 #include "DownloadsPanel.h"
+#include "SpeakersPanel.h"
 #include "EmptyStatePlaceholder.h"
 #include "HeroPanel.h"
 #include "Icons.h"
@@ -801,6 +802,26 @@ void MainWindow::bindNowPlaying()
     });
     showDownloads();
     connect(nowPlayingBar_, &NowPlayingBar::playlistsClicked, this, &MainWindow::showPlaylistsMenu);
+    connect(nowPlayingBar_, &NowPlayingBar::speakersClicked, this,
+        [this](QWidget* button) {
+            auto* panel = new SpeakersPanel(remoteControl_, this);
+            // Queued: the dialog runs its own loop, and the panel is still closing.
+            connect(
+                panel, &SpeakersPanel::settingsRequested, this,
+                [this]() { showSettingsDialog(QStringLiteral("remote")); }, Qt::QueuedConnection);
+            panel->popup(button);
+        });
+    const auto showSpeakers = [this]() {
+        nowPlayingBar_->setSpeakersState(remoteControl_.enabled() && remoteControl_.speakersAllowed(),
+            remoteControl_.speakers().size() > 1,
+            remoteControl_.speakerTrouble());
+    };
+    connect(&remoteControl_, &ViewModel::RemoteControl::enabledChanged, this, showSpeakers);
+    connect(&remoteControl_, &ViewModel::RemoteControl::speakersAllowedChanged, this, showSpeakers);
+    connect(&remoteControl_, &ViewModel::RemoteControl::speakersChanged, this, showSpeakers);
+    connect(&remoteControl_, &ViewModel::RemoteControl::speakerLoadsChanged, this, showSpeakers);
+    connect(&remoteControl_, &ViewModel::RemoteControl::syncCheckHintChanged, this, showSpeakers);
+    showSpeakers();
 
     // ...and what it says is shown: the toolbar, the hero panel (the
     // playing track; once playback stops, the active playlist again) and

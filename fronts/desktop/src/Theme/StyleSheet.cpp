@@ -290,10 +290,11 @@ QString progressBarBlock(const Palette& p)
 }
 QProgressBar[themed="true"]::chunk { background: %2; }
 QProgressBar[themed="true"][nearlyFull="true"]::chunk { background: %3; }
+QProgressBar[themed="true"][level="true"]::chunk { background: %5; }
 QProgressBar[themed="true"][meter="true"],
 QProgressBar[themed="true"][meter="true"]::chunk { border-radius: %4px; })")
         .arg(hex(p.surface300), hex(p.accent), hex(p.danger))
-        .arg(QString::number(Metrics::meterHeight / 2));
+        .arg(QString::number(Metrics::meterHeight / 2), hex(p.inkSecondary));
 }
 
 QString sidebarTreeBlock(const Palette& p)
@@ -364,6 +365,8 @@ QString trackListBlock(const Palette& p)
 // app dialog (Ui::SettingsDialog, Ui::AboutDialog, and any future one)
 // calls `setProperty("themed", true)` in its constructor; native/system
 // dialogs never set it and stay fully native as intended.
+// The controls in one (checkboxes, combo and spin boxes, hints) go by
+// `themedControls`, which a popup panel that has some sets as well.
 //
 // surface100 (the same "chrome" tone as the toolbar/sidebar) for the
 // dialog's own window background: a utility window like Settings/About
@@ -389,24 +392,24 @@ QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus { border: 1px solid %8; }
 QLineEdit[variant="filter"] { padding: %7px %7px; border-radius: %12px; }
 /* A field that can't be used sinks back into the surface under it. */
 QLineEdit:disabled, QTextEdit:disabled, QPlainTextEdit:disabled { background: %1; color: %13; }
-QDialog[themed="true"] QCheckBox { spacing: %7px; color: %2; }
-QDialog[themed="true"] QCheckBox::indicator {
+*[themedControls="true"] QCheckBox { spacing: %7px; color: %2; }
+*[themedControls="true"] QCheckBox::indicator {
     width: 16px; height: 16px;
     border-radius: %5px;
     border: 1px solid %10;
     background: %3;
 }
-QDialog[themed="true"] QCheckBox::indicator:hover { border-color: %8; }
-QDialog[themed="true"] QCheckBox::indicator:checked {
+*[themedControls="true"] QCheckBox::indicator:hover { border-color: %8; }
+*[themedControls="true"] QCheckBox::indicator:checked {
     background: %8;
     border-color: %8;
     image: url("%11");
 }
 /* Last of the check box rules so they win over hover/checked: no accent on a
    box that can't be toggled. */
-QDialog[themed="true"] QCheckBox:disabled { color: %13; }
-QDialog[themed="true"] QCheckBox::indicator:disabled { background: %1; border-color: %4; }
-QDialog[themed="true"] QCheckBox::indicator:checked:disabled {
+*[themedControls="true"] QCheckBox:disabled { color: %13; }
+*[themedControls="true"] QCheckBox::indicator:disabled { background: %1; border-color: %4; }
+*[themedControls="true"] QCheckBox::indicator:checked:disabled {
     background: %14;
     border-color: %4;
     image: url("%15");
@@ -456,7 +459,7 @@ QString comboBoxBlock(const Palette& p)
     const QString disabledStepUp = iconAssetPath(QStringLiteral("expand_less"), IconColor::Disabled, 12);
     const QString disabledStepDown = iconAssetPath(QStringLiteral("expand_more"), IconColor::Disabled, 12);
 
-    return QStringLiteral(R"(QDialog[themed="true"] QComboBox {
+    return QStringLiteral(R"(*[themedControls="true"] QComboBox {
     background: %1;
     border: 1px solid %2;
     border-radius: %3px;
@@ -464,32 +467,32 @@ QString comboBoxBlock(const Palette& p)
     color: %6;
     combobox-popup: 0;
 }
-QDialog[themed="true"] QComboBox:hover { border-color: %7; }
-QDialog[themed="true"] QComboBox:focus, QDialog[themed="true"] QComboBox:on { border-color: %8; }
-QDialog[themed="true"] QComboBox::drop-down {
+*[themedControls="true"] QComboBox:hover { border-color: %7; }
+*[themedControls="true"] QComboBox:focus, *[themedControls="true"] QComboBox:on { border-color: %8; }
+*[themedControls="true"] QComboBox::drop-down {
     subcontrol-origin: padding;
     subcontrol-position: center right;
     width: 24px;
     border: none;
 }
-QDialog[themed="true"] QComboBox::down-arrow { image: url("%9"); width: 16px; height: 16px; }
-QDialog[themed="true"] QComboBox QAbstractItemView {
+*[themedControls="true"] QComboBox::down-arrow { image: url("%9"); width: 16px; height: 16px; }
+*[themedControls="true"] QComboBox QAbstractItemView {
     background: %1;
     border: 1px solid %2;
     color: %6;
     outline: 0;
     padding: %4px;
 }
-QDialog[themed="true"] QComboBox QAbstractItemView::item {
+*[themedControls="true"] QComboBox QAbstractItemView::item {
     min-height: 28px;
     padding: 0px %5px;
     border-radius: %3px;
 }
-QDialog[themed="true"] QComboBox QAbstractItemView::item:hover { background: %10; }
-QDialog[themed="true"] QComboBox QAbstractItemView::item:selected { background: %11; color: %8; }
-QDialog[themed="true"] QLabel[hint="true"] { color: %12; }
-QDialog[themed="true"] QLabel[error="true"] { color: %8; }
-QDialog[themed="true"] QAbstractSpinBox {
+*[themedControls="true"] QComboBox QAbstractItemView::item:hover { background: %10; }
+*[themedControls="true"] QComboBox QAbstractItemView::item:selected { background: %11; color: %8; }
+*[themedControls="true"] QLabel[hint="true"] { color: %12; }
+*[themedControls="true"] QLabel[error="true"] { color: %8; }
+*[themedControls="true"] QAbstractSpinBox {
     background: %1;
     border: 1px solid %2;
     border-radius: %3px;
@@ -497,50 +500,50 @@ QDialog[themed="true"] QAbstractSpinBox {
     padding-right: 24px;
     color: %6;
 }
-QDialog[themed="true"] QAbstractSpinBox:hover { border-color: %7; }
-QDialog[themed="true"] QAbstractSpinBox:focus { border-color: %8; }
-QDialog[themed="true"] QAbstractSpinBox::up-button, QDialog[themed="true"] QAbstractSpinBox::down-button {
+*[themedControls="true"] QAbstractSpinBox:hover { border-color: %7; }
+*[themedControls="true"] QAbstractSpinBox:focus { border-color: %8; }
+*[themedControls="true"] QAbstractSpinBox::up-button, *[themedControls="true"] QAbstractSpinBox::down-button {
     subcontrol-origin: border;
     width: 20px;
     margin-right: 1px;
     border: none;
     background: transparent;
 }
-QDialog[themed="true"] QAbstractSpinBox::up-button {
+*[themedControls="true"] QAbstractSpinBox::up-button {
     subcontrol-position: top right;
     margin-top: 1px;
     border-top-right-radius: %3px;
 }
-QDialog[themed="true"] QAbstractSpinBox::down-button {
+*[themedControls="true"] QAbstractSpinBox::down-button {
     subcontrol-position: bottom right;
     margin-bottom: 1px;
     border-bottom-right-radius: %3px;
 }
-QDialog[themed="true"] QAbstractSpinBox::up-button:hover, QDialog[themed="true"] QAbstractSpinBox::down-button:hover {
+*[themedControls="true"] QAbstractSpinBox::up-button:hover, *[themedControls="true"] QAbstractSpinBox::down-button:hover {
     background: %10;
 }
-QDialog[themed="true"] QAbstractSpinBox::up-button:pressed,
-QDialog[themed="true"] QAbstractSpinBox::down-button:pressed { background: %11; }
-QDialog[themed="true"] QAbstractSpinBox::up-arrow { image: url("%13"); width: 12px; height: 12px; }
-QDialog[themed="true"] QAbstractSpinBox::down-arrow { image: url("%14"); width: 12px; height: 12px; }
+*[themedControls="true"] QAbstractSpinBox::up-button:pressed,
+*[themedControls="true"] QAbstractSpinBox::down-button:pressed { background: %11; }
+*[themedControls="true"] QAbstractSpinBox::up-arrow { image: url("%13"); width: 12px; height: 12px; }
+*[themedControls="true"] QAbstractSpinBox::down-arrow { image: url("%14"); width: 12px; height: 12px; }
 /* Disabled, after everything they override: the same sunken field as a
    disabled QLineEdit (dialogsBlock()), fainter arrows, and no hover. A spin
    box's arrow is also "off" at the end of its range. */
-QDialog[themed="true"] QComboBox:disabled, QDialog[themed="true"] QAbstractSpinBox:disabled {
+*[themedControls="true"] QComboBox:disabled, *[themedControls="true"] QAbstractSpinBox:disabled {
     background: %15;
     border-color: %2;
     color: %16;
 }
-QDialog[themed="true"] QComboBox::down-arrow:disabled { image: url("%17"); }
-QDialog[themed="true"] QAbstractSpinBox::up-arrow:disabled, QDialog[themed="true"] QAbstractSpinBox::up-arrow:off {
+*[themedControls="true"] QComboBox::down-arrow:disabled { image: url("%17"); }
+*[themedControls="true"] QAbstractSpinBox::up-arrow:disabled, *[themedControls="true"] QAbstractSpinBox::up-arrow:off {
     image: url("%18");
 }
-QDialog[themed="true"] QAbstractSpinBox::down-arrow:disabled,
-QDialog[themed="true"] QAbstractSpinBox::down-arrow:off { image: url("%19"); }
-QDialog[themed="true"] QAbstractSpinBox::up-button:disabled, QDialog[themed="true"] QAbstractSpinBox::up-button:off,
-QDialog[themed="true"] QAbstractSpinBox::down-button:disabled,
-QDialog[themed="true"] QAbstractSpinBox::down-button:off { background: transparent; }
-QDialog[themed="true"] QLabel[hint="true"]:disabled, QDialog[themed="true"] QLabel[error="true"]:disabled {
+*[themedControls="true"] QAbstractSpinBox::down-arrow:disabled,
+*[themedControls="true"] QAbstractSpinBox::down-arrow:off { image: url("%19"); }
+*[themedControls="true"] QAbstractSpinBox::up-button:disabled, *[themedControls="true"] QAbstractSpinBox::up-button:off,
+*[themedControls="true"] QAbstractSpinBox::down-button:disabled,
+*[themedControls="true"] QAbstractSpinBox::down-button:off { background: transparent; }
+*[themedControls="true"] QLabel[hint="true"]:disabled, *[themedControls="true"] QLabel[error="true"]:disabled {
     color: %16;
 })")
         .arg(hex(p.surface200), hex(p.border), QString::number(Radius::sm), QString::number(Spacing::space1),

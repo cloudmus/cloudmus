@@ -5,7 +5,10 @@ import QtQuick.Layouts
 // a new key when old links should stop working.
 SettingsSubpage {
     id: page
-    title: qsTr("Web remote")
+    title: qsTr("Remote and speakers")
+
+    // To the sheet with the speakers.
+    signal speakersRequested()
 
     readonly property QtObject remote: backend ? backend.remoteControl : null
     readonly property bool remoteEnabled: remote !== null && remote.enabled === true
@@ -38,8 +41,8 @@ SettingsSubpage {
     SettingsGroup {
         SettingSwitch {
             objectName: "remoteEnabled"
-            title: qsTr("Let devices on this network control the music")
-            description: qsTr("Anyone who scans the code or gets the link can play, skip and change the queue. Your playlists and likes aren't shown.")
+            title: qsTr("Let devices on this network connect")
+            description: qsTr("A phone or a computer that scans the code or opens the link becomes a remote: it can play, skip and change the queue. If you allow it below, it's a speaker too. Your playlists and likes aren't shown.")
             checked: page.remoteEnabled
             onToggled: (checked) => { if (page.remote) page.remote.setEnabled(checked) }
         }
@@ -126,6 +129,44 @@ SettingsSubpage {
                 color: Theme.inkSecondary
                 font.pixelSize: Theme.fontSmall
             }
+        }
+        SettingSwitch {
+            objectName: "remoteSpeakers"
+            shown: page.remoteEnabled
+            title: qsTr("Let guests play the sound on their devices")
+            description: qsTr("Phones and computers with the remote open can play the music together with this device, each as a speaker in the room.")
+            checked: page.remote !== null && page.remote.speakersAllowed === true
+            onToggled: (checked) => { if (page.remote) page.remote.setSpeakersAllowed(checked) }
+        }
+        SettingsCell {
+            shown: page.remoteEnabled && page.remote.speakersAllowed === true
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.padding
+                SettingText {
+                    title: qsTr("Sound for the speakers")
+                    description: qsTr("Opus sounds the same to most ears and takes a third of the network FLAC does.")
+                }
+                AppComboBox {
+                    objectName: "remoteSpeakerFormat"
+                    Layout.fillWidth: false
+                    Layout.preferredWidth: Math.min(Theme.dp(180), page.width * 0.45)
+                    readonly property var choices: page.remote && page.remote.speakerFormats ? page.remote.speakerFormats : []
+                    model: choices
+                    textRole: "name"
+                    valueRole: "id"
+                    currentIndex: Math.max(0, choices.findIndex((choice) => choice.id === page.remote.speakerFormat))
+                    onActivated: (index) => page.remote.setSpeakerFormat(choices[index].id)
+                }
+            }
+        }
+        // The player's button leads there too, on a phone; a head unit has only this.
+        SettingsRow {
+            objectName: "remoteSpeakerRoom"
+            shown: page.remoteEnabled && page.remote.speakersAllowed === true
+            text: qsTr("Speakers")
+            subtitle: qsTr("Who plays what in the room, how loud, and adjusting by microphone.")
+            onClicked: page.speakersRequested()
         }
         SettingStepper {
             objectName: "remoteActivitySeconds"

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>CloudMus speaker latency</title>
+<style>
+  body { font: 1.1rem system-ui, sans-serif; margin: 1.5rem auto; padding: 0 1rem; max-width: 35rem; }
+  h1 { font-size: 2rem; }
+  #device { font-size: 4rem; line-height: 1; }
+  button { font: inherit; padding: .65rem; margin: .2rem; }
+</style>
+<h1>CloudMus speaker latency</h1>
+<p id="device" aria-live="polite">Connecting…</p>
+<p>Keep this page visible and your screen on for the whole run.</p>
+<button id="start" disabled>Start</button>
+<button id="pause" disabled>Pause</button>
+<button id="reconnect" disabled>Speaker reconnected</button>
+<p><label><input id="noise" type="checkbox" checked> Keep speaker awake with quiet noise</label></p>
+<p id="status" role="status">Waiting for the server</p>
+<p id="clock">Synchronizing clock…</p>
+<script type="module" src="/page.js"></script>

@@ -142,6 +142,12 @@ void ThemedSlider::setBufferedValue(int value, bool repaint)
         update();
 }
 
+void ThemedSlider::setValueShownDisabled(bool shown)
+{
+    valueShownDisabled_ = shown;
+    update();
+}
+
 void ThemedSlider::paintEvent(QPaintEvent*)
 {
     QStyleOptionSlider opt;
@@ -154,7 +160,8 @@ void ThemedSlider::paintEvent(QPaintEvent*)
     const bool focusRing = hasFocus() && Theme::focusVisible(this);
     const bool accent = scheme_ == Scheme::Accent;
     const QColor groove = accent ? Theme::progressTrough() : mix(pal.border, pal.borderStrong, t);
-    const QColor fill = accent ? mix(pal.accent, pal.accentHover, t) : mix(pal.inkSecondary, pal.ink, t);
+    const QColor fill = !isEnabled() ? pal.inkTertiary
+        : accent ? mix(pal.accent, pal.accentHover, t) : mix(pal.inkSecondary, pal.ink, t);
 
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
@@ -169,7 +176,7 @@ void ThemedSlider::paintEvent(QPaintEvent*)
     painter.setBrush(groove);
     painter.drawRoundedRect(grooveF, radius, radius);
 
-    if (!isEnabled())
+    if (!isEnabled() && !valueShownDisabled_)
         return;
 
     if (bufferedValue_ > minimum() && maximum() > minimum()) {
@@ -193,7 +200,7 @@ void ThemedSlider::paintEvent(QPaintEvent*)
     const qreal handleScale = (handleVisibility_ == HandleVisibility::Always || focusRing) ? 1.0 : t;
     if (handleScale <= 0.0)
         return;
-    QColor handleColor = pal.ink;
+    QColor handleColor = isEnabled() ? pal.ink : pal.inkSecondary;
     handleColor.setAlphaF(handleColor.alphaF() * handleScale);
     const qreal handleRadius = Theme::Metrics::sliderHandleDiameter / 2.0 * handleScale;
     painter.setBrush(handleColor);

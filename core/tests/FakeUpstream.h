@@ -51,20 +51,20 @@ public:
     }
 
     // A WAV of silence: something mpv plays, and nobody hears.
-    static QByteArray silence(int seconds)
+    static QByteArray silence(int seconds, quint32 rate = 8000, quint16 channels = 1)
     {
-        const quint32 samples = 8000 * quint32(seconds);
+        const quint32 bytes = rate * quint32(seconds) * channels * 2;
         QByteArray wave;
         QDataStream stream(&wave, QIODevice::WriteOnly);
         stream.setByteOrder(QDataStream::LittleEndian);
         stream.writeRawData("RIFF", 4);
-        stream << quint32(36 + samples * 2);
+        stream << quint32(36 + bytes);
         stream.writeRawData("WAVEfmt ", 8);
-        stream << quint32(16) << quint16(1) << quint16(1) << quint32(8000) << quint32(16000) << quint16(2)
-               << quint16(16);
+        stream << quint32(16) << quint16(1) << channels << rate << quint32(rate * channels * 2)
+               << quint16(channels * 2) << quint16(16);
         stream.writeRawData("data", 4);
-        stream << quint32(samples * 2);
-        return wave + QByteArray(samples * 2, '\0');
+        stream << bytes;
+        return wave + QByteArray(bytes, '\0');
     }
 
     // Answers the requests for `path` that were held back, and stops

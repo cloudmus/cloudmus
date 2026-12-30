@@ -79,6 +79,20 @@ public:
     QString sidebarSelection() const;
     void setSidebarSelection(const QString& key);
 
+    QString webRemoteSpeakerFormat() const;
+    void setWebRemoteSpeakerFormat(const QString& name);
+    QString webRemoteSpeakerPlace() const;
+    void setWebRemoteSpeakerPlace(const QString& place);
+    double webRemoteSpeakerOffsetMs() const;
+    void setWebRemoteSpeakerOffsetMs(double ms);
+    int webRemoteSpeakerTrim() const;
+    void setWebRemoteSpeakerTrim(int percent);
+    QString webRemoteMicrophone() const;
+    void setWebRemoteMicrophone(const QString& id);
+    bool webRemoteSyncCheck() const;
+    void setWebRemoteSyncCheck(bool on);
+    bool webRemoteSpeakersAllowed() const;
+    void setWebRemoteSpeakersAllowed(bool allowed);
     bool webRemoteEnabled() const;
     void setWebRemoteEnabled(bool enabled);
     QString webRemoteKey() const;

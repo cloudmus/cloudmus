@@ -8,6 +8,9 @@ Slider {
     id: control
 
     property string bubbleText
+    property color fillColor: Theme.accent
+    property color handleColor: fillColor
+    property color troughColor: Theme.surface300
 
     Layout.fillWidth: true
     implicitHeight: Theme.touch
@@ -21,13 +24,13 @@ Slider {
         Rectangle {
             anchors.fill: parent
             radius: height / 2
-            color: Theme.surface300
+            color: control.troughColor
         }
         Rectangle {
             width: control.visualPosition * parent.width
             height: parent.height
             radius: height / 2
-            color: Theme.accent
+            color: control.fillColor
         }
     }
     handle: Rectangle {
@@ -36,7 +39,7 @@ Slider {
         width: Theme.dp(22)
         height: Theme.dp(22)
         radius: width / 2
-        color: Theme.accent
+        color: control.handleColor
     }
 
     ToolTip {

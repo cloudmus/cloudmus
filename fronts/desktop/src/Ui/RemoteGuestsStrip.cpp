@@ -9,6 +9,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QSet>
 #include <QVariantAnimation>
 #include <QWheelEvent>
 
@@ -36,6 +37,7 @@ constexpr int kLiftHeadroom = 14;
 constexpr int kPadX = 4;
 constexpr int kPadBottom = 4;
 constexpr int kGroupIconSize = 30;
+constexpr int kMarkSize = 17;
 constexpr qreal kLiftOffsetY = 0.0;
 constexpr qreal kLiftScale = 1.42;
 constexpr qreal kHoverScale = 1.12;
@@ -72,8 +74,31 @@ QFont emojiFont()
     return font;
 }
 
+// At the lower right of a badge: this guest plays the sound along; red while
+// the network doesn't keep up. `shown`: 0..1, as it comes and goes.
+struct SpeakerMark {
+    qreal shown = 0.0;
+    bool strained = false;
+};
+
+void paintSpeakerMark(QPainter& painter, const QRectF& badge, const SpeakerMark& mark)
+{
+    if (mark.shown <= 0.01)
+        return;
+    const qreal side = kMarkSize * mark.shown;
+    const QPointF center(badge.right() - kMarkSize / 2.0, badge.bottom() - kMarkSize / 2.0);
+    painter.setPen(QPen(QColor(255, 255, 255, 100), 1));
+    painter.setBrush(mark.strained ? Theme::palette().danger : QColor(0, 0, 0, 204));
+    painter.drawEllipse(center, side / 2, side / 2);
+    const int glyph = qRound(side * 0.68);
+    if (glyph > 0) {
+        Theme::iconWithColor(QStringLiteral("speaker"), QColor(255, 255, 255), glyph)
+            .paint(&painter, QRect(qRound(center.x() - glyph / 2.0), qRound(center.y() - glyph / 2.0), glyph, glyph));
+    }
+}
+
 void paintBadge(QPainter& painter, const QRectF& rect, const QString& emoji, qreal scale, qreal opacity,
-    bool highlighted, bool active, bool onSurface = false)
+    bool highlighted, const SpeakerMark& mark, bool onSurface = false)
 {
     if (opacity <= 0.001)
         return;
@@ -91,14 +116,14 @@ void paintBadge(QPainter& painter, const QRectF& rect, const QString& emoji, qre
         painter.drawRoundedRect(rect.adjusted(1, 1, -1, -1), Theme::Radius::md, Theme::Radius::md);
     }
 
-    Q_UNUSED(active);
     painter.setFont(emojiFont());
     painter.setPen(onSurface ? pal.ink : QColor(255, 255, 255));
     painter.drawText(rect, Qt::AlignCenter, emoji);
+    paintSpeakerMark(painter, rect, mark);
     painter.restore();
 }
 
-void paintGroupIcon(QPainter& painter, const QRectF& rect, qreal scale, qreal opacity)
+void paintGroupIcon(QPainter& painter, const QRectF& rect, qreal scale, qreal opacity, const SpeakerMark& mark)
 {
     if (opacity <= 0.001 || scale <= 0.01)
         return;
@@ -111,6 +136,7 @@ void paintGroupIcon(QPainter& painter, const QRectF& rect, qreal scale, qreal op
     const QRect iconRect(qRound(center.x() - kGroupIconSize / 2.0), qRound(center.y() - kGroupIconSize / 2.0),
         kGroupIconSize, kGroupIconSize);
     Theme::iconWithColor(QStringLiteral("group"), QColor(255, 255, 255), kGroupIconSize).paint(&painter, iconRect);
+    paintSpeakerMark(painter, rect, mark);
     painter.restore();
 }
 
@@ -311,7 +337,8 @@ protected:
                 badgeScale *= kHoverScale;
 
             const QRectF drawRect = rect.translated(0, -lift * kLiftOffsetY);
-            paintBadge(painter, drawRect, guest.emoji, badgeScale, badgeOpacity, hovered, isActive,
+            paintBadge(painter, drawRect, guest.emoji, badgeScale, badgeOpacity, hovered,
+                { guest.speaker.current, guest.strained },
                 /*onSurface=*/progress_ > 0.35);
         }
         painter.restore();
@@ -528,6 +555,8 @@ RemoteGuestsStrip::RemoteGuestsStrip(ViewModel::RemoteControl& remote, QWidget* 
     connect(&tickTimer_, &QTimer::timeout, this, &RemoteGuestsStrip::tickAnimations);
 
     connect(&remote_, &ViewModel::RemoteControl::connectedGuestsChanged, this, &RemoteGuestsStrip::syncGuests);
+    connect(&remote_, &ViewModel::RemoteControl::speakersChanged, this, &RemoteGuestsStrip::syncSpeakers);
+    connect(&remote_, &ViewModel::RemoteControl::speakerLoadsChanged, this, &RemoteGuestsStrip::syncSpeakers);
     connect(&remote_, &ViewModel::RemoteControl::guestActivity, this, &RemoteGuestsStrip::onGuestActivity);
     connect(&Theme::notifier(), &Theme::Notifier::changed, this, [this]() {
         update();
@@ -709,8 +738,29 @@ void RemoteGuestsStrip::syncGuests()
         lastSizeHint_ = hint;
         emit sizeHintChanged();
     }
+    syncSpeakers();
+}
+
+void RemoteGuestsStrip::syncSpeakers()
+{
+    const qint64 now = nowMs();
+    QSet<QString> speakers;
+    const QVariantList members = remote_.speakers();
+    for (const QVariant& item : members)
+        speakers.insert(item.toMap().value(QStringLiteral("id")).toString());
+    const QVariantMap loads = remote_.speakerLoads();
+    bool any = false;
+    for (VisualGuest& g : guests_) {
+        const bool speaker = !g.leaving && speakers.contains(g.id);
+        any |= speaker;
+        g.speaker.animateTo(speaker ? 1.0 : 0.0, now, kEnterAnimMs, QEasingCurve::OutCubic);
+        g.strained = loads.value(g.id).toMap().value(QStringLiteral("strained")).toBool();
+    }
+    groupSpeaker_.animateTo(any ? 1.0 : 0.0, now, kEnterAnimMs, QEasingCurve::OutCubic);
     ensureTicking();
     update();
+    if (tray_ && tray_->isVisible())
+        tray_->update();
 }
 
 void RemoteGuestsStrip::onGuestActivity(const QString& clientId, const QString& emoji, const QString& text)
@@ -778,11 +828,13 @@ void RemoteGuestsStrip::tickAnimations()
     bool anyActive = false;
     anyActive |= groupBlend_.step(now);
     anyActive |= groupHover_.step(now);
+    anyActive |= groupSpeaker_.step(now);
     for (VisualGuest& g : guests_) {
         anyActive |= g.x.step(now);
         anyActive |= g.presence.step(now);
         anyActive |= g.lift.step(now);
         anyActive |= g.hover.step(now);
+        anyActive |= g.speaker.step(now);
     }
     const qsizetype beforeSize = guests_.size();
     guests_.removeIf(
@@ -859,7 +911,8 @@ void RemoteGuestsStrip::paintEvent(QPaintEvent*)
             const qreal scale
                 = lerp(0.5, 1.0, presence) * lerp(0.6, 1.0, rowAlpha) * lerp(1.0, kHoverScale, g.hover.current);
             const QRectF rect = restingBadgeRect(g.x.current);
-            paintBadge(painter, rect, g.emoji, scale, presence * rowAlpha, g.hover.current > 0.5, false);
+            paintBadge(painter, rect, g.emoji, scale, presence * rowAlpha, g.hover.current > 0.5,
+                { g.speaker.current, g.strained });
         }
         for (const int idx : foreground) {
             const VisualGuest& g = guests_[idx];
@@ -867,7 +920,7 @@ void RemoteGuestsStrip::paintEvent(QPaintEvent*)
             const qreal lift = g.lift.current;
             const qreal scale = lerp(0.5, 1.0, presence) * lerp(1.0, kLiftScale, lift);
             const QRectF rect = restingBadgeRect(g.x.current).translated(0, -lift * kLiftOffsetY);
-            paintBadge(painter, rect, g.emoji, scale, presence * rowAlpha, true, true);
+            paintBadge(painter, rect, g.emoji, scale, presence * rowAlpha, true, { g.speaker.current, g.strained });
         }
     }
 
@@ -882,18 +935,21 @@ void RemoteGuestsStrip::paintEvent(QPaintEvent*)
                 activeEmoji = g.emoji;
             }
         }
+        const bool anyStrained = std::any_of(guests_.cbegin(), guests_.cend(),
+            [](const VisualGuest& g) { return !g.leaving && g.strained; });
         const qreal liftClamped = qBound(0.0, activeLift, 1.0);
         const QRectF slotRect = restingBadgeRect(kPadX);
         const qreal baseScale = lerp(0.5, 1.0, groupAlpha) * lerp(1.0, kHoverScale, groupHover_.current);
 
         // People group icon fades/shrinks out while an active animal pops up.
-        paintGroupIcon(painter, slotRect, baseScale * lerp(1.0, 0.45, liftClamped), groupAlpha * (1.0 - liftClamped));
+        paintGroupIcon(painter, slotRect, baseScale * lerp(1.0, 0.45, liftClamped), groupAlpha * (1.0 - liftClamped),
+            { groupSpeaker_.current, anyStrained });
 
         // Active animal pops in and jumps upward in place of the group icon.
         if (activeLift > 0.01 && !activeEmoji.isEmpty()) {
             const qreal popScale = lerp(0.45, kLiftScale, activeLift);
             const QRectF liftedRect = slotRect.translated(0, -activeLift * kLiftOffsetY);
-            paintBadge(painter, liftedRect, activeEmoji, popScale, groupAlpha * liftClamped, true, true);
+            paintBadge(painter, liftedRect, activeEmoji, popScale, groupAlpha * liftClamped, true, { });
         }
     }
 }
@@ -1068,6 +1124,14 @@ void RemoteGuestsStrip::showGuestMenu(const QString& clientId, const QPoint& glo
     menuOpen_ = true;
     connect(menu, &QObject::destroyed, this, [this]() { menuOpen_ = false; });
 
+    const auto guest = std::find_if(
+        guests_.cbegin(), guests_.cend(), [&](const VisualGuest& g) { return g.id == clientId; });
+    if (guest != guests_.cend() && remote_.speakersAllowed()) {
+        const bool speaker = guest->speaker.target > 0;
+        menu->addAction(Theme::icon(QStringLiteral("speaker"), Theme::IconColor::Ink, 16),
+            speaker ? tr("Stop playing as a speaker") : tr("Play as a speaker"), this,
+            [this, clientId, speaker]() { remote_.setGuestIsSpeaker(clientId, !speaker); });
+    }
     menu->addAction(Theme::icon(QStringLiteral("logout"), Theme::IconColor::Ink, 16), tr("Disconnect"), this,
         [this, clientId]() { remote_.disconnectGuest(clientId); });
     menu->addAction(Theme::icon(QStringLiteral("block"), Theme::IconColor::Ink, 16), tr("Block"), this,

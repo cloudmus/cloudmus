@@ -1,6 +1,7 @@
 #include "Settings/RemotePage.h"
 
 #include <QCheckBox>
+#include <QComboBox>
 #include <QEvent>
 #include <QFont>
 #include <QHBoxLayout>
@@ -41,7 +42,7 @@ RemotePage::RemotePage(ViewModel::RemoteControl& remote, QObject* parent)
 {
 }
 
-QString RemotePage::title() const { return tr("Web remote"); }
+QString RemotePage::title() const { return tr("Remote and speakers"); }
 
 int RemotePage::estimatedHeight() const { return remote_.enabled() ? 420 : 120; }
 
@@ -55,14 +56,14 @@ QWidget* RemotePage::createWidget(QWidget* parent)
     refreshTimer_->setInterval(kAddressRefreshMs);
     connect(refreshTimer_, &QTimer::timeout, &remote_, &ViewModel::RemoteControl::refreshAddresses);
 
-    enabledCheck_ = new QCheckBox(tr("Let devices on this network control the music"), widget);
+    enabledCheck_ = new QCheckBox(tr("Let devices on this network connect"), widget);
     enabledCheck_->setFont(Theme::font(Theme::TextStyle::Body));
     enabledCheck_->setChecked(remote_.enabled());
     connect(enabledCheck_, &QCheckBox::toggled, this, [this](bool on) { remote_.setEnabled(on); });
 
     auto* description = makeHint(widget,
-        tr("Anyone who scans the code or gets the link can play, skip and change the queue. "
-           "Your playlists and likes aren't shown."));
+        tr("A phone or a computer that scans the code or opens the link becomes a remote: it can play, skip and "
+           "change the queue. If you allow it below, it's a speaker too. Your playlists and likes aren't shown."));
     description->setWordWrap(true);
 
     errorLabel_ = new QLabel(widget);
@@ -142,6 +143,50 @@ QWidget* RemotePage::createWidget(QWidget* parent)
     runningLayout->addLayout(newCodeRow);
     runningLayout->addWidget(firewallHint_);
 
+    // --- guests' devices as speakers (shown while the remote is enabled)
+    speakersSection_ = new QWidget(widget);
+    auto* speakersLayout = new QVBoxLayout(speakersSection_);
+    speakersLayout->setContentsMargins(0, Theme::Spacing::space3, 0, 0);
+    speakersLayout->setSpacing(Theme::Spacing::space1);
+    speakersCheck_ = new QCheckBox(tr("Let guests play the sound on their devices"), speakersSection_);
+    speakersCheck_->setObjectName(QStringLiteral("remoteSpeakers"));
+    speakersCheck_->setFont(Theme::font(Theme::TextStyle::Body));
+    speakersCheck_->setChecked(remote_.speakersAllowed());
+    connect(speakersCheck_, &QCheckBox::toggled, this, [this](bool on) { remote_.setSpeakersAllowed(on); });
+    auto* speakersHint = makeHint(speakersSection_,
+        tr("Phones and computers with the remote open can play the music together with this device, "
+           "each as a speaker in the room. They are set up from the speaker button in the player."));
+    speakersHint->setWordWrap(true);
+    speakersLayout->addWidget(speakersCheck_);
+    speakersLayout->addWidget(speakersHint);
+    formatBox_ = new QWidget(speakersSection_);
+    auto* formatLayout = new QVBoxLayout(formatBox_);
+    formatLayout->setContentsMargins(0, Theme::Spacing::space2, 0, 0);
+    formatLayout->setSpacing(Theme::Spacing::space1);
+    auto* formatRow = new QHBoxLayout;
+    formatRow->setSpacing(Theme::Spacing::space3);
+    auto* formatLabel = new QLabel(tr("Sound for the speakers"), formatBox_);
+    formatLabel->setFont(Theme::font(Theme::TextStyle::Body));
+    formatCombo_ = new QComboBox(formatBox_);
+    formatCombo_->setObjectName(QStringLiteral("remoteSpeakerFormat"));
+    formatCombo_->setFont(Theme::font(Theme::TextStyle::Body));
+    const QVariantList formats = remote_.speakerFormats();
+    for (const QVariant& item : formats) {
+        const QVariantMap format = item.toMap();
+        formatCombo_->addItem(format.value(QStringLiteral("name")).toString(), format.value(QStringLiteral("id")));
+    }
+    connect(formatCombo_, &QComboBox::activated, this,
+        [this](int index) { remote_.setSpeakerFormat(formatCombo_->itemData(index).toString()); });
+    formatRow->addWidget(formatLabel);
+    formatRow->addWidget(formatCombo_);
+    formatRow->addStretch(1);
+    auto* formatHint = makeHint(
+        formatBox_, tr("Opus sounds the same to most ears and takes a third of the network FLAC does."));
+    formatHint->setWordWrap(true);
+    formatLayout->addLayout(formatRow);
+    formatLayout->addWidget(formatHint);
+    speakersLayout->addWidget(formatBox_);
+
     // --- activity notification duration (shown while the remote is enabled)
     activitySection_ = new QWidget(widget);
     auto* activityLayout = new QVBoxLayout(activitySection_);
@@ -190,11 +235,14 @@ QWidget* RemotePage::createWidget(QWidget* parent)
     layout->addWidget(description);
     layout->addWidget(errorLabel_);
     layout->addWidget(runningSection_);
+    layout->addWidget(speakersSection_);
     layout->addWidget(activitySection_);
     layout->addWidget(blockedSection_);
 
     const auto onChange = [this]() { refresh(); };
     connect(&remote_, &ViewModel::RemoteControl::enabledChanged, widget, onChange);
+    connect(&remote_, &ViewModel::RemoteControl::speakersAllowedChanged, widget, onChange);
+    connect(&remote_, &ViewModel::RemoteControl::speakerFormatChanged, widget, onChange);
     connect(&remote_, &ViewModel::RemoteControl::runningChanged, widget, onChange);
     connect(&remote_, &ViewModel::RemoteControl::linksChanged, widget, onChange);
     connect(&remote_, &ViewModel::RemoteControl::shownLinkChanged, widget, onChange);
@@ -233,6 +281,16 @@ void RemotePage::refresh()
     if (enabledCheck_->isChecked() != remote_.enabled()) {
         const QSignalBlocker block(enabledCheck_);
         enabledCheck_->setChecked(remote_.enabled());
+    }
+    if (speakersSection_)
+        speakersSection_->setVisible(remote_.enabled());
+    if (formatBox_) {
+        formatBox_->setVisible(remote_.speakersAllowed());
+        formatCombo_->setCurrentIndex(qMax(0, formatCombo_->findData(remote_.speakerFormat())));
+    }
+    if (speakersCheck_ && speakersCheck_->isChecked() != remote_.speakersAllowed()) {
+        const QSignalBlocker block(speakersCheck_);
+        speakersCheck_->setChecked(remote_.speakersAllowed());
     }
     if (activitySection_)
         activitySection_->setVisible(remote_.enabled());

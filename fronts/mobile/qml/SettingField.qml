@@ -100,7 +100,8 @@ ColumnLayout {
                 objectName: "field_" + field.key
                 visible: field.type === "boolean"
                 checked: field.value === true
-                onToggled: field.changed(field.key, checked)
+                Accessible.name: field.label
+                onToggled: (checked) => field.changed(field.key, checked)
             }
             Stepper {
                 visible: field.type === "integer"

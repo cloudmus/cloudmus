@@ -292,6 +292,9 @@ add_library(cloudmus-ui STATIC
     src/Ui/AlbumAboutPane.cpp
     src/Ui/ArtistPanel.cpp
     src/Ui/SearchPanel.cpp
+    src/Ui/PopupPanel.cpp
+    src/Ui/SpeakerRoom.cpp
+    src/Ui/SpeakersPanel.cpp
     src/Ui/TrackFilterField.cpp
     src/Ui/TileSection.cpp
     src/Ui/SourcePanel.cpp

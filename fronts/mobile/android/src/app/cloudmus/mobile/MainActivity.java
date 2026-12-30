@@ -285,15 +285,17 @@ public class MainActivity extends QtActivity {
         CmLog.i(TAG, "onDestroy, finishing " + isFinishing());
         boolean finishing = isFinishing();
         powerSave.stop();
-        super.onDestroy();
         // The UI is done (swiped away): so is this process, the music has its
         // own. Qt can't start again in a process it ran in, and a new launch that
         // found this one alive stayed on the splash screen for good. Left to exit
         // by itself it also crashed: the static destructors ran under the threads
-        // still going (a destroyed mutex, on the log's thread).
+        // still going (a destroyed mutex, on the log's thread). Not after super:
+        // Qt's waits there for its thread to end, which it never does if the window
+        // takes the closing for Back (Main.qml).
         if (finishing) {
             CmLog.cleanExit();
             android.os.Process.killProcess(android.os.Process.myPid());
         }
+        super.onDestroy();
     }
 }

@@ -141,6 +141,19 @@ public final class UiBridge {
         activity.runOnUiThread(() -> Appearance.setOverAura(activity, !over.isEmpty()));
     }
 
+    // No going dark while something runs that ends with the screen.
+    public static void keepScreenOn(Context context, String on) {
+        if (!(context instanceof android.app.Activity))
+            return;
+        android.app.Activity activity = (android.app.Activity) context;
+        activity.runOnUiThread(() -> {
+            if (!on.isEmpty())
+                activity.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else
+                activity.getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        });
+    }
+
     // Something on the screen is for another device's camera: full brightness,
     // and no going dark. Both are the window's own, so they need no permission
     // and don't hold once the app isn't in front.

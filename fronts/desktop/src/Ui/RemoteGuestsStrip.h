@@ -84,9 +84,12 @@ private:
         AnimValue presence;
         AnimValue lift;
         AnimValue hover;
+        AnimValue speaker; // its mark: it plays the sound along
+        bool strained = false; // the network doesn't keep up with it
     };
 
     void syncGuests();
+    void syncSpeakers();
     void onGuestActivity(const QString& clientId, const QString& emoji, const QString& text);
     void onActivityTimeout(const QString& clientId);
     void tickAnimations();
@@ -115,6 +118,7 @@ private:
     QString pressedGuestId_;
     AnimValue groupBlend_;
     AnimValue groupHover_;
+    AnimValue groupSpeaker_;
     bool hoveredStack_ = false;
     bool pressedStack_ = false;
     bool menuOpen_ = false;

@@ -4,6 +4,7 @@
 #include <QListView>
 #include <QPushButton>
 #include <QTemporaryDir>
+#include <QScopeGuard>
 #include <QTest>
 
 #include "Analytics.h"
@@ -13,6 +14,7 @@
 #include "CoverArtCache.h"
 #include "Downloads.h"
 #include "FakeBackend.h"
+#include "Languages.h"
 #include "Messages.h"
 #include "PlaybackController.h"
 #include "Preload.h"
@@ -21,8 +23,11 @@
 #include "SettingsDialog.h"
 #include "SourceManager.h"
 #include "SourceSession.h"
+#include "Spacing.h"
 #include "TestSupport.h"
 #include "TrackStates.h"
+#include "Translator.h"
+#include "Typography.h"
 
 namespace Tests {
 
@@ -221,7 +226,35 @@ private slots:
     void opensAtTheRemotePage()
     {
         openAt(QStringLiteral("remote"));
-        QTRY_COMPARE(sidebar()->currentIndex().data().toString(), QStringLiteral("Web remote"));
+        QTRY_COMPARE(sidebar()->currentIndex().data().toString(), QStringLiteral("Remote and speakers"));
+    }
+
+    // In every language: the sidebar widens for a long one, up to a point.
+    void theRemotePagesTitleFitsTheSidebar_data()
+    {
+        QTest::addColumn<QString>("code");
+        for (const I18n::Language& language : I18n::supportedLanguages())
+            QTest::newRow(qPrintable(language.code)) << language.code;
+    }
+    void theRemotePagesTitleFitsTheSidebar()
+    {
+        QFETCH(QString, code);
+        I18n::Catalog catalog;
+        if (code != QLatin1String("en"))
+            QVERIFY(catalog.load(QStringLiteral("cloudmus_%1.qm").arg(code), QStringLiteral(":/i18n")));
+        qApp->installTranslator(&catalog);
+        const auto remove = qScopeGuard([&]() { qApp->removeTranslator(&catalog); });
+        openAt(QStringLiteral("remote"));
+        QTRY_VERIFY(sidebar()->currentIndex().isValid());
+        const QString title = sidebar()->currentIndex().data().toString();
+        QCOMPARE(title != QStringLiteral("Remote and speakers"), code != QLatin1String("en"));
+        QFont font = Theme::font(Theme::TextStyle::Body);
+        font.setWeight(QFont::DemiBold);
+        // The icon and the gaps around it: NavItemDelegate.
+        const int room = sidebar()->visualRect(sidebar()->currentIndex()).width() - 16 - 3 * Theme::Spacing::space2;
+        QVERIFY2(QFontMetrics(font).horizontalAdvance(title) <= room, qPrintable(title));
+        if (const QString dir = qEnvironmentVariable("CLOUDMUS_REMOTE_SHOTS"); !dir.isEmpty())
+            dialog_->grab().save(dir + QStringLiteral("/settings-") + code + QStringLiteral(".png"));
     }
 
     // A proxy just added has no host yet: it waits for one, and doesn't

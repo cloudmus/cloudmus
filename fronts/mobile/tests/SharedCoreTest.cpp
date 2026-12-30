@@ -15,6 +15,7 @@
 #include <QQmlEngine>
 #include <QQmlExpression>
 #include <QQuickItem>
+#include <QQuickItemGrabResult>
 #include <QQuickWindow>
 #include <QSGRendererInterface>
 #include <QDateTime>
@@ -35,6 +36,7 @@
 #include <cstring>
 #include <functional>
 #include <memory>
+#include <vector>
 
 #include <QClipboard>
 #include <QCryptographicHash>
@@ -1817,6 +1819,109 @@ private slots:
         QTRY_COMPARE(list->property("contentY").toReal(), 0.0);
         core.activePlaylist().playRow(1);
         QTRY_VERIFY(list->property("contentY").toReal() > 0);
+    }
+
+    // From the speakers to the web remote's settings: over the main screen, the
+    // player folded, and not a second time when they're open already.
+    void speakersLeadToTheRemoteSettings()
+    {
+        QTemporaryDir dir;
+        App::MobileCore core({ dir.filePath("core.ini") });
+        Ui::Backend backend(core);
+        Ui::Platform platform(dir.path());
+        playFake(core);
+        core.remoteControl().setEnabled(true);
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("aura"), new Ui::AuraImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new Ui::CoverImageProvider);
+        engine.addImageProvider(QStringLiteral("qr"), new Ui::QrImageProvider);
+        engine.setInitialProperties({
+            { "backend", QVariant::fromValue<QObject*>(&backend) },
+            { "platform", QVariant::fromValue<QObject*>(&platform) },
+        });
+        engine.loadFromModule("Cloudmus.Mobile", "Main");
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(420, 900);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(startScreenGone(window));
+        auto* player = window->findChild<QObject*>(QStringLiteral("nowPlayingSheet"));
+        QVERIFY(player);
+        const auto settingsPages = [&]() {
+            int count = 0;
+            forEachItem(window->contentItem(), [&](QQuickItem* item) {
+                count += item->objectName() == QStringLiteral("remoteSettings");
+            });
+            return count;
+        };
+        const QString shots = qEnvironmentVariable("CLOUDMUS_MOBILE_SHOTS");
+        for (int round = 0; round < 2; ++round) {
+            QVERIFY(QMetaObject::invokeMethod(player, "open"));
+            QTRY_COMPARE(player->property("progress").toReal(), 1.0);
+            auto* speakers = findItem(window->contentItem(), QStringLiteral("nowPlayingSpeakers"));
+            QVERIFY(speakers);
+            // Not in the way until guests may play the sound.
+            if (round == 0) {
+                QVERIFY(!speakers->isVisible());
+                core.remoteControl().setSpeakersAllowed(true);
+            }
+            QTRY_VERIFY(speakers->isVisible());
+            if (!shots.isEmpty() && round == 0) {
+                core.nowPlaying().setVolume(60);
+                QTest::qWait(1200);
+                window->grabWindow().save(shots + QStringLiteral("/player-volume.png"));
+                window->resize(900, 420);
+                QTest::qWait(1200);
+                window->grabWindow().save(shots + QStringLiteral("/player-volume-wide.png"));
+                window->resize(1280, 720);
+                QTest::qWait(1200);
+                window->grabWindow().save(shots + QStringLiteral("/player-volume-unit.png"));
+                window->resize(420, 900);
+                core.nowPlaying().setVolume(100);
+                QTRY_VERIFY(player->property("narrow").toBool());
+                QVERIFY(QMetaObject::invokeMethod(player, "open"));
+                QTRY_COMPARE(player->property("progress").toReal(), 1.0);
+                speakers = findItem(window->contentItem(), QStringLiteral("nowPlayingSpeakers"));
+            }
+            QVERIFY(QMetaObject::invokeMethod(speakers, "clicked"));
+            auto* sheet = window->findChild<QObject*>(QStringLiteral("speakerSheet"));
+            QVERIFY(sheet);
+            QTRY_VERIFY(sheet->property("opened").toBool());
+            if (!shots.isEmpty() && round == 0)
+                window->grabWindow().save(shots + QStringLiteral("/speakers-sheet.png"));
+            if (round == 0) {
+                // Taken away by a swipe down, as the track's is; a finger that
+                // goes across, on a slider say, leaves it where it is.
+                std::unique_ptr<QPointingDevice> finger(QTest::createTouchDevice());
+                const QPoint from(200, int(window->height() - sheet->property("height").toReal()) + 60);
+                const auto swipe = [&](QPoint first, QPoint then) {
+                    QTest::touchEvent(window, finger.get()).press(0, from, window);
+                    for (int i = 1; i <= 20; ++i) {
+                        QTest::qWait(16);
+                        const QPoint at = i <= 10 ? from + first * i / 10 : from + first + then * (i - 10) / 10;
+                        QTest::touchEvent(window, finger.get()).move(0, at, window);
+                    }
+                    QTest::qWait(150);
+                    const qreal slid = sheet->property("slide").toReal();
+                    QTest::touchEvent(window, finger.get()).release(0, from + first + then, window);
+                    return slid;
+                };
+                QCOMPARE(swipe(QPoint(100, 0), QPoint(0, 100)), 0.0);
+                QVERIFY(sheet->property("opened").toBool());
+                QVERIFY(swipe(QPoint(0, 100), QPoint(0, 200)) > 0.3);
+                QTRY_VERIFY(!sheet->property("visible").toBool());
+                QCOMPARE(player->property("progress").toReal(), 1.0);
+                QVERIFY(QMetaObject::invokeMethod(speakers, "clicked"));
+                QTRY_VERIFY(sheet->property("opened").toBool());
+            }
+            auto* settings = findItem(
+                sheet->property("contentItem").value<QQuickItem*>(), QStringLiteral("speakersSettings"));
+            QVERIFY(settings);
+            QVERIFY(QMetaObject::invokeMethod(settings, "clicked"));
+            QTRY_VERIFY(!sheet->property("visible").toBool());
+            QTRY_COMPARE(player->property("progress").toReal(), 0.0);
+            QTRY_COMPARE(settingsPages(), 1);
+        }
     }
 
     // Sideways along the folded mini player seeks, by the width being the
@@ -7532,6 +7637,286 @@ private slots:
         QVERIFY2(errors.isEmpty(), qPrintable(errors.join(QLatin1Char('\n'))));
     }
 
+    // A finger that swipes the page, or up and down over a setting, isn't a tap
+    // on it, wherever in the cell it came down.
+    void swipesDontToggleSwitches_data()
+    {
+        QTest::addColumn<bool>("onSwitch");
+        QTest::addColumn<bool>("scrolls");
+        for (bool scrolls : { true, false }) {
+            QTest::addRow("cell, %s", scrolls ? "scrolls" : "fits") << false << scrolls;
+            QTest::addRow("switch, %s", scrolls ? "scrolls" : "fits") << true << scrolls;
+        }
+    }
+    void swipesDontToggleSwitches()
+    {
+        QFETCH(bool, onSwitch);
+        QFETCH(bool, scrolls);
+        QQmlApplicationEngine engine;
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.loadData(R"(
+            import QtQuick
+            import QtQuick.Controls.Basic
+            import Cloudmus.Mobile
+            ApplicationWindow {
+                width: 420; height: 600; visible: true
+                property bool scrolls
+                property int toggles: 0
+                SettingsSubpage {
+                    anchors.fill: parent
+                    SettingsGroup {
+                        SettingSwitch {
+                            objectName: "cell"
+                            title: "Setting"
+                            description: "What it does, in a few words that take more than one line of the cell to say."
+                            onToggled: toggles++
+                        }
+                    }
+                    Item { implicitHeight: scrolls ? 1500 : 10; implicitWidth: 10 }
+                }
+            }
+        )", QUrl(QStringLiteral("qrc:/test/SwitchHost.qml")));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        window->setProperty("scrolls", scrolls);
+        QTest::qWait(400);
+        auto* cell = findItem(window->contentItem(), QStringLiteral("cell"));
+        QVERIFY(cell);
+        const QPoint at = onSwitch ? cell->mapToScene(QPointF(cell->width() - 40, cell->height() / 2)).toPoint()
+                                   : cell->mapToScene(QPointF(80, cell->height() / 2)).toPoint();
+        std::unique_ptr<QPointingDevice> finger(QTest::createTouchDevice());
+        const auto swipe = [&](std::initializer_list<int> path) {
+            QTest::touchEvent(window, finger.get()).press(0, at, window);
+            int y = 0;
+            for (int to : path) {
+                for (const int from = y; y != to;) {
+                    y += to > from ? 4 : -4;
+                    QTest::qWait(8);
+                    QTest::touchEvent(window, finger.get()).move(0, at + QPoint(0, y), window);
+                }
+            }
+            QTest::touchEvent(window, finger.get()).release(0, at + QPoint(0, y), window);
+            QTest::qWait(700); // the flick is over
+        };
+        for (const auto& path : { std::initializer_list<int> { -20 }, { 20 }, { -100 }, { 100 }, { -40, 0 }, { 40, 0 } }) {
+            swipe(path);
+            QVERIFY2(window->property("toggles").toInt() == 0, qPrintable(QStringLiteral("to %1").arg(*path.begin())));
+            for (auto* view = cell->parentItem(); view; view = view->parentItem()) {
+                if (view->property("contentY").isValid())
+                    view->setProperty("contentY", 0);
+            }
+            QTest::qWait(50);
+        }
+        // Thrown, one after another, the next as the page still goes: few moves,
+        // the last of them with the finger already up.
+        for (const int step : { 12, 30, 70 }) {
+            for (int way : { -1, 1, -1, 1, -1, 1 }) {
+                QTest::touchEvent(window, finger.get()).press(0, at, window);
+                QTest::qWait(4);
+                for (int i = 1; i <= 3; ++i) {
+                    QTest::touchEvent(window, finger.get()).move(0, at + QPoint(0, way * step * i), window);
+                    QTest::qWait(4);
+                }
+                QTest::touchEvent(window, finger.get()).release(0, at + QPoint(0, way * step * 4), window);
+                QTest::qWait(60);
+                QVERIFY2(window->property("toggles").toInt() == 0, qPrintable(QStringLiteral("thrown by %1").arg(step * way)));
+            }
+            QTest::qWait(900);
+        }
+        const auto taken = [&]() {
+            const int count = window->property("toggles").toInt();
+            window->setProperty("toggles", 0);
+            return count;
+        };
+        // No move at all in between.
+        int jumped = 0;
+        for (const int far : { -60, 60, -15, 15 }) {
+            QTest::touchEvent(window, finger.get()).press(0, at, window);
+            QTest::touchEvent(window, finger.get()).release(0, at + QPoint(0, far), window);
+            QTest::qWait(60);
+            jumped += taken();
+        }
+        // The page goes sooner than the finger is out of a tap's reach, which a
+        // phone has wider: by its speed.
+        auto* hints = QGuiApplication::styleHints();
+        const int reach = hints->startDragDistance();
+        const auto restore = qScopeGuard([&]() { hints->setStartDragDistance(reach); });
+        hints->setStartDragDistance(24);
+        int shortOnes = 0;
+        for (const int way : { -1, 1, -1, 1 }) {
+            QTest::touchEvent(window, finger.get()).press(0, at, window);
+            for (int i = 1; i <= 4; ++i) {
+                QTest::qWait(8);
+                QTest::touchEvent(window, finger.get()).move(0, at + QPoint(0, way * 5 * i), window);
+            }
+            QTest::touchEvent(window, finger.get()).release(0, at + QPoint(0, way * 20), window);
+            QTest::qWait(700);
+            shortOnes += taken();
+        }
+        // A touch that only stops the page.
+        int stopped = 0;
+        if (scrolls) {
+            for (int i = 0; i < 3; ++i) {
+                QTest::touchEvent(window, finger.get()).press(0, at + QPoint(0, 300), window);
+                for (int move = 1; move <= 5; ++move) {
+                    QTest::qWait(8);
+                    QTest::touchEvent(window, finger.get()).move(0, at + QPoint(0, 300 - move * 12), window);
+                }
+                QTest::touchEvent(window, finger.get()).release(0, at + QPoint(0, 240), window);
+                QTest::qWait(60);
+                const QPoint now = cell->mapToScene(QPointF(onSwitch ? cell->width() - 40 : 80, cell->height() / 2)).toPoint();
+                QTest::touchEvent(window, finger.get()).press(0, now, window);
+                QTest::qWait(60);
+                QTest::touchEvent(window, finger.get()).release(0, now, window);
+                QTest::qWait(700);
+                stopped += taken();
+                for (auto* view = cell->parentItem(); view; view = view->parentItem()) {
+                    if (view->property("contentY").isValid())
+                        view->setProperty("contentY", 0);
+                }
+                QTest::qWait(100);
+            }
+        }
+        QVERIFY2(jumped + shortOnes + stopped == 0, qPrintable(QStringLiteral("jumped %1, short %2, stopping %3")
+            .arg(jumped).arg(shortOnes).arg(stopped)));
+        // The page at rest, a tap is a tap.
+        QTest::qWait(300);
+        swipe({ 4 });
+        QCOMPARE(window->property("toggles").toInt(), 1);
+    }
+
+    // The microphone's permission first, then what's shown while it listens.
+    void speakersAreAdjustedByTheMicrophone()
+    {
+        QQmlApplicationEngine engine;
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImageProvider(QStringLiteral("emoji"), new Ui::EmojiImageProvider);
+        engine.loadData(R"(
+            import QtQuick
+            import QtQuick.Controls.Basic
+            import Cloudmus.Mobile
+            ApplicationWindow {
+                width: 420; height: 860; visible: true
+                color: Theme.surface100
+                property alias remote: remote
+                property alias platform: platform
+                QtObject {
+                    id: platform
+                    property int asked: 0
+                    property bool kept: false
+                    signal microphoneAnswered(bool granted)
+                    function requestMicrophone() { asked++ }
+                    function keepScreenOn(on) { kept = on }
+                }
+                QtObject {
+                    id: remote
+                    property int started: 0
+                    property int cancelled: 0
+                    property bool calibrationAvailable: true
+                    property string calibrationHint: "Too loud: 🦊 & co"
+                    property var calibration: ({ state: "idle" })
+                    property int speakerOffsetMaxMs: 1000
+                    property int speakerOffsetStepMs: 5
+                    property string microphone: ""
+                    property var microphones: [{ id: "a", name: "Phone, bottom" }, { id: "b", name: "Phone, back" }]
+                    property var speakerPlaces: [{ place: "stereo", name: "Stereo" }]
+                    property var speakers: [
+                        { id: "", own: true, emoji: "", place: "stereo", offsetMs: 0, volume: 64 },
+                        { id: "g1", own: false, emoji: "🦊", place: "stereo", offsetMs: -35, volume: 100 }]
+                    function refreshMicrophones() {}
+                    function setMicrophone(id) { microphone = id }
+                    function startCalibration() { started++ }
+                    function cancelCalibration() { cancelled++ }
+                }
+                SpeakerRoom {
+                    objectName: "room"
+                    x: 16; y: 16; width: 388
+                    remote: remote
+                    platform: platform
+                }
+            }
+        )", QUrl(QStringLiteral("qrc:/test/SpeakerRoomHost.qml")));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        auto* remote = window->property("remote").value<QObject*>();
+        auto* platform = window->property("platform").value<QObject*>();
+        auto* room = findItem(window->contentItem(), QStringLiteral("room"));
+        QVERIFY(remote && platform && room);
+        auto* button = findItem(room, QStringLiteral("speakerCalibrate"));
+        auto* meters = findItem(room, QStringLiteral("speakerMeters"));
+        auto* microphones = findItem(room, QStringLiteral("speakerMicrophone"));
+        QVERIFY(button && meters && microphones);
+        QVERIFY(!meters->isVisible());
+        QTRY_VERIFY(microphones->isVisible());
+        QCOMPARE(microphones->property("count").toInt(), 3);
+
+        clickCenter(window, button);
+        QCOMPARE(platform->property("asked").toInt(), 1);
+        QCOMPARE(remote->property("started").toInt(), 0);
+        QVERIFY(QMetaObject::invokeMethod(platform, "microphoneAnswered", Q_ARG(bool, true)));
+        QCOMPARE(remote->property("started").toInt(), 1);
+        // The other room's question isn't this one's.
+        QVERIFY(QMetaObject::invokeMethod(platform, "microphoneAnswered", Q_ARG(bool, true)));
+        QCOMPARE(remote->property("started").toInt(), 1);
+
+        const auto signal = [](double db, double level, bool good) {
+            return QVariantMap { { "db", db }, { "level", level }, { "good", good } };
+        };
+        remote->setProperty("calibration",
+            QVariantMap { { "state", "running" }, { "progress", 0.6 }, { "level", 0.7 },
+                { "signals", QVariantMap { { "", signal(24, 1, true) }, { "g1", signal(5, 0.25, false) } } },
+                { "limited", QStringList { "g1" } }, { "sounding", QStringList { "g1" } } });
+        // Who is heard is lit, whoever was chosen: the first row is this device's.
+        {
+            QList<bool> lit;
+            forEachItem(room, [&](QQuickItem* item) {
+                if (item->objectName() == QStringLiteral("speakerChip"))
+                    lit.append(item->property("checked").toBool());
+            });
+            QCOMPARE(lit, (QList<bool> { false, true }));
+        }
+        QTRY_VERIFY(meters->isVisible());
+        QTRY_VERIFY(!microphones->isVisible());
+        QVERIFY(platform->property("kept").toBool());
+        QVERIFY(!findItem(room, QStringLiteral("speakerVolume"))->isEnabled());
+        QVERIFY(findItem(room, QStringLiteral("speakerSignal"))->property("good").toBool());
+        // The first row is this device's.
+        QVERIFY(!findItem(room, QStringLiteral("speakerLimited"))->isVisible());
+        QCOMPARE(findItem(room, QStringLiteral("speakerHint"))->property("content").toString(), QStringLiteral("Too loud: 🦊 & co"));
+        // What is tried shows as it changes, on the way there first.
+        auto* volume = findItem(room, QStringLiteral("speakerVolume"));
+        auto* offset = findItem(room, QStringLiteral("speakerOffset"));
+        const auto own = [](int volume, int offsetMs) {
+            return QVariantMap { { "id", "" }, { "own", true }, { "emoji", "" }, { "place", "stereo" },
+                { "offsetMs", offsetMs }, { "volume", volume } };
+        };
+        const QVariant guest = remote->property("speakers").toList().value(1);
+        remote->setProperty("speakers", QVariantList { own(20, 200), guest });
+        QCOMPARE_GT(volume->property("value").toDouble(), 20.0);
+        QCOMPARE_LT(offset->property("_shown").toDouble(), 200.0);
+        QTRY_COMPARE(volume->property("value").toDouble(), 20.0);
+        QTRY_COMPARE(offset->property("_shown").toDouble(), 200.0);
+        // Its emoji as a picture, the rest as it is.
+        const QString hint = findItem(room, QStringLiteral("speakerHint"))->property("text").toString();
+        QVERIFY2(hint.startsWith(QStringLiteral("Too loud: <img src=\"image://emoji/%F0%9F%A6%8A\"")), qPrintable(hint));
+        QVERIFY2(hint.endsWith(QStringLiteral("> &amp; co")), qPrintable(hint));
+        if (const QString shots = qEnvironmentVariable("CLOUDMUS_MOBILE_SHOTS"); !shots.isEmpty()) {
+            QTest::qWait(600);
+            QVERIFY(window->grabWindow().save(QDir(shots).filePath(QStringLiteral("speaker-adjusting.png"))));
+        }
+        clickCenter(window, button);
+        QCOMPARE(remote->property("cancelled").toInt(), 1);
+        remote->setProperty("calibration", QVariantMap { { "state", "failed" } });
+        QTRY_VERIFY(!meters->isVisible());
+        QVERIFY(!platform->property("kept").toBool());
+        // By hand it's there at once.
+        remote->setProperty("speakers", QVariantList { own(70, 5), guest });
+        QCOMPARE(volume->property("value").toDouble(), 70.0);
+        QCOMPARE(offset->property("_shown").toDouble(), 5.0);
+    }
+
     void remoteGuestsStripAndBlocking_data()
     {
         QTest::addColumn<bool>("split");
@@ -7549,6 +7934,7 @@ private slots:
             core.remoteControl().setEnabled(false);
             Config::Settings().setWebRemoteBlockedGuests({ });
         });
+        core.nowPlaying().setVolume(100);
         core.remoteControl().setAddressProvider([] { return QStringList { QStringLiteral("127.0.0.1") }; });
         core.remoteControl().setEnabled(true);
         QVERIFY(core.remoteControl().running());
@@ -7595,6 +7981,17 @@ private slots:
             "        remote: hostWin.backend.remoteControl\n"
             "        bubbleParent: overlay\n"
             "    }\n"
+            "    TrackPanel {\n"
+            "        objectName: 'panel'\n"
+            "        x: 16; y: 80; width: 388; height: 500\n"
+            "        nowPlaying: hostWin.backend.nowPlaying\n"
+            "        remote: hostWin.backend.remoteControl\n"
+            "    }\n"
+            "    SpeakerSheet {\n"
+            "        objectName: 'speakerSheet'\n"
+            "        remote: hostWin.backend.remoteControl\n"
+            "        platform: hostWin.platform\n"
+            "    }\n"
             "    RemoteSettingsPage {\n"
             "        objectName: 'remoteSettings'\n"
             "        visible: false\n"
@@ -7632,12 +8029,163 @@ private slots:
         QTRY_COMPARE(strip->property("guests").toList().size(), 3);
         QCOMPARE(strip->property("stacked").toBool(), false);
 
+        // Two of them become speakers. The settings only allow it and lead to them.
+        auto* roomCell = findItem(settingsPage, QStringLiteral("remoteSpeakerRoom"));
+        QVERIFY(roomCell);
+        settingsPage->setSize(QSizeF(420, 720));
+        settingsPage->setVisible(true);
+        QTRY_VERIFY(!roomCell->isVisible());
+        auto* allow = findItem(settingsPage, QStringLiteral("remoteSpeakers"));
+        QVERIFY(allow && QMetaObject::invokeMethod(allow, "toggled", Q_ARG(bool, true)));
+        QTRY_VERIFY(roomCell->isVisible());
+        QSignalSpy asked(settingsPage, SIGNAL(speakersRequested()));
+        QVERIFY(QMetaObject::invokeMethod(roomCell, "clicked"));
+        QCOMPARE(asked.size(), 1);
+        settingsPage->setVisible(false);
+        auto* overall = findItem(window->contentItem(), QStringLiteral("overallVolume"));
+        QVERIFY(overall && !overall->isVisible());
+        std::vector<std::unique_ptr<QTcpSocket>> joins;
+        for (const QByteArray& id : { "mobGuest_000001", "mobGuest_000003" }) {
+            auto& sock = joins.emplace_back(std::make_unique<QTcpSocket>());
+            sock->setProxy(QNetworkProxy::NoProxy);
+            const QByteArray join = R"({"on":true,"place":"rear"})";
+            const QByteArray bytes = "POST /api/speaker HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer " + key
+                + "\r\nX-CloudMus-Client: " + id + "\r\nContent-Type: application/json\r\nContent-Length: "
+                + QByteArray::number(join.size()) + "\r\n\r\n" + join;
+            QObject::connect(sock.get(), &QTcpSocket::connected, sock.get(), [s = sock.get(), bytes]() { s->write(bytes); });
+            sock->connectToHost(QHostAddress::LocalHost, quint16(port));
+            QTRY_COMPARE(core.remoteControl().speakers().size(), qsizetype(joins.size()) + 1);
+        }
+        auto* speakerSheet = window->findChild<QObject*>(QStringLiteral("speakerSheet"));
+        QVERIFY(speakerSheet && QMetaObject::invokeMethod(speakerSheet, "open"));
+        QTRY_VERIFY(speakerSheet->property("opened").toBool());
+        auto* room = findItem(speakerSheet->property("contentItem").value<QQuickItem*>(), QStringLiteral("speakerPlaces"));
+        QVERIFY(room);
+        room = room->parentItem();
+        QTRY_COMPARE(room->property("speakers").toList().size(), 3);
+        const auto tap = [&](const char* place) {
+            auto* button = findItem(room, QStringLiteral("speakerPlace-") + QLatin1String(place));
+            return button && QMetaObject::invokeMethod(button, "clicked");
+        };
+        const auto placeOf = [&](int index) {
+            return core.remoteControl().speakers().at(index).toMap().value(QStringLiteral("place")).toString();
+        };
+        QVERIFY(tap("frontLeft"));
+        QTRY_COMPARE(placeOf(0), QStringLiteral("frontLeft"));
+        QVERIFY(room->setProperty("chosenId", QStringLiteral("mobGuest_000003")));
+        QTRY_VERIFY(room->property("guestChosen").toBool());
+        QVERIFY(tap("rearRight"));
+        QTRY_COMPARE(placeOf(2), QStringLiteral("rearRight"));
+        QCOMPARE(placeOf(1), QStringLiteral("rear"));
+        core.remoteControl().setSpeakerOffset(QStringLiteral("mobGuest_000003"), -120);
+        // A row for each: this device, then the guests in their order.
+        const auto inRow = [&](int index, const char* name) -> QQuickItem* {
+            int seen = 0;
+            const auto children = room->childItems();
+            for (QQuickItem* child : children) {
+                if (child->objectName() == QLatin1String("speakerRow") && seen++ == index)
+                    return findItem(child, QLatin1String(name));
+            }
+            return nullptr;
+        };
+        auto* offset = inRow(2, "speakerOffset");
+        QVERIFY(offset);
+        core.remoteControl().setSpeakerVolume(QStringLiteral("mobGuest_000001"), 40);
+        QTRY_VERIFY(inRow(1, "speakerVolume") && inRow(1, "speakerVolume")->property("value").toInt() == 40);
+        QCOMPARE(inRow(2, "speakerVolume")->property("value").toInt(), 100);
+        // Everyone's, in the player.
+        QTRY_VERIFY(overall->isVisible());
+        core.nowPlaying().setVolume(80);
+        QTRY_COMPARE(overall->property("value").toInt(), 80);
+        QVERIFY(overall->setProperty("value", 50) && QMetaObject::invokeMethod(overall, "moved"));
+        QTRY_COMPARE(core.nowPlaying().volume(), 50);
+        QCOMPARE(core.remoteControl().speakers().at(1).toMap().value(QStringLiteral("volume")).toInt(), 40);
+        // Several taps in a row go out as one change, the last.
+        QVERIFY(QMetaObject::invokeMethod(inRow(1, "speakerOffset"), "moved", Q_ARG(int, 5)));
+        QVERIFY(QMetaObject::invokeMethod(inRow(1, "speakerOffset"), "moved", Q_ARG(int, 10)));
+        QCOMPARE(inRow(1, "speakerOffset")->property("value").toInt(), 10);
+        QTRY_COMPARE(
+            core.remoteControl().speakers().at(1).toMap().value(QStringLiteral("offsetMs")).toDouble(), 10.0);
+        QTRY_COMPARE(offset->property("value").toInt(), -120);
+        // Back to zero in one tap; a zero has nothing to reset.
+        QVERIFY(!inRow(0, "speakerOffsetReset")->isEnabled());
+        QVERIFY(inRow(1, "speakerOffsetReset")->isEnabled());
+        QVERIFY(QMetaObject::invokeMethod(inRow(1, "speakerOffsetReset"), "clicked"));
+        QTRY_COMPARE(core.remoteControl().speakers().at(1).toMap().value(QStringLiteral("offsetMs")).toDouble(), 0.0);
+        QTRY_VERIFY(!inRow(1, "speakerOffsetReset")->isEnabled());
+        // How busy the network is with them, by what their pages say.
+        const auto report = [&](const QByteArray& id, int took) {
+            auto& sock = joins.emplace_back(std::make_unique<QTcpSocket>());
+            sock->setProxy(QNetworkProxy::NoProxy);
+            const QByteArray bytes = "GET /api/sound/none?format=opus&from=0&got=48000&size=36000&buffer=5000&misses=0&took="
+                + QByteArray::number(took) + " HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer " + key
+                + "\r\nX-CloudMus-Client: " + id + "\r\n\r\n";
+            QObject::connect(sock.get(), &QTcpSocket::connected, sock.get(), [s = sock.get(), bytes]() { s->write(bytes); });
+            sock->connectToHost(QHostAddress::LocalHost, quint16(port));
+        };
+        auto* networkText = findItem(room, QStringLiteral("speakerNetworkText"));
+        QVERIFY(networkText && networkText->isVisible());
+        report("mobGuest_000001", 120);
+        report("mobGuest_000003", 350);
+        QTRY_VERIFY(networkText->property("text").toString().startsWith(QStringLiteral("35%")));
+        const auto shoot = [&](QQuickItem* item, const char* name) {
+            const QString shots = qEnvironmentVariable("CLOUDMUS_MOBILE_SHOTS");
+            if (shots.isEmpty())
+                return;
+            QTest::qWait(600);
+            const auto grab = item->grabToImage();
+            QVERIFY(grab);
+            QSignalSpy ready(grab.get(), &QQuickItemGrabResult::ready);
+            QVERIFY(ready.wait());
+            QVERIFY(grab->saveToFile(QDir(shots).filePath(QLatin1String(name))));
+        };
+        shoot(room, "speaker-room.png");
+        shoot(strip, "guests-speakers.png");
+        report("mobGuest_000003", 2500);
+        const auto networkHint
+            = [&]() { return core.remoteControl().speakerNetwork().value(QStringLiteral("hint")).toString(); };
+        QTRY_VERIFY(!networkHint().isEmpty());
+        QTRY_COMPARE(findItem(room, QStringLiteral("speakerHint"))->property("content").toString(), networkHint());
+        // On their animals too: two play along, one of them chokes.
+        QTRY_COMPARE(strip->property("_speakerIds").toList().size(), 2);
+        shoot(room, "speaker-room-strained.png");
+        shoot(strip, "guests-speakers-strained.png");
+        // Pressed with nothing playing it needs no track, but a microphone: it
+        // says so, in the hint's place.
+        class NoMicrophone : public WebRemote::MicrophoneCapture {
+            QVariantList devices() override { return { }; }
+            QString start(const QString&, double) override { return QStringLiteral("no_microphone"); }
+            bool interrupted() const override { return false; }
+            float takePeak() override { return 0; }
+            Recording recorded() const override { return { }; }
+            Recording stop() override { return { }; }
+        };
+        core.remoteControl().setCalibrationCapture(std::make_unique<NoMicrophone>());
+        auto* calibrate = findItem(room, QStringLiteral("speakerCalibrate"));
+        auto* hint = findItem(room, QStringLiteral("speakerHint"));
+        QVERIFY(calibrate && calibrate->isVisible() && hint);
+        const QString before = hint->property("content").toString();
+        QVERIFY(QMetaObject::invokeMethod(calibrate, "clicked"));
+        QTRY_COMPARE(core.remoteControl().calibration().value(QStringLiteral("error")).toString(),
+            QStringLiteral("no_microphone"));
+        QTRY_COMPARE(hint->property("content").toString(), core.remoteControl().calibrationHint());
+        QVERIFY(hint->property("content").toString() != before);
+
+        core.remoteControl().setSpeakersAllowed(false);
+        QTRY_COMPARE(core.remoteControl().speakers().size(), 1);
+        QTRY_COMPARE(room->property("guestChosen").toBool(), false);
+        // Nothing left to adjust: it goes. The volume stays while it's low.
+        QTRY_VERIFY(!speakerSheet->property("visible").toBool());
+        QVERIFY(overall->isVisible());
+        core.nowPlaying().setVolume(100);
+        QTRY_VERIFY(!overall->isVisible());
+
         // Activity signal propagates over local and QtRO split modes.
         QTcpSocket actSock;
         actSock.setProxy(QNetworkProxy::NoProxy);
         const QByteArray body = "{\"volume\":70}";
         const QByteArray post = "POST /api/player/volume HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer " + key
-            + "\r\nX-CloudMus-Client: mobGuest_000001\r\nContent-Type: application/json\r\nContent-Length: "
+            + "\r\nX-CloudMus-Client: mobGuest_000001\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: "
             + QByteArray::number(body.size()) + "\r\n\r\n" + body;
         QByteArray actReply;
         QObject::connect(&actSock, &QTcpSocket::connected, &actSock, [&actSock, post]() { actSock.write(post); });

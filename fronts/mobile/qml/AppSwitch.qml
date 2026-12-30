@@ -1,19 +1,34 @@
 import QtQuick
-import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
-// A switch in the theme's colors, with room for a finger.
-Switch {
+// A switch in the theme's colors, with room for a finger. Only a tap turns it:
+// Qt's own Switch turns as well when a finger that swipes the page comes down on
+// it. It shows what `checked` is bound to, and asks for a change by `toggled`.
+Item {
     id: control
 
+    property bool checked
+    // Off where the cell around it takes the tap.
+    property bool interactive: true
+    property bool down: tap.pressed
+    signal toggled(bool checked)
+
     Layout.fillWidth: false
-    focusPolicy: Qt.NoFocus
-    padding: 0
-    spacing: 0
     implicitWidth: Theme.dp(52)
     implicitHeight: Theme.touch
+    Accessible.role: Accessible.CheckBox
+    Accessible.checkable: true
+    Accessible.checked: checked
+    Accessible.onPressAction: toggled(!checked)
+    Accessible.onToggleAction: toggled(!checked)
 
-    indicator: Rectangle {
+    StillTap {
+        id: tap
+        enabled: control.interactive
+        onConfirmed: control.toggled(!control.checked)
+    }
+
+    Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width
         height: Theme.dp(32)
@@ -36,5 +51,4 @@ Switch {
             Behavior on height { NumberAnimation { duration: Theme.durationFast } }
         }
     }
-    contentItem: Item { }
 }
