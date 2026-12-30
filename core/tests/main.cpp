@@ -36,6 +36,7 @@ QObject* makePlaybackPreloadTest();
 QObject* makePlaylistEditingTest();
 QObject* makePowerSaverTest();
 QObject* makeLoaderStyleTest();
+QObject* makeSwipeOutTest();
 QObject* makePowerTimingTest();
 QObject* makePreloaderTest();
 QObject* makePreloadTest();
@@ -103,6 +104,7 @@ int main(int argc, char** argv)
              Tests::makePlaylistEditingTest,
              Tests::makePowerSaverTest,
              Tests::makeLoaderStyleTest,
+             Tests::makeSwipeOutTest,
              Tests::makePowerTimingTest,
              Tests::makePreloaderTest,
              Tests::makePreloadTest,

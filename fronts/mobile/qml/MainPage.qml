@@ -734,7 +734,7 @@ Page {
                     }
                     // The rows below close up over a removed one.
                     removeDisplaced: Transition {
-                        NumberAnimation { property: "y"; duration: 160; easing.type: Easing.OutCubic }
+                        NumberAnimation { property: "y"; duration: SwipeOut.settleMs; easing.type: Easing.OutCubic }
                     }
                     delegate: TrackRow {
                         id: trackRow
@@ -747,8 +747,8 @@ Page {
                         grip: gripSpace && editable === true && page.screenProgress === 0
                         opacity: reorder.hides(index) ? 0 : 1
                         // Swiped sideways, a row goes out of the queue: it
-                        // follows the finger, and past a third of the width
-                        // (or thrown) it leaves; else it comes back.
+                        // follows the finger, and let go far enough or thrown
+                        // (SwipeOut) it leaves; else it comes back.
                         property real swipeX: 0
                         property bool _leaving: false
                         transform: [
@@ -763,8 +763,7 @@ Page {
                         ]
                         // Called by the list's swipe (rowSwipe), whose row it is.
                         function swipeReleased(velocity) {
-                            const thrown = Math.abs(velocity) > Theme.dp(1200) && velocity * swipeX > 0
-                            if (Math.abs(swipeX) > width / 3 || thrown) {
+                            if (SwipeOut.leaves(swipeX, width, velocity, Theme.scale)) {
                                 _leaving = true
                                 leaveAnimation.to = (swipeX < 0 ? -1 : 1) * width
                                 leaveAnimation.start()
@@ -778,14 +777,14 @@ Page {
                             target: trackRow
                             property: "swipeX"
                             to: 0
-                            duration: 160
+                            duration: SwipeOut.settleMs
                             easing.type: Easing.OutCubic
                         }
                         NumberAnimation {
                             id: leaveAnimation
                             target: trackRow
                             property: "swipeX"
-                            duration: 160
+                            duration: SwipeOut.settleMs
                             easing.type: Easing.OutCubic
                             onFinished: {
                                 if (page.backend.mainScreen)

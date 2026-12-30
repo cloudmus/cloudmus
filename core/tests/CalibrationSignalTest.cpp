@@ -24,9 +24,11 @@ struct Recording {
         : rate(sampleRate)
         , samples(size_t((Code::windowSeconds + 1.2) * sampleRate))
     {
-        std::mt19937 random(57);
-        std::normal_distribution<float> hiss(0, float(noise));
+        // Made only for some noise: a deviation of 0 isn't allowed, and aborts
+        // where the standard library checks.
         if (noise > 0) {
+            std::mt19937 random(57);
+            std::normal_distribution<float> hiss(0, float(noise));
             for (auto& sample : samples)
                 sample = hiss(random);
         }

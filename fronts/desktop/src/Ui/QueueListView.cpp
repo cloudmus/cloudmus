@@ -16,8 +16,10 @@
 #include "ActiveTracks.h"
 #include "FrameClock.h"
 #include "Shadow.h"
+#include "SwipeOut.h"
 #include "Tokens.h"
 #include "TrackRowDelegate.h"
+#include "WheelSwipe.h"
 
 namespace Ui {
 
@@ -26,6 +28,8 @@ using ViewModel::ActiveTracks;
 namespace {
 // How long the other rows take to part for the dragged one.
 constexpr int kShiftMs = 160;
+// A row held still for this long before it's let go isn't thrown.
+constexpr qint64 kThrowMs = 100;
 // The lifted row: the same in every front.
 constexpr int kLiftRadius = 12;
 constexpr int kShadowReach = 12;
@@ -105,7 +109,12 @@ int QueueListView::rowOfUid(quint64 uid) const
 bool QueueListView::canMove(const QModelIndex& index) const
 {
     // Editable rows are queue entries: there's none before there's a queue.
-    return movingEnabled_ && index.isValid() && index.data(ActiveTracks::EditableRole).toBool();
+    return movingEnabled_ && canRemove(index);
+}
+
+bool QueueListView::canRemove(const QModelIndex& index) const
+{
+    return index.isValid() && index.data(ActiveTracks::EditableRole).toBool();
 }
 
 QList<quint64> QueueListView::removableSelection() const
@@ -114,7 +123,7 @@ QList<quint64> QueueListView::removableSelection() const
     std::sort(rows.begin(), rows.end());
     QList<quint64> uids;
     for (const QModelIndex& index : std::as_const(rows)) {
-        if (index.data(ActiveTracks::EditableRole).toBool())
+        if (canRemove(index))
             uids.append(index.data(ActiveTracks::UidRole).toULongLong());
     }
     return uids;
@@ -188,11 +197,18 @@ void QueueListView::mousePressEvent(QMouseEvent* event)
         finishDrag(false);
         return;
     }
+    if (isSwiping()) {
+        const bool byWheel = swipeByWheel_;
+        cancelSwipe();
+        if (!byWheel)
+            return;
+    }
     pressUid_ = 0;
+    pressSpent_ = false;
     const QPoint pos = event->position().toPoint();
     if (event->button() == Qt::LeftButton && event->modifiers() == Qt::NoModifier) {
         const QModelIndex index = indexAt(pos);
-        if (canMove(index)) {
+        if (canRemove(index)) {
             pressUid_ = index.data(ActiveTracks::UidRole).toULongLong();
             pressPos_ = pos;
         }
@@ -206,7 +222,10 @@ void QueueListView::mouseMoveEvent(QMouseEvent* event)
     if (!(event->buttons() & Qt::LeftButton)) {
         // The release went elsewhere.
         pressUid_ = 0;
+        pressSpent_ = false;
         finishDrag(false);
+        if (!swipeByWheel_)
+            cancelSwipe();
         QListView::mouseMoveEvent(event);
         updateCursor(pos);
         return;
@@ -217,16 +236,34 @@ void QueueListView::mouseMoveEvent(QMouseEvent* event)
         viewport()->update();
         return;
     }
+    if (pressSpent_) {
+        if (isSwiping() && !swipeByWheel_)
+            moveSwipe(pos.x() - pressPos_.x());
+        return;
+    }
     if (pressUid_ == 0) {
         QListView::mouseMoveEvent(event);
         return;
     }
     // Kept from the view: it would stretch the selection over the rows
     // passed.
-    if ((pos - pressPos_).manhattanLength() >= QApplication::startDragDistance()) {
-        const quint64 uid = std::exchange(pressUid_, 0);
+    const QPoint gone = pos - pressPos_;
+    if (gone.manhattanLength() < QApplication::startDragDistance())
+        return;
+    // One way or the other, chosen once. The grip only moves.
+    const quint64 uid = std::exchange(pressUid_, 0);
+    const QModelIndex index = model()->index(rowOfUid(uid), 0);
+    const bool movable = canMove(index);
+    const bool onGrip = movable && delegate_->gripHitRect(visualRect(index)).contains(pressPos_);
+    if (qAbs(gone.x()) > qAbs(gone.y()) && !onGrip) {
+        pressSpent_ = true;
+        startSwipe(uid, false);
+        moveSwipe(gone.x());
+    } else if (movable) {
         pointerY_ = pos.y();
         startDrag(uid);
+    } else {
+        QListView::mouseMoveEvent(event);
     }
 }
 
@@ -242,6 +279,14 @@ void QueueListView::mouseReleaseEvent(QMouseEvent* event)
         }
         return;
     }
+    if (pressSpent_) {
+        if (event->button() == Qt::LeftButton) {
+            pressSpent_ = false;
+            if (isSwiping() && !swipeByWheel_)
+                releaseSwipe(sinceLastSwipeMove());
+        }
+        return;
+    }
     QListView::mouseReleaseEvent(event);
 }
 
@@ -250,6 +295,11 @@ void QueueListView::keyPressEvent(QKeyEvent* event)
     if (isDragging()) {
         if (event->key() == Qt::Key_Escape)
             finishDrag(false);
+        return;
+    }
+    if (isSwiping()) {
+        if (event->key() == Qt::Key_Escape)
+            cancelSwipe();
         return;
     }
     // macOS puts the arrows on the keypad.
@@ -277,7 +327,7 @@ bool QueueListView::event(QEvent* event)
     switch (event->type()) {
         case QEvent::ShortcutOverride:
             // Escape is the drag's while there is one, not a shortcut's.
-            if (isDragging() && static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape) {
+            if ((isDragging() || isSwiping()) && static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape) {
                 event->accept();
                 return true;
             }
@@ -287,6 +337,7 @@ bool QueueListView::event(QEvent* event)
         case QEvent::WindowDeactivate:
             pressUid_ = 0;
             finishDrag(false);
+            cancelSwipe();
             break;
         default:
             break;
@@ -299,6 +350,8 @@ bool QueueListView::viewportEvent(QEvent* event)
     if (event->type() == QEvent::UngrabMouse || event->type() == QEvent::TouchCancel) {
         pressUid_ = 0;
         finishDrag(false);
+        if (!swipeByWheel_)
+            cancelSwipe();
     }
     return QListView::viewportEvent(event);
 }
@@ -319,13 +372,15 @@ int QueueListView::draggedTop() const
 
 void QueueListView::startDrag(quint64 uid)
 {
+    finishSettling();
     const int row = rowOfUid(uid);
     if (row < 0 || !canMove(model()->index(row, 0)))
         return;
     const QModelIndex index = model()->index(row, 0);
     dragUid_ = uid;
     dragRow_ = targetRow_ = row;
-    grabOffset_ = pressPos_.y() - visualRect(index).top();
+    // Within the row, wherever it has gone since the press.
+    grabOffset_ = qBound(0, pressPos_.y() - visualRect(index).top(), rowHeight() - 1);
     shifts_.clear();
     scrollRemainder_ = 0;
     lastTickMs_ = clock_.elapsed();
@@ -401,8 +456,153 @@ void QueueListView::updateTarget()
     shifts_.insert(moving);
 }
 
+void QueueListView::enableWheelSwipe()
+{
+    auto* wheel = new WheelSwipe(viewport());
+    connect(wheel, &WheelSwipe::began, this, [this](const QPoint& pos) {
+        const QModelIndex index = indexAt(pos);
+        // A button is down: it's a drag's or a swipe's, or about to be.
+        if (isDragging() || isSwiping() || pressUid_ != 0 || pressSpent_ || !canRemove(index))
+            return;
+        startSwipe(index.data(ActiveTracks::UidRole).toULongLong(), true);
+    });
+    connect(wheel, &WheelSwipe::moved, this, [this](qreal distance) {
+        if (isSwiping() && swipeByWheel_)
+            moveSwipe(distance);
+    });
+    connect(wheel, &WheelSwipe::released, this, [this](bool assumed) {
+        if (isSwiping() && swipeByWheel_)
+            releaseSwipe(assumed ? 0 : sinceLastSwipeMove());
+    });
+}
+
+void QueueListView::startSwipe(quint64 uid, bool byWheel)
+{
+    // Taken again on its way out, it's gone already.
+    finishSettling();
+    if (!canRemove(model()->index(rowOfUid(uid), 0)))
+        return;
+    swipeUid_ = uid;
+    swipePhase_ = SwipePhase::Held;
+    swipeByWheel_ = byWheel;
+    swipeFrom_ = 0;
+    swipeSamples_.clear();
+    delegate_->cancelPress();
+}
+
+void QueueListView::moveSwipe(qreal distance)
+{
+    if (!isSwiping())
+        return;
+    const qint64 now = clock_.elapsed();
+    swipeFrom_ = distance;
+    while (!swipeSamples_.isEmpty() && now - swipeSamples_.first().ms > kThrowMs)
+        swipeSamples_.removeFirst();
+    swipeSamples_.append({ now, distance });
+    viewport()->update();
+}
+
+qint64 QueueListView::sinceLastSwipeMove() const
+{
+    return swipeSamples_.isEmpty() ? 0 : clock_.elapsed() - swipeSamples_.last().ms;
+}
+
+void QueueListView::releaseSwipe(qint64 stillFor)
+{
+    qreal velocity = 0;
+    // A mouse is easily jerked that fast by a few pixels: a throw takes the
+    // row at least its own height.
+    if (swipeSamples_.size() > 1 && stillFor < kThrowMs && qAbs(swipeFrom_) >= rowHeight()) {
+        const SwipeSample& first = swipeSamples_.first();
+        const SwipeSample& last = swipeSamples_.last();
+        velocity = (last.x - first.x) * 1000 / qMax<qint64>(last.ms - first.ms, 10);
+    }
+    settleSwipe(Swipe::leaves(swipeFrom_, viewport()->width(), velocity) ? SwipePhase::Leaving : SwipePhase::Returning);
+}
+
+void QueueListView::cancelSwipe()
+{
+    if (isSwiping())
+        settleSwipe(SwipePhase::Returning);
+}
+
+void QueueListView::settleSwipe(SwipePhase phase)
+{
+    swipeFrom_ = swipeX();
+    swipePhase_ = phase;
+    settleStartMs_ = clock_.elapsed();
+    ticker_->start();
+    viewport()->update();
+}
+
+qreal QueueListView::swipeX() const
+{
+    if (swipePhase_ == SwipePhase::Held)
+        return swipeFrom_;
+    const qreal to = swipePhase_ == SwipePhase::Returning ? 0 : std::copysign(viewport()->width(), swipeFrom_);
+    const qreal t = qBound(0.0, qreal(clock_.elapsed() - settleStartMs_) / Swipe::kSettleMs, 1.0);
+    return swipeFrom_ + (to - swipeFrom_) * QEasingCurve(QEasingCurve::OutCubic).valueForProgress(t);
+}
+
+void QueueListView::removeSwiped()
+{
+    const quint64 uid = std::exchange(swipeUid_, 0);
+    // Where the rows in sight are, and one either side that may come in. The
+    // difference is taken after, as the list may scroll too: at its end there
+    // is less of it.
+    QHash<quint64, qreal> before;
+    const auto forRowsInSight = [this](const auto& visit) {
+        const int height = rowHeight();
+        const int top = contentTop();
+        const int first = qMax(0, -top / height - 1);
+        const int last = qMin(model()->rowCount() - 1, (viewport()->height() - top) / height + 1);
+        for (int row = first; row <= last; ++row)
+            visit(row, top + row * height);
+    };
+    forRowsInSight([&](int row, int y) { before.insert(uidAt(row), y + shiftOf(row)); });
+
+    // Others selected with it stay so; alone, it leaves that to a neighbor.
+    const QModelIndexList selected = selectionModel()->selectedRows();
+    if (selected.size() == 1 && selected.first().data(ActiveTracks::UidRole).toULongLong() == uid)
+        removeEntries({ uid });
+    else
+        activePlaylist_.removeFromQueue(uid);
+
+    if (rowOfUid(uid) >= 0) {
+        // The queue has kept it.
+        swipeUid_ = uid;
+        settleSwipe(SwipePhase::Returning);
+        return;
+    }
+    shifts_.clear();
+    const qint64 now = clock_.elapsed();
+    forRowsInSight([&](int row, int y) {
+        const quint64 rowUid = uidAt(row);
+        if (const auto was = before.constFind(rowUid); was != before.cend() && *was != y)
+            shifts_.insert(rowUid, Shift { *was - y, now });
+    });
+    viewport()->update();
+}
+
+void QueueListView::finishSettling()
+{
+    if (swipeUid_ != 0 && swipePhase_ == SwipePhase::Leaving)
+        removeSwiped();
+    swipeUid_ = 0;
+    shifts_.clear();
+    viewport()->update();
+}
+
 void QueueListView::onModelChanged()
 {
+    if (swipeUid_ != 0) {
+        const int row = rowOfUid(swipeUid_);
+        if (row < 0)
+            swipeUid_ = 0;
+        else if (swipePhase_ != SwipePhase::Returning && !canRemove(model()->index(row, 0)))
+            settleSwipe(SwipePhase::Returning); // it started playing
+        viewport()->update();
+    }
     if (!isDragging())
         return;
     dragRow_ = rowOfUid(dragUid_);
@@ -433,10 +633,17 @@ qreal QueueListView::scrollSpeed() const
 
 void QueueListView::tick()
 {
-    if (!isDragging())
-        return;
     const qint64 now = clock_.elapsed();
     const qint64 previous = std::exchange(lastTickMs_, now);
+    if (swipeUid_ != 0 && swipePhase_ != SwipePhase::Held) {
+        if (now - settleStartMs_ >= Swipe::kSettleMs) {
+            if (swipePhase_ == SwipePhase::Leaving)
+                removeSwiped();
+            else
+                swipeUid_ = 0;
+        }
+        viewport()->update();
+    }
     bool repaint = !shifts_.isEmpty();
     for (auto it = shifts_.begin(); it != shifts_.end();) {
         if (now - it->startMs > kShiftMs)
@@ -444,7 +651,7 @@ void QueueListView::tick()
         else
             ++it;
     }
-    if (const qreal speed = scrollSpeed(); speed != 0) {
+    if (const qreal speed = isDragging() ? scrollSpeed() : 0; speed != 0) {
         scrollRemainder_ += speed * (now - previous) / 1000.0;
         const int step = int(scrollRemainder_);
         scrollRemainder_ -= step;
@@ -455,11 +662,13 @@ void QueueListView::tick()
     }
     if (repaint)
         viewport()->update();
+    if (!isDragging() && shifts_.isEmpty() && (swipeUid_ == 0 || isSwiping()))
+        ticker_->stop();
 }
 
 void QueueListView::paintEvent(QPaintEvent* event)
 {
-    if (!isDragging() || model()->rowCount() == 0) {
+    if ((!isDragging() && swipeUid_ == 0 && shifts_.isEmpty()) || model()->rowCount() == 0) {
         QListView::paintEvent(event);
         return;
     }
@@ -478,9 +687,18 @@ void QueueListView::paintEvent(QPaintEvent* event)
     for (int row = first; row <= last; ++row) {
         if (row == dragRow_)
             continue;
+        const QModelIndex index = model()->index(row, 0);
         option.rect = QRect(0, top + row * height + qRound(shiftOf(row)), viewport()->width(), height);
-        delegate_->paint(&painter, option, model()->index(row, 0));
+        if (!isDragging()) {
+            if (swipeUid_ != 0 && uidAt(row) == swipeUid_)
+                option.rect.translate(qRound(swipeX()), 0);
+            option.state.setFlag(QStyle::State_Selected, selectionModel()->isSelected(index));
+            option.state.setFlag(QStyle::State_HasFocus, hasFocus() && index == currentIndex());
+        }
+        delegate_->paint(&painter, option, index);
     }
+    if (!isDragging())
+        return;
 
     option.rect = QRect(0, draggedTop(), viewport()->width(), height);
     const QRect lifted = option.rect.adjusted(kLiftInset, 0, -kLiftInset, 0);
