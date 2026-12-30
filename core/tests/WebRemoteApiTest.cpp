@@ -1826,6 +1826,25 @@ private slots:
         QCOMPARE(pngReply.body(), bytes);
     }
 
+    void albumSaysWhatThereIsToReadAboutIt()
+    {
+        startSources();
+        const auto open = [this](const QString& id) {
+            const auto found = get("/api/search?q=" + id.toLatin1()).object().value("albums").toArray().first().toObject();
+            return get("/api/album/" + found.value("id").toString().toLatin1()).object();
+        };
+        const auto full = open(QStringLiteral("about-short"));
+        QVERIFY(full.value("description").toString().endsWith(QStringLiteral("\n\nFrom Wikipedia")));
+        // Only what a browser may open.
+        const QJsonObject wikipedia { { "title", "Wikipedia" }, { "url", "https://example.invalid/wiki/Album" },
+            { "kind", "wikipedia" } };
+        QCOMPARE(full.value("links").toArray(), QJsonArray { wikipedia });
+        QVERIFY(!open(QStringLiteral("about-text")).contains("links"));
+        QVERIFY(!open(QStringLiteral("about-link")).contains("description"));
+        const auto plain = open(QStringLiteral("album"));
+        QVERIFY(!plain.isEmpty() && !plain.contains("description") && !plain.contains("links"));
+    }
+
     void savedAlbumUsesExistingTrackCache()
     {
         const QString source = QStringLiteral("saved-remote");

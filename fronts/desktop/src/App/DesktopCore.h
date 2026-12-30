@@ -5,6 +5,8 @@
 #include "Core.h"
 #include "CuePlayer.h"
 #include "Dispatcher.h"
+#include "Feed.h"
+#include "HighlightsScreen.h"
 #include "Introduction.h"
 #include "Registry.h"
 #include "StarPrompt.h"
@@ -27,6 +29,8 @@ public:
     Hotkeys::Dispatcher& hotkeyDispatcher() { return hotkeyDispatcher_; }
     Update::UpdateChecker& updates() { return updates_; }
     ViewModel::UpdateScreen& updateScreen() { return updateScreen_; }
+    Highlights::Feed& highlightsFeed() { return highlightsFeed_; }
+    ViewModel::HighlightsScreen& highlightsScreen() { return highlightsScreen_; }
     SignIn::BrowserSignIn& browserSignIn() { return browserSignIn_; }
     StarPrompt& starPrompt() { return starPrompt_; }
     Introduction& introduction() { return introduction_; }
@@ -37,7 +41,9 @@ private:
     Hotkeys::Dispatcher hotkeyDispatcher_;
     Playback::CuePlayer cuePlayer_;
     Update::UpdateChecker updates_;
+    Highlights::Feed highlightsFeed_;
     ViewModel::UpdateScreen updateScreen_;
+    ViewModel::HighlightsScreen highlightsScreen_;
     SignIn::BrowserSignIn browserSignIn_;
     StarPrompt starPrompt_;
     Introduction introduction_;

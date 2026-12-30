@@ -79,6 +79,8 @@ class Backend : public QObject {
     Q_PROPERTY(QObject* pulse READ pulse NOTIFY readyChanged)
     // An update of the app (ViewModel::UpdateScreen).
     Q_PROPERTY(QObject* updateScreen READ updateScreen NOTIFY readyChanged)
+    // Release highlights and "What's new" (ViewModel::HighlightsScreen).
+    Q_PROPERTY(QObject* highlightsScreen READ highlightsScreen NOTIFY readyChanged)
     // The download of CloudMus Sign-in (ViewModel::SignInHelperDownload).
     Q_PROPERTY(QObject* signInHelper READ signInHelper NOTIFY readyChanged)
     // The web remote (ViewModel::RemoteControl).
@@ -155,6 +157,7 @@ public:
     QAbstractItemModel* sourceFields() const { return everReady_ ? sourceFields_.data() : nullptr; }
     QObject* pulse() const { return everReady_ ? pulse_.data() : nullptr; }
     QObject* updateScreen() const { return everReady_ ? updateScreen_.data() : nullptr; }
+    QObject* highlightsScreen() const { return everReady_ ? highlightsScreen_.data() : nullptr; }
     QObject* signInHelper() const { return everReady_ ? signInHelper_.data() : nullptr; }
     QObject* remoteControl() const { return everReady_ ? remoteControl_.data() : nullptr; }
 
@@ -227,6 +230,7 @@ private:
     QPointer<QObject> sourceSettings_;
     QPointer<QObject> pulse_;
     QPointer<QObject> updateScreen_;
+    QPointer<QObject> highlightsScreen_;
     QPointer<QObject> signInHelper_;
     QPointer<QObject> remoteControl_;
     QPointer<QObject> viewSession_;

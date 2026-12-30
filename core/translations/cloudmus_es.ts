@@ -243,6 +243,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Un teléfono o un ordenador que escanee el código o abra el enlace se convierte en mando: puede reproducir, saltar canciones y cambiar la cola. Si lo permites abajo, también es un altavoz. Tus listas y tus «me gusta» no se muestran.</translation>
     </message>
     <message>
+        <source>A short tour of CloudMus</source>
+        <translation>Un breve recorrido por CloudMus</translation>
+    </message>
+    <message>
         <source>A switched-off source isn&apos;t shown.</source>
         <translation>Una fuente desactivada no se muestra.</translation>
     </message>
@@ -561,6 +565,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Comprobado a las %1: no se distinguió el sonido de este dispositivo y no había con qué comparar.</translation>
     </message>
     <message>
+        <source>Checking…</source>
+        <translation>Comprobando…</translation>
+    </message>
+    <message>
         <source>Checking… The speakers play all at once.</source>
         <translation>Comprobando… Los altavoces suenan todos a la vez.</translation>
     </message>
@@ -745,6 +753,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>No se pudo cargar</translation>
     </message>
     <message>
+        <source>Couldn&apos;t load what&apos;s new.</source>
+        <translation>No se pudieron cargar las novedades.</translation>
+    </message>
+    <message>
         <source>Couldn&apos;t open %1 in a browser</source>
         <translation>No se pudo abrir %1 en un navegador</translation>
     </message>
@@ -872,6 +884,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
     <message>
         <source>Dislikes</source>
         <translation>No me gusta</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Listo</translation>
     </message>
     <message>
         <source>Download</source>
@@ -1690,6 +1706,10 @@ Puedes volver a intentarlo más tarde o descargar tú mismo la nueva versión.</
         <translation>Volumen general</translation>
     </message>
     <message>
+        <source>Overview</source>
+        <translation>Resumen</translation>
+    </message>
+    <message>
         <source>Password</source>
         <translation>Contraseña</translation>
     </message>
@@ -1812,6 +1832,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Plays but isn&apos;t heard: %1. See whether that speaker is on, its volume up and its Bluetooth connected.</source>
         <translation>Suena pero no se oye: %1. Mira si el altavoz está encendido, con volumen y conectado por Bluetooth.</translation>
+    </message>
+    <message>
+        <source>Plays Lottie animations</source>
+        <translation>Reproduce animaciones Lottie</translation>
     </message>
     <message>
         <source>Plays next: %1</source>
@@ -2141,6 +2165,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Searching in %1</source>
         <translation>Buscando en %1</translation>
+    </message>
+    <message>
+        <source>See if there&apos;s a newer version</source>
+        <translation>Mira si hay una versión más reciente</translation>
     </message>
     <message>
         <source>Seeked to %1</source>
@@ -2799,6 +2827,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Subir</translation>
     </message>
     <message>
+        <source>Update to %1</source>
+        <translation>Actualizar a %1</translation>
+    </message>
+    <message>
         <source>Updates</source>
         <translation>Actualizaciones</translation>
     </message>
@@ -2821,6 +2853,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Version %1</source>
         <translation>Versión %1</translation>
+    </message>
+    <message>
+        <source>Version %1 is out</source>
+        <translation>Ya está disponible la versión %1</translation>
     </message>
     <message>
         <source>Version %1 is the latest one.</source>
@@ -2865,6 +2901,18 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Welcome to CloudMus</source>
         <translation>Te damos la bienvenida a CloudMus</translation>
+    </message>
+    <message>
+        <source>What this version has brought</source>
+        <translation>Lo que trae esta versión</translation>
+    </message>
+    <message>
+        <source>What&apos;s New</source>
+        <translation>Novedades</translation>
+    </message>
+    <message>
+        <source>What&apos;s New in CloudMus %1</source>
+        <translation>Novedades de CloudMus %1</translation>
     </message>
     <message>
         <source>Who plays what in the room, how loud, and adjusting by microphone.</source>

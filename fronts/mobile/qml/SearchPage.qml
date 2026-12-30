@@ -266,11 +266,7 @@ Page {
                 refreshing: page.search !== null && page.search.searching === true
                 onRefreshRequested: if (page.search) page.search.refresh()
 
-                // A header that grows does it upwards, taking what's on screen
-                // with it: the place from its top is kept instead (ArtistPage).
-                property real fromTop: 0
-                onContentYChanged: if (moving) fromTop = contentY - originY
-                onOriginYChanged: if (!moving) contentY = originY + fromTop
+                keepsPlace: true
                 // A new query starts from the top; a late source or a chip
                 // leaves where it is.
                 function toTop() {

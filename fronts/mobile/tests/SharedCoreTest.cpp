@@ -39,6 +39,7 @@
 #include <vector>
 
 #include <QClipboard>
+#include <QCryptographicHash>
 
 #include "AmbientClock.h"
 #include "AuraImageProvider.h"
@@ -46,12 +47,14 @@
 #include "CoverImageProvider.h"
 #include "EmojiImageProvider.h"
 #include "FakeBackend.h"
+#include "FakeUpstream.h"
 #include "FolderModel.h"
 #include "ImitatedMusic.h"
 #include "Host.h"
 #include "Localizer.h"
 #include "LogoSound.h"
 #include "LogModel.h"
+#include "LottieSample.h"
 #include "MobileCore.h"
 #include "HostMedia.h"
 #include "Platform.h"
@@ -198,6 +201,133 @@ bool startScreenGone(QQuickWindow* window)
 {
     auto* splash = window->findChild<QQuickItem*>(QStringLiteral("startSplash"));
     return splash && QTest::qWaitFor([&] { return !splash->isVisible(); }, 10000);
+}
+
+// The release views on stand-ins for what the core hands them (the Update
+// page's `updateScreen`, What's New's `highlightsScreen`), the page being
+// PAGE: what each does is the stand-in's counters.
+const char* const kReleaseWindow = R"(
+    import QtQuick
+    import QtQuick.Controls.Basic
+    import Cloudmus.Mobile
+    ApplicationWindow {
+        id: root
+        width: 360; height: 640; visible: true
+        color: Theme.windowBackground
+        // The words are set in the app's own font, wider than the fallback.
+        FontLoader { source: "qrc:/fonts/Manrope-Regular.ttf" }
+        FontLoader { source: "qrc:/fonts/Manrope-Medium.ttf" }
+        FontLoader { source: "qrc:/fonts/Manrope-SemiBold.ttf" }
+        FontLoader { source: "qrc:/fonts/Manrope-Bold.ttf" }
+        property alias update: update
+        property alias highlights: highlights
+        property alias page: page
+        property int closes: 0
+        QtObject {
+            id: update
+            property int step: 1
+            property int via: 0
+            property string version: "0.9.0"
+            property string currentVersionText: "0.8.2 of 12 September 2026"
+            property string notes: ""
+            property var slides: []
+            property string unavailableReason: ""
+            property double progress: -1
+            property string progressText: ""
+            property string downloadedFile: ""
+            property string error: ""
+            property string releasePage: ""
+            property int seen: 0
+            property int skipped: 0
+            property int installed: 0
+            function slidesSeen() { seen++ }
+            function skip() { skipped++ }
+            function install() { installed++ }
+            function close() { }
+        }
+        QtObject {
+            id: highlights
+            property bool open: true
+            property bool loading: false
+            property string version: "0.9.0"
+            property string notes: ""
+            property string error: ""
+            property var slides: []
+            property int seen: 0
+            property int closed: 0
+            function slidesSeen() { seen++ }
+            function close() { closed++; open = false }
+        }
+        QtObject {
+            id: stubBackend
+            property var updateScreen: update
+            property var highlightsScreen: highlights
+            property var nowPlaying: null
+        }
+        QtObject {
+            id: stubPlatform
+            function canInstallPackages() { return false }
+        }
+        PAGE {
+            id: page
+            anchors.fill: parent
+            backend: stubBackend
+            platform: stubPlatform
+            onCloseRequested: root.closes++
+        }
+    }
+)";
+
+// The longest title and the longest text of each language of the slides of
+// 0.9.0 (highlights/0.9.0/texts.json), the phone's text where there's one.
+struct LongestTexts {
+    const char* language;
+    const char* title;
+    const char* text;
+};
+const LongestTexts kLongestTexts[] = {
+    { "en", "Not in the mood? Out of the queue",
+        "Connect phones to the remote and set them around the room: front, center, rear, subwoofer. Each plays its own channel, as in a 5.1 system, and a microphone evens them out." },
+    { "be", "Аб'ёмны гук з вашых тэлефонаў",
+        "Падключыце тэлефоны да пульта і расстаўце іх па пакоі: спераду, у цэнтры, ззаду, сабвуфер. Кожны грае свой канал, як у сістэме 5.1, а мікрафон іх падладзіць." },
+    { "de", "Ihre Warteschlange, Ihre Reihenfolge",
+        "Verbinden Sie Handys mit der Fernbedienung und verteilen Sie sie im Raum: vorn, Mitte, hinten, Subwoofer. Jedes spielt seinen eigenen Kanal wie in einem 5.1-System, das Mikrofon gleicht sie ab." },
+    { "es", "Sonido envolvente con tus móviles",
+        "Conecta móviles al mando y repártelos por la sala: delante, centro, detrás, subwoofer. Cada uno reproduce su canal, como en un sistema 5.1, y el micrófono los iguala." },
+    { "fr", "Une télécommande sur tout téléphone",
+        "Connectez des téléphones à la télécommande et placez-les dans la pièce : avant, centre, arrière, caisson. Chacun joue son canal, comme un système 5.1, et le micro les accorde." },
+    { "it", "Non è il momento? Fuori dalla coda",
+        "Collega i telefoni al telecomando e disponili nella stanza: davanti, centro, dietro, subwoofer. Ognuno riproduce il suo canale, come in un sistema 5.1, e il microfono li allinea." },
+    { "pt", "Som surround com os seus telemóveis",
+        "Ligue telemóveis ao comando e distribua-os pela sala: frente, centro, trás, subwoofer. Cada um toca o seu canal, como num sistema 5.1, e o microfone acerta-os." },
+    { "ru", "Не под настроение? Вон из очереди",
+        "Подключите телефоны к пульту и расставьте по комнате: спереди, в центре, сзади, сабвуфер. Каждый играет свой канал, как в системе 5.1, а микрофон их подстроит." },
+};
+
+// Slides as the view models give them; their pictures the one file.
+QVariantList releaseSlides(const QString& art, int count, const QString& title = QStringLiteral("Slide"),
+    const QString& text = QStringLiteral("What it does, in a sentence or two."))
+{
+    QVariantList slides;
+    for (int i = 0; i < count; ++i)
+        slides.append(QVariantMap { { QStringLiteral("id"), QStringLiteral("slide-%1").arg(i) },
+            { QStringLiteral("seed"), QStringLiteral("CloudMus · %1").arg(i) },
+            { QStringLiteral("title"), count > 1 ? QStringLiteral("%1 %2").arg(title).arg(i + 1) : title },
+            { QStringLiteral("text"), text }, { QStringLiteral("art"), art } });
+    return slides;
+}
+
+// The orange of the sample animation's square, counted in a part of a picture.
+int orangePixels(const QImage& image, const QRect& part)
+{
+    int count = 0;
+    for (int y = part.top(); y < part.bottom(); ++y) {
+        for (int x = part.left(); x < part.right(); ++x) {
+            const QColor color = image.pixelColor(x, y);
+            count += color.red() > 200 && color.green() > 70 && color.green() < 140 && color.blue() < 100;
+        }
+    }
+    return count;
 }
 
 // What the header of an album, a playlist, a folder or an artist does with its
@@ -3364,6 +3494,8 @@ private slots:
         auto* album = backend.playlistScreenAt(1);
         QTRY_COMPARE(album->property("subtitle").toString(), QStringLiteral("The Artist · 2024"));
         QVERIFY(!album->property("isListed").toBool());
+        QVERIFY(album->property("description").toString().isEmpty());
+        QVERIFY(album->property("links").toList().isEmpty());
         QTRY_COMPARE(album->property("count").toInt(), 2);
         QTRY_COMPARE(backend.openTracksAt(1)->rowCount(), 2);
         auto* track = backend.trackScreen();
@@ -5410,6 +5542,126 @@ private slots:
         QCOMPARE(tracks->property("count").toInt(), 2);
     }
 
+    // What there is to read about an album is over its tracks, and goes with it.
+    void albumPageTellsOfTheAlbum()
+    {
+        QTemporaryDir dir;
+        App::MobileCore core({ dir.filePath("core.ini") });
+        Remote::Host host(core, dir.filePath("core.sock"));
+        Ui::Backend backend(dir.filePath("core.sock"));
+        Ui::Platform platform(dir.path());
+        QTRY_VERIFY_WITH_TIMEOUT(backend.ready(), 5000);
+        const QString fake = QStringLiteral("fake");
+        QTRY_COMPARE(core.core().sources().playlists(fake).size(), 2);
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("aura"), new Ui::AuraImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new Ui::CoverImageProvider);
+        engine.setInitialProperties({
+            { "backend", QVariant::fromValue<QObject*>(&backend) },
+            { "platform", QVariant::fromValue<QObject*>(&platform) },
+        });
+        engine.loadFromModule("Cloudmus.Mobile", "Main");
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(420, 860);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(startScreenGone(window));
+        const QString shots = qEnvironmentVariable("CLOUDMUS_MOBILE_SHOTS");
+        const auto shot = [&](const char* name) {
+            if (!shots.isEmpty()) {
+                QTest::qWait(600);
+                window->grabWindow().save(shots + QLatin1Char('/') + QLatin1String(name) + QStringLiteral(".png"));
+            }
+        };
+
+        auto* stack = window->findChild<QQuickItem*>("stack");
+        Playlist playing {};
+        playing.id = QStringLiteral("album-1");
+        playing.kind = QStringLiteral("album");
+        core.core().activePlaylist().activateAndPlay(fake, playing).detach();
+        QTRY_COMPARE(backend.mainScreen()->property("playingArtists").toList().size(), 1);
+        QMetaObject::invokeMethod(backend.trackScreen(), "showPlaying");
+        QTRY_VERIFY(backend.trackScreen()->property("canOpenAlbum").toBool());
+        QMetaObject::invokeMethod(window, "openPlayingAlbum");
+        QTRY_COMPARE(stack->property("depth").toInt(), 2);
+        auto* page = stack->property("currentItem").value<QQuickItem*>();
+        auto* tracks = findItem(page, QStringLiteral("playlistTracks"));
+        QVERIFY(tracks);
+        const auto open = [&](const QString& id) {
+            Playlist album {};
+            album.id = id;
+            album.title = id;
+            album.kind = QStringLiteral("album");
+            core.playlistScreens().openAlbum(0, fake, album);
+            QTRY_COMPARE(backend.playlistScreen()->property("title").toString(),
+                id == QStringLiteral("album-1") ? QStringLiteral("The Album") : id);
+            QTRY_COMPARE(backend.playlistScreen()->property("loading").toBool(), false);
+            QTRY_COMPARE(tracks->property("count").toInt(), 2);
+        };
+        const auto headerHeight = [&] { return tracks->property("headerItem").value<QQuickItem*>()->height(); };
+        const auto part = [&](const char* name) { return findItem(page, QLatin1String(name)); };
+
+        open(QStringLiteral("album-1"));
+        QTRY_COMPARE(headerHeight(), 0.0);
+        shot("album-plain");
+
+        open(QStringLiteral("about-long"));
+        QTRY_VERIFY(part("aboutMore")->isVisible() && part("aboutLinks")->isVisible());
+        QTRY_VERIFY(tracks->property("atYBeginning").toBool());
+        QTest::qWait(600);
+        const qreal folded = headerHeight();
+        QVERIFY(folded > 0 && folded < tracks->height() / 2);
+        shot("album-folded");
+        QMetaObject::invokeMethod(part("aboutMore"), "clicked");
+        QTRY_VERIFY(headerHeight() > folded * 2);
+        QTest::qWait(600);
+        // It opened down from where it was.
+        QVERIFY(tracks->property("atYBeginning").toBool());
+        shot("album-open");
+
+        // Another album: its own text, folded.
+        open(QStringLiteral("about-short"));
+        QTRY_VERIFY(!part("aboutMore")->isVisible());
+        QTRY_VERIFY(part("aboutDescriptionText")->property("text").toString().endsWith(QStringLiteral("From Wikipedia")));
+        QVERIFY(!part("aboutDescription")->property("expanded").toBool());
+        open(QStringLiteral("about-text"));
+        QTRY_VERIFY(!part("aboutLinks")->isVisible());
+        QVERIFY(part("aboutDescription")->isVisible());
+        open(QStringLiteral("about-link"));
+        QTRY_VERIFY(!part("aboutDescription")->isVisible());
+        QVERIFY(part("aboutLinks")->isVisible());
+        open(QStringLiteral("album-1"));
+        QTRY_COMPARE(headerHeight(), 0.0);
+
+        // It comes while the user is down in the tracks: those stay where they
+        // are on the screen, and it's there to scroll back up to.
+        Playlist late {};
+        late.id = late.title = QStringLiteral("later-long");
+        late.kind = QStringLiteral("album");
+        core.playlistScreens().openAlbum(0, fake, late);
+        QTRY_COMPARE(tracks->property("count").toInt(), 40);
+        QTRY_COMPARE(backend.playlistScreen()->property("loading").toBool(), false);
+        QTest::qWait(300);
+        QPoint finger = tracks->mapToScene(QPointF(tracks->width() / 2, tracks->height() - 30)).toPoint();
+        QTest::mousePress(window, Qt::LeftButton, { }, finger);
+        for (int i = 0; i < 20; ++i) {
+            finger -= QPoint(0, 20);
+            QTest::mouseMove(window, finger, 10);
+        }
+        QTest::qWait(200); // held still: it doesn't fly on
+        QTest::mouseRelease(window, Qt::LeftButton, { }, finger);
+        QTRY_VERIFY(!tracks->property("moving").toBool());
+        const qreal place = tracks->property("contentY").toReal();
+        QVERIFY(place > 200);
+        QCOMPARE(headerHeight(), 0.0);
+        QMetaObject::invokeMethod(backend.playlistScreen(), "refresh");
+        QTRY_VERIFY(headerHeight() > 100);
+        QTest::qWait(600);
+        QCOMPARE(tracks->property("contentY").toReal(), place);
+        QVERIFY(tracks->property("originY").toReal() < -100);
+    }
+
     // The Search page: typing finds, a chip narrows (never to none), an artist
     // opens and comes back to the same page, a track plays.
     void searchPage()
@@ -5838,12 +6090,9 @@ private slots:
     void onboardingOnTheFirstLaunch_data()
     {
         QTest::addColumn<QSize>("size");
-        QTest::addColumn<bool>("painted");
-        QTest::newRow("phone") << QSize(420, 860) << false;
-        QTest::newRow("sideways") << QSize(915, 412) << false;
-        QTest::newRow("headunit") << QSize(1920, 1080) << false;
-        QTest::newRow("phone-painted") << QSize(420, 860) << true;
-        QTest::newRow("headunit-painted") << QSize(1920, 1080) << true;
+        QTest::newRow("phone") << QSize(420, 860);
+        QTest::newRow("sideways") << QSize(915, 412);
+        QTest::newRow("headunit") << QSize(1920, 1080);
     }
 
     // The first launch shows the slides once the start screen has gone; their
@@ -5851,12 +6100,9 @@ private slots:
     void onboardingOnTheFirstLaunch()
     {
         QFETCH(QSize, size);
-        QFETCH(bool, painted);
         QSettings().remove(QStringLiteral("ui/onboardingSeen"));
-        QSettings().setValue(QStringLiteral("ui/paintedIntroduction"), painted);
         const auto restore = qScopeGuard([] {
             QSettings().setValue(QStringLiteral("ui/onboardingSeen"), true);
-            QSettings().remove(QStringLiteral("ui/paintedIntroduction"));
         });
         QTemporaryDir dir;
         App::MobileCore core({ dir.filePath("core.ini") });
@@ -5898,6 +6144,10 @@ private slots:
         QCOMPARE(count, 5);
         for (int i = 0; i < count; ++i) {
             QTRY_COMPARE(onboarding->property("current").toInt(), i);
+            auto* artLoader = findItem(onboarding, QStringLiteral("onboardingArt_%1").arg(i));
+            QVERIFY(artLoader);
+            QTRY_VERIFY(artLoader->property("item").value<QObject*>() != nullptr);
+            QVERIFY(artLoader->property("item").value<QObject*>()->property("loaded").toBool());
             auto* settling = onboarding->findChild<QObject*>("onboardingSettling");
             QVERIFY(settling);
             QTRY_VERIFY(!settling->property("running").toBool());
@@ -5984,8 +6234,13 @@ private slots:
         QTRY_COMPARE(stack->property("depth").toInt(), 1);
         QTRY_VERIFY(!stack->property("busy").toBool());
 
-        // Asked for again from the menu: Skip closes them.
-        QVERIFY(QMetaObject::invokeMethod(window->findChild<QQuickItem*>("playlist"), "introRequested"));
+        // Asked for again from the About page: Skip closes them, back to it.
+        QVERIFY(QMetaObject::invokeMethod(window->findChild<QQuickItem*>("playlist"), "aboutRequested"));
+        QTRY_COMPARE(stack->property("depth").toInt(), 2);
+        QTRY_VERIFY(!stack->property("busy").toBool());
+        auto* introRow = findItem(window->findChild<QQuickItem*>("aboutPage"), QStringLiteral("aboutIntro"));
+        QVERIFY(introRow && introRow->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(introRow, "clicked"));
         QTRY_VERIFY(window->findChild<QQuickItem*>("onboarding") != nullptr);
         onboarding = window->findChild<QQuickItem*>("onboarding");
         auto* skip = findItem(onboarding, QStringLiteral("onboardingSkip"));
@@ -6009,7 +6264,7 @@ private slots:
         }
         QVERIFY(QMetaObject::invokeMethod(skip, "clicked"));
         QTRY_VERIFY(window->findChild<QQuickItem*>("onboarding") == nullptr);
-        QCOMPARE(stack->property("depth").toInt(), 1);
+        QCOMPARE(stack->property("depth").toInt(), 2);
     }
 
     // The main page with nothing to play: the clouds fly, the music is watched
@@ -6119,7 +6374,7 @@ private slots:
         auto* authors = page->findChild<QQuickItem*>("authors");
         auto* license = page->findChild<QQuickItem*>("license");
         QVERIFY(authors && license);
-        QVERIFY(authors->isVisible() && !license->isVisible());
+        QVERIFY(!license->isVisible());
         // The tabs are a Repeater's: in the item tree, not the object tree.
         const auto tabNamed = [page](const char* name) {
             QQuickItem* found = nullptr;
@@ -6129,18 +6384,23 @@ private slots:
             });
             return found;
         };
-        // Who helped.
+        // The overview first; then the authors, and who helped under them.
+        auto* overview = page->findChild<QQuickItem*>("overview");
+        auto* people = page->findChild<QQuickItem*>("people");
         auto* contributors = page->findChild<QQuickItem*>("contributors");
-        QVERIFY(contributors && !contributors->isVisible());
-        QVERIFY(tabNamed("contributorsTab"));
-        QVERIFY(QMetaObject::invokeMethod(tabNamed("contributorsTab"), "clicked"));
+        QVERIFY(overview && people && contributors);
+        QVERIFY(overview->isVisible() && !people->isVisible());
+        QVERIFY(tabNamed("authorsTab"));
+        QVERIFY(QMetaObject::invokeMethod(tabNamed("authorsTab"), "clicked"));
         // The one picked slides in as the one left slides out: both are there
         // for a moment, the one left alone at the end.
-        QTRY_VERIFY(contributors->isVisible());
-        QVERIFY(authors->isVisible());
-        QTRY_VERIFY(contributors->isVisible() && !authors->isVisible());
-        QTRY_COMPARE(contributors->opacity(), 1.0);
-        shot("about-contributors");
+        QTRY_VERIFY(people->isVisible());
+        QVERIFY(overview->isVisible());
+        QTRY_VERIFY(people->isVisible() && !overview->isVisible());
+        QTRY_COMPARE(people->opacity(), 1.0);
+        QVERIFY(authors->isVisible() && contributors->isVisible());
+        QVERIFY(contributors->y() >= authors->y() + authors->height());
+        shot("about-people");
 
         // What it's made with, each by its logo, and the AI agents waving.
         auto* technologies = page->findChild<QQuickItem*>("technologies");
@@ -6157,7 +6417,7 @@ private slots:
                 QTRY_COMPARE(item->property("status").toInt(), 1); // Image.Ready
             }
         });
-        QCOMPARE(logos, 5);
+        QCOMPARE(logos, 6);
         QCOMPARE(mascots.size(), 2);
         for (QQuickItem* mascot : mascots) {
             QVERIFY(mascot->property("running").toBool());
@@ -7224,6 +7484,79 @@ private slots:
         QTRY_VERIFY(!newCodeCell->isVisible());
 
         QVERIFY2(reportableErrors.isEmpty(), qPrintable(reportableErrors.join(QLatin1Char('\n'))));
+    }
+
+    // The room left under a long list for the round button comes and goes with
+    // the list's length, which it must not be worked out from in a circle.
+    void theRoomUnderTheListFollowsItsLength()
+    {
+        QueueScreen screen;
+        QStringList errors;
+        QObject::connect(&screen.engine, &QQmlEngine::warnings, &screen.engine, [&](const QList<QQmlError>& warnings) {
+            for (const QQmlError& warning : warnings) {
+                if (Ui::isReportableQmlError(warning))
+                    errors.append(warning.toString());
+            }
+        });
+        screen.open(0);
+        if (QTest::currentTestFailed())
+            return;
+        const auto margin = [&] { return screen.list->property("bottomMargin").toReal(); };
+        const auto add = [&](int from, int to) {
+            for (int i = from; i <= to; ++i) {
+                Track track;
+                track.id = QStringLiteral("a%1").arg(i);
+                track.title = QStringLiteral("Added %1").arg(i);
+                track.durationMs = 180000;
+                screen.core.core().activePlaylist().addToQueue(QStringLiteral("fake"), track);
+            }
+            QTRY_COMPARE(screen.list->property("count").toInt(), to + 2);
+        };
+        QTRY_COMPARE(margin(), 0.0);
+        // Row by row past the screen's end, then many at once.
+        for (int i = 1; i <= 16; ++i) {
+            add(i, i);
+            if (QTest::currentTestFailed())
+                return;
+            QTest::qWait(40);
+        }
+        add(17, 60);
+        if (QTest::currentTestFailed())
+            return;
+        QTRY_VERIFY(margin() > 0);
+        // To its very end and back, the height of the window changing too.
+        for (const int height : { 860, 600, 1000, 860 }) {
+            screen.window->resize(420, height);
+            QTest::qWait(60);
+            QMetaObject::invokeMethod(screen.list, "positionViewAtEnd");
+            QTest::qWait(60);
+            QMetaObject::invokeMethod(screen.list, "positionViewAtBeginning");
+            QTest::qWait(60);
+        }
+        // Scrolled to its end, and then narrowed to a few rows, the current one
+        // among them.
+        auto& playlist = screen.core.core().activePlaylist();
+        const auto entries = playlist.entries();
+        const auto added = std::find_if(entries.cbegin(), entries.cend(),
+            [](const auto& entry) { return entry.track.title == QStringLiteral("Added 33"); });
+        QVERIFY(added != entries.cend());
+        playlist.playRow(int(added - entries.cbegin()));
+        auto& main = screen.core.mainScreen();
+        QTest::qWait(700); // the list has gone to the current row
+        for (const char* narrowed : { "Added 3", "Added 33" }) {
+            main.setFilter(QString());
+            QTRY_COMPARE(screen.list->property("count").toInt(), 62);
+            QTRY_VERIFY(margin() > 0);
+            QMetaObject::invokeMethod(screen.list, "positionViewAtEnd");
+            QTest::qWait(40);
+            // Without the current row and with it again, before the list has
+            // laid itself out.
+            main.setFilter(QStringLiteral("Added 1"));
+            main.setFilter(QLatin1String(narrowed));
+            QTRY_COMPARE(screen.list->property("count").toInt(), main.rows().rowCount());
+            QTRY_COMPARE(margin() > 0, screen.list->property("contentHeight").toReal() > screen.list->height());
+        }
+        QVERIFY2(errors.isEmpty(), qPrintable(errors.join(QLatin1Char('\n'))));
     }
 
     // Android ends the core's process while the app is away: the pages that are
@@ -8646,6 +8979,773 @@ private slots:
         QVERIFY(theme->setProperty("scale", 1.0));
     }
 
+    void highlightsScreenOverRemoteObjectsAndReconnect()
+    {
+        const auto forget = [] {
+            Config::Settings s;
+            s.setHighlightsSeenVersion(QString());
+            s.setLanguage(QString());
+            QSettings().remove(QStringLiteral("ui/language"));
+            qunsetenv("CLOUDMUS_UPDATE_FROM");
+            qunsetenv("CLOUDMUS_UPDATE_FEED");
+            qunsetenv("CLOUDMUS_HIGHLIGHTS_FEED");
+        };
+        forget();
+        const auto guard = qScopeGuard(forget);
+
+        Tests::FakeUpstream upstream;
+        const QString h8 = QString::fromLatin1(
+            QCryptographicHash::hash(Tests::kLottieSample, QCryptographicHash::Sha256).toHex().left(8));
+        const QString artRel = QStringLiteral("0.9.2/mobile-hl-%1.json").arg(h8);
+        upstream.bodies.insert(QStringLiteral("/") + artRel, Tests::kLottieSample);
+        upstream.bodies.insert(QStringLiteral("/index.json"),
+            QJsonDocument(QJsonObject { { QStringLiteral("releases"),
+                              QJsonArray { QJsonObject {
+                                  { QStringLiteral("version"), QStringLiteral("0.9.2") },
+                                  { QStringLiteral("slides"),
+                                      QJsonArray { QJsonObject {
+                                          { QStringLiteral("id"), QStringLiteral("m1") },
+                                          { QStringLiteral("seed"), QStringLiteral("CloudMus · M") },
+                                          { QStringLiteral("art"), artRel },
+                                          { QStringLiteral("texts"),
+                                              QJsonObject {
+                                                  { QStringLiteral("en"),
+                                                      QJsonObject {
+                                                          { QStringLiteral("title"), QStringLiteral("Mobile EN") },
+                                                          { QStringLiteral("text"), QStringLiteral("Desktop text") },
+                                                          { QStringLiteral("textPhone"), QStringLiteral("Phone text") },
+                                                      } },
+                                                  { QStringLiteral("ru"),
+                                                      QJsonObject {
+                                                          { QStringLiteral("title"), QStringLiteral("Мобильный RU") },
+                                                          { QStringLiteral("text"), QStringLiteral("Текст RU") },
+                                                      } },
+                                              } },
+                                      } } },
+                              } } } })
+                .toJson());
+        const QString apkName = QStringLiteral("CloudMus-0.9.2%1").arg(Update::platformAssetSuffix());
+        upstream.bodies.insert(QStringLiteral("/releases.json"),
+            QJsonDocument(QJsonArray { QJsonObject {
+                              { QStringLiteral("tag_name"), QStringLiteral("0.9.2") },
+                              { QStringLiteral("body"), QStringLiteral("- mobile notes") },
+                              { QStringLiteral("html_url"), QStringLiteral("https://example.org/releases/0.9.2") },
+                              { QStringLiteral("published_at"), QStringLiteral("2026-09-10T12:00:00Z") },
+                              { QStringLiteral("draft"), false },
+                              { QStringLiteral("prerelease"), false },
+                              { QStringLiteral("assets"),
+                                  QJsonArray { QJsonObject {
+                                      { QStringLiteral("name"), apkName },
+                                      { QStringLiteral("browser_download_url"), upstream.url(QStringLiteral("/pkg")) },
+                                      { QStringLiteral("size"), 1024 },
+                                  } } },
+                          } })
+                .toJson());
+
+        qputenv("CLOUDMUS_UPDATE_FROM", "0.9.2");
+        qputenv("CLOUDMUS_UPDATE_FEED", upstream.url(QStringLiteral("/releases.json")).toUtf8());
+        qputenv("CLOUDMUS_HIGHLIGHTS_FEED", upstream.url(QStringLiteral("/index.json")).toUtf8());
+
+        QTemporaryDir dir;
+        App::MobileCore core({ dir.filePath("core.ini") });
+        auto host = std::make_unique<Remote::Host>(core, dir.filePath("core.sock"));
+        Ui::Backend backend(dir.filePath("core.sock"));
+        QTRY_VERIFY_WITH_TIMEOUT(backend.ready(), 5000);
+
+        QQmlEngine engine;
+        Ui::Localizer localizer(backend, engine);
+        localizer.setSetting(QStringLiteral("en"));
+        QTRY_COMPARE(core.core().translator().language(), QStringLiteral("en"));
+
+        QObject* hl = backend.highlightsScreen();
+        QVERIFY(hl != nullptr);
+        QCOMPARE(hl->property("open").toBool(), false);
+
+        QMetaObject::invokeMethod(hl, "show");
+        QTRY_VERIFY_WITH_TIMEOUT(hl->property("open").toBool() && !hl->property("loading").toBool(), 5000);
+        QCOMPARE(hl->property("version").toString(), QStringLiteral("0.9.2"));
+        QVERIFY(hl->property("notes").toString().contains(QStringLiteral("- mobile notes")));
+        const QVariantList enSlides = hl->property("slides").toList();
+        QCOMPARE(enSlides.size(), 1);
+        QCOMPARE(enSlides.first().toMap().value(QStringLiteral("title")).toString(), QStringLiteral("Mobile EN"));
+        QCOMPARE(enSlides.first().toMap().value(QStringLiteral("text")).toString(), QStringLiteral("Phone text"));
+
+        // UI language change propagates to MobileCore and retranslates slides on the replica.
+        localizer.setSetting(QStringLiteral("ru"));
+        QTRY_COMPARE(hl->property("slides").toList().first().toMap().value(QStringLiteral("title")).toString(),
+            QStringLiteral("Мобильный RU"));
+
+        QMetaObject::invokeMethod(hl, "slidesSeen");
+        QTRY_COMPARE(core.core().settings().highlightsSeenVersion(), QStringLiteral("0.9.2"));
+        QMetaObject::invokeMethod(hl, "close");
+        QTRY_COMPARE(hl->property("open").toBool(), false);
+
+        // Reconnect: host goes down and comes back; highlightsScreen stays wired.
+        host.reset();
+        QTRY_VERIFY(!backend.ready());
+        host = std::make_unique<Remote::Host>(core, dir.filePath("core.sock"));
+        QTRY_VERIFY_WITH_TIMEOUT(backend.ready(), 10000);
+        QCOMPARE(backend.highlightsScreen(), hl);
+        QCOMPARE(hl->property("open").toBool(), false);
+    }
+
+    // The sample animation's square at the start of its loop is at the left
+    // of the picture, half way round at the right, and a file that isn't an
+    // animation draws nothing.
+    void lottieArtDrawsAndMoves()
+    {
+        QTemporaryDir dir;
+        const QString file = dir.filePath("art.json");
+        {
+            QFile art(file);
+            QVERIFY(art.open(QIODevice::WriteOnly));
+            art.write(Tests::kLottieSample);
+        }
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData(R"(
+            import QtQuick
+            import Cloudmus.Mobile
+            Window {
+                width: 200; height: 100; visible: true; color: "white"
+                property alias art: art
+                property alias missing: missing
+                LottieArt { id: art; width: 100; height: 100 }
+                LottieArt { id: missing; x: 100; width: 100; height: 100; time: 300; source: "/no/such/file.json" }
+            }
+        )", QUrl());
+        std::unique_ptr<QObject> root(component.create());
+        QVERIFY2(root, qPrintable(component.errorString()));
+        auto* window = qobject_cast<QQuickWindow*>(root.get());
+        QObject* art = root->property("art").value<QObject*>();
+        QObject* missing = root->property("missing").value<QObject*>();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        const QRect left(0, 0, 50, 100);
+        const QRect right(50, 0, 50, 100);
+
+        // Nothing to draw, until it has a file.
+        QCOMPARE(art->property("loaded").toBool(), false);
+        QCOMPARE(missing->property("loaded").toBool(), false);
+        QVERIFY(art->setProperty("source", file));
+        QCOMPARE(art->property("loaded").toBool(), true);
+        QTRY_VERIFY(orangePixels(window->grabWindow(), left) > 100);
+        QCOMPARE(orangePixels(window->grabWindow(), right), 0);
+        // Half way round (the sample's loop is a second long).
+        QVERIFY(art->setProperty("time", 500));
+        QTRY_VERIFY(orangePixels(window->grabWindow(), right) > 100);
+        QCOMPARE(orangePixels(window->grabWindow(), left), 0);
+        // And round again.
+        QVERIFY(art->setProperty("time", 2000));
+        QTRY_VERIFY(orangePixels(window->grabWindow(), left) > 100);
+        QCOMPARE(orangePixels(window->grabWindow(), right), 0);
+        // Only its own item: the file that isn't one left the other half bare.
+        QCOMPARE(orangePixels(window->grabWindow(), QRect(100, 0, 100, 100)), 0);
+        // A smaller item draws it smaller, not cut.
+        QVERIFY(art->setProperty("width", 50));
+        QVERIFY(art->setProperty("height", 50));
+        QTRY_VERIFY(orangePixels(window->grabWindow(), QRect(0, 0, 50, 50)) > 25);
+        QCOMPARE(orangePixels(window->grabWindow(), QRect(0, 50, 100, 50)), 0);
+    }
+
+    // A slide's picture moves, by the ambient clock, only while it's told to,
+    // and starts from its first frame each time.
+    void slideArtMovesOnlyWhileRunning()
+    {
+        QTemporaryDir dir;
+        const QString file = dir.filePath("art.json");
+        {
+            QFile art(file);
+            QVERIFY(art.open(QIODevice::WriteOnly));
+            art.write(Tests::kLottieSample);
+        }
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData(R"(
+            import QtQuick
+            import Cloudmus.Mobile
+            Window {
+                width: 100; height: 100; visible: true; color: "white"
+                property alias art: art
+                SlideArt { id: art; side: 100 }
+            }
+        )", QUrl());
+        std::unique_ptr<QObject> root(component.create());
+        QVERIFY2(root, qPrintable(component.errorString()));
+        auto* window = qobject_cast<QQuickWindow*>(root.get());
+        QObject* art = root->property("art").value<QObject*>();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(art->setProperty("source", file));
+
+        QTest::qWait(300);
+        QCOMPARE(art->property("time").toReal(), 0.0);
+        QVERIFY(art->setProperty("running", true));
+        QTRY_VERIFY(art->property("time").toReal() > 100);
+        QVERIFY(art->setProperty("running", false));
+        QTest::qWait(100);
+        const qreal stopped = art->property("time").toReal();
+        QTest::qWait(300);
+        QCOMPARE(art->property("time").toReal(), stopped);
+        // Again from the start.
+        QVERIFY(art->setProperty("running", true));
+        QTRY_VERIFY(art->property("time").toReal() < stopped);
+    }
+
+    void releaseTextsAreWhole_data()
+    {
+        QTest::addColumn<QString>("page");
+        QTest::addColumn<int>("language");
+        QTest::addColumn<QSize>("size");
+        for (const QString& page : { QStringLiteral("UpdatePage"), QStringLiteral("WhatsNewPage") }) {
+            for (size_t i = 0; i < std::size(kLongestTexts); ++i) {
+                for (const QSize size : { QSize(320, 568), QSize(568, 320) })
+                    QTest::newRow(qPrintable(QStringLiteral("%1 %2 %3x%4").arg(page, QLatin1String(kLongestTexts[i].language))
+                                                 .arg(size.width()).arg(size.height())))
+                        << page << int(i) << size;
+            }
+        }
+    }
+
+    // On a small phone, either way up: the words of a slide in any language
+    // are whole, within the window and over the dots, the picture taking only
+    // what's left.
+    void releaseTextsAreWhole()
+    {
+        QFETCH(QString, page);
+        QFETCH(int, language);
+        QFETCH(QSize, size);
+        QTemporaryDir dir;
+        const QString file = dir.filePath("art.json");
+        {
+            QFile art(file);
+            QVERIFY(art.open(QIODevice::WriteOnly));
+            art.write(Tests::kLottieSample);
+        }
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("aura"), new Ui::AuraImageProvider);
+        QQmlComponent component(&engine);
+        component.setData(QString(QLatin1String(kReleaseWindow)).replace(QLatin1String("PAGE"), page).toUtf8(), QUrl());
+        std::unique_ptr<QObject> root(component.create());
+        QVERIFY2(root, qPrintable(component.errorString()));
+        auto* window = qobject_cast<QQuickWindow*>(root.get());
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->resize(size);
+
+        const LongestTexts& texts = kLongestTexts[language];
+        QObject* screen = root->property(page == QLatin1String("UpdatePage") ? "update" : "highlights").value<QObject*>();
+        QVERIFY(screen->setProperty("slides",
+            releaseSlides(file, 1, QString::fromUtf8(texts.title), QString::fromUtf8(texts.text))));
+        QQuickItem* words = nullptr;
+        QTRY_VERIFY((words = findItem(window->contentItem(), QStringLiteral("releaseWords"))) != nullptr);
+        auto* title = findItem(window->contentItem(), QStringLiteral("releaseTitle"));
+        auto* text = findItem(window->contentItem(), QStringLiteral("releaseText"));
+        auto* dots = findItem(window->contentItem(), QStringLiteral("releaseDots"));
+        auto* art = findItem(window->contentItem(), QStringLiteral("releaseArt_0"));
+        QVERIFY(title && text && dots && art);
+        QTest::qWait(300);
+        const QString shots = qEnvironmentVariable("CLOUDMUS_MOBILE_SHOTS");
+        if (!shots.isEmpty()) {
+            QDir().mkpath(shots);
+            QTest::qWait(900);
+            window->grabWindow().save(QStringLiteral("%1/%2.png").arg(shots, QString(QTest::currentDataTag()).replace(QLatin1Char(' '), QLatin1Char('-'))));
+        }
+        const auto sceneRect = [](QQuickItem* item) { return item->mapRectToScene(item->boundingRect()); };
+        // Nothing scrolls: it all fits where it is.
+        QVERIFY(!words->property("interactive").toBool());
+        const QRectF dotsRect = sceneRect(dots);
+        for (QQuickItem* item : { title, text }) {
+            const QRectF rect = sceneRect(item);
+            const QByteArray what = qPrintable(QStringLiteral("%1 in %2").arg(item->objectName(), QTest::currentDataTag()));
+            QVERIFY2(rect.left() >= 0 && rect.right() <= window->width() + 0.5, what);
+            QVERIFY2(rect.top() >= 0 && rect.bottom() <= dotsRect.top() + 0.5, what);
+        }
+        // The picture, if it has room at all, clear of the words.
+        if (art->property("active").toBool())
+            QVERIFY(!sceneRect(art).intersects(sceneRect(words)));
+        if (page == QLatin1String("UpdatePage")) {
+            for (const char* name : { "updateInstall", "updateSkip" }) {
+                auto* button = findItem(window->contentItem(), QString::fromLatin1(name));
+                QVERIFY(button && button->isVisible());
+                const QRectF rect = sceneRect(button);
+                QVERIFY2(rect.left() >= 0 && rect.right() <= window->width() && rect.bottom() <= window->height(), name);
+            }
+        }
+    }
+
+    // The Update page with slides: they go first and the notes are their last
+    // page; reaching the last page tells the core they were seen, once; Install
+    // and Skip are in sight on every page.
+    void updatePageGoesThroughSlidesAndNotes()
+    {
+        QTemporaryDir dir;
+        const QString file = dir.filePath("art.json");
+        {
+            QFile art(file);
+            QVERIFY(art.open(QIODevice::WriteOnly));
+            art.write(Tests::kLottieSample);
+        }
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("aura"), new Ui::AuraImageProvider);
+        QQmlComponent component(&engine);
+        component.setData(QString(QLatin1String(kReleaseWindow)).replace(QLatin1String("PAGE"), QStringLiteral("UpdatePage")).toUtf8(), QUrl());
+        std::unique_ptr<QObject> root(component.create());
+        QVERIFY2(root, qPrintable(component.errorString()));
+        auto* window = qobject_cast<QQuickWindow*>(root.get());
+        QObject* update = root->property("update").value<QObject*>();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->resize(360, 640);
+        const auto find = [&](const char* name) { return findItem(window->contentItem(), QString::fromLatin1(name)); };
+        const auto settled = [&](QQuickItem* deck, int index) {
+            QTRY_COMPARE(deck->property("current").toInt(), index);
+            auto* settling = deck->findChild<QObject*>(QStringLiteral("releaseSettling"));
+            QVERIFY(settling);
+            QTRY_VERIFY(!settling->property("running").toBool());
+        };
+        const auto actionsInSight = [&] {
+            for (const char* name : { "updateInstall", "updateSkip" }) {
+                QQuickItem* button = find(name);
+                QVERIFY2(button && button->isVisible() && button->isEnabled(), name);
+                const QRectF rect = button->mapRectToScene(button->boundingRect());
+                QVERIFY2(rect.left() >= 0 && rect.right() <= window->width() && rect.bottom() <= window->height(), name);
+            }
+        };
+
+        // Three slides and the notes: four pages.
+        QVERIFY(update->setProperty("notes", QStringLiteral("## 0.9.0\n- First\n- Second")));
+        QVERIFY(update->setProperty("slides", releaseSlides(file, 3)));
+        QQuickItem* deck = nullptr;
+        QTRY_VERIFY((deck = find("updateDeck")) != nullptr);
+        QCOMPARE(deck->property("count").toInt(), 4);
+        QCOMPARE(find("updateHeading")->isVisible(), false);
+        QCOMPARE(find("updateNotes")->isVisible(), false);
+        actionsInSight();
+        QCOMPARE(update->property("seen").toInt(), 0);
+        QCOMPARE(find("releaseStepBack")->isVisible(), false);
+        // Next goes on; Back is there from the second page.
+        QVERIFY(QMetaObject::invokeMethod(find("releaseStepNext"), "clicked"));
+        settled(deck, 1);
+        QCOMPARE(find("releaseStepBack")->isVisible(), true);
+        actionsInSight();
+        QVERIFY(QMetaObject::invokeMethod(find("releaseStepBack"), "clicked"));
+        settled(deck, 0);
+        QVERIFY(QMetaObject::invokeMethod(find("releaseStepNext"), "clicked"));
+        settled(deck, 1);
+        QVERIFY(QMetaObject::invokeMethod(find("releaseStepNext"), "clicked"));
+        settled(deck, 2);
+        actionsInSight();
+        QCOMPARE(update->property("seen").toInt(), 0);
+        // The notes, last.
+        QVERIFY(QMetaObject::invokeMethod(find("releaseStepNext"), "clicked"));
+        settled(deck, 3);
+        QCOMPARE(update->property("seen").toInt(), 1);
+        QCOMPARE(find("releaseStepNext")->isVisible(), false);
+        QQuickItem* notes = find("releaseNotes");
+        QVERIFY(notes && notes->isVisible());
+        QVERIFY(notes->property("text").toString().contains(QLatin1String("First")));
+        actionsInSight();
+        // Seen once, going back and forth.
+        QVERIFY(QMetaObject::invokeMethod(deck, "goTo", Q_ARG(QVariant, 0)));
+        settled(deck, 0);
+        QVERIFY(QMetaObject::invokeMethod(deck, "goTo", Q_ARG(QVariant, 3)));
+        settled(deck, 3);
+        QCOMPARE(update->property("seen").toInt(), 1);
+
+        // The slides in another language, the page in view stays.
+        QVERIFY(QMetaObject::invokeMethod(deck, "goTo", Q_ARG(QVariant, 1)));
+        settled(deck, 1);
+        QVERIFY(update->setProperty("slides", releaseSlides(file, 3, QStringLiteral("Folie"))));
+        QTRY_COMPARE(find("releaseTitle")->property("text").toString().left(5), QStringLiteral("Folie"));
+        QCOMPARE(deck->property("current").toInt(), 1);
+        QCOMPARE(deck->findChild<QObject*>(QStringLiteral("releaseSettling"))->property("running").toBool(), false);
+
+        // Skip and Install are the page's own.
+        QSignalSpy closes(root.get(), SIGNAL(closesChanged()));
+        QVERIFY(QMetaObject::invokeMethod(find("updateInstall"), "clicked"));
+        QCOMPARE(update->property("installed").toInt(), 1);
+        QVERIFY(QMetaObject::invokeMethod(find("updateSkip"), "clicked"));
+        QCOMPARE(update->property("skipped").toInt(), 1);
+        QCOMPARE(closes.count(), 1);
+
+        // Without notes the last slide is the last page.
+        QVERIFY(update->setProperty("seen", 0));
+        QVERIFY(update->setProperty("notes", QString()));
+        QVERIFY(update->setProperty("slides", QVariantList()));
+        QTRY_VERIFY(find("updateDeck") == nullptr);
+        QVERIFY(update->setProperty("slides", releaseSlides(file, 2)));
+        QTRY_VERIFY((deck = find("updateDeck")) != nullptr);
+        QCOMPARE(deck->property("count").toInt(), 2);
+        QCOMPARE(update->property("seen").toInt(), 0);
+        QVERIFY(QMetaObject::invokeMethod(find("releaseStepNext"), "clicked"));
+        settled(deck, 1);
+        QCOMPARE(update->property("seen").toInt(), 1);
+
+        // One slide and no notes: it's the last page at once.
+        QVERIFY(update->setProperty("seen", 0));
+        QVERIFY(update->setProperty("slides", QVariantList()));
+        QTRY_VERIFY(find("updateDeck") == nullptr);
+        QVERIFY(update->setProperty("slides", releaseSlides(file, 1)));
+        QTRY_VERIFY(find("updateDeck") != nullptr);
+        QCOMPARE(update->property("seen").toInt(), 1);
+
+        // No slides: the page is as it was, the notes alone, and nothing to see.
+        QVERIFY(update->setProperty("seen", 0));
+        QVERIFY(update->setProperty("slides", QVariantList()));
+        QVERIFY(update->setProperty("notes", QStringLiteral("- Only notes")));
+        QTRY_VERIFY(find("updateDeck") == nullptr);
+        QCOMPARE(find("updateHeading")->isVisible(), true);
+        QCOMPARE(find("updateNotes")->isVisible(), true);
+        QVERIFY(find("releaseDots") == nullptr);
+        actionsInSight();
+        QCOMPARE(update->property("seen").toInt(), 0);
+    }
+
+    // What's New: loading and failing, the notes alone, and the slides with
+    // the notes last, the main button Next and on the last page Done.
+    void whatsNewPageStatesAndPages()
+    {
+        QTemporaryDir dir;
+        const QString file = dir.filePath("art.json");
+        {
+            QFile art(file);
+            QVERIFY(art.open(QIODevice::WriteOnly));
+            art.write(Tests::kLottieSample);
+        }
+        QQmlEngine engine;
+        engine.addImageProvider(QStringLiteral("aura"), new Ui::AuraImageProvider);
+        QQmlComponent component(&engine);
+        component.setData(QString(QLatin1String(kReleaseWindow)).replace(QLatin1String("PAGE"), QStringLiteral("WhatsNewPage")).toUtf8(), QUrl());
+        std::unique_ptr<QObject> root(component.create());
+        QVERIFY2(root, qPrintable(component.errorString()));
+        auto* window = qobject_cast<QQuickWindow*>(root.get());
+        QObject* highlights = root->property("highlights").value<QObject*>();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->resize(360, 640);
+        const auto find = [&](const char* name) { return findItem(window->contentItem(), QString::fromLatin1(name)); };
+        const auto shown = [&](const char* name) {
+            QQuickItem* item = find(name);
+            return item && item->isVisible();
+        };
+        const auto settled = [&](QQuickItem* deck, int index) {
+            QTRY_COMPARE(deck->property("current").toInt(), index);
+            QTRY_VERIFY(!deck->findChild<QObject*>(QStringLiteral("releaseSettling"))->property("running").toBool());
+        };
+
+        // Being fetched.
+        QVERIFY(highlights->setProperty("loading", true));
+        QTRY_VERIFY(shown("whatsNewLoading"));
+        QVERIFY(!shown("whatsNewError") && !shown("whatsNewDone") && find("whatsNewDeck") == nullptr);
+        // It didn't come.
+        QVERIFY(highlights->setProperty("error", QStringLiteral("Couldn't load what's new.")));
+        QVERIFY(highlights->setProperty("loading", false));
+        QTRY_VERIFY(shown("whatsNewError"));
+        QVERIFY(!shown("whatsNewLoading"));
+        QSignalSpy closes(root.get(), SIGNAL(closesChanged()));
+        QVERIFY(QMetaObject::invokeMethod(find("whatsNewClose"), "clicked"));
+        QCOMPARE(closes.count(), 1);
+
+        // Notes only: as the Update page has them, with Done.
+        QVERIFY(highlights->setProperty("error", QString()));
+        QVERIFY(highlights->setProperty("notes", QStringLiteral("- Only notes")));
+        QTRY_VERIFY(shown("whatsNewNotes") && shown("whatsNewDone"));
+        QVERIFY(find("whatsNewDeck") == nullptr && find("releaseDots") == nullptr);
+        QVERIFY(QMetaObject::invokeMethod(find("whatsNewDone"), "clicked"));
+        QCOMPARE(closes.count(), 2);
+
+        // Slides, then the notes.
+        QVERIFY(highlights->setProperty("slides", releaseSlides(file, 2)));
+        QQuickItem* deck = nullptr;
+        QTRY_VERIFY((deck = find("whatsNewDeck")) != nullptr);
+        QCOMPARE(deck->property("count").toInt(), 3);
+        QVERIFY(!shown("whatsNewDone") && !shown("releaseStepNext"));
+        QCOMPARE(find("whatsNewMain")->property("text").toString(), QStringLiteral("Next"));
+        QVERIFY(shown("whatsNewSkip"));
+        QCOMPARE(highlights->property("seen").toInt(), 0);
+        QVERIFY(QMetaObject::invokeMethod(find("whatsNewMain"), "clicked"));
+        settled(deck, 1);
+        QCOMPARE(find("whatsNewMain")->property("text").toString(), QStringLiteral("Next"));
+        QVERIFY(QMetaObject::invokeMethod(find("whatsNewMain"), "clicked"));
+        settled(deck, 2);
+        QCOMPARE(find("whatsNewMain")->property("text").toString(), QStringLiteral("Done"));
+        QCOMPARE(highlights->property("seen").toInt(), 1);
+        QVERIFY(!shown("whatsNewSkip"));
+        QVERIFY(shown("releaseNotes"));
+        QVERIFY(QMetaObject::invokeMethod(find("whatsNewMain"), "clicked"));
+        QCOMPARE(closes.count(), 3);
+
+        // Skip leaves from any page.
+        QVERIFY(QMetaObject::invokeMethod(deck, "goTo", Q_ARG(QVariant, 0)));
+        settled(deck, 0);
+        QVERIFY(QMetaObject::invokeMethod(find("whatsNewSkip"), "clicked"));
+        QCOMPARE(closes.count(), 4);
+
+        // One slide and no notes: Done from the first page.
+        QVERIFY(highlights->setProperty("seen", 0));
+        QVERIFY(highlights->setProperty("notes", QString()));
+        QVERIFY(highlights->setProperty("slides", QVariantList()));
+        QTRY_VERIFY(find("whatsNewDeck") == nullptr);
+        QVERIFY(highlights->setProperty("slides", releaseSlides(file, 1)));
+        QTRY_VERIFY(find("whatsNewDeck") != nullptr);
+        QCOMPARE(highlights->property("seen").toInt(), 1);
+        QCOMPARE(find("whatsNewMain")->property("text").toString(), QStringLiteral("Done"));
+    }
+
+    // Pictures of every page of the release views, in both themes and at
+    // sizes from a small phone to a head unit, with the real slides of 0.9.0:
+    // set CLOUDMUS_MOBILE_HL_DIST to the output of `highlights/build.py` and
+    // CLOUDMUS_MOBILE_SHOTS to where the pictures go.
+    void releaseViewsShots()
+    {
+        const QString dist = qEnvironmentVariable("CLOUDMUS_MOBILE_HL_DIST");
+        const QString shots = qEnvironmentVariable("CLOUDMUS_MOBILE_SHOTS");
+        if (dist.isEmpty() || shots.isEmpty())
+            QSKIP("Set CLOUDMUS_MOBILE_HL_DIST and CLOUDMUS_MOBILE_SHOTS for the pictures");
+        QDir().mkpath(shots);
+        QFile index(dist + QStringLiteral("/index.json"));
+        QVERIFY(index.open(QIODevice::ReadOnly));
+        const QJsonArray raw = QJsonDocument::fromJson(index.readAll()).object().value(QStringLiteral("releases")).toArray()
+                                   .first().toObject().value(QStringLiteral("slides")).toArray();
+        const auto slidesIn = [&](const QString& language) {
+            QVariantList slides;
+            for (const QJsonValue& value : raw) {
+                const QJsonObject slide = value.toObject();
+                const QJsonObject texts = slide.value(QStringLiteral("texts")).toObject().value(language).toObject();
+                const QString phone = texts.value(QStringLiteral("textPhone")).toString();
+                slides.append(QVariantMap { { QStringLiteral("id"), slide.value(QStringLiteral("id")).toString() },
+                    { QStringLiteral("seed"), slide.value(QStringLiteral("seed")).toString() },
+                    { QStringLiteral("title"), texts.value(QStringLiteral("title")).toString() },
+                    { QStringLiteral("text"), phone.isEmpty() ? texts.value(QStringLiteral("text")).toString() : phone },
+                    { QStringLiteral("art"), dist + QLatin1Char('/') + slide.value(QStringLiteral("art")).toObject().value(QStringLiteral("phone")).toString() } });
+            }
+            return slides;
+        };
+        const QString notes = QStringLiteral(
+            "## 0.9.0 · 3 October 2026\n\n- The queue can be reordered by dragging\n- Phones can play as a room of speakers\n"
+            "- Fixed a crash when a playlist is empty\n\n## 0.8.2 · 12 September 2026\n\n- Faster start\n- A few fixes in the Library");
+
+        struct Shape {
+            QSize size;
+            const char* language;
+        };
+        const Shape shapes[] = { { { 320, 568 }, "de" }, { { 568, 320 }, "de" }, { { 412, 915 }, "de" },
+            { { 412, 915 }, "en" }, { { 1280, 800 }, "de" }, { { 1920, 1080 }, "en" } };
+        for (const QString& page : { QStringLiteral("UpdatePage"), QStringLiteral("WhatsNewPage") }) {
+            QQmlEngine engine;
+            engine.addImageProvider(QStringLiteral("aura"), new Ui::AuraImageProvider);
+            QQmlComponent component(&engine);
+            component.setData(QString(QLatin1String(kReleaseWindow)).replace(QLatin1String("PAGE"), page).toUtf8(), QUrl());
+            std::unique_ptr<QObject> root(component.create());
+            QVERIFY2(root, qPrintable(component.errorString()));
+            auto* window = qobject_cast<QQuickWindow*>(root.get());
+            auto* theme = engine.singletonInstance<QObject*>("Cloudmus.Mobile", "Theme");
+            QObject* screen = root->property(page == QLatin1String("UpdatePage") ? "update" : "highlights").value<QObject*>();
+            QVERIFY(window && theme && screen);
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            const QString deckName = page == QLatin1String("UpdatePage") ? QStringLiteral("updateDeck") : QStringLiteral("whatsNewDeck");
+            const auto grab = [&](const QString& name) {
+                QTest::qWait(900);
+                const QImage picture = window->grabWindow();
+                QVERIFY2(picture.save(QStringLiteral("%1/%2-%3.png").arg(shots, page.left(page.size() - 4).toLower(), name)),
+                    qPrintable(name));
+            };
+            for (const bool dark : { true, false }) {
+                QVERIFY(theme->setProperty("dark", dark));
+                for (const Shape& shape : shapes) {
+                    const QString tag = QStringLiteral("%1-%2x%3-%4").arg(dark ? "dark" : "light").arg(shape.size.width())
+                                            .arg(shape.size.height()).arg(QLatin1String(shape.language));
+                    window->resize(shape.size);
+                    QVERIFY(screen->setProperty("notes", notes));
+                    QVERIFY(screen->setProperty("slides", slidesIn(QLatin1String(shape.language))));
+                    QQuickItem* deck = nullptr;
+                    QTRY_VERIFY((deck = findItem(window->contentItem(), deckName)) != nullptr);
+                    const int count = deck->property("count").toInt();
+                    for (int i = 0; i < count; ++i) {
+                        QVERIFY(QMetaObject::invokeMethod(deck, "goTo", Q_ARG(QVariant, i)));
+                        grab(QStringLiteral("%1-%2").arg(tag).arg(i));
+                    }
+                    // No slides: the notes alone.
+                    QVERIFY(screen->setProperty("slides", QVariantList()));
+                    QTRY_VERIFY(findItem(window->contentItem(), deckName) == nullptr);
+                    grab(QStringLiteral("%1-notes-only").arg(tag));
+                }
+            }
+            QVERIFY(theme->setProperty("dark", true));
+            if (page == QLatin1String("WhatsNewPage")) {
+                for (const bool dark : { true, false }) {
+                    QVERIFY(theme->setProperty("dark", dark));
+                    window->resize(360, 640);
+                    QVERIFY(screen->setProperty("loading", true));
+                    grab(QStringLiteral("%1-loading").arg(dark ? "dark" : "light"));
+                    QVERIFY(screen->setProperty("loading", false));
+                    QVERIFY(screen->setProperty("notes", QString()));
+                    QVERIFY(screen->setProperty("error", QStringLiteral("Couldn't load what's new.")));
+                    grab(QStringLiteral("%1-error").arg(dark ? "dark" : "light"));
+                    QVERIFY(screen->setProperty("error", QString()));
+                }
+                QVERIFY(theme->setProperty("dark", true));
+            }
+        }
+    }
+
+    // What's New in the app: the core opens it once after an update, when the
+    // app is in front, and its page follows; from the menu it comes again.
+    // It and the update's page are never on top of each other: the one that's
+    // up first is finished, then the other comes.
+    void whatsNewAndTheUpdateTakeTurns()
+    {
+        const auto forget = [] {
+            Config::Settings s;
+            s.setHighlightsSeenVersion(QString());
+            qunsetenv("CLOUDMUS_UPDATE_FROM");
+            qunsetenv("CLOUDMUS_UPDATE_FEED");
+            qunsetenv("CLOUDMUS_HIGHLIGHTS_FEED");
+        };
+        forget();
+        const auto guard = qScopeGuard(forget);
+
+        Tests::FakeUpstream upstream;
+        const QString h8 = QString::fromLatin1(
+            QCryptographicHash::hash(Tests::kLottieSample, QCryptographicHash::Sha256).toHex().left(8));
+        QJsonArray releases;
+        for (const QString& version : { QStringLiteral("0.9.2"), QStringLiteral("0.9.3") }) {
+            const QString art = QStringLiteral("%1/hl-%2.json").arg(version, h8);
+            upstream.bodies.insert(QStringLiteral("/") + art, Tests::kLottieSample);
+            const QJsonObject texts { { QStringLiteral("en"),
+                QJsonObject { { QStringLiteral("title"), QStringLiteral("Slide of %1").arg(version) },
+                    { QStringLiteral("text"), QStringLiteral("What %1 does.").arg(version) } } } };
+            releases.append(QJsonObject { { QStringLiteral("version"), version },
+                { QStringLiteral("slides"),
+                    QJsonArray { QJsonObject { { QStringLiteral("id"), QStringLiteral("s-%1").arg(version) },
+                        { QStringLiteral("seed"), QStringLiteral("CloudMus · %1").arg(version) },
+                        { QStringLiteral("art"), art }, { QStringLiteral("texts"), texts } } } } });
+        }
+        upstream.bodies.insert(QStringLiteral("/index.json"), QJsonDocument(QJsonObject { { QStringLiteral("releases"), releases } }).toJson());
+        const auto release = [&](const QString& version, const QString& body) {
+            return QJsonObject { { QStringLiteral("tag_name"), version }, { QStringLiteral("body"), body },
+                { QStringLiteral("html_url"), QStringLiteral("https://example.org/releases/%1").arg(version) },
+                { QStringLiteral("published_at"), QStringLiteral("2026-09-10T12:00:00Z") },
+                { QStringLiteral("draft"), false }, { QStringLiteral("prerelease"), false },
+                { QStringLiteral("assets"),
+                    QJsonArray { QJsonObject { { QStringLiteral("name"), QStringLiteral("CloudMus-%1%2").arg(version, Update::platformAssetSuffix()) },
+                        { QStringLiteral("browser_download_url"), upstream.url(QStringLiteral("/pkg")) },
+                        { QStringLiteral("size"), 1024 } } } } };
+        };
+        upstream.bodies.insert(QStringLiteral("/releases.json"),
+            QJsonDocument(QJsonArray { release(QStringLiteral("0.9.3"), QStringLiteral("- notes of 0.9.3")),
+                              release(QStringLiteral("0.9.2"), QStringLiteral("- notes of 0.9.2")) }).toJson());
+        qputenv("CLOUDMUS_UPDATE_FROM", "0.9.2");
+        qputenv("CLOUDMUS_UPDATE_FEED", upstream.url(QStringLiteral("/releases.json")).toUtf8());
+        qputenv("CLOUDMUS_HIGHLIGHTS_FEED", upstream.url(QStringLiteral("/index.json")).toUtf8());
+
+        QTemporaryDir dir;
+        App::MobileCore core({ dir.filePath("core.ini") });
+        Ui::Backend backend(core);
+        Ui::Platform platform(dir.path());
+        QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("aura"), new Ui::AuraImageProvider);
+        engine.addImageProvider(QStringLiteral("cover"), new Ui::CoverImageProvider);
+        engine.setInitialProperties({
+            { "backend", QVariant::fromValue<QObject*>(&backend) },
+            { "platform", QVariant::fromValue<QObject*>(&platform) },
+        });
+        engine.loadFromModule("Cloudmus.Mobile", "Main");
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(420, 860);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        auto* stack = window->findChild<QQuickItem*>("stack");
+        QVERIFY(stack);
+        QObject* highlights = backend.highlightsScreen();
+        QObject* updates = backend.updateScreen();
+        QVERIFY(highlights && updates);
+        const auto page = [&](const char* name) { return window->findChild<QQuickItem*>(QString::fromLatin1(name)); };
+        const auto settled = [&] { QTRY_VERIFY(!stack->property("busy").toBool()); };
+
+        // After an update, at startup: its page comes up by itself, with the
+        // slides of this release (not of the next one) and the notes last.
+        QTRY_VERIFY_WITH_TIMEOUT(page("whatsNewPage") != nullptr, 10000);
+        QCOMPARE(stack->property("depth").toInt(), 2);
+        QCOMPARE(highlights->property("open").toBool(), true);
+        QQuickItem* deck = nullptr;
+        QTRY_VERIFY((deck = findItem(page("whatsNewPage"), QStringLiteral("whatsNewDeck"))) != nullptr);
+        QCOMPARE(deck->property("count").toInt(), 2);
+        QCOMPARE(highlights->property("slides").toList().first().toMap().value(QStringLiteral("title")).toString(),
+            QStringLiteral("Slide of 0.9.2"));
+        QVERIFY(window->property("_highlightsAsked").toBool());
+        settled();
+
+        // An update found by hand meanwhile waits for it.
+        QVERIFY(QMetaObject::invokeMethod(window, "checkForUpdates", Q_ARG(QVariant, true)));
+        QTRY_VERIFY_WITH_TIMEOUT(updates->property("step").toInt() == 1, 10000);
+        QTest::qWait(600);
+        QVERIFY(page("updatePage") == nullptr);
+        QCOMPARE(stack->property("depth").toInt(), 2);
+        // System Back leaves What's New, remembering it was seen; the update's page comes.
+        QVERIFY(QMetaObject::invokeMethod(stack, "goBack"));
+        QTRY_VERIFY(page("whatsNewPage") == nullptr);
+        QTRY_VERIFY(page("updatePage") != nullptr);
+        QTRY_COMPARE(highlights->property("open").toBool(), false);
+        QTRY_COMPARE(core.core().settings().highlightsSeenVersion(), QStringLiteral("0.9.2"));
+        QTRY_VERIFY((deck = findItem(page("updatePage"), QStringLiteral("updateDeck"))) != nullptr);
+        QCOMPARE(deck->property("count").toInt(), 2);
+        settled();
+
+        // What's New asked for while the update is up waits for it...
+        QVERIFY(QMetaObject::invokeMethod(highlights, "show"));
+        QTRY_VERIFY_WITH_TIMEOUT(highlights->property("open").toBool() && !highlights->property("loading").toBool(), 10000);
+        QTest::qWait(600);
+        QVERIFY(page("whatsNewPage") == nullptr);
+        QCOMPARE(stack->property("depth").toInt(), 2);
+        // ...until it's left.
+        QVERIFY(QMetaObject::invokeMethod(stack, "goBack"));
+        QTRY_VERIFY(page("whatsNewPage") != nullptr);
+        QTRY_VERIFY(page("updatePage") == nullptr);
+        settled();
+        // Its button on the last page closes it.
+        QTRY_VERIFY((deck = findItem(page("whatsNewPage"), QStringLiteral("whatsNewDeck"))) != nullptr);
+        QVERIFY(QMetaObject::invokeMethod(deck, "goTo", Q_ARG(QVariant, 1)));
+        QTRY_COMPARE(deck->property("current").toInt(), 1);
+        QQuickItem* done = findItem(page("whatsNewPage"), QStringLiteral("whatsNewMain"));
+        QVERIFY(done);
+        QTRY_COMPARE(done->property("text").toString(), QStringLiteral("Done"));
+        QVERIFY(QMetaObject::invokeMethod(done, "clicked"));
+        QTRY_VERIFY(page("whatsNewPage") == nullptr);
+        QTRY_COMPARE(highlights->property("open").toBool(), false);
+        QCOMPARE(stack->property("depth").toInt(), 1);
+
+        // From the About page: it opens over it, and leads back to it.
+        settled();
+        QVERIFY(QMetaObject::invokeMethod(page("playlist"), "aboutRequested"));
+        QTRY_VERIFY(page("aboutPage") != nullptr);
+        settled();
+        const auto row = [&](const char* name) { return findItem(page("aboutPage"), QString::fromLatin1(name)); };
+        QVERIFY(QMetaObject::invokeMethod(row("aboutWhatsNew"), "clicked"));
+        QTRY_VERIFY_WITH_TIMEOUT(page("whatsNewPage") != nullptr, 10000);
+        QVERIFY(QMetaObject::invokeMethod(stack, "goBack"));
+        QTRY_VERIFY(page("whatsNewPage") == nullptr);
+        QTRY_COMPARE(highlights->property("open").toBool(), false);
+        settled();
+
+        // The update known is offered there; skipped, there's a check instead,
+        // which finds it again.
+        QVERIFY(row("aboutUpdates")->property("text").toString().contains(QStringLiteral("0.9.3")));
+        QVERIFY(QMetaObject::invokeMethod(row("aboutUpdates"), "clicked"));
+        QTRY_VERIFY(page("updatePage") != nullptr);
+        settled();
+        QVERIFY(QMetaObject::invokeMethod(updates, "skip"));
+        QVERIFY(QMetaObject::invokeMethod(stack, "goBack"));
+        QTRY_VERIFY(page("updatePage") == nullptr);
+        settled();
+        QTRY_VERIFY(!row("aboutUpdates")->property("text").toString().contains(QStringLiteral("0.9.3")));
+        // An outcome stays in the row, not a toast that takes it away.
+        upstream.bodies.insert(QStringLiteral("/releases.json"), "[]");
+        QVERIFY(QMetaObject::invokeMethod(row("aboutUpdates"), "clicked"));
+        QTRY_VERIFY(row("aboutUpdates")->property("subtitle").toString().contains(QStringLiteral("0.9.2")));
+        QVERIFY(!updates->property("checkHeading").toString().isEmpty());
+        QVERIFY(QMetaObject::invokeMethod(stack, "goBack"));
+        QTRY_VERIFY(page("aboutPage") == nullptr);
+        QVERIFY(updates->property("checkHeading").toString().isEmpty());
+    }
 };
 
 int main(int argc, char** argv)

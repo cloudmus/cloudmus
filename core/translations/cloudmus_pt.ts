@@ -243,6 +243,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Um telefone ou computador que leia o código ou abra o link torna-se um comando: pode reproduzir, saltar faixas e alterar a fila. Se o permitir abaixo, é também uma coluna. As suas playlists e os seus gostos não são mostrados.</translation>
     </message>
     <message>
+        <source>A short tour of CloudMus</source>
+        <translation>Uma breve visita ao CloudMus</translation>
+    </message>
+    <message>
         <source>A switched-off source isn&apos;t shown.</source>
         <translation>Uma fonte desativada não é mostrada.</translation>
     </message>
@@ -561,6 +565,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Verificado às %1: não deu para distinguir o som deste dispositivo, então não havia com o que comparar.</translation>
     </message>
     <message>
+        <source>Checking…</source>
+        <translation>A verificar…</translation>
+    </message>
+    <message>
         <source>Checking… The speakers play all at once.</source>
         <translation>A verificar… As colunas tocam todas ao mesmo tempo.</translation>
     </message>
@@ -745,6 +753,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Não foi possível carregar</translation>
     </message>
     <message>
+        <source>Couldn&apos;t load what&apos;s new.</source>
+        <translation>Não foi possível carregar as novidades.</translation>
+    </message>
+    <message>
         <source>Couldn&apos;t open %1 in a browser</source>
         <translation>Não foi possível abrir o %1 num navegador</translation>
     </message>
@@ -872,6 +884,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
     <message>
         <source>Dislikes</source>
         <translation>Não gosto</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Concluído</translation>
     </message>
     <message>
         <source>Download</source>
@@ -1690,6 +1706,10 @@ Pode tentar de novo mais tarde ou transferir a nova versão por conta própria.<
         <translation>Volume geral</translation>
     </message>
     <message>
+        <source>Overview</source>
+        <translation>Visão geral</translation>
+    </message>
+    <message>
         <source>Password</source>
         <translation>Palavra-passe</translation>
     </message>
@@ -1812,6 +1832,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>Plays but isn&apos;t heard: %1. See whether that speaker is on, its volume up and its Bluetooth connected.</source>
         <translation>Toca, mas não se ouve: %1. Veja se a caixa está ligada, com volume e conectada por Bluetooth.</translation>
+    </message>
+    <message>
+        <source>Plays Lottie animations</source>
+        <translation>Reproduz animações Lottie</translation>
     </message>
     <message>
         <source>Plays next: %1</source>
@@ -2141,6 +2165,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>Searching in %1</source>
         <translation>A pesquisar em %1</translation>
+    </message>
+    <message>
+        <source>See if there&apos;s a newer version</source>
+        <translation>Ver se há uma versão mais recente</translation>
     </message>
     <message>
         <source>Seeked to %1</source>
@@ -2799,6 +2827,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
         <translation>Subir</translation>
     </message>
     <message>
+        <source>Update to %1</source>
+        <translation>Atualizar para %1</translation>
+    </message>
+    <message>
         <source>Updates</source>
         <translation>Atualizações</translation>
     </message>
@@ -2821,6 +2853,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>Version %1</source>
         <translation>Versão %1</translation>
+    </message>
+    <message>
+        <source>Version %1 is out</source>
+        <translation>Já saiu a versão %1</translation>
     </message>
     <message>
         <source>Version %1 is the latest one.</source>
@@ -2865,6 +2901,18 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>Welcome to CloudMus</source>
         <translation>Bem-vindo ao CloudMus</translation>
+    </message>
+    <message>
+        <source>What this version has brought</source>
+        <translation>O que esta versão trouxe</translation>
+    </message>
+    <message>
+        <source>What&apos;s New</source>
+        <translation>Novidades</translation>
+    </message>
+    <message>
+        <source>What&apos;s New in CloudMus %1</source>
+        <translation>Novidades do CloudMus %1</translation>
     </message>
     <message>
         <source>Who plays what in the room, how loud, and adjusting by microphone.</source>

@@ -86,8 +86,10 @@ public:
     };
     void recordSignIn(const QString& sourceId, SignInStep step);
     // `action`: "offered", "install", "install_launched", "failed",
-    // "release_page"; `manual` tells a check the user asked for.
+    // "release_page", "slides_seen"; `manual` tells a check the user asked for.
     void recordUpdate(const QString& action, bool manual = false);
+    // `action`: "shown", "seen".
+    void recordHighlights(const QString& action);
     // `action`: "like", "unlike", "dislike", "undislike".
     void recordTrackFeedback(const QString& sourceId, const QString& action);
     // Where the player was controlled from — "global_hotkey",

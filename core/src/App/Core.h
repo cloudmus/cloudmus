@@ -88,6 +88,11 @@ private:
     // How a source reaches the network: its setting, except for a source
     // that doesn't use the network at all (whatever an older setting says).
     Net::Connection connectionOf(const QString& sourceId) const;
+    // The running sources whose service is worth reaching, for Connectivity:
+    // not one that needs a sign-in, which there is nothing to ask of yet.
+    QStringList watchedSources() const;
+    // The sidebar's mark of a service that can't be reached.
+    void markOffline(const QString& sourceId);
     // connection.check for Connectivity: nullopt when the source can't be
     // asked that way.
     Rpc::Task<std::optional<Connectivity::CheckResult>> checkConnection(QString sourceId);

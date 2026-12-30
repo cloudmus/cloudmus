@@ -109,8 +109,11 @@ public:
     // lately only when there's nothing else. Up to `count`, in random order.
     QList<Track> cachedRadioTracks(const QString& sourceId, int count) const;
     // Starts a radio from `seed` and, once it runs, makes `context` active.
+    // `leadTrack` heads its queue, before the station's own tracks: the song it
+    // is started from, or the one a restored radio stopped at. If it is what
+    // plays now, it plays on without a break.
     Rpc::Task<void> startRadio(
-        QString sourceId, QString seed, PlaylistContext context, std::optional<Track> resumeTrack = std::nullopt);
+        QString sourceId, QString seed, PlaylistContext context, std::optional<Track> leadTrack = std::nullopt);
 
     // The source deleted these tracks: they leave the playlist (not a running
     // queue, which goes on as it is).
@@ -183,9 +186,13 @@ private:
     // No station to be had: the radio plays what's on the disk — its own
     // saved tracks if any are downloaded, else cachedRadioTracks(). False if
     // there's nothing.
-    bool playOfflineRadio(const PlaylistContext& context);
+    bool playOfflineRadio(const PlaylistContext& context, const std::optional<Track>& leadTrack);
     // playOfflineRadio(), or saying there's nothing to play.
-    void startOfflineRadio(const PlaylistContext& context, const QString& sourceName);
+    void startOfflineRadio(const PlaylistContext& context, const QString& sourceName,
+        const std::optional<Track>& leadTrack = std::nullopt);
+    // Makes `context` active and plays `tracks` as its radio; `led`: the first
+    // of them is startRadio()'s `leadTrack`.
+    void beginRadio(const PlaylistContext& context, const QString& stationId, const QList<Track>& tracks, bool led);
     // The source is up and answering.
     bool sourceAnswers(const QString& sourceId) const;
     // A radio resumed without its station gets one, once its source is up.

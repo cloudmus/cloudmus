@@ -22,6 +22,10 @@ https://github.com/nayuki/QR-Code-generator
 miniaudio 0.11.23 (the microphone, for adjusting the speakers), statically
 linked, used under MIT No Attribution, copyright David Reid:
 https://github.com/mackron/miniaudio
+ThorVG 0.15.16 (Lottie rendering) and its bundled RapidJSON parser are
+statically linked under the MIT License. Their notices are in About →
+License and the CloudMus source tree, under core/third_party/thorvg/.
+https://github.com/thorvg/thorvg/releases/tag/v0.15.16
 CPython: https://docs.python.org/3/license.html
 QuickJS-ng 0.18.0 (python/Scripts/qjs.exe), used under the MIT License,
 copyright Fabrice Bellard, Charlie Gordon, Ben Noordhuis and Saúl Ibarra
@@ -33,9 +37,9 @@ MinGW-w64: https://www.mingw-w64.org/licensing/
 Python package licenses and versions are recorded in the accompanying
 python/Lib/site-packages/*.dist-info/ directories.
 
-The libraries inside libmpv, TagLib, Opus, libFLAC, the QR Code generator
-and miniaudio are statically linked. Other components are dynamically
-linked or packaged as separate files.
+The libraries inside libmpv, TagLib, Opus, libFLAC, ThorVG, the QR Code
+generator and miniaudio are statically linked. Other components are
+dynamically linked or packaged as separate files.
 Their source code is available from the linked upstream projects.
 
 Microsoft WebView2 loader:

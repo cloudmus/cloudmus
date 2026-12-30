@@ -122,11 +122,7 @@ Page {
                 return page.backend.openTracksAt(page.depth)
             }
 
-            // A header that grows does it upwards, taking what's on screen with
-            // it: the place from its top is kept instead.
-            property real fromTop: 0
-            onContentYChanged: if (moving) fromTop = contentY - originY
-            onOriginYChanged: if (!moving) contentY = originY + fromTop
+            keepsPlace: true
 
             header: Item {
                 width: ListView.view ? ListView.view.width : 0
@@ -153,104 +149,14 @@ Page {
                         }
                     }
 
-                    Section {
-                        id: description
-                        objectName: "artistDescription"
-                        property bool expanded: false
-                        // Four lines of it, by the lines it's laid out in: the font's
-                        // own line spacing is a little short of them, and a text of
-                        // four lines that fits would offer to show more.
-                        readonly property int foldedLines: 4
-                        readonly property bool folds: descriptionText.lineCount > foldedLines
-                        readonly property real folded: descriptionText.lineCount > 0
-                            ? descriptionText.implicitHeight * foldedLines / descriptionText.lineCount : 0
-                        shown: page.artist !== null && page.artist.description !== undefined
-                               && page.artist.description !== ""
-                        // Held, it can be selected and copied.
-                        Item {
-                            Layout.fillWidth: true
-                            Layout.leftMargin: Theme.padding
-                            Layout.rightMargin: Theme.padding
-                            Layout.topMargin: Theme.dp(12)
-                            implicitHeight: description.expanded || !description.folds ? descriptionText.implicitHeight
-                                                                                       : description.folded
-                            clip: true
-                            TextEdit {
-                                id: descriptionText
-                                objectName: "artistDescriptionText"
-                                width: parent.width
-                                readOnly: true
-                                // A finger drawn over it scrolls the page, which a
-                                // text that selects by it wouldn't let happen: it
-                                // takes to selecting once the finger has stayed, a
-                                // moment before Android makes that a long press.
-                                property bool holding: false
-                                selectByMouse: Qt.platform.os !== "android" || holding || selectedText !== ""
-                                // Kept as the menu to copy it comes; Main takes it
-                                // back at a press elsewhere.
-                                persistentSelection: true
-                                TapHandler {
-                                    longPressThreshold: 0.25
-                                    onLongPressed: descriptionText.holding = true
-                                    onPressedChanged: if (pressed) descriptionText.holding = false
-                                }
-                                text: page.artist !== null && page.artist.description ? page.artist.description : ""
-                                textFormat: TextEdit.PlainText
-                                wrapMode: TextEdit.Wrap
-                                color: Theme.inkSecondary
-                                selectionColor: Theme.accent
-                                selectedTextColor: Theme.inkOnAccent
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontBody
-                            }
+                    AboutSections {
+                        text: page.artist !== null && page.artist.description ? page.artist.description : ""
+                        links: {
+                            page.backend.levelsRevision
+                            return page.backend.artistLinksAt(page.depth)
                         }
-                        Chip {
-                            objectName: "artistMore"
-                            Layout.leftMargin: Theme.padding
-                            Layout.topMargin: Theme.dp(8)
-                            visible: description.folds
-                            checkable: false
-                            // An outline: it's about the text above, not a link like
-                            // the chips under it.
-                            calm: true
-                            checked: false
-                            text: description.expanded ? qsTr("Show less") : qsTr("Show more")
-                            onClicked: description.expanded = !description.expanded
-                        }
-                    }
-
-                    Section {
-                        id: links
-                        readonly property string webUrl: page.artist !== null && page.artist.webUrl ? page.artist.webUrl : ""
-                        shown: webUrl !== "" || (page.artist !== null && page.artist.linkCount > 0)
-                        Flow {
-                            Layout.fillWidth: true
-                            Layout.leftMargin: Theme.padding
-                            Layout.rightMargin: Theme.padding
-                            Layout.topMargin: Theme.dp(12)
-                            spacing: Theme.dp(8)
-                            Repeater {
-                                model: {
-                                    page.backend.levelsRevision
-                                    return page.backend.artistLinksAt(page.depth)
-                                }
-                                Chip {
-                                    required property var model
-                                    checkable: false
-                                    iconSource: "qrc:/icons/public.svg"
-                                    text: model.kind === "official" ? qsTr("Official site") : model.title || ""
-                                    readonly property string url: model.url || ""
-                                    onClicked: if (url !== "") Links.open(url)
-                                }
-                            }
-                            Chip {
-                                visible: links.webUrl !== ""
-                                checkable: false
-                                iconSource: "qrc:/icons/open_in_new.svg"
-                                text: qsTr("Artist page")
-                                onClicked: Links.open(links.webUrl)
-                            }
-                        }
+                        linkCount: page.artist !== null && page.artist.linkCount ? page.artist.linkCount : 0
+                        artistPageUrl: page.artist !== null && page.artist.webUrl ? page.artist.webUrl : ""
                     }
 
                     Section {

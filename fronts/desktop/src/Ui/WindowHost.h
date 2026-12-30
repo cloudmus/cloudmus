@@ -45,7 +45,9 @@ public:
 
 signals:
     void aboutToReallyQuit();
+    // See MainWindow's own.
     void checkForUpdatesRequested();
+    void updateRequested();
     // A new window is up (the first one included).
     void windowCreated(Ui::MainWindow* window);
 

@@ -316,6 +316,7 @@ for a track that's only on a service.
   "largeCoverUrl": "https://...",  // optional (2.4+): the same picture, for a whole screen
   "year": 2019,                    // optional (2.3+): when the album came out
   "releaseType": "album",          // optional (2.3+): "album" | "single" | "compilation"
+  "links": [{"title": "Wikipedia", "url": "https://...", "kind": "wikipedia"}],   // optional (2.7+): an album's
   "offer": {                       // optional (1.26+): a question asked before it's opened
     "question": "Show all the music on this device, or only what you keep in CloudMus?",
     "accept": {"label": "All of it", "values": {"deviceMusic": true}},
@@ -382,6 +383,13 @@ are never in `catalog.listPlaylists`: a front comes to them from a track or an
 artist. They are listed with `catalog.listTracks` and play like a regular
 playlist, but can't be a favorite, and a front that restores one on its next
 run goes by what it saved of it.
+
+`links` (2.7+) are where else to read about an album, of the same shape as an
+artist's (`ArtistDetails`, below). A source that has them, or a `description`,
+only once the album is opened sends them in the `playlist` of
+`catalog.listTracks`' result. A `description` is plain text; one taken from
+Wikipedia keeps naming its source and license, its address being among the
+`links`.
 
 ### ArtistDetails (2.3+)
 ```jsonc

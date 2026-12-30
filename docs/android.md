@@ -479,10 +479,11 @@ read grant or one that persists across restarts.
 The app updates itself as the desktop does: the core (`Update::UpdateChecker`,
 `ViewModel::UpdateScreen`, shared with the desktop) asks GitHub's releases a
 while after start (not for a build between tags), and an update found is
-pointed at by an icon on the main page. **Check for updates** in the main
-page's menu (⋮, beside **About CloudMus**) asks at once: a newer version opens the Update page (`UpdatePage.qml`) with the notes
-of every release since; otherwise a toast says it's the latest (green) or that
-the check failed (red). How it's installed depends on the build
+pointed at by an icon on the main page. **Check for updates** on
+the About page (its Overview tab, with **What's New** and the **Introduction**)
+asks at once: a newer version opens the Update page (`UpdatePage.qml`) with the
+notes of every release since; otherwise the row says it's the latest or that the
+check failed, or a toast does if the page was left meanwhile. How it's installed depends on the build
 (`CLOUDMUS_ANDROID_DISTRIBUTION`, `build-android.sh` takes it from the
 environment):
 
@@ -520,8 +521,9 @@ the server is set; clear the field to go back to GitHub. Android refuses an
 APK with a lower versionCode than the installed one.
 
 Without a second device, `Android/data/app.cloudmus.mobile/files/update-feed.txt`
-holds a feed's URL and, on a second line, the version to pretend to be
-(`CoreBridge.useTestUpdateFeed`; it wins over the setting). For the store
+holds a feed's URL, on a second line the version to pretend to be, and on a
+third line an optional highlights index URL (`CLOUDMUS_HIGHLIGHTS_FEED`, read by
+`CoreBridge.useTestUpdateFeed`; the first line wins over the setting). For the store
 build, `adb install -i com.android.vending` (or `ru.vk.store`) sets who
 installed it; the stores' flows themselves only work on an install from them
 (Play's internal testing track or internal app sharing).

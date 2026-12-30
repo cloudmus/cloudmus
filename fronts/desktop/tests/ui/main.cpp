@@ -33,6 +33,8 @@ QObject* makeSettingsDialogTest();
 QObject* makeIntroductionOverlayTest();
 QObject* makeMenuPlacementTest();
 QObject* makeQueueEditingUiTest();
+QObject* makeSlideDeckTest();
+QObject* makeReleaseDialogsTest();
 }
 
 // The window's tests: a QApplication, run offscreen (see CMakeLists.txt's
@@ -56,7 +58,7 @@ int main(int argc, char** argv)
              Tests::makeToastNotifierTest, Tests::makeThemedToolTipTest, Tests::makeQrCodeViewTest,
              Tests::makeAmbientTickerTest, Tests::makeSettingsDialogTest, Tests::makeHoldToQuitTest,
              Tests::makeIntroductionOverlayTest, Tests::makeAuthCardTest, Tests::makeMenuPlacementTest, Tests::makeSearchPageTest, Tests::makeHeroPanelTest,
-             Tests::makeQueueEditingUiTest }) {
+             Tests::makeQueueEditingUiTest, Tests::makeSlideDeckTest, Tests::makeReleaseDialogsTest }) {
         std::unique_ptr<QObject> test(make());
         failures += QTest::qExec(test.get(), argc, argv);
     }

@@ -570,6 +570,17 @@ async def test_the_track_a_station_is_started_from_is_served_however_lately_it_p
 
 
 @pytest.mark.asyncio
+async def test_the_seed_track_is_served_under_the_id_it_was_asked_for_by():
+    # The front tells by the id that it's the track it has at the head already.
+    client = _FakeClient(batch_size=2)
+    client.tracks = lambda ids: []
+    session = RadioSession(client, _NotifyRecorder())
+
+    result = await session.start(seed="1:77")
+    assert [t["id"] for t in result["initialTracks"]] == ["1:77", "2"]
+
+
+@pytest.mark.asyncio
 async def test_a_top_up_asks_on_until_it_has_a_few_new_tracks():
     # A batch is a few tracks, most of them played lately: one new track
     # at a time would leave the queue one track long.

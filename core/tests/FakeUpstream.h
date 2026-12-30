@@ -86,6 +86,8 @@ public:
     QSet<QString> held;
     // These answer 403.
     QSet<QString> forbidden;
+    // These answer 302 Found to the given Location.
+    QHash<QString, QByteArray> redirects;
     // The next answer for the path stops after this many body bytes, the
     // connection left open.
     QHash<QString, qint64> stallAfter;
@@ -129,6 +131,12 @@ private:
 
     void answer(QTcpSocket* socket, const QString& path, qint64 start, qint64 end)
     {
+        if (redirects.contains(path)) {
+            socket->write("HTTP/1.1 302 Found\r\nLocation: " + redirects.value(path)
+                + "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            socket->disconnectFromHost();
+            return;
+        }
         if (forbidden.contains(path)) {
             socket->write("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
             socket->disconnectFromHost();

@@ -11,7 +11,7 @@ namespace App {
 // The introduction's slides (Intro::slides()): whether they're up, and which
 // one is in view. Here rather than in the window, which may be replaced
 // meanwhile. A new install sees them at its first launch — until they're
-// closed, however that's done; anyone can open them again from the menu.
+// closed, however that's done; anyone can open them again from the About dialog.
 class Introduction : public QObject {
     Q_OBJECT
 

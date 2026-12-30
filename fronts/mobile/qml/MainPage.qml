@@ -35,9 +35,7 @@ Page {
     signal libraryRequested()
     signal downloadsRequested()
     // The menu's: check for an update now (Main.qml), the About page.
-    signal checkForUpdatesRequested()
     signal aboutRequested()
-    signal introRequested()
     // The update pointed at beside the bar's other icons (UpdatePage).
     signal updateRequested()
     signal trackMenuRequested()
@@ -138,22 +136,6 @@ Page {
             iconName: "tune"
             text: qsTr("Settings")
             onTriggered: page.settingsRequested()
-        }
-        // What it finds is a toast or the Update page (Main.qml).
-        DropMenuItem {
-            objectName: "checkForUpdatesEntry"
-            iconName: "upgrade"
-            available: page.backend.updateScreen !== null
-            enabled: page.backend.updateScreen !== null && page.backend.updateScreen.checking !== true
-            text: qsTr("Check for updates")
-            onTriggered: page.checkForUpdatesRequested()
-        }
-        // The first launch's slides (OnboardingPage), again.
-        DropMenuItem {
-            objectName: "introEntry"
-            iconName: "info"
-            text: qsTr("Introduction")
-            onTriggered: page.introRequested()
         }
         DropMenuItem {
             objectName: "aboutEntry"
@@ -711,9 +693,14 @@ Page {
                     // With the mini player below, it's that keeps clear of the bar.
                     // And a long list goes on past the round button, for it not
                     // to cover the last row for good.
-                    bottomMargin: (page._miniShown ? 0 : Theme.insetBottom)
-                        + (page.currentRow >= 0 && contentHeight > height
-                           ? currentTrackButton.height + Theme.dp(24) : 0)
+                    // Set later, not at once: scrolled to its end, the list lays
+                    // itself out again for it, and its height changes in turn.
+                    Binding on bottomMargin {
+                        delayed: true
+                        value: (page._miniShown ? 0 : Theme.insetBottom)
+                            + (page.currentRow >= 0 && list.contentHeight > list.height
+                               ? currentTrackButton.height + Theme.dp(24) : 0)
+                    }
                     // Off under what's over the page: a swipe there is not the list's.
                     interactive: page.gesturesEnabled
                     model: page.backend.tracks

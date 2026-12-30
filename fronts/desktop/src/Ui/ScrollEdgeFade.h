@@ -28,6 +28,10 @@ class ScrollEdgeFade : public QObject {
 
 public:
     static void attach(QAbstractScrollArea* area, std::function<QColor()> background);
+    // For a see-through view over a picture (the About dialog's clouds), with
+    // no one color to fade into: the content itself dissolves at the edges, by
+    // how far there is to scroll beyond them.
+    static void attachDissolving(QAbstractScrollArea* area);
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;

@@ -163,9 +163,9 @@ qt_add_library(cloudmus-mobile-ui STATIC
     src/Ui/CoverImageProvider.h
     src/Ui/EmojiImageProvider.cpp
     src/Ui/EmojiImageProvider.h
-    src/Ui/IntroArt.cpp
-    src/Ui/IntroArt.h
     src/Ui/IntroSlides.h
+    src/Ui/LottieArt.cpp
+    src/Ui/LottieArt.h
     src/Ui/Localizer.cpp
     src/Ui/Localizer.h
     src/Ui/Platform.cpp
@@ -198,6 +198,7 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/AmbientSample.qml
         qml/PlaybackPosition.qml
         qml/AboutPage.qml
+        qml/AboutSections.qml
         qml/AppComboBox.qml
         qml/AppSlider.qml
         qml/AppSwitch.qml
@@ -310,7 +311,13 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/Toast.qml
         qml/ToastStack.qml
         qml/OnboardingPage.qml
+        qml/QuietButton.qml
+        qml/ReleaseDeck.qml
+        qml/ReleaseNotes.qml
+        qml/SlideArt.qml
+        qml/SlideDeck.qml
         qml/UpdatePage.qml
+        qml/WhatsNewPage.qml
         qml/ValueBubble.qml
         qml/WelcomePanel.qml
     SOURCES
@@ -348,13 +355,18 @@ qt_add_resources(cloudmus-mobile-ui "icons" PREFIX "/icons"
 # logos and waving AI agents, as the desktop has them.
 set(_about_files ../../LICENSE ${CORE_RES}/people.json
     ${CORE_RES}/agents/clawd-waving.png ${CORE_RES}/agents/codex-waving.png)
-foreach(_logo qt mpv cpp rust python)
+foreach(_logo qt mpv thorvg cpp rust python)
     list(APPEND _about_files ${CORE_RES}/technologies/${_logo}.svg)
 endforeach()
 foreach(_file IN LISTS _about_files)
     get_filename_component(_name ${_file} NAME)
     set_source_files_properties(${_file} PROPERTIES QT_RESOURCE_ALIAS ${_name})
 endforeach()
+set(_thorvg_license ${CORE_DIR}/third_party/thorvg/LICENSE)
+set_source_files_properties(${_thorvg_license} PROPERTIES QT_RESOURCE_ALIAS ThorVG-LICENSE)
+set(_rapidjson_license ${CORE_DIR}/third_party/thorvg/RapidJSON-LICENSE)
+set_source_files_properties(${_rapidjson_license} PROPERTIES QT_RESOURCE_ALIAS RapidJSON-LICENSE)
+list(APPEND _about_files ${_thorvg_license} ${_rapidjson_license})
 qt_add_resources(cloudmus-mobile-ui "about" PREFIX "/about" FILES ${_about_files})
 set(_fonts)
 foreach(_weight Regular Medium SemiBold Bold)

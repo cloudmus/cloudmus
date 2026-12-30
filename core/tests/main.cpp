@@ -9,6 +9,7 @@
 
 namespace Tests {
 QObject* makeActivePlaylistTest();
+QObject* makeAlbumAboutTest();
 QObject* makeAnalyticsTest();
 QObject* makeAudioFileProbeTest();
 QObject* makeAudioPulseTest();
@@ -20,10 +21,12 @@ QObject* makeCoverArtCacheTest();
 QObject* makeDeliveryLoadTest();
 QObject* makeDownloadsTest();
 QObject* makeHiddenCodeTest();
+QObject* makeHighlightsFeedTest();
+QObject* makeHighlightsScreenTest();
 QObject* makeI18nTest();
 QObject* makeImageCaptionTest();
-QObject* makeIntroArtTest();
 QObject* makeIntroSlidesTest();
+QObject* makeLottieAnimationTest();
 QObject* makeNowPlayingTest();
 QObject* makeOutboxTest();
 QObject* makeParallelDownloadTest();
@@ -73,7 +76,7 @@ int main(int argc, char** argv)
     // Anything a test saves goes to throwaway locations, not the user's.
     QStandardPaths::setTestModeEnabled(true);
     int failures = 0;
-    for (auto make : { Tests::makeActivePlaylistTest,
+    for (auto make : { Tests::makeActivePlaylistTest, Tests::makeAlbumAboutTest,
              Tests::makeAnalyticsTest,
              Tests::makeAudioFileProbeTest,
              Tests::makeAudioPulseTest,
@@ -85,10 +88,12 @@ int main(int argc, char** argv)
              Tests::makeDeliveryLoadTest,
              Tests::makeDownloadsTest,
              Tests::makeHiddenCodeTest,
+             Tests::makeHighlightsFeedTest,
+             Tests::makeHighlightsScreenTest,
              Tests::makeI18nTest,
              Tests::makeImageCaptionTest,
-             Tests::makeIntroArtTest,
              Tests::makeIntroSlidesTest,
+             Tests::makeLottieAnimationTest,
              Tests::makeNowPlayingTest,
              Tests::makeOutboxTest,
              Tests::makeParallelDownloadTest,

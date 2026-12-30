@@ -19,6 +19,8 @@ ApplicationWindow {
     title: "CloudMus"
     color: Theme.windowBackground
 
+    // A new one goes last: for one the file doesn't have yet, Qt 6.7 writes the
+    // defaults of those declared after it over what the user has set.
     Settings {
         id: uiSettings
         category: "ui"
@@ -41,13 +43,11 @@ ApplicationWindow {
         property bool ownBrowserOnly: false
         // A phone's mini player over every page, not just the main one.
         property bool miniPlayerEverywhere: true
+        // The first launch's slides (OnboardingPage) have been through.
+        property bool onboardingSeen: false
         // Developer tools in Settings: off until the version on the About
         // page is tapped five times; their own page turns them off again.
         property bool developerTools: false
-        // The first launch's slides (OnboardingPage) have been through.
-        property bool onboardingSeen: false
-        // Its pictures drawn by the core: the Developer page's experiment.
-        property bool paintedIntroduction: false
     }
 
     Binding {
@@ -383,9 +383,7 @@ ApplicationWindow {
             onPowerSaverRequested: stack.open(batterySettingsPage)
             onDownloadsRequested: window.openDownloads()
             onUpdateRequested: window.openUpdate()
-            onCheckForUpdatesRequested: window.checkForUpdates(true)
             onAboutRequested: stack.open(aboutPage)
-            onIntroRequested: window.onboardingOpen = true
             onLibraryRequested: window.openLibrary()
             onTrackMenuRequested: trackSheet.open()
             onArtistRequested: window.openPlayingArtist()
@@ -779,6 +777,12 @@ ApplicationWindow {
     function openUpdate() {
         if (updates === null)
             return
+        // One at a time: this comes when What's New is gone (and the stack
+        // has settled, which takes no push while a pop is under way).
+        if (_whatsNewUp || stack.busy) {
+            _updateWaiting = true
+            return
+        }
         updates.reopen()
         closeSheets()
         nowPlayingSheet.close()
@@ -789,15 +793,15 @@ ApplicationWindow {
     Connections {
         target: window.updates
         ignoreUnknownSignals: true
-        // A check asked for found nothing new, or failed: a toast says so.
+        // A check asked for found nothing new, or failed: a toast says so,
+        // unless the About page is there to.
         function onCheckingChanged() {
             const updates = window.updates
-            if (updates.checking || updates.checkHeading === "")
+            if (updates.checking || updates.checkHeading === ""
+                    || (stack.currentItem && stack.currentItem.objectName === "aboutPage"))
                 return
-            // The versions are in bold in checkText: a toast shows plain text.
-            const detail = updates.checkText.replace(/<[^>]*>/g, "")
-                .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")
-            appToast.show(updates.checkHeading, updates.checkFailed === true, detail, updates.checkFailed !== true)
+            appToast.show(updates.checkHeading, updates.checkFailed === true, updates.checkDetail,
+                          updates.checkFailed !== true)
             updates.clearCheck()
         }
         function onOffered(manual) {
@@ -842,6 +846,63 @@ ApplicationWindow {
         id: updatePage
         UpdatePage {
             objectName: "updatePage"
+            onCloseRequested: stack.close()
+        }
+    }
+
+    // What's New (ViewModel::HighlightsScreen): the core opens it, once after
+    // an update (asked for once a launch, when the app is in front) or from
+    // the About page, and its page follows. It and the update offer are never on top
+    // of each other: the one that's up first is finished, then the other comes.
+    readonly property QtObject highlights: backend.ready ? backend.highlightsScreen : null
+    property bool _highlightsAsked: false
+    readonly property bool _highlightsAskable: highlights !== null && startSplash.contentShown
+        && Qt.application.state === Qt.ApplicationActive
+    on_HighlightsAskableChanged: {
+        if (!_highlightsAsked && _highlightsAskable) {
+            _highlightsAsked = true
+            // Not _onboardingDue: it may be behind, being told of the same
+            // changes as this.
+            highlights.showAfterUpdate(_introducedThisLaunch || !uiSettings.onboardingSeen)
+        }
+    }
+    readonly property bool _whatsNewWanted: highlights !== null && highlights.open === true
+    readonly property bool _whatsNewUp: stack.currentItem !== null && stack.currentItem.objectName === "whatsNewPage"
+    // Opened by the core, its page not shown yet; an update's page asked for meanwhile.
+    property bool _whatsNewPending: false
+    property bool _updateWaiting: false
+    on_WhatsNewWantedChanged: {
+        _whatsNewPending = _whatsNewWanted
+        if (!_whatsNewWanted && _whatsNewUp)
+            stack.close()
+        _showWhatsNew()
+    }
+    function _showWhatsNew() {
+        if (!_whatsNewPending || stack.busy || (stack.currentItem && stack.currentItem.objectName === "updatePage"))
+            return
+        _whatsNewPending = false
+        trackSheet.close()
+        nowPlayingSheet.close()
+        stack.open(whatsNewPage)
+    }
+    // Whichever is waiting comes once the stack has settled (it takes no push
+    // while a pop is under way).
+    Connections {
+        target: stack
+        function onBusyChanged() {
+            if (stack.busy)
+                return
+            window._showWhatsNew()
+            if (window._updateWaiting && !window._whatsNewUp) {
+                window._updateWaiting = false
+                window.openUpdate()
+            }
+        }
+    }
+    Component {
+        id: whatsNewPage
+        WhatsNewPage {
+            objectName: "whatsNewPage"
             onCloseRequested: stack.close()
         }
     }
@@ -979,6 +1040,10 @@ ApplicationWindow {
         AboutPage {
             objectName: "aboutPage"
             onCloseRequested: stack.close()
+            onCheckForUpdatesRequested: window.checkForUpdates(true)
+            onUpdateRequested: window.openUpdate()
+            onWhatsNewRequested: window.highlights.show()
+            onIntroRequested: window.onboardingOpen = true
             onDeveloperToolsRequested: {
                 appToast.show(uiSettings.developerTools ? qsTr("Developer tools are already on: Settings → App")
                                                         : qsTr("Developer tools are on: Settings → App"),
@@ -997,12 +1062,15 @@ ApplicationWindow {
 
     // The first launch's slides, as the start screen starts to fade: they're
     // there at once, under it, with no fade of their own for the pages to show
-    // through. Or asked for again from the main page's menu. Over the pages
+    // through. Or asked for again from the About page. Over the pages
     // and the player, whose swipes are off meanwhile.
     property bool onboardingOpen: false
     property bool _onboardingAtLaunch: false
     readonly property bool _onboardingDue: !uiSettings.onboardingSeen && backend.ready && startSplash.contentShown
-    on_OnboardingDueChanged: if (_onboardingDue) { _onboardingAtLaunch = true; onboardingOpen = true }
+    // The introduction opened by itself in this launch: What's New has no
+    // release to catch up on (_highlightsAskable).
+    property bool _introducedThisLaunch: false
+    on_OnboardingDueChanged: if (_onboardingDue) { _onboardingAtLaunch = true; _introducedThisLaunch = true; onboardingOpen = true }
     Loader {
         id: onboarding
         anchors.fill: parent
@@ -1010,8 +1078,6 @@ ApplicationWindow {
         active: window.onboardingOpen
         sourceComponent: OnboardingPage {
             objectName: "onboarding"
-            backend: window.backend
-            painted: uiSettings.paintedIntroduction
             fadeIn: !window._onboardingAtLaunch
             onLibraryRequested: {
                 window.closeSheets()

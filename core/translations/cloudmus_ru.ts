@@ -246,6 +246,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Телефон или компьютер, который отсканирует код или откроет ссылку, станет пультом: сможет включать, переключать и менять очередь. А если разрешить ниже, то и колонкой. Ваши плейлисты и лайки не видны.</translation>
     </message>
     <message>
+        <source>A short tour of CloudMus</source>
+        <translation>Короткий рассказ о CloudMus</translation>
+    </message>
+    <message>
         <source>A switched-off source isn&apos;t shown.</source>
         <translation>Выключенный источник не показывается.</translation>
     </message>
@@ -566,6 +570,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Проверено в %1: не удалось расслышать само это устройство, сравнивать не с чем.</translation>
     </message>
     <message>
+        <source>Checking…</source>
+        <translation>Проверяю…</translation>
+    </message>
+    <message>
         <source>Checking… The speakers play all at once.</source>
         <translation>Проверка… Колонки звучат все сразу.</translation>
     </message>
@@ -750,6 +758,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Не удалось загрузить</translation>
     </message>
     <message>
+        <source>Couldn&apos;t load what&apos;s new.</source>
+        <translation>Не удалось загрузить список изменений.</translation>
+    </message>
+    <message>
         <source>Couldn&apos;t open %1 in a browser</source>
         <translation>Не удалось открыть %1 в браузере</translation>
     </message>
@@ -880,6 +892,10 @@ You can try again later or download the new version yourself.</source>
     <message>
         <source>Dislikes</source>
         <translation>Дизлайки</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Готово</translation>
     </message>
     <message>
         <source>Download</source>
@@ -1698,6 +1714,10 @@ You can try again later or download the new version yourself.</source>
         <translation>Общая громкость</translation>
     </message>
     <message>
+        <source>Overview</source>
+        <translation>Обзор</translation>
+    </message>
+    <message>
         <source>Password</source>
         <translation>Пароль</translation>
     </message>
@@ -1820,6 +1840,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Plays but isn&apos;t heard: %1. See whether that speaker is on, its volume up and its Bluetooth connected.</source>
         <translation>Играет, но не слышно: %1. Проверьте, включена ли колонка, не убавлена ли громкость и подключён ли Bluetooth.</translation>
+    </message>
+    <message>
+        <source>Plays Lottie animations</source>
+        <translation>Воспроизводит анимации Lottie</translation>
     </message>
     <message>
         <source>Plays next: %1</source>
@@ -2149,6 +2173,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Searching in %1</source>
         <translation>Поиск в %1 включён</translation>
+    </message>
+    <message>
+        <source>See if there&apos;s a newer version</source>
+        <translation>Узнать, есть ли версия новее</translation>
     </message>
     <message>
         <source>Seeked to %1</source>
@@ -2807,6 +2835,10 @@ Do you agree to use downloads only this way?</source>
         <translation>Вверх</translation>
     </message>
     <message>
+        <source>Update to %1</source>
+        <translation>Обновить до %1</translation>
+    </message>
+    <message>
         <source>Updates</source>
         <translation>Обновления</translation>
     </message>
@@ -2829,6 +2861,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Version %1</source>
         <translation>Версия %1</translation>
+    </message>
+    <message>
+        <source>Version %1 is out</source>
+        <translation>Вышла версия %1</translation>
     </message>
     <message>
         <source>Version %1 is the latest one.</source>
@@ -2873,6 +2909,18 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>Welcome to CloudMus</source>
         <translation>Добро пожаловать в CloudMus</translation>
+    </message>
+    <message>
+        <source>What this version has brought</source>
+        <translation>Что появилось в этой версии</translation>
+    </message>
+    <message>
+        <source>What&apos;s New</source>
+        <translation>Что нового</translation>
+    </message>
+    <message>
+        <source>What&apos;s New in CloudMus %1</source>
+        <translation>Что нового в CloudMus %1</translation>
     </message>
     <message>
         <source>Who plays what in the room, how loud, and adjusting by microphone.</source>

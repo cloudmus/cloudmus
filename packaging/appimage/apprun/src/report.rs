@@ -258,6 +258,57 @@ pub fn is_user_stop(exit: Exit) -> bool {
     }
 }
 
+/// Why a failed start is the machine's doing and not a bug to report, if it
+/// is: said to the user instead. Kept narrow, as these look much like a
+/// library missing from the AppImage; when in doubt it's reported.
+pub fn environment_failure(outcome: &Outcome, env: &[(&str, OsString)], at_login: bool) -> Option<String> {
+    let start = Start {
+        stderr: &String::from_utf8_lossy(&outcome.stderr),
+        platform: &std::env::var("QT_QPA_PLATFORM").unwrap_or_default(),
+        // A compositor that's there, or a login launch, can be our own miss:
+        // the display wasn't handed over in time (CLOUDMUS-QT-G).
+        displayless: !at_login
+            && !display::has_display(env)
+            && display::wayland_sockets(&display::runtime_dir()).is_empty(),
+        nixos: os_release_field(&os_release(), "ID").as_deref() == Some("nixos"),
+    };
+    start.environment_failure()
+}
+
+#[derive(Clone, Copy)]
+struct Start<'a> {
+    stderr: &'a str,
+    /// QT_QPA_PLATFORM, as set by the user: we never set it.
+    platform: &'a str,
+    /// Neither a display given nor one to be found.
+    displayless: bool,
+    nixos: bool,
+}
+
+impl Start<'_> {
+    fn environment_failure(&self) -> Option<String> {
+        if self.nixos && self.stderr.contains("error while loading shared libraries") {
+            return Some(
+                "NixOS keeps its libraries where an AppImage can't find them; \
+                 install the Nix package instead: nix profile install github:cloudmus/cloudmus"
+                    .into(),
+            );
+        }
+        if !self.stderr.contains("Qt platform plugin") {
+            return None;
+        }
+        // `name:options`, several with `;`. One of ours that fails may be a bug.
+        let bundled = |name: &str| name.starts_with("wayland") || name.starts_with("xcb");
+        if !self.platform.is_empty() && !self.platform.split(';').any(bundled) {
+            return Some(format!(
+                "QT_QPA_PLATFORM is set to \"{}\", which the AppImage doesn't have; unset it, or use wayland or xcb",
+                self.platform
+            ));
+        }
+        self.displayless.then(|| "there is no display to open the window on; start CloudMus from a graphical session".into())
+    }
+}
+
 /// The line that says why, for the cases that differ per machine; it goes
 /// into the message and the grouping, where an ordinary log line (with its
 /// timestamp) would split every report into its own issue.
@@ -280,16 +331,20 @@ fn telling_line(stderr: &str) -> Option<String> {
     Some(line.trim().chars().take(200).collect())
 }
 
+fn os_release() -> String {
+    fs::read_to_string("/etc/os-release").or_else(|_| fs::read_to_string("/usr/lib/os-release")).unwrap_or_default()
+}
+
+fn os_release_field(release: &str, name: &str) -> Option<String> {
+    release
+        .lines()
+        .find_map(|l| l.strip_prefix(&format!("{name}=")))
+        .map(|v| v.trim().trim_matches('"').to_string())
+}
+
 fn os_context() -> Value {
-    let release = fs::read_to_string("/etc/os-release")
-        .or_else(|_| fs::read_to_string("/usr/lib/os-release"))
-        .unwrap_or_default();
-    let field = |name: &str| {
-        release
-            .lines()
-            .find_map(|l| l.strip_prefix(&format!("{name}=")))
-            .map(|v| v.trim().trim_matches('"').to_string())
-    };
+    let release = os_release();
+    let field = |name: &str| os_release_field(&release, name);
     json!({
         "name": field("NAME"),
         "version": field("VERSION_ID"),
@@ -450,6 +505,33 @@ mod tests {
         assert!(telling_line(version).unwrap().contains("LIBSYSTEMD_251"));
         let qt = "qt.qpa.plugin: Could not find the Qt platform plugin \"x\" in \"\"\nThis application failed to start because no Qt platform plugin could be initialized. Reinstalling may fix this.\n";
         assert!(telling_line(qt).unwrap().starts_with("This application failed to start because no Qt platform plugin"));
+    }
+
+    #[test]
+    fn only_what_the_machine_lacks_is_not_ours() {
+        const LINKER: &str = "/x/cloudmus-qt: error while loading shared libraries: libX11.so.6: cannot open shared object file: No such file or directory\n";
+        const PLUGIN: &str = "This application failed to start because no Qt platform plugin could be initialized.\n";
+        let ours = Start { stderr: PLUGIN, platform: "", displayless: false, nixos: false };
+        assert_eq!(ours.environment_failure(), None);
+        assert!(Start { displayless: true, ..ours }.environment_failure().unwrap().contains("no display"));
+        assert!(Start { platform: "offscreen", ..ours }.environment_failure().unwrap().contains("\"offscreen\""));
+        for platform in ["xcb", "wayland;xcb", "wayland-egl", "offscreen;xcb"] {
+            assert_eq!(Start { platform, ..ours }.environment_failure(), None, "{platform}");
+        }
+        // A library missing anywhere but on NixOS is ours, display or no display.
+        let linker = Start { stderr: LINKER, displayless: true, platform: "offscreen", ..ours };
+        assert_eq!(linker.environment_failure(), None);
+        assert!(Start { nixos: true, ..linker }.environment_failure().unwrap().contains("nix profile install"));
+        // Nor is a crash of another kind excused.
+        assert_eq!(Start { stderr: "", displayless: true, nixos: true, platform: "offscreen" }.environment_failure(), None);
+    }
+
+    #[test]
+    fn os_release_fields() {
+        let release = "NAME=NixOS\nID=nixos\nVERSION_ID=\"26.11\"\n";
+        assert_eq!(os_release_field(release, "ID").as_deref(), Some("nixos"));
+        assert_eq!(os_release_field(release, "VERSION_ID").as_deref(), Some("26.11"));
+        assert_eq!(os_release_field(release, "PRETTY_NAME"), None);
     }
 
     #[test]

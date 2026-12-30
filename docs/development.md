@@ -131,10 +131,12 @@ the dialog offers the release page instead.
 To test the Linux install itself, copy an old AppImage somewhere writable and
 run it with that flag: `CloudMus-0.2.0-x86_64.AppImage --update-from=0.0.1`.
 `--update-feed=<url>` takes the releases from another URL, in the format of
-GitHub's `GET /repos/{owner}/{repo}/releases` (without it: the latest release's
-`releases.json`, and the API if there's none) — a file of one's own served
+GitHub's `GET /repos/{owner}/{repo}/releases` (without it:
+`https://cloudmus.github.io/cloudmus/releases.json`, and the latest release's
+copy if that fails) — a file of one's own served
 locally offers a package that isn't released yet (on macOS, a DMG from
-`packaging/macos/build-app.sh`).
+`packaging/macos/build-app.sh`). `--highlights-feed=<url>` overrides the
+release highlights index URL (`https://cloudmus.github.io/cloudmus/highlights/v1/index.json`).
 
 The GitHub star prompt normally shows once, on the third day the player is
 used. To try it, run with `--star-prompt`: it opens a couple of seconds after
@@ -220,6 +222,8 @@ dependencies from tarballs checked against their sha256, for
 `libmpv.2.dylib` is shared; the rest is linked into it. A rerun skips what's
 built. To change a version, edit `packaging/mpv/sources.txt` and delete that
 directory.
+mpv gets the fixes in `packaging/mpv/patches/macos/` first, taken from its
+later releases; after changing them, delete `.built-mpv-*` there.
 The TUI's python-mpv finds that libmpv with
 `DYLD_FALLBACK_LIBRARY_PATH=$PWD/packaging/macos/deps/$(uname -m)/lib`.
 
@@ -441,7 +445,10 @@ removing the file named in `CLOUDMUS_STARTUP_MARKER`. After an ordinary crash
 `AppRun` uploads the event sentry-native stored, so it doesn't wait for the
 next start. Both respect the same setting and need a build with
 `CLOUDMUS_SENTRY_DSN` (`AppDir/usr/share/cloudmus/sentry-dsn`). To try the
-first: `QT_QPA_PLATFORM=nonexistent ./CloudMus-….AppImage`.
+first: `DISPLAY=:99 QT_QPA_PLATFORM=xcb ./CloudMus-….AppImage`. A start that
+fails for what the machine lacks is explained in the terminal and not reported
+(`environment_failure()` in `report.rs`): no display at all, a
+`QT_QPA_PLATFORM` the AppImage doesn't have, the system's libraries on NixOS.
 
 To try crash reporting on a release build (an AppImage, an installed
 Windows build), press **Ctrl+Shift+Alt+F12 five times** within three

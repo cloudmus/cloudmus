@@ -144,6 +144,8 @@ add_library(cloudmus-core STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/Sources.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/ActivePlaylist.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/ActiveTracks.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/AlbumAbout.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/AlbumAbout.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/OpenArtist.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/Search.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/OpenPlaylist.cpp
@@ -156,6 +158,10 @@ add_library(cloudmus-core STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/Caching.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/TrackListModel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/UpdateScreen.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel/HighlightsScreen.cpp
+
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Highlights/Feed.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Highlights/Rules.cpp
 
 
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Timing/Debounce.cpp
@@ -293,6 +299,7 @@ target_include_directories(cloudmus-core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ViewModel
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Timing
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Update
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Highlights
     ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote
 )
 
@@ -415,6 +422,7 @@ if(BUILD_TESTING AND NOT ANDROID)
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/FakeBackend.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/FakeBackend.h
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/FakeUpstream.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/LottieSample.h
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/TestSupport.h
     )
     target_include_directories(cloudmus-core-test-support PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/tests)
@@ -424,6 +432,7 @@ if(BUILD_TESTING AND NOT ANDROID)
         add_executable(cloudmus-core-tests
             tests/main.cpp
             tests/ActivePlaylistTest.cpp
+            tests/AlbumAboutTest.cpp
             tests/AnalyticsTest.cpp
             tests/AudioFileProbeTest.cpp
             tests/AudioPulseTest.cpp
@@ -435,10 +444,12 @@ if(BUILD_TESTING AND NOT ANDROID)
             tests/DeliveryLoadTest.cpp
             tests/DownloadsTest.cpp
             tests/HiddenCodeTest.cpp
+            tests/HighlightsFeedTest.cpp
+            tests/HighlightsScreenTest.cpp
             tests/I18nTest.cpp
             tests/ImageCaptionTest.cpp
-            tests/IntroArtTest.cpp
             tests/IntroSlidesTest.cpp
+            tests/LottieAnimationTest.cpp
             tests/NowPlayingTest.cpp
             tests/OutboxTest.cpp
             tests/ParallelDownloadTest.cpp

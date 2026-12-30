@@ -5,7 +5,6 @@
 #include <QDir>
 #include <QDesktopServices>
 #include <QElapsedTimer>
-#include <QFile>
 #include <QFutureWatcher>
 #include <QCoreApplication>
 #include <QGuiApplication>
@@ -36,6 +35,7 @@
 #include <algorithm>
 
 #include "Log.h"
+#include "Licenses.h"
 #include "People.h"
 #include "QmlErrors.h"
 
@@ -289,16 +289,7 @@ QString Platform::version() const { return QStringLiteral(CLOUDMUS_MOBILE_VERSIO
 
 QString Platform::licenseText() const
 {
-    QFile file(QStringLiteral(":/about/LICENSE"));
-    if (!file.open(QIODevice::ReadOnly))
-        return { };
-    // LICENSE is hard-wrapped at 80 columns: each paragraph's lines rejoined,
-    // it reflows to the screen instead of reading ragged (as on the desktop).
-    QStringList paragraphs = QString::fromUtf8(file.readAll()).split(QStringLiteral("\n\n"));
-    for (QString& paragraph : paragraphs)
-        paragraph = paragraph.simplified();
-    paragraphs.removeAll(QString());
-    return paragraphs.join(QLatin1Char('\n'));
+    return About::licenseParagraphs().join(QLatin1Char('\n'));
 }
 
 namespace {
