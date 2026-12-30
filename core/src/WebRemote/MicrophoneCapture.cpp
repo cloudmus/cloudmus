@@ -2,6 +2,7 @@
 
 #if defined(Q_OS_LINUX) || defined(Q_OS_MACOS) || defined(Q_OS_WIN)
 
+#include <QLoggingCategory>
 #include <QVariantMap>
 
 #include <algorithm>
@@ -29,6 +30,8 @@
 namespace WebRemote {
 
 namespace {
+
+Q_LOGGING_CATEGORY(lcMicrophone, "cloudmus.webremote.microphone")
 
 using Clock = Playback::SoundTimeline::Clock;
 constexpr int kSampleRate = 48000;
@@ -135,9 +138,10 @@ public:
         recording_.sampleRate = kSampleRate;
         written_ = 0;
         lastEnd_ = { };
-        interrupted_ = false;
+        interruption_ = nullptr;
         peak_ = 0;
         const auto nativeId = selected->nativeId;
+        const auto described = QStringLiteral("%1 (%2)").arg(selected->name, selected->id);
         auto config = ma_device_config_init(ma_device_type_capture);
         config.capture.pDeviceID = &nativeId;
         config.capture.format = ma_format_f32;
@@ -153,6 +157,10 @@ public:
         // suppression.
         config.aaudio.inputPreset = ma_aaudio_input_preset_voice_recognition;
         config.opensl.recordingPreset = ma_opensl_recording_preset_voice_recognition;
+        // Not Android's fast capture: a GWM head unit wires that to its radio
+        // tuner, which is silent (docs/plans/gwm-head-unit.md, "Microphone").
+        // The microphone's delay doesn't matter to whoever listens here.
+        config.performanceProfile = ma_performance_profile_conservative;
 #elif defined(Q_OS_LINUX)
         config.pulse.pStreamNameCapture = "CloudMus speaker calibration";
 #endif
@@ -160,19 +168,23 @@ public:
         // opting into communications or voice processing modes.
         const auto opened = ma_device_init(&context_, &config, &device_);
         if (opened != MA_SUCCESS) {
+            qCWarning(lcMicrophone) << "can't open" << described << ma_result_description(opened);
             recording_ = { };
             return error(opened);
         }
         deviceReady_ = true;
         const auto started = ma_device_start(&device_);
         if (started != MA_SUCCESS) {
+            qCWarning(lcMicrophone) << "can't start" << described << ma_result_description(started);
             stop();
             return error(started);
         }
+        qCInfo(lcMicrophone) << "listening to" << described << "by" << ma_get_backend_name(context_.backend) << "rate"
+                             << device_.capture.internalSampleRate << "channels" << device_.capture.internalChannels;
         return { };
     }
 
-    bool interrupted() const override { return interrupted_.load(std::memory_order_relaxed); }
+    bool interrupted() const override { return interruption_.load(std::memory_order_relaxed); }
 
     float takePeak() override { return peak_.exchange(0, std::memory_order_relaxed); }
 
@@ -198,9 +210,21 @@ public:
         const double elapsed = std::chrono::duration<double>(lastEnd_ - recording_.firstSample).count();
         // Android went over to silence without a word if the app has left the
         // screen meanwhile.
-        const bool refused = access_.refusal && !access_.refusal().isEmpty();
-        recording_.interrupted
-            = refused || interrupted() || !written_ || std::abs(elapsed - double(written_) / kSampleRate) > 0.12;
+        const auto refused = access_.refusal ? access_.refusal() : QString();
+        const double length = double(written_) / kSampleRate;
+        const char* reason = interruption_;
+        if (!reason && !written_)
+            reason = "nothing came";
+        if (!reason && std::abs(elapsed - length) > 0.12)
+            reason = "samples are missing";
+        recording_.interrupted = reason || !refused.isEmpty();
+        // On a device nobody can debug on, the log is all that tells silence
+        // from a quiet room and one interruption from another.
+        float loudest = 0;
+        for (const float sample : recording_.samples)
+            loudest = std::max(loudest, std::abs(sample));
+        qCInfo(lcMicrophone) << "recorded s" << length << "loudest" << loudest << "interrupted by"
+                             << (reason ? reason : "-") << refused;
         return std::exchange(recording_, { });
     }
 
@@ -282,7 +306,7 @@ private:
     {
         auto& capture = *static_cast<DeviceCapture*>(device->pUserData);
         if (!input || frames > capture.recording_.samples.size() - capture.written_) {
-            capture.interrupted_ = true;
+            capture.interruption_ = input ? "it ran too long" : "no samples";
             return;
         }
         capture.lastEnd_ = Clock::now();
@@ -310,7 +334,9 @@ private:
             && (notification->type == ma_device_notification_type_stopped
                 || notification->type == ma_device_notification_type_rerouted
                 || notification->type == ma_device_notification_type_interruption_began)) {
-            capture.interrupted_ = true;
+            capture.interruption_ = notification->type == ma_device_notification_type_stopped ? "the stream stopped"
+                : notification->type == ma_device_notification_type_rerouted                    ? "another input took over"
+                                                                                                : "the system";
         }
     }
 
@@ -321,7 +347,7 @@ private:
         if (std::strstr(message, "Hole.") || std::strstr(message, "EPIPE (read)")
             || std::strstr(message, "Data discontinuity") || std::strstr(message, "capture overrun")
             || std::strstr(message, "capture PCM frames")) {
-            static_cast<DeviceCapture*>(user)->interrupted_ = true;
+            static_cast<DeviceCapture*>(user)->interruption_ = "a hole in the sound";
         }
     }
 
@@ -332,7 +358,8 @@ private:
     Clock::time_point lastEnd_;
     std::atomic<size_t> written_ = 0;
     std::atomic<float> peak_ = 0;
-    std::atomic_bool interrupted_ = false;
+    // What broke the recording off, for the log; null: nothing did.
+    std::atomic<const char*> interruption_ = nullptr;
     std::atomic_bool stopping_ = false;
     bool contextReady_ = false;
     bool deviceReady_ = false;
