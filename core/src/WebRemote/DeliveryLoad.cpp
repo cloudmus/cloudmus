@@ -10,8 +10,10 @@ namespace WebRemote {
 void DeliveryLoad::report(const DeliveryReport& report, Clock::time_point time)
 {
     prune(time);
-    if (!lastReportTime_ || *lastReportTime_ + window < time)
+    if (!lastReportTime_ || *lastReportTime_ + window < time) {
         highLoad_ = false;
+        highSince_.reset();
+    }
     lastReportTime_ = time;
     bufferMs_ = std::max(0, report.bufferMs);
 
@@ -29,7 +31,7 @@ void DeliveryLoad::report(const DeliveryReport& report, Clock::time_point time)
             std::max<qint64>(0, report.bytes),
         });
     }
-    updateStrain(computePercent());
+    updateStrain(computePercent(), time);
 }
 
 std::optional<DeliveryLoad::State> DeliveryLoad::state(Clock::time_point time)
@@ -37,11 +39,12 @@ std::optional<DeliveryLoad::State> DeliveryLoad::state(Clock::time_point time)
     prune(time);
     if (!lastReportTime_ || *lastReportTime_ + window < time) {
         highLoad_ = false;
+        highSince_.reset();
         return std::nullopt;
     }
 
     const int percent = computePercent();
-    updateStrain(percent);
+    updateStrain(percent, time);
 
     double mbps = 0;
     if (!deliveries_.empty()) {
@@ -59,7 +62,7 @@ std::optional<DeliveryLoad::State> DeliveryLoad::state(Clock::time_point time)
         missed += loss.count;
     const bool losing = missed > 0;
 
-    return State { percent, mbps, losing, losing || highLoad_, bufferMs_, missed };
+    return State { percent, mbps, losing, highLoad_, bufferMs_, missed };
 }
 
 void DeliveryLoad::prune(Clock::time_point time)
@@ -86,9 +89,13 @@ int DeliveryLoad::computePercent() const
     return std::clamp(int(std::lround(double(tookMs) * 100.0 / soundMs)), 0, 100);
 }
 
-void DeliveryLoad::updateStrain(int percent)
+void DeliveryLoad::updateStrain(int percent, Clock::time_point time)
 {
-    if (percent >= strainedEnterPercent)
+    if (percent < strainedEnterPercent)
+        highSince_.reset();
+    else if (!highSince_)
+        highSince_ = time;
+    if (highSince_ && time - *highSince_ >= strainedAfter)
         highLoad_ = true;
     else if (percent < strainedLeavePercent)
         highLoad_ = false;

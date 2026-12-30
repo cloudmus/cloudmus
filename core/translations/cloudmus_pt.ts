@@ -2319,10 +2319,6 @@ Concorda em usar as transferências apenas desta forma?</translation>
         <translation>Colunas</translation>
     </message>
     <message>
-        <source>Speakers: the network doesn&apos;t keep up</source>
-        <translation>Colunas: a rede não dá conta</translation>
-    </message>
-    <message>
         <source>Star on GitHub</source>
         <translation>Dar uma estrela no GitHub</translation>
     </message>
@@ -2549,6 +2545,10 @@ Concorda em usar as transferências apenas desta forma?</translation>
     <message>
         <source>The sign-in window couldn&apos;t be opened.</source>
         <translation>Não foi possível abrir a janela de início de sessão.</translation>
+    </message>
+    <message>
+        <source>The sound has just broken off: %1. If it does so again, bring that device closer to the router.</source>
+        <translation>O som acabou de falhar: %1. Se acontecer de novo, aproxime esse dispositivo do roteador.</translation>
     </message>
     <message>
         <source>The source couldn&apos;t be started.</source>

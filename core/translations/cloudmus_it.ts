@@ -2319,10 +2319,6 @@ Accetti di usare i download solo in questo modo?</translation>
         <translation>Altoparlanti</translation>
     </message>
     <message>
-        <source>Speakers: the network doesn&apos;t keep up</source>
-        <translation>Altoparlanti: la rete non regge</translation>
-    </message>
-    <message>
         <source>Star on GitHub</source>
         <translation>Metti una stella su GitHub</translation>
     </message>
@@ -2549,6 +2545,10 @@ Accetti di usare i download solo in questo modo?</translation>
     <message>
         <source>The sign-in window couldn&apos;t be opened.</source>
         <translation>Impossibile aprire la finestra di accesso.</translation>
+    </message>
+    <message>
+        <source>The sound has just broken off: %1. If it does so again, bring that device closer to the router.</source>
+        <translation>Il suono si è appena interrotto: %1. Se succede ancora, avvicina quel dispositivo al router.</translation>
     </message>
     <message>
         <source>The source couldn&apos;t be started.</source>

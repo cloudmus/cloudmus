@@ -230,8 +230,8 @@ Item {
                         visible: page.backend.remoteControl !== null && page.backend.remoteControl.enabled === true
                                  && page.backend.remoteControl.speakersAllowed === true
                         iconName: "speaker"
-                        // Lit while somebody plays the sound along, red when the network
-                        // doesn't keep up.
+                        // Lit while somebody plays the sound along, red when it breaks
+                        // off or the network doesn't keep up.
                         color: page.backend.remoteControl && page.backend.remoteControl.speakerNetwork
                                && page.backend.remoteControl.speakerNetwork.strained === true ? Theme.danger
                                : page.backend.remoteControl && page.backend.remoteControl.speakers

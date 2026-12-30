@@ -815,7 +815,7 @@ void MainWindow::bindNowPlaying()
     const auto showSpeakers = [this]() {
         nowPlayingBar_->setSpeakersState(remoteControl_.enabled() && remoteControl_.speakersAllowed(),
             remoteControl_.speakers().size() > 1,
-            remoteControl_.speakerNetwork().value(QStringLiteral("strained")).toBool());
+            remoteControl_.speakerNetwork().value(QStringLiteral("hint")).toString());
     };
     connect(&remoteControl_, &ViewModel::RemoteControl::enabledChanged, this, showSpeakers);
     connect(&remoteControl_, &ViewModel::RemoteControl::speakersAllowedChanged, this, showSpeakers);

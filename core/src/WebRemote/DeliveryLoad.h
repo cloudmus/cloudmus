@@ -14,7 +14,7 @@ struct DeliveryReport {
     qint64 gotFrames = 0;
     qint64 bytes = 0;
     int bufferMs = 0;
-    qint64 misses = 0; // running count
+    qint64 misses = 0; // times the sound broke off once it was playing, a running count
 };
 
 // How busy the network is with the sound of one guest, by its page's reports.
@@ -29,14 +29,17 @@ public:
     // about to lose it. Two bounds, so that it doesn't flicker.
     static constexpr int strainedEnterPercent = 70;
     static constexpr int strainedLeavePercent = 60;
+    // It has to last: at every start a lot is fetched at once.
+    static constexpr std::chrono::seconds strainedAfter { 3 };
 
     struct State {
         int percent;
         double mbps;
-        bool losing;
-        bool strained;
+        bool losing; // the sound broke off
+        bool overloaded; // the network doesn't keep up
         int bufferMs;
         qint64 missed;
+        bool strained() const { return losing || overloaded; }
         bool operator==(const State&) const = default;
     };
 
@@ -57,7 +60,7 @@ private:
 
     void prune(Clock::time_point time);
     int computePercent() const;
-    void updateStrain(int percent);
+    void updateStrain(int percent, Clock::time_point time);
 
     std::deque<Delivery> deliveries_;
     std::deque<Loss> losses_;
@@ -65,6 +68,7 @@ private:
     std::optional<qint64> lastMisses_;
     int bufferMs_ = 0;
     bool highLoad_ = false;
+    std::optional<Clock::time_point> highSince_;
 };
 
 } // namespace WebRemote

@@ -2319,10 +2319,6 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
         <translation>Enceintes</translation>
     </message>
     <message>
-        <source>Speakers: the network doesn&apos;t keep up</source>
-        <translation>Enceintes : le réseau ne suit pas</translation>
-    </message>
-    <message>
         <source>Star on GitHub</source>
         <translation>Mettre une étoile sur GitHub</translation>
     </message>
@@ -2549,6 +2545,10 @@ Acceptez-vous de n’utiliser les téléchargements que de cette façon ?</trans
     <message>
         <source>The sign-in window couldn&apos;t be opened.</source>
         <translation>Impossible d&apos;ouvrir la fenêtre de connexion.</translation>
+    </message>
+    <message>
+        <source>The sound has just broken off: %1. If it does so again, bring that device closer to the router.</source>
+        <translation>Le son vient de se couper : %1. Si cela se reproduit, rapprochez cet appareil du routeur.</translation>
     </message>
     <message>
         <source>The source couldn&apos;t be started.</source>

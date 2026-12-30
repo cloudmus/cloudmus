@@ -33,7 +33,7 @@ private slots:
         QCOMPARE(first->percent, 5);
         QCOMPARE_LT(std::abs(first->mbps - 0.128), 1e-9);
         QCOMPARE(first->losing, false);
-        QCOMPARE(first->strained, false);
+        QCOMPARE(first->strained(), false);
         QCOMPARE(first->bufferMs, 5800);
         QCOMPARE(first->missed, 0);
 
@@ -46,7 +46,7 @@ private slots:
         const double expectedTenMbps = 10.0 * 16000 * 8.0 / (9.05 * 1'000'000.0);
         QCOMPARE_LT(std::abs(ten->mbps - expectedTenMbps), 1e-9);
         QCOMPARE(ten->losing, false);
-        QCOMPARE(ten->strained, false);
+        QCOMPARE(ten->strained(), false);
         QCOMPARE(ten->bufferMs, 5900);
         QCOMPARE(ten->missed, 0);
 
@@ -72,17 +72,18 @@ private slots:
         const double expectedMbps = 5.0 * 100000 * 8.0 / (4.8 * 1'000'000.0);
         QCOMPARE_LT(std::abs(state->mbps - expectedMbps), 1e-9);
         QCOMPARE(state->losing, false);
-        QCOMPARE(state->strained, true);
+        QCOMPARE(state->strained(), true);
         QCOMPARE(state->bufferMs, 1200);
         QCOMPARE(state->missed, 0);
 
         // Slower than real time caps at 100 %.
         Load overloaded;
         overloaded.report({ 1500, kOneSecondFrames, 100000, 200, 0 }, at(2000ms));
-        const auto capped = overloaded.state(at(2000ms));
+        QCOMPARE(overloaded.state(at(4999ms))->strained(), false); // it may pass
+        const auto capped = overloaded.state(at(5000ms));
         QVERIFY(capped.has_value());
         QCOMPARE(capped->percent, 100);
-        QCOMPARE(capped->strained, true);
+        QCOMPARE(capped->strained(), true);
     }
 
     void failuresOnly()
@@ -90,17 +91,17 @@ private slots:
         Load load;
         load.report({ 2000, 0, 0, 500, 0 }, at(2000ms));
         load.report({ 2000, 0, 0, 100, 0 }, at(4000ms));
-        const auto state = load.state(at(4000ms));
+        const auto state = load.state(at(5000ms));
         QVERIFY(state.has_value());
         QCOMPARE(*state, (Load::State { 100, 0.0, false, true, 100, 0 }));
 
         // Even a 0 ms failure reports 100 % when there is no sound delivered.
         Load instantFail;
         instantFail.report({ 0, 0, 0, 0, 0 }, at(1000ms));
-        const auto instant = instantFail.state(at(1000ms));
+        const auto instant = instantFail.state(at(4000ms));
         QVERIFY(instant.has_value());
         QCOMPARE(instant->percent, 100);
-        QCOMPARE(instant->strained, true);
+        QCOMPARE(instant->strained(), true);
     }
 
     void oneFailureAmongSuccesses()
@@ -113,7 +114,7 @@ private slots:
         QVERIFY(state.has_value());
         // 4 * 100 ms + 2000 ms = 2400 ms spent for 4000 ms of sound -> 60 %.
         QCOMPARE(state->percent, 60);
-        QCOMPARE(state->strained, false);
+        QCOMPARE(state->strained(), false);
         QCOMPARE(state->losing, false);
         QCOMPARE(state->bufferMs, 2900);
         const double expectedMbps = 4.0 * 16000 * 8.0 / (5.1 * 1'000'000.0);
@@ -121,10 +122,11 @@ private slots:
 
         // One more failure pushes it over the strain threshold.
         load.report({ 1000, 0, 0, 1900, 0 }, at(7000ms));
-        const auto after = load.state(at(7000ms));
+        QCOMPARE(load.state(at(7000ms))->strained(), false);
+        const auto after = load.state(at(10000ms));
         QVERIFY(after.has_value());
         QCOMPARE(after->percent, 85);
-        QCOMPARE(after->strained, true);
+        QCOMPARE(after->strained(), true);
     }
 
     void hysteresisUpAndDown()
@@ -132,48 +134,21 @@ private slots:
         QCOMPARE(Load::strainedEnterPercent, 70);
         QCOMPARE(Load::strainedLeavePercent, 60);
 
+        // At so many percent till the window holds nothing else, and on.
+        const auto check = [](Load& load, int second, int percent) {
+            for (int s = 0; s <= 15; ++s)
+                load.report({ percent * 10, kOneSecondFrames, 16000, 4000, 0 }, at((second + s) * 1000ms));
+            const auto state = load.state(at((second + 15) * 1000ms));
+            return state->percent == percent && state->overloaded;
+        };
         Load load;
-        // 69 % is below the enter threshold.
-        load.report({ 690, kOneSecondFrames, 16000, 4000, 0 }, at(1000ms));
-        auto state = load.state(at(1000ms));
-        QCOMPARE(state->percent, 69);
-        QCOMPARE(state->strained, false);
-
-        // Reaching 70 % enters strained.
-        load.report({ 710, kOneSecondFrames, 16000, 3900, 0 }, at(2000ms));
-        state = load.state(at(2000ms));
-        QCOMPARE(state->percent, 70);
-        QCOMPARE(state->strained, true);
-
-        // Dropping to 65 % stays strained.
-        load.report({ 550, kOneSecondFrames, 16000, 4000, 0 }, at(3000ms));
-        state = load.state(at(3000ms));
-        QCOMPARE(state->percent, 65);
-        QCOMPARE(state->strained, true);
-
-        // Dropping to exactly 60 % still stays strained.
-        load.report({ 450, kOneSecondFrames, 16000, 4200, 0 }, at(4000ms));
-        state = load.state(at(4000ms));
-        QCOMPARE(state->percent, 60);
-        QCOMPARE(state->strained, true);
-
-        // Dropping below 60 % (to 59 %) clears strained.
-        load.report({ 550, kOneSecondFrames, 16000, 4300, 0 }, at(5000ms));
-        state = load.state(at(5000ms));
-        QCOMPARE(state->percent, 59);
-        QCOMPARE(state->strained, false);
-
-        // Rising back to 65 % does not re-trigger strained.
-        load.report({ 950, kOneSecondFrames, 16000, 4100, 0 }, at(6000ms));
-        state = load.state(at(6000ms));
-        QCOMPARE(state->percent, 65);
-        QCOMPARE(state->strained, false);
-
-        // Reaching 70 % again re-triggers strained.
-        load.report({ 1000, kOneSecondFrames, 16000, 3900, 0 }, at(7000ms));
-        state = load.state(at(7000ms));
-        QCOMPARE(state->percent, 70);
-        QCOMPARE(state->strained, true);
+        QVERIFY(!check(load, 1, 69));
+        QVERIFY(check(load, 17, 70));
+        QVERIFY(check(load, 33, 65));
+        QVERIFY(check(load, 49, 60));
+        QVERIFY(!check(load, 65, 59));
+        QVERIFY(!check(load, 81, 65));
+        QVERIFY(check(load, 97, 70));
     }
 
     void lossLeavesWindow()
@@ -184,7 +159,7 @@ private slots:
         auto state = load.state(at(1000ms));
         QCOMPARE(state->missed, 0);
         QCOMPARE(state->losing, false);
-        QCOMPARE(state->strained, false);
+        QCOMPARE(state->strained(), false);
 
         // Growth of 2 misses marks losing and strained despite low load.
         load.report({ 50, kOneSecondFrames, 16000, 3000, 6 }, at(2000ms));
@@ -192,7 +167,7 @@ private slots:
         QCOMPARE(state->percent, 5);
         QCOMPARE(state->missed, 2);
         QCOMPARE(state->losing, true);
-        QCOMPARE(state->strained, true);
+        QCOMPARE(state->strained(), true);
 
         // Still inside the 10 s window at 12 s.
         for (int s = 3; s <= 12; ++s)
@@ -200,14 +175,14 @@ private slots:
         state = load.state(at(12000ms));
         QCOMPARE(state->missed, 2);
         QCOMPARE(state->losing, true);
-        QCOMPARE(state->strained, true);
+        QCOMPARE(state->strained(), true);
 
         // Past 10 s after the loss (13 s), the loss has left the window.
         load.report({ 50, kOneSecondFrames, 16000, 5800, 6 }, at(13000ms));
         state = load.state(at(13000ms));
         QCOMPARE(state->missed, 0);
         QCOMPARE(state->losing, false);
-        QCOMPARE(state->strained, false);
+        QCOMPARE(state->strained(), false);
     }
 
     void pageRestarted()
@@ -220,7 +195,7 @@ private slots:
         auto state = load.state(at(3000ms));
         QCOMPARE(state->missed, 0);
         QCOMPARE(state->losing, false);
-        QCOMPARE(state->strained, false);
+        QCOMPARE(state->strained(), false);
 
         // Growth after the restart counts from the new baseline.
         load.report({ 50, kOneSecondFrames, 16000, 4500, 1 }, at(4000ms));
@@ -247,7 +222,7 @@ private slots:
         QVERIFY(!load.state(at(1000ms)).has_value());
 
         load.report({ 800, kOneSecondFrames, 16000, 4000, 0 }, at(1000ms));
-        QVERIFY(load.state(at(1000ms))->strained);
+        QVERIFY(load.state(at(4000ms))->strained());
         QVERIFY(load.state(at(11000ms)).has_value());
         QVERIFY(!load.state(at(11001ms)).has_value());
 
@@ -257,7 +232,7 @@ private slots:
         const auto resumed = load.state(at(25000ms));
         QVERIFY(resumed.has_value());
         QCOMPARE(resumed->percent, 65);
-        QCOMPARE(resumed->strained, false);
+        QCOMPARE(resumed->strained(), false);
     }
 
     void reportsWithoutTook()
@@ -273,7 +248,7 @@ private slots:
         load.report({ std::nullopt, 99999, 99999, 400, 3 }, at(2000ms));
         state = load.state(at(2000ms));
         QVERIFY(state.has_value());
-        QCOMPARE(*state, (Load::State { 0, 0.0, true, true, 400, 1 }));
+        QCOMPARE(*state, (Load::State { 0, 0.0, true, false, 400, 1 }));
 
         // After a real delivery, a report without tookMs leaves percent and mbps intact.
         load.report({ 100, kOneSecondFrames, 16000, 3000, 3 }, at(3000ms));

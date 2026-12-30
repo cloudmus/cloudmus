@@ -101,7 +101,7 @@ QVariantMap RemoteControl::speakerLoads() const
     const auto& states = api_.speakerLoads();
     for (auto it = states.cbegin(); it != states.cend(); ++it) {
         loads.insert(it.key(),
-            QVariantMap { { "percent", it->percent }, { "strained", it->strained },
+            QVariantMap { { "percent", it->percent }, { "strained", it->strained() },
                 { "text", tr("%1%").arg(it->percent) } });
     }
     return loads;
@@ -114,21 +114,28 @@ QVariantMap RemoteControl::speakerNetwork() const
         return { };
     int percent = 0;
     double mbps = 0;
-    bool strained = false;
-    for (const auto& state : states) {
-        percent = std::max(percent, state.percent);
-        mbps += state.mbps;
-        strained |= state.strained;
+    bool overloaded = false;
+    QStringList broken;
+    for (auto it = states.cbegin(); it != states.cend(); ++it) {
+        percent = std::max(percent, it->percent);
+        mbps += it->mbps;
+        overloaded |= it->overloaded;
+        if (it->losing)
+            broken.append(speakerName(it.key()));
     }
     QString hint;
-    if (strained) {
+    if (overloaded) {
         hint = speakerFormat() == WebRemote::soundFormat(WebRemote::SoundFormat::Opus).name
             ? tr("The network doesn't keep up: the sound may break off. Move this device to 5 GHz Wi-Fi or a cable, or "
                  "the speakers closer to the router.")
             : tr("The network doesn't keep up: the sound may break off. Choose Opus in the settings, or move this device "
                  "to 5 GHz Wi-Fi or a cable.");
+    } else if (!broken.isEmpty()) {
+        broken.sort();
+        hint = tr("The sound has just broken off: %1. If it does so again, bring that device closer to the router.")
+                   .arg(broken.join(QStringLiteral(" ")));
     }
-    return { { "percent", percent }, { "strained", strained },
+    return { { "percent", percent }, { "strained", overloaded || !broken.isEmpty() }, { "overloaded", overloaded },
         //: How busy the network is, and how much goes through it: "35% · 0.9 Mbit/s"
         { "text", tr("%1% · %2 Mbit/s").arg(percent).arg(QLocale().toString(mbps, 'f', 1)) }, { "hint", hint } };
 }

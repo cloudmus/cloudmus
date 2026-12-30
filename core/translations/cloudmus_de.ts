@@ -2319,10 +2319,6 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
         <translation>Lautsprecher</translation>
     </message>
     <message>
-        <source>Speakers: the network doesn&apos;t keep up</source>
-        <translation>Lautsprecher: Das Netz kommt nicht mit</translation>
-    </message>
-    <message>
         <source>Star on GitHub</source>
         <translation>Stern auf GitHub geben</translation>
     </message>
@@ -2549,6 +2545,10 @@ Stimmen Sie zu, Downloads nur auf diese Weise zu verwenden?</translation>
     <message>
         <source>The sign-in window couldn&apos;t be opened.</source>
         <translation>Das Anmeldefenster konnte nicht geöffnet werden.</translation>
+    </message>
+    <message>
+        <source>The sound has just broken off: %1. If it does so again, bring that device closer to the router.</source>
+        <translation>Der Ton ist gerade abgerissen: %1. Falls das wieder passiert, bring dieses Gerät näher an den Router.</translation>
     </message>
     <message>
         <source>The source couldn&apos;t be started.</source>

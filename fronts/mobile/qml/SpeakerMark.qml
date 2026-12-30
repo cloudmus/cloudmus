@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls.impl
 
 // On a guest's animal, at its lower right: this one plays the sound along.
-// Red while the network doesn't keep up with it.
+// Red while its sound breaks off or is about to.
 Rectangle {
     id: mark
 

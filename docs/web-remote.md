@@ -120,10 +120,12 @@ has no Opus gets FLAC, and one with neither, raw PCM.
 How busy the network is shows in the speakers' panel: the share of the time the
 sound takes to arrive, over the last 10 s, for each guest and the worst of them,
 and the Mbit/s of all. The page measures it and says so with its next request: the
-system takes a reply off the server's hands long before it has arrived. From 70%,
-or once the sound has broken off, the panel, the player's speaker button and the
-mark on that guest's animal turn red, and the log gets a line every 10 s
-(`WebRemote::DeliveryLoad`).
+system takes a reply off the server's hands long before it has arrived. Once
+that stays at 70% or more for 3 s, the whole line turns red. A guest whose sound broke
+off in those 10 s turns red alone. Either way so do the mark on its animal and the
+player's speaker button, the hint tells which it is, and the log gets a line every 10 s
+(`WebRemote::DeliveryLoad`). Sound that is late within 5 s of a start, a seek or a
+correction, or during a calibration, doesn't count: it has to be fetched first.
 
 A guest's output can slip at once by tens of milliseconds, as an old phone's does when
 its screen goes off. The page notices within a quarter of a second by the output's own
@@ -418,7 +420,7 @@ failed or can't be reached). Actions answer 204. `null` fields are left out.
 | `POST /api/speaker/telemetry` | An object of up to 8 KB for the log (see above). 403 `speaker` without membership, 429 for more than 30 a minute. |
 | `POST /api/speaker/pace` | While the state says `tellsPace`: `{"stream": …, "run": 3, "clock": [context s, ms], "points": [[context s, frame], …]}`, up to 100 points: which frame was scheduled when by the page's audio clock, and when, by the player's clock, a moment of it is heard. `run` counts the times the sound started anew. 400 if it makes no sense, 403 `speaker` without membership. |
 | `GET /api/sound/<stream>?from=0&frames=48000` | `application/octet-stream`, signed 16-bit little-endian stereo at 48 kHz (4 bytes a frame). Up to 48,000 frames per request. Can be short or empty while decoding, or at the end. 403 `speakers_off` when disabled or `speaker` without membership. 410 `gone` for an expired or unknown handle. |
-| `GET /api/sound/<stream>?format=opus&from=48000` | `audio/ogg` (`opus`) or `audio/flac` (`flac`): the chunk that starts there, `from` a multiple of the event's `format.chunk`. `X-Sound-Frames` is how many of its frames are valid: fewer at the end of the track; 0 with an empty body while that much isn't decoded yet, or past the end. 400 for another `from`, 415 `format` for an unknown one. Any sound request may tell of the last one: `took` (ms), `got` (frames, 0 if it failed), `size` (bytes), with `buffer` (ms of sound in hand) and `misses` (times the sound broke off so far) |
+| `GET /api/sound/<stream>?format=opus&from=48000` | `audio/ogg` (`opus`) or `audio/flac` (`flac`): the chunk that starts there, `from` a multiple of the event's `format.chunk`. `X-Sound-Frames` is how many of its frames are valid: fewer at the end of the track; 0 with an empty body while that much isn't decoded yet, or past the end. 400 for another `from`, 415 `format` for an unknown one. Any sound request may tell of the last one: `took` (ms), `got` (frames, 0 if it failed), `size` (bytes), with `buffer` (ms of sound in hand) and `misses` (times the sound broke off so far, starts aside) |
 | `POST /api/guest` | `{"animal": "🐼"}` — updates the guest's animal emoji |
 | `GET /api/queue?offset=0&limit=100` | `Queue`; `limit` up to 200 |
 | `POST /api/player/play`, `pause`, `next`, `previous` | |

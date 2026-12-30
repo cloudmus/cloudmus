@@ -33,10 +33,11 @@ class RemoteControl : public QObject {
     Q_PROPERTY(QVariantList speakerFormats READ speakerFormats NOTIFY speakerFormatsChanged)
     Q_PROPERTY(QVariantList speakers READ speakers NOTIFY speakersChanged)
     // How busy the network is with each guest's sound, by id: {percent,
-    // strained, text}. Those that haven't fetched anything lately aren't in it.
+    // strained, text}; strained: its sound broke off or is about to. Those that haven't fetched anything lately aren't in it.
     Q_PROPERTY(QVariantMap speakerLoads READ speakerLoads NOTIFY speakerLoadsChanged)
-    // The worst of them and what all take together: {percent, strained, text,
-    // hint}; `hint`, what to do about it, only while strained. Empty: unknown.
+    // The worst of them and what all take together: {percent, strained,
+    // overloaded, text, hint}; overloaded: the network is what doesn't keep up,
+    // `hint`: what's wrong and what to do, only while strained. Empty: unknown.
     Q_PROPERTY(QVariantMap speakerNetwork READ speakerNetwork NOTIFY speakerLoadsChanged)
     // Whose test sound is heard now, by their ids.
     Q_PROPERTY(QStringList testedSpeakers READ testedSpeakers NOTIFY testedSpeakersChanged)

@@ -854,6 +854,32 @@ test("delivery report excludes decode time and tracks buffer and misses", async 
     assert.equal(requests.at(-1).report.misses, player.state.late + player.state.underruns);
 });
 
+test("sound that is late while it starts, or while the microphone measures, isn't told as broken off", async t => {
+    for (const calibrating of [false, true]) {
+        const {player, requests, run, sound} = await setup(t);
+        const base = async ({from, frames}) => ({bytes: pcm(from, frames), frames});
+        const stall = async () => {
+            let release;
+            sound(({from}) => new Promise(resolve => { release = () => resolve({bytes: pcm(from, 50), frames: 50}); }));
+            player.update({...event, calibrating, revision: event.revision + 1 + requests.length});
+            await run(700);
+            release();
+            sound(base);
+            await run(900);
+        };
+        await stall();
+        assert.ok(player.state.late > 0);
+        assert.equal(requests.at(-1).report.misses, 0);
+        await run(6000);
+        sound(() => new Promise(() => {}));
+        await run(9000);
+        sound(base);
+        await run(500);
+        assert.ok(player.state.underruns > 0);
+        assert.equal(requests.at(-1).report.misses > 0, !calibrating);
+    }
+});
+
 test("request timeouts scale with buffered sound between 2 s and 8 s", async t => {
     // 1. Low buffer (< 2.5 s) -> clamped up to the 2 s minimum timeout.
     {

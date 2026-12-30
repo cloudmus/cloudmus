@@ -358,9 +358,22 @@ private slots:
         shoot(*panel, QStringLiteral("speakers-network"));
 
         const int height = panel->height();
+        // The sound broke off once: that one's trouble, not the network's.
+        QTcpSocket broke;
+        send(broke, report(120).replace("misses=0", "misses=1"), { });
+        QTRY_VERIFY(remote().speakerNetwork().value(QStringLiteral("strained")).toBool());
+        QVERIFY(!remote().speakerNetwork().value(QStringLiteral("overloaded")).toBool());
+        QVERIFY(remote().speakerNetwork().value(QStringLiteral("hint")).toString().contains(QStringLiteral("🦊")));
+        const auto red = Theme::palette().danger.name();
+        QVERIFY(!total->text().contains(red));
+        QCOMPARE(each->text().count(red), 1);
+        QCOMPARE(panel->height(), height);
+        shoot(*panel, QStringLiteral("speakers-network-broke"));
+
         QTcpSocket choking;
         send(choking, report(2500), { }, "speakerClient_02");
-        QTRY_VERIFY(remote().speakerNetwork().value(QStringLiteral("strained")).toBool());
+        QTRY_VERIFY(remote().speakerNetwork().value(QStringLiteral("overloaded")).toBool());
+        QVERIFY(total->text().contains(red));
         QCOMPARE(meter->value(), 100);
         const QString hint = remote().speakerNetwork().value(QStringLiteral("hint")).toString();
         QVERIFY(!hint.isEmpty());

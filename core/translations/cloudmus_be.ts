@@ -2327,10 +2327,6 @@ Do you agree to use downloads only this way?</source>
         <translation>Калонкі</translation>
     </message>
     <message>
-        <source>Speakers: the network doesn&apos;t keep up</source>
-        <translation>Калонкі: сетка не паспявае</translation>
-    </message>
-    <message>
         <source>Star on GitHub</source>
         <translation>Паставіць зорачку</translation>
     </message>
@@ -2557,6 +2553,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>The sign-in window couldn&apos;t be opened.</source>
         <translation>Не ўдалося адкрыць акно ўваходу.</translation>
+    </message>
+    <message>
+        <source>The sound has just broken off: %1. If it does so again, bring that device closer to the router.</source>
+        <translation>Гук толькі што перарваўся: %1. Калі паўторыцца, паднясіце гэтую прыладу бліжэй да роўтара.</translation>
     </message>
     <message>
         <source>The source couldn&apos;t be started.</source>

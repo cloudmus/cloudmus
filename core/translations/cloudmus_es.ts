@@ -2319,10 +2319,6 @@ Do you agree to use downloads only this way?</source>
         <translation>Altavoces</translation>
     </message>
     <message>
-        <source>Speakers: the network doesn&apos;t keep up</source>
-        <translation>Altavoces: la red no da abasto</translation>
-    </message>
-    <message>
         <source>Star on GitHub</source>
         <translation>Dar una estrella en GitHub</translation>
     </message>
@@ -2549,6 +2545,10 @@ Do you agree to use downloads only this way?</source>
     <message>
         <source>The sign-in window couldn&apos;t be opened.</source>
         <translation>No se pudo abrir la ventana de inicio de sesión.</translation>
+    </message>
+    <message>
+        <source>The sound has just broken off: %1. If it does so again, bring that device closer to the router.</source>
+        <translation>El sonido se acaba de cortar: %1. Si se repite, acerca ese dispositivo al router.</translation>
     </message>
     <message>
         <source>The source couldn&apos;t be started.</source>

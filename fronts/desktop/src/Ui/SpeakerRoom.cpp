@@ -673,15 +673,16 @@ void SpeakerRoom::refreshNetwork()
     };
     const QString unknown = QStringLiteral("–");
     const QVariantMap total = remote_.speakerNetwork();
-    const bool strained = total.value(QStringLiteral("strained")).toBool();
+    // One speaker's trouble shows on that one alone.
+    const bool overloaded = total.value(QStringLiteral("overloaded")).toBool();
     network_->setValue(total.value(QStringLiteral("percent")).toInt());
-    if (network_->property("nearlyFull").toBool() != strained) {
-        network_->setProperty("nearlyFull", strained);
-        network_->setProperty("level", !strained);
+    if (network_->property("nearlyFull").toBool() != overloaded) {
+        network_->setProperty("nearlyFull", overloaded);
+        network_->setProperty("level", !overloaded);
         network_->style()->unpolish(network_);
         network_->style()->polish(network_);
     }
-    networkText_->setText(colored(total.value(QStringLiteral("text"), unknown).toString(), strained));
+    networkText_->setText(colored(total.value(QStringLiteral("text"), unknown).toString(), overloaded));
 
     QStringList each;
     const QVariantMap loads = remote_.speakerLoads();

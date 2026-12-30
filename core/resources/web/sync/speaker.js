@@ -72,6 +72,9 @@ const usualLatencyMs = 150;
 // Worth remembering for the next time.
 const latencyNewsMs = 5;
 const staleClockMs = 15000;
+// After every start the sound has to be fetched first. Being late with that
+// tells nothing of the network.
+const settlingMs = 5000;
 const hiddenClockMs = 75000;
 const thawMs = 8000;
 // Timers this late are worth a line in the log; a hidden page gets one a second.
@@ -222,6 +225,8 @@ export class Speaker {
             context.onstatechange = () => { this.contextChanged = true; };
             this.state = {status: "starting", late: 0, underruns: 0, uncertaintyMs: null, errorMs: null};
             this.lastDelivery = null;
+            this.breaks = 0;
+            this.startsAt = this.now();
             this.requestDeadline = Infinity;
             this.setTracks();
             this.lastReport = -Infinity;
@@ -258,6 +263,7 @@ export class Speaker {
             this.tracks.find(track => track.stream === event.stream);
         if (!sameClock || old?.stream !== event.stream && !promoted) {
             this.telemetry.event("timeline", event.revision, event.anchor ? "playing" : "silent", event.offsetMs);
+            this.startsAt = this.now();
             this.reset();
             this.setTracks();
             if (this.document?.hidden) this.tick();
@@ -624,7 +630,7 @@ export class Speaker {
         const report = {
             ...(this.lastDelivery ?? {}),
             buffer: Math.round(buffered),
-            misses: this.state.late + this.state.underruns,
+            misses: this.breaks,
         };
         this.lastDelivery = null;
         const request = new AbortController();
@@ -923,6 +929,7 @@ export class Speaker {
         if (this.playing && this.playing.next < (current + fade + period / 1000) * rate &&
                 !this.playing.finished) {
             ++this.state.underruns;
+            this.noteBreak(now);
             this.telemetry.event("underrun", this.bufferMs());
             this.reset();
         }
@@ -944,6 +951,7 @@ export class Speaker {
                 (reader.end < needed || reader.chunks.length === 0 && reader.end !== needed)) {
             if (reader.end > 0 && reader.end < needed) {
                 ++this.state.late;
+                this.noteBreak(now);
                 this.telemetry.event("late-sound");
             }
             this.dropSound(needed);
@@ -1001,6 +1009,11 @@ export class Speaker {
         if (this.playing && this.event.tellsPace)
             this.pace.tell(now, current, time => this.heardAt(time));
         this.report(this.playing ? "playing" : "waiting", this.playing ? error : null);
+    }
+
+    // What the owner is told of: the sound that was playing broke off.
+    noteBreak(now) {
+        if (!this.event.calibrating && now - this.startsAt > settlingMs) ++this.breaks;
     }
 
     begin(when) {

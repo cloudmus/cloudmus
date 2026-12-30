@@ -854,8 +854,8 @@ void Speakers::updateLoads()
         if (!state)
             continue;
         loads.insert(it.key(), *state);
-        if (state->strained)
-            strained.append(QStringLiteral("%1 %2% %3 Mbit/s buffer %4 ms missed %5")
+        if (state->strained())
+            strained.append(QStringLiteral("%1 %2% %3 Mbit/s buffer %4 ms broke off %5")
                     .arg(it.key().left(6))
                     .arg(state->percent)
                     .arg(state->mbps, 0, 'f', 2)
@@ -864,7 +864,7 @@ void Speakers::updateLoads()
     }
     if (!strained.isEmpty() && now - loadLogged_ >= DeliveryLoad::window) {
         loadLogged_ = now;
-        qCInfo(lcSpeakers).noquote() << "the network doesn't keep up," << loads.size()
+        qCInfo(lcSpeakers).noquote() << "sound at risk," << loads.size()
                                      << "guests:" << strained.join(QStringLiteral("; "));
     }
     if (loads_ == loads)

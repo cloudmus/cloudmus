@@ -10,7 +10,8 @@ ColumnLayout {
     readonly property var total: remote && remote.speakerNetwork ? remote.speakerNetwork : ({})
     readonly property var loads: remote && remote.speakerLoads ? remote.speakerLoads : ({})
     readonly property var guests: (remote && remote.speakers ? remote.speakers : []).filter((speaker) => !speaker.own)
-    readonly property bool strained: total.strained === true
+    // One speaker's trouble shows on that one alone.
+    readonly property bool overloaded: total.overloaded === true
 
     spacing: Theme.dp(6)
 
@@ -27,12 +28,12 @@ ColumnLayout {
             objectName: "speakerNetworkMeter"
             Accessible.name: qsTr("Network")
             value: (network.total.percent || 0) / 100
-            fill: network.strained ? Theme.danger : Theme.inkSecondary
+            fill: network.overloaded ? Theme.danger : Theme.inkSecondary
         }
         Text {
             objectName: "speakerNetworkText"
             text: network.total.text || "–"
-            color: network.strained ? Theme.danger : Theme.inkSecondary
+            color: network.overloaded ? Theme.danger : Theme.inkSecondary
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall
         }

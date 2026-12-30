@@ -585,12 +585,12 @@ void NowPlayingBar::refreshToolTips()
     downloadButton_->setToolTip(downloadsActive_ ? tr("Downloads") : tip(tr("Save to downloads"), Action::Download));
 }
 
-void NowPlayingBar::setSpeakersState(bool visible, bool playing, bool strained)
+void NowPlayingBar::setSpeakersState(bool visible, bool playing, const QString& trouble)
 {
     speakersButton_->setVisible(visible);
     speakersButton_->setChecked(playing);
-    static_cast<IconHoverButton*>(speakersButton_)->setAlert(strained);
-    speakersButton_->setToolTip(strained ? tr("Speakers: the network doesn't keep up") : tr("Speakers"));
+    static_cast<IconHoverButton*>(speakersButton_)->setAlert(!trouble.isEmpty());
+    speakersButton_->setToolTip(trouble.isEmpty() ? tr("Speakers") : trouble);
 }
 
 void NowPlayingBar::updatePlayPauseIcon()
