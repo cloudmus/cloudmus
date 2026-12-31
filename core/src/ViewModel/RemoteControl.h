@@ -124,6 +124,10 @@ public:
     int shownIndex() const { return shownIndex_; }
     int port() const;
     int clients() const;
+    // WebRemote::Api::resting(). Not for views: it's what the platform holds
+    // the device awake by.
+    bool resting() const { return api_.resting(); }
+    void setRestAfter(int ms) { api_.setRestAfter(ms); }
     QVariantList connectedGuests() const;
     QVariantList blockedGuests() const;
     int inlineGuestLimit() const { return WebRemote::kInlineGuestLimit; }
@@ -192,6 +196,7 @@ signals:
     void shownIndexChanged();
     void portChanged();
     void clientsChanged();
+    void restingChanged();
     void connectedGuestsChanged();
     void blockedGuestsChanged();
     void guestActivity(const QString& clientId, const QString& emoji, const QString& text);

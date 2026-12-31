@@ -83,7 +83,7 @@ public final class CoreBridge {
     }
 
     public interface RemoteListener {
-        void onRemote(boolean enabled, int clients);
+        void onRemote(boolean enabled, int clients, boolean resting);
     }
 
     private static Listener listener;
@@ -91,6 +91,7 @@ public final class CoreBridge {
     private static RemoteListener remoteListener;
     private static boolean remoteEnabled;
     private static int remoteClients;
+    private static boolean remoteResting;
     private static volatile boolean started;
 
     private CoreBridge() {
@@ -280,11 +281,11 @@ public final class CoreBridge {
         stopHandler = handler;
     }
 
-    // Web remote state (enabled, open client count) for PlaybackService.
+    // Web remote state (enabled, open client count, resting) for PlaybackService.
     public static synchronized void setRemoteListener(RemoteListener value) {
         remoteListener = value;
         if (value != null)
-            value.onRemote(remoteEnabled, remoteClients);
+            value.onRemote(remoteEnabled, remoteClients, remoteResting);
     }
 
     static void remoteNetworkChanged() {
@@ -575,17 +576,19 @@ public final class CoreBridge {
             MicrophoneService.update(context, title, text, channelName);
     }
 
-    // From the core, on its thread: web remote enabled state and open client count.
+    // From the core, on its thread: web remote enabled state, open client
+    // count, and whether nothing has played there for long.
     @SuppressWarnings("unused")
-    static void onRemote(boolean enabled, int clients) {
+    static void onRemote(boolean enabled, int clients, boolean resting) {
         RemoteListener current;
         synchronized (CoreBridge.class) {
             remoteEnabled = enabled;
             remoteClients = clients;
+            remoteResting = resting;
             current = remoteListener;
         }
         if (current != null)
-            current.onRemote(enabled, clients);
+            current.onRemote(enabled, clients, resting);
     }
 
     // From the core: a view stopped the player (NowPlaying::stop()).

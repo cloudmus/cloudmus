@@ -7,6 +7,7 @@
 #include <QObject>
 #include <QPointer>
 #include <QSet>
+#include <QTimer>
 
 #include <functional>
 
@@ -58,17 +59,23 @@ public:
     void setOwnSpeakerPlace(const QString& place) { speakers_.setOwnPlace(place); }
     void setOwnSpeakerOffset(double ms) { speakers_.setOwnOffset(ms); }
     void setOwnSpeakerTrim(int percent) { speakers_.setOwnTrim(percent); }
-    void testSpeaker(const QString& clientId) { speakers_.test(clientId); }
+    void testSpeaker(const QString& clientId);
     const QStringList& testedSpeakers() const { return speakers_.tested(); }
     void setGuestSpeaker(const QString& clientId, const QJsonObject& settings);
     // Switches the guest's part as a speaker. Only its page can start the sound,
     // so to switch it on is to ask the page.
     void setGuestIsSpeaker(const QString& clientId, bool on);
     void clearSpeakers() { speakers_.clear(); }
+    // Nothing has played for long, and nobody has asked for anything. A page
+    // left open somewhere isn't a reason to keep the device from sleeping.
+    bool resting() const { return resting_; }
+    // Something happens: not resting now, and not for a while.
+    void stayAwake();
+    void setRestAfter(int ms);
     const QVariantMap& calibration() const { return speakers_.calibration(); }
     bool calibrationAvailable() const { return speakers_.calibrationAvailable(); }
     QVariantList microphones() const { return speakers_.microphones(); }
-    void startCalibration(const QString& microphone) { speakers_.startCalibration(microphone); }
+    void startCalibration(const QString& microphone);
     void cancelCalibration() { speakers_.cancelCalibration(); }
     const QVariantMap& syncCheck() const { return speakers_.syncCheck().status(); }
     double syncCheckLevel() const { return speakers_.syncCheck().level(); }
@@ -101,6 +108,7 @@ public:
     void unblockGuest(const QString& blockId);
 
 signals:
+    void restingChanged();
     void clientsChanged();
     void guestsChanged();
     void speakerMembersChanged();
@@ -125,6 +133,7 @@ private:
         QList<QPointer<Exchange>> streams;
     };
 
+    void setResting(bool resting);
     bool isBlocked(const QString& clientId, const QString& peerIp) const;
     qsizetype findGuest(const QString& clientId) const;
     void handleSpeaker(Exchange* exchange, const QString& clientId);
@@ -172,6 +181,8 @@ private:
     QSet<QString> reachedHosts_;
     Timing::Throttle playerThrottle_;
     Timing::Debounce queueUpdate_;
+    QTimer restTimer_;
+    bool resting_ = false;
     QElapsedTimer lastPlayerEvent_;
     quint64 queueRevision_ = 1;
     quint64 headUid_ = 0;

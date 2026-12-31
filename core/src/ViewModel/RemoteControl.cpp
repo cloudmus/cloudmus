@@ -58,6 +58,7 @@ RemoteControl::RemoteControl(App::Core& core, QObject* parent)
     api_.setSyncCheck(syncCheck());
     api_.setBlockedGuests(core_.settings().webRemoteBlockedGuests());
     connect(&api_, &WebRemote::Api::clientsChanged, this, &RemoteControl::clientsChanged);
+    connect(&api_, &WebRemote::Api::restingChanged, this, &RemoteControl::restingChanged);
     connect(&api_, &WebRemote::Api::guestsChanged, this, &RemoteControl::connectedGuestsChanged);
     connect(&api_, &WebRemote::Api::blockedGuestsChanged, this, [this] {
         core_.settings().setWebRemoteBlockedGuests(api_.blockedGuests());
@@ -535,6 +536,7 @@ void RemoteControl::start()
     }
     settings.setWebRemotePort(server_.port());
     setError({ });
+    api_.stayAwake();
     refreshAddresses();
     emit portChanged();
     emit runningChanged();

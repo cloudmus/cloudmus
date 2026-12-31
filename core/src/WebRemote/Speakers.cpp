@@ -277,9 +277,7 @@ bool Speakers::configure(const QString& client, const QJsonObject& settings, boo
     if (joining && members_.size() == 1) {
         player_.setSpeakerTrim(ownTrim_);
         applyOwnPlace();
-        player_.setContinuousOutput(true);
-        timer_.start();
-        loadTimer_.start();
+        updateOutput();
         generation_ = player_.soundGeneration();
         canObserve_ = player_.soundReady() && !player_.soundPaused();
         startStream(player_.soundDecodeSource());
@@ -456,9 +454,7 @@ void Speakers::release()
     soundWorker_.clear();
     dropSoundRequests();
     encodedChunks_.clear();
-    timer_.stop();
-    loadTimer_.stop();
-    player_.setContinuousOutput(false);
+    updateOutput();
     player_.setSpeakerTrim(100);
     applyOwnPlace();
     canObserve_ = false;
@@ -471,6 +467,27 @@ void Speakers::release()
     timeline_.discontinuity();
     lastAnchor_.reset();
     lastEvent_ = { };
+}
+
+void Speakers::setResting(bool resting)
+{
+    if (std::exchange(resting_, resting) == resting || members_.isEmpty())
+        return;
+    qCInfo(lcSpeakers) << (resting ? "nothing plays for long: letting go of the output" : "keeping the output running");
+    updateOutput();
+}
+
+void Speakers::updateOutput()
+{
+    const bool running = !members_.isEmpty() && !resting_;
+    player_.setContinuousOutput(running);
+    if (running) {
+        timer_.start();
+        loadTimer_.start();
+    } else {
+        timer_.stop();
+        loadTimer_.stop();
+    }
 }
 
 void Speakers::resetTimeline()

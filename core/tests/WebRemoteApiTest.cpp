@@ -553,6 +553,73 @@ private slots:
         QCOMPARE(Config::Settings().webRemoteSpeakerPlace(), QStringLiteral("stereo"));
     }
 
+    void restsOnceNothingPlaysForLong()
+    {
+        start();
+        remote().setSpeakersAllowed(true);
+        core_->playback().setOutput("null", 0);
+        auto& player = core_->playback().audioPlayer();
+        QVERIFY(!remote().resting());
+        const QByteArray guest = "X-CloudMus-Client: speakerA\r\n";
+        Client events(remote().port(), "GET", "/api/events", key(), guest);
+        QTRY_COMPARE(remote().clients(), 1);
+        QCOMPARE(request("POST", "/api/speaker", key(), R"({"on":true})", guest).status(), 204);
+        QVERIFY(player.continuousOutput());
+
+        QSignalSpy changed(&remote(), &ViewModel::RemoteControl::restingChanged);
+        remote().setRestAfter(400);
+        // What an open page sends by itself doesn't put it off.
+        while (!remote().resting() && changed.isEmpty()) {
+            QCOMPARE(request("GET", "/api/time", key(), { }, guest).status(), 200);
+            QTest::qWait(20);
+        }
+        QVERIFY(remote().resting());
+        QVERIFY(!player.continuousOutput());
+        QCOMPARE(remote().clients(), 1);
+        QVERIFY(speaker(events).value("on").toBool());
+
+        // A guest does something.
+        QCOMPARE(request("POST", "/api/player/volume", key(), R"({"volume":50})", guest).status(), 204);
+        QVERIFY(!remote().resting());
+        QVERIFY(player.continuousOutput());
+        QTRY_VERIFY(remote().resting());
+
+        // One who joins meanwhile doesn't start the output.
+        QCOMPARE(request("POST", "/api/speaker", key(), R"({"on":false})", guest).status(), 204);
+        QCOMPARE(request("POST", "/api/speaker", key(), R"({"on":true})", guest).status(), 204);
+        QVERIFY(!player.continuousOutput());
+
+        // Never while the music plays, however long.
+        QTemporaryDir directory;
+        const auto path = directory.filePath("long.wav");
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(FakeUpstream::silence(12));
+        file.close();
+        auto track = privateTrack(1);
+        track.durationMs = 12000;
+        core_->playback().loadQueue({ { kSource, track, false, path } }, 0);
+        QTRY_VERIFY(core_->nowPlaying().playing());
+        QVERIFY(!remote().resting());
+        QVERIFY(player.continuousOutput());
+        QTest::qWait(1000);
+        QVERIFY(!remote().resting());
+        QTRY_VERIFY(speaker(events).contains("anchor"));
+
+        // Letting go of the output keeps the place in the paused track.
+        core_->nowPlaying().pause();
+        QTRY_VERIFY(remote().resting());
+        QVERIFY(!player.continuousOutput());
+        const auto position = core_->nowPlaying().positionMs();
+        QVERIFY(position > 500);
+        QTRY_VERIFY(!speaker(events).contains("anchor"));
+        core_->nowPlaying().play();
+        QTRY_VERIFY(speaker(events).contains("anchor"));
+        QVERIFY(player.continuousOutput());
+        QVERIFY(core_->nowPlaying().positionMs() >= position - 300);
+        QVERIFY(core_->nowPlaying().positionMs() < position + 3000);
+    }
+
     void compressedSpeakerChunks()
     {
         using Playback::PcmDecoder;

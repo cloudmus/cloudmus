@@ -62,6 +62,9 @@ public:
     void setOwnOffset(double ms);
     void setOwnTrim(int percent);
     void setMasterVolume(int percent);
+    // Nothing has played for long (Api::resting()): the output isn't kept
+    // running for it, whoever is still a member.
+    void setResting(bool resting);
     // Plays a short sound there, over the music, to hear that it works. An
     // empty id is the player.
     void test(const QString& client);
@@ -217,6 +220,7 @@ private:
     void publish();
     void publishMembers();
     void release();
+    void updateOutput();
     void applyOwnPlace();
     std::optional<Anchor> anchor() const;
 
@@ -264,6 +268,7 @@ private:
     std::optional<Anchor> lastAnchor_;
     quint64 lastRevision_ = 0;
     bool allowed_ = false;
+    bool resting_ = false;
     bool canObserve_ = false;
     bool decodeFailed_ = false;
     std::unique_ptr<MicrophoneCapture> capture_ = MicrophoneCapture::create();
