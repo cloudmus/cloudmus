@@ -315,7 +315,12 @@ qint64 NowPlaying::positionMs() const
     return savedTrack_->durationMs > 0 ? std::min(saved, qint64(savedTrack_->durationMs)) : saved;
 }
 
-void NowPlaying::setVolume(int volume0To100)
+// A slider drag or a key press is heard at once, not faded.
+void NowPlaying::setVolume(int volume0To100) { changeVolume(volume0To100, false); }
+
+void NowPlaying::glideToVolume(int volume0To100) { changeVolume(volume0To100, true); }
+
+void NowPlaying::changeVolume(int volume0To100, bool animated)
 {
     const int level = std::clamp(volume0To100, 0, 100);
     int& current = quiet_ ? quietVolume_ : volume_;
@@ -326,8 +331,7 @@ void NowPlaying::setVolume(int volume0To100)
         settings_.setQuietVolume(level);
     else
         settings_.setVolume(level);
-    // A slider drag or a key press is heard at once, not faded.
-    applyVolume(false);
+    applyVolume(animated);
     emit volumeChanged(level);
 }
 

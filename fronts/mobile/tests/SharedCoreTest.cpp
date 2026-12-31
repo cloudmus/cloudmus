@@ -2128,6 +2128,7 @@ private slots:
         };
         drag(120);
         const int lowered = core.nowPlaying().volume();
+        QVERIFY(!panel->property("volumeShown").toBool());
         QVERIFY2(lowered > 0 && lowered < 90, qPrintable(QString::number(lowered)));
         // The next swipe goes on from there.
         drag(-60);
@@ -8322,7 +8323,12 @@ private slots:
         core.remoteControl().setSpeakerVolume(QStringLiteral("mobGuest_000001"), 40);
         QTRY_VERIFY(inRow(1, "speakerVolume") && inRow(1, "speakerVolume")->property("value").toInt() == 40);
         QCOMPARE(inRow(2, "speakerVolume")->property("value").toInt(), 100);
-        // Everyone's, in the player.
+        // Everyone's, in the player; not where a swipe on the cover sets it (a head unit).
+        QTRY_VERIFY(overall->isVisible());
+        auto* panel = window->findChild<QQuickItem*>(QStringLiteral("panel"));
+        QVERIFY(panel && panel->setProperty("volumeOnCover", true));
+        QTRY_VERIFY(!overall->isVisible());
+        panel->setProperty("volumeOnCover", false);
         QTRY_VERIFY(overall->isVisible());
         core.nowPlaying().setVolume(80);
         QTRY_COMPARE(overall->property("value").toInt(), 80);
@@ -8403,11 +8409,11 @@ private slots:
         core.remoteControl().setSpeakersAllowed(false);
         QTRY_COMPARE(core.remoteControl().speakers().size(), 1);
         QTRY_COMPARE(room->property("guestChosen").toBool(), false);
-        // Nothing left to adjust: it goes. The volume stays while it's low.
+        // Nothing left to adjust: it goes, and so does everyone's volume, low as it is.
         QTRY_VERIFY(!speakerSheet->property("visible").toBool());
-        QVERIFY(overall->isVisible());
-        core.nowPlaying().setVolume(100);
+        QVERIFY(core.nowPlaying().volume() < 100);
         QTRY_VERIFY(!overall->isVisible());
+        core.nowPlaying().setVolume(100);
 
         // Activity signal propagates over local and QtRO split modes.
         QTcpSocket actSock;
@@ -8453,6 +8459,61 @@ private slots:
         QTRY_COMPARE(settingsPage->property("blockedGuests").toList().size(), 0);
 
         QVERIFY2(reportableErrors.isEmpty(), qPrintable(reportableErrors.join(QLatin1Char('\n'))));
+    }
+
+    void theVolumeComesBackWithoutSpeakers_data()
+    {
+        QTest::addColumn<int>("systemVolume");
+        QTest::addColumn<int>("left");
+        QTest::newRow("phone") << 60 << 100;
+        // A head unit: the player's own is the volume its user sets.
+        QTest::newRow("fixed system volume") << -1 << 40;
+    }
+
+    // Everyone's volume has no slider once the last speaker has gone.
+    void theVolumeComesBackWithoutSpeakers()
+    {
+        QFETCH(int, systemVolume);
+        QFETCH(int, left);
+        QTemporaryDir dir;
+        App::MobileCore::Paths paths { dir.filePath("core.ini") };
+        paths.volumeBackAfterMs = 300;
+        App::MobileCore core(paths);
+        auto& remote = core.remoteControl();
+        // The settings are the other tests' too.
+        const auto reset = qScopeGuard([&] {
+            core.nowPlaying().setVolume(100);
+            remote.setSpeakersAllowed(false);
+            remote.setEnabled(false);
+        });
+        remote.setVolumeControl({ [systemVolume] { return systemVolume; }, [](int) { } });
+        remote.setSpeakersAllowed(true);
+        remote.setEnabled(true);
+        QTRY_VERIFY(remote.port() > 0);
+        std::vector<std::unique_ptr<QTcpSocket>> sockets;
+        const auto send = [&](const QByteArray& request, const QByteArray& body) {
+            auto& socket = sockets.emplace_back(std::make_unique<QTcpSocket>());
+            socket->setProxy(QNetworkProxy::NoProxy);
+            socket->connectToHost(QHostAddress::LocalHost, quint16(remote.port()));
+            QVERIFY(socket->waitForConnected());
+            socket->write(request + " HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer "
+                + core.core().settings().webRemoteKey().toLatin1()
+                + "\r\nX-CloudMus-Client: volGuest_000001\r\nContent-Type: application/json\r\nContent-Length: "
+                + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+        };
+        send("GET /api/events?animal=" + QUrl::toPercentEncoding(QStringLiteral("🦊")) + "&manual=1", { });
+        QTRY_COMPARE(remote.connectedGuests().size(), 1);
+        send("POST /api/speaker", R"({"on":true,"place":"rear"})");
+        QTRY_COMPARE(remote.speakers().size(), 2);
+
+        core.nowPlaying().setVolume(40);
+        QTest::qWait(600);
+        QCOMPARE(core.nowPlaying().volume(), 40);
+        remote.setSpeakersAllowed(false);
+        QTRY_COMPARE(remote.speakers().size(), 1);
+        QCOMPARE(core.nowPlaying().volume(), 40);
+        QTest::qWait(600);
+        QCOMPARE(core.nowPlaying().volume(), left);
     }
 
     void wideScreenHasTheSpeakersButton_data()

@@ -26,10 +26,10 @@ Item {
     // ViewModel::RemoteControl: with guests playing along the volume of all
     // together is set here, as on the remote's page; a phone's keys are its own.
     property QtObject remote: null
-    // Left low by then, it stays till it's turned up: nothing else shows it.
+    // Not on a head unit, where a swipe on the cover sets that very volume.
     readonly property bool volumeShown: remote !== null && nowPlaying !== null
-        && ((remote.speakers !== undefined && remote.speakers.length > 1)
-            || (nowPlaying.volume < 100 && nowPlaying.quiet === false))
+        && remote.speakers !== undefined && remote.speakers.length > 1
+        && !(volumeOnCover && (!platform || platform.systemVolumeMax <= 0))
     property real _volumeShare: volumeShown ? 1 : 0
     Behavior on _volumeShare { NumberAnimation { duration: Theme.durationPage; easing.type: Easing.OutCubic } }
     readonly property real _volumeHeight: (Theme.touch + details.spacing) * _volumeShare
@@ -39,7 +39,9 @@ Item {
     // Swiping up or down on the cover sets the volume (a head unit, where the
     // phone's own keys are out of reach): the system's where the app may, else
     // the player's own (`nowPlaying`).
-    property bool volumeSwipe: false
+    property bool volumeOnCover: false
+    // The same, off for the moment under what's over the panel.
+    property bool volumeSwipe: volumeOnCover
     // Platform: the system's volume.
     property QtObject platform
     // Where the volume's level goes, over all it blurs, and what that is, back to

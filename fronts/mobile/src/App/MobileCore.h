@@ -48,6 +48,9 @@ public:
         // Where an update of the app is downloaded to; none: this build
         // can't install one by itself (the release page instead).
         QString updatesDir;
+        // How long after the last speaker has gone the volume all had together
+        // goes back to full: a page opened anew is back by then.
+        int volumeBackAfterMs = 10000;
     };
 
     explicit MobileCore(const Paths& paths, QObject* parent = nullptr);
@@ -102,6 +105,7 @@ private:
     void leaveUnstartedWhatAskedForSignIn();
     void updateSignInNotice();
     void updateListeningNotice();
+    void giveBackVolumeWithoutSpeakers();
     void setUpUpdates(const QString& updatesDir);
 
     QSettings settingsStore_;
@@ -113,6 +117,7 @@ private:
     // Off the screen it couldn't be started again, so it outlives a guest that
     // is gone for a while.
     QTimer listeningEnds_;
+    QTimer volumeBack_;
     Core core_;
     ViewModel::PlatformSettings settings_;
     ViewModel::LibraryScreen library_;

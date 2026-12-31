@@ -64,6 +64,16 @@ MobileCore::MobileCore(const Paths& paths, QObject* parent)
              &ViewModel::RemoteControl::speakersChanged, &ViewModel::RemoteControl::syncCheckChanged })
         connect(&remoteControl(), changed, this, &MobileCore::updateListeningNotice);
     connect(&core_.translator(), &I18n::Translator::languageChanged, this, &MobileCore::updateListeningNotice);
+    volumeBack_.setSingleShot(true);
+    volumeBack_.setInterval(paths.volumeBackAfterMs);
+    connect(&volumeBack_, &QTimer::timeout, this, &MobileCore::giveBackVolumeWithoutSpeakers);
+    connect(&remoteControl(), &ViewModel::RemoteControl::speakersChanged, this, [this] {
+        if (remoteControl().speakers().size() > 1)
+            volumeBack_.stop();
+        else if (!volumeBack_.isActive())
+            volumeBack_.start();
+    });
+    volumeBack_.start(); // the app may have been closed with it low
     applyPlaybackExperiments();
     // As the desktop's main() does: the streams go through a local relay.
     Net::bypassProxyForLoopback();
@@ -249,6 +259,15 @@ void MobileCore::updateListeningNotice()
         return;
     listeningNotice_ = notice;
     emit listeningNoticeChanged();
+}
+
+// The player's own volume is there for all the speakers together: without them
+// nothing in the app shows it, and a phone would stay quiet for no reason to be
+// seen. Not where it's the only volume there is, as on a head unit.
+void MobileCore::giveBackVolumeWithoutSpeakers()
+{
+    if (remoteControl().speakers().size() <= 1 && remoteControl().hasSystemVolume() && !nowPlaying().quiet())
+        nowPlaying().glideToVolume(100);
 }
 
 } // namespace App
