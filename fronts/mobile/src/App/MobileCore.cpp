@@ -4,7 +4,6 @@
 #include <QDir>
 #include <QUrl>
 
-#include <chrono>
 #include <utility>
 
 #include "PlaybackController.h"
@@ -14,10 +13,6 @@
 #include "Sources.h"
 
 namespace App {
-
-namespace {
-constexpr std::chrono::minutes kListeningOutlivesGuests { 10 };
-} // namespace
 
 MobileCore::MobileCore(const Paths& paths, QObject* parent)
     : QObject(parent)
@@ -55,17 +50,18 @@ MobileCore::MobileCore(const Paths& paths, QObject* parent)
     core_.sourceManager().setSpawnDelay(paths.spawnDelayMs);
     leaveUnstartedWhatAskedForSignIn();
     listeningEnds_.setSingleShot(true);
-    listeningEnds_.setInterval(kListeningOutlivesGuests);
+    listeningEnds_.setInterval(paths.speakersGoneAfterMs);
     connect(&listeningEnds_, &QTimer::timeout, this, [this] {
         listeningNotice_ = { };
         emit listeningNoticeChanged();
     });
     for (const auto changed : { &ViewModel::RemoteControl::enabledChanged, &ViewModel::RemoteControl::speakersAllowedChanged,
-             &ViewModel::RemoteControl::speakersChanged, &ViewModel::RemoteControl::syncCheckChanged })
+             &ViewModel::RemoteControl::speakersChanged, &ViewModel::RemoteControl::syncCheckChanged,
+             &ViewModel::RemoteControl::restingChanged })
         connect(&remoteControl(), changed, this, &MobileCore::updateListeningNotice);
     connect(&core_.translator(), &I18n::Translator::languageChanged, this, &MobileCore::updateListeningNotice);
     volumeBack_.setSingleShot(true);
-    volumeBack_.setInterval(paths.volumeBackAfterMs);
+    volumeBack_.setInterval(paths.speakersGoneAfterMs);
     connect(&volumeBack_, &QTimer::timeout, this, &MobileCore::giveBackVolumeWithoutSpeakers);
     connect(&remoteControl(), &ViewModel::RemoteControl::speakersChanged, this, [this] {
         if (remoteControl().speakers().size() > 1)
@@ -241,7 +237,7 @@ MobileCore::Notice MobileCore::listeningNotice() const { return listeningNotice_
 void MobileCore::updateListeningNotice()
 {
     const auto& remote = remoteControl();
-    const bool on = remote.enabled() && remote.speakersAllowed() && remote.syncCheck();
+    const bool on = remote.enabled() && remote.speakersAllowed() && remote.syncCheck() && !remote.resting();
     if (on && remote.speakers().size() > 1)
         listeningEnds_.stop();
     else if (on && !listeningNotice_.title.isEmpty()) {

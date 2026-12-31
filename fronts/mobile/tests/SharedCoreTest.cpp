@@ -8477,12 +8477,13 @@ private slots:
         QFETCH(int, left);
         QTemporaryDir dir;
         App::MobileCore::Paths paths { dir.filePath("core.ini") };
-        paths.volumeBackAfterMs = 300;
+        paths.speakersGoneAfterMs = 300;
         App::MobileCore core(paths);
         auto& remote = core.remoteControl();
         // The settings are the other tests' too.
         const auto reset = qScopeGuard([&] {
             core.nowPlaying().setVolume(100);
+            remote.setSyncCheck(false);
             remote.setSpeakersAllowed(false);
             remote.setEnabled(false);
         });
@@ -8507,13 +8508,25 @@ private slots:
         QTRY_COMPARE(remote.speakers().size(), 2);
 
         core.nowPlaying().setVolume(40);
+        // The service for the microphone lasts as long as there's a speaker,
+        // and not through a rest.
+        const auto listens = [&] { return !core.listeningNotice().title.isEmpty(); };
+        remote.setSyncCheck(true);
+        QVERIFY(listens());
         QTest::qWait(600);
         QCOMPARE(core.nowPlaying().volume(), 40);
-        remote.setSpeakersAllowed(false);
+        QVERIFY(listens());
+        remote.setRestAfter(100);
+        QTRY_VERIFY(!listens());
+        remote.setRestAfter(60000);
+        QVERIFY(listens());
+        send("POST /api/speaker", R"({"on":false})");
         QTRY_COMPARE(remote.speakers().size(), 1);
         QCOMPARE(core.nowPlaying().volume(), 40);
+        QVERIFY(listens());
         QTest::qWait(600);
         QCOMPARE(core.nowPlaying().volume(), left);
+        QVERIFY(!listens());
     }
 
     void wideScreenHasTheSpeakersButton_data()

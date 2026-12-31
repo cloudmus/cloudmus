@@ -355,8 +355,9 @@ the screen. The phone's own volume stays as it is.
 permission and listens with the screen off too, by a foreground service of the
 microphone type (`MicrophoneService`), with a notification. Android lets such a
 service start only while the app is on the screen. So it runs from the moment a
-speaker has joined, through a guest's absence of up to ten minutes, and is made up
-for at the next check with the app open; until then the line under the switch asks
+speaker has joined until ten seconds after the last one has gone, enough for a
+page to be opened anew, or until the remote rests. Later it's made up for at the
+next check with the app open; until then the line under the switch asks
 to open CloudMus.
 
 The page's part: the speaker button in its player opens a sheet with the switch,

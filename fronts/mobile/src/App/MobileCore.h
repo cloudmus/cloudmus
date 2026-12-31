@@ -49,8 +49,9 @@ public:
         // can't install one by itself (the release page instead).
         QString updatesDir;
         // How long after the last speaker has gone the volume all had together
-        // goes back to full: a page opened anew is back by then.
-        int volumeBackAfterMs = 10000;
+        // goes back to full and the microphone is let go: a page opened anew
+        // is back by then.
+        int speakersGoneAfterMs = 10000;
     };
 
     explicit MobileCore(const Paths& paths, QObject* parent = nullptr);
