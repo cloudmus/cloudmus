@@ -328,7 +328,8 @@ Item {
                     }
                 }
             }
-            // On the cloud's larger puff, going up with it as it swells.
+            // On the cloud's larger puff, going up with it as it swells, and
+            // tilted outward with its slope: the picture itself leans inward.
             Image {
                 objectName: "splashHat"
                 visible: splash._hatted && opacity > 0
@@ -336,9 +337,9 @@ Item {
                 Behavior on opacity { NumberAnimation { duration: 150 } }
                 width: 16.5
                 height: width
-                x: 3.2
+                x: 2.8
                 y: -1.3 - (splash._scales[0] - 1) * 5 - splash._hatHop
-                rotation: Math.min(splash._hatHop, 3) * 4
+                rotation: 20 + Math.min(splash._hatHop, 3) * 4
                 source: splash._hatted ? "qrc:/icons/santa_hat.svg" : ""
                 // For the size it's seen at, not the 16 units'.
                 sourceSize.width: Math.ceil(splash._monoSide * 1.2)
