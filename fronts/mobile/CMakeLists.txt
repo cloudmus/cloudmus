@@ -154,6 +154,9 @@ message(STATUS "Version ${CLOUDMUS_APK_VERSION}, APK code ${CLOUDMUS_APK_VERSION
 # tests drive the same pages the app shows.
 qt_add_library(cloudmus-mobile-ui STATIC
     src/Ui/LoaderTypes.h
+    src/Ui/SwipeTypes.h
+    src/Ui/SnowLayer.cpp
+    src/Ui/SnowLayer.h
     src/Ui/PowerTypes.h
     src/Ui/AuraImageProvider.cpp
     src/Ui/AuraImageProvider.h
@@ -161,9 +164,11 @@ qt_add_library(cloudmus-mobile-ui STATIC
     src/Ui/Backend.h
     src/Ui/CoverImageProvider.cpp
     src/Ui/CoverImageProvider.h
-    src/Ui/IntroArt.cpp
-    src/Ui/IntroArt.h
+    src/Ui/EmojiImageProvider.cpp
+    src/Ui/EmojiImageProvider.h
     src/Ui/IntroSlides.h
+    src/Ui/LottieArt.cpp
+    src/Ui/LottieArt.h
     src/Ui/Localizer.cpp
     src/Ui/Localizer.h
     src/Ui/Platform.cpp
@@ -186,7 +191,7 @@ endif()
 
 set_source_files_properties(qml/PlaybackPosition.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 set_source_files_properties(qml/Links.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
-set_source_files_properties(qml/Pictures.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(qml/Popups.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(cloudmus-mobile-ui
     URI Cloudmus.Mobile
@@ -196,22 +201,26 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/AmbientSample.qml
         qml/PlaybackPosition.qml
         qml/AboutPage.qml
+        qml/AboutSections.qml
         qml/AppComboBox.qml
         qml/AppSlider.qml
         qml/AppSwitch.qml
         qml/AuraBackground.qml
         qml/BodyText.qml
+        qml/EmojiText.qml
         qml/CatalogHeader.qml
         qml/NothingFound.qml
         qml/CapabilityTags.qml
         qml/QrCode.qml
+        qml/NetworkLink.qml
         qml/Panel.qml
         qml/PanelMotion.qml
         qml/SignInCard.qml
         qml/HelperInstaller.qml
         qml/BrowserOffer.qml
         qml/Links.qml
-        qml/Pictures.qml
+        qml/Popups.qml
+        qml/SwipeShield.qml
         qml/CloudsBackdrop.qml
         qml/ConfirmDialog.qml
         qml/DropMenu.qml
@@ -220,6 +229,7 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/CircularLoader.qml
         qml/Chip.qml
         qml/CopyButton.qml
+        qml/CurrentTrackButton.qml
         qml/Cover.qml
         qml/CrossfadeImage.qml
         qml/DeveloperPage.qml
@@ -243,6 +253,7 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/PlaylistPage.qml
         qml/PreloadCells.qml
         qml/PullToRefresh.qml
+        qml/QueueReorder.qml
         qml/PulsingLogo.qml
         qml/Ripple.qml
         qml/ProxyPage.qml
@@ -256,6 +267,8 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/SourceSettingsPage.qml
         qml/Stepper.qml
         qml/StartSplash.qml
+        qml/Sheet.qml
+        qml/StillTap.qml
         qml/TrackSheet.qml
         qml/AxisSwipe.qml
         qml/TrackTitleBlock.qml
@@ -272,6 +285,16 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/SectionHeading.qml
         qml/SeekBar.qml
         qml/SourceBar.qml
+        qml/SpeakerRoom.qml
+        qml/SpeakerCalibration.qml
+        qml/SpeakerSyncCheck.qml
+        qml/MicrophoneMark.qml
+        qml/SpeakersButton.qml
+        qml/SpeakerMark.qml
+        qml/SpeakerNetwork.qml
+        qml/Meter.qml
+        qml/SpeakerSheet.qml
+        qml/SpeakerWave.qml
         qml/SourceLogo.qml
         qml/SettingsPage.qml
         qml/SettingsSubpage.qml
@@ -280,6 +303,10 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/CachingSettingsPage.qml
         qml/InterfaceSettingsPage.qml
         qml/NetworkSettingsPage.qml
+        qml/RemoteGuestsStrip.qml
+        qml/RemoteSettingsPage.qml
+        qml/PathCrumbs.qml
+        qml/PathPicker.qml
         qml/PlaybackSettingsPage.qml
         qml/PrivacySettingsPage.qml
         qml/SavingSettingsPage.qml
@@ -290,12 +317,22 @@ qt_add_qml_module(cloudmus-mobile-ui
         qml/Toast.qml
         qml/ToastStack.qml
         qml/OnboardingPage.qml
+        qml/QuietButton.qml
+        qml/ReleaseDeck.qml
+        qml/ReleaseNotes.qml
+        qml/SlideArt.qml
+        qml/SlideDeck.qml
         qml/UpdatePage.qml
+        qml/WhatsNewPage.qml
         qml/ValueBubble.qml
         qml/WelcomePanel.qml
     SOURCES
+        src/Ui/FolderModel.cpp
+        src/Ui/FolderModel.h
         src/Ui/LogModel.cpp
         src/Ui/LogModel.h
+        src/Ui/QueueDrag.cpp
+        src/Ui/QueueDrag.h
 )
 
 # Shaders of the views' own, built to .qsb for every graphics API, at
@@ -306,10 +343,10 @@ qt_add_shaders(cloudmus-mobile-ui "shaders"
     PREFIX "/"
     FILES shaders/ripple.frag shaders/rounded.frag shaders/picture.frag)
 
-set(_icons battery_saver smartphone folder album arrow_back check chevron_right close cloud_off content_copy delete expand_less expand_more favorite favorite_border file_download heart_off
+set(_icons battery_saver block group smartphone usb_drive folder album arrow_back arrow_downward arrow_upward check chevron_right close cloud_off content_copy delete expand_less expand_more favorite favorite_border file_download heart_off
     heart_off_outline history more_horiz more_vert music_note open_in_new pause play_arrow playlist_add playlist_play
-    cloudmus person radio refresh repeat repeat_one search shuffle skip_next skip_previous star star_border tune
-    visibility visibility_off public warning logout volume_down volume_up upgrade info fullscreen videocam)
+    cloudmus person radio refresh repeat repeat_one search shuffle skip_next skip_previous speaker star star_border tune
+    visibility visibility_off public warning logout volume_down volume_up upgrade info fullscreen videocam mic undo)
 set(_icon_files)
 foreach(_icon IN LISTS _icons)
     set(_file ${CORE_RES}/icons/symbols/${_icon}.svg)
@@ -318,19 +355,25 @@ foreach(_icon IN LISTS _icons)
 endforeach()
 set_source_files_properties(${CORE_RES}/icons/logo.svg PROPERTIES QT_RESOURCE_ALIAS logo.svg)
 set_source_files_properties(${CORE_RES}/icons/cloud.svg PROPERTIES QT_RESOURCE_ALIAS cloud.svg)
+set_source_files_properties(${CORE_RES}/icons/santa_hat.svg PROPERTIES QT_RESOURCE_ALIAS santa_hat.svg)
 qt_add_resources(cloudmus-mobile-ui "icons" PREFIX "/icons"
-    FILES ${_icon_files} ${CORE_RES}/icons/logo.svg ${CORE_RES}/icons/cloud.svg)
+    FILES ${_icon_files} ${CORE_RES}/icons/logo.svg ${CORE_RES}/icons/cloud.svg ${CORE_RES}/icons/santa_hat.svg)
 # The About page's license text, people (Ui::Platform), technologies'
 # logos and waving AI agents, as the desktop has them.
 set(_about_files ../../LICENSE ${CORE_RES}/people.json
     ${CORE_RES}/agents/clawd-waving.png ${CORE_RES}/agents/codex-waving.png)
-foreach(_logo qt mpv cpp rust python)
+foreach(_logo qt mpv thorvg cpp rust python)
     list(APPEND _about_files ${CORE_RES}/technologies/${_logo}.svg)
 endforeach()
 foreach(_file IN LISTS _about_files)
     get_filename_component(_name ${_file} NAME)
     set_source_files_properties(${_file} PROPERTIES QT_RESOURCE_ALIAS ${_name})
 endforeach()
+set(_thorvg_license ${CORE_DIR}/third_party/thorvg/LICENSE)
+set_source_files_properties(${_thorvg_license} PROPERTIES QT_RESOURCE_ALIAS ThorVG-LICENSE)
+set(_rapidjson_license ${CORE_DIR}/third_party/thorvg/RapidJSON-LICENSE)
+set_source_files_properties(${_rapidjson_license} PROPERTIES QT_RESOURCE_ALIAS RapidJSON-LICENSE)
+list(APPEND _about_files ${_thorvg_license} ${_rapidjson_license})
 qt_add_resources(cloudmus-mobile-ui "about" PREFIX "/about" FILES ${_about_files})
 set(_fonts)
 foreach(_weight Regular Medium SemiBold Bold)

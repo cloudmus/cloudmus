@@ -109,6 +109,10 @@ cmake --build fronts/desktop/build
 CLOUDMUS_DEV_BACKENDS=1 ./fronts/desktop/build/bin/cloudmus-qt
 ```
 
+From December 20 to January 31 it snows on the playing track's cover and the
+logo wears a hat (`core/src/Holiday/`). `CLOUDMUS_HOLIDAY=1` brings that out at
+any time of the year, `CLOUDMUS_HOLIDAY=0` keeps it away.
+
 The build is faster with `ccache` and `mold` (or `lld`) installed: CMake uses
 them when it finds them, with no flags. The Qt and standard headers are
 precompiled either way. Each can be switched off with
@@ -131,10 +135,12 @@ the dialog offers the release page instead.
 To test the Linux install itself, copy an old AppImage somewhere writable and
 run it with that flag: `CloudMus-0.2.0-x86_64.AppImage --update-from=0.0.1`.
 `--update-feed=<url>` takes the releases from another URL, in the format of
-GitHub's `GET /repos/{owner}/{repo}/releases` (without it: the latest release's
-`releases.json`, and the API if there's none) — a file of one's own served
+GitHub's `GET /repos/{owner}/{repo}/releases` (without it:
+`https://cloudmus.github.io/cloudmus/releases.json`, and the latest release's
+copy if that fails) — a file of one's own served
 locally offers a package that isn't released yet (on macOS, a DMG from
-`packaging/macos/build-app.sh`).
+`packaging/macos/build-app.sh`). `--highlights-feed=<url>` overrides the
+release highlights index URL (`https://cloudmus.github.io/cloudmus/highlights/v1/index.json`).
 
 The GitHub star prompt normally shows once, on the third day the player is
 used. To try it, run with `--star-prompt`: it opens a couple of seconds after
@@ -220,6 +226,8 @@ dependencies from tarballs checked against their sha256, for
 `libmpv.2.dylib` is shared; the rest is linked into it. A rerun skips what's
 built. To change a version, edit `packaging/mpv/sources.txt` and delete that
 directory.
+mpv gets the fixes in `packaging/mpv/patches/macos/` first, taken from its
+later releases; after changing them, delete `.built-mpv-*` there.
 The TUI's python-mpv finds that libmpv with
 `DYLD_FALLBACK_LIBRARY_PATH=$PWD/packaging/macos/deps/$(uname -m)/lib`.
 
@@ -383,10 +391,34 @@ reaches the backends too (docs/protocol.md §7.8).
 |---|---|
 | `CLOUDMUS_DEV_BACKENDS=1` | Discover backends from this checkout |
 | `CLOUDMUS_QT_DEBUG=1` | Write `debug.log` in the [desktop log directory](../README.md#file-locations), same as `--debug` |
+| `CLOUDMUS_CALIBRATION_DIR=<dir>` | Keep what the microphone records while the speakers are adjusted, as raw 32-bit float mono; the log tells what was found in each window of it. Also what the check under the music heard, see below |
 | `CLOUDMUS_UPDATE_CONNECTIONS=N` | Qt front: download an update over N connections at once (1–6) instead of 5 |
 | `CLOUDMUS_HOTKEYS_BACKEND=kglobalaccel\|portal\|x11\|none` | Qt front: use one global-hotkeys mechanism whatever the desktop (to try the portal on KDE, say) |
 | `CLOUDMUS_TUI_DEBUG=1` | TUI debug log, `./cloudmus-tui-debug.log` |
 | `CLOUDMUS_LOCAL_FOLDER_MUSIC_DIR` | Overrides the local-folder backend's music folder |
+
+## Looking into the check under the music
+
+With `CLOUDMUS_CALIBRATION_DIR` set, the desktop keeps the last 30 windows of
+*Keep in step by the microphone while the music plays* in its `sync` folder, one
+folder each: `recording.f32` (the microphone, 48 kHz mono), `music.s16` (the
+track's part), `window.json` (what was played when, and the settings) and
+`result.json`. The log tells the same under `cloudmus.synccheck`.
+
+`sync/tuning.json` is read before every window, so the running player can be tuned
+without a build: `levelDb` (the code against the music), `seconds`, `everySeconds`,
+`sure` and the rest of `SyncTuning`; `window.json` has them all with their values. `"correct": false` measures without changing
+anything.
+
+`cloudmus-sync-lab` (built with `CLOUDMUS_BUILD_CORE_TESTS`) finds the speakers in
+what was kept anew, by the player's own code, with other settings if asked:
+
+```bash
+build/bin/cloudmus-sync-lab "$CLOUDMUS_CALIBRATION_DIR/sync"
+build/bin/cloudmus-sync-lab "$CLOUDMUS_CALIBRATION_DIR/sync/20261230-024500" sure=7 echoSeconds=0.15
+```
+
+The recordings are of the room, voices included: delete them when done.
 
 ## Crash reports
 
@@ -417,7 +449,10 @@ removing the file named in `CLOUDMUS_STARTUP_MARKER`. After an ordinary crash
 `AppRun` uploads the event sentry-native stored, so it doesn't wait for the
 next start. Both respect the same setting and need a build with
 `CLOUDMUS_SENTRY_DSN` (`AppDir/usr/share/cloudmus/sentry-dsn`). To try the
-first: `QT_QPA_PLATFORM=nonexistent ./CloudMus-….AppImage`.
+first: `DISPLAY=:99 QT_QPA_PLATFORM=xcb ./CloudMus-….AppImage`. A start that
+fails for what the machine lacks is explained in the terminal and not reported
+(`environment_failure()` in `report.rs`): no display at all, a
+`QT_QPA_PLATFORM` the AppImage doesn't have, the system's libraries on NixOS.
 
 To try crash reporting on a release build (an AppImage, an installed
 Windows build), press **Ctrl+Shift+Alt+F12 five times** within three

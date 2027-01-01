@@ -8,6 +8,7 @@
 
 #include "AudioPulse.h"
 #include "LogoSound.h"
+#include "Season.h"
 
 namespace Ui {
 
@@ -23,10 +24,14 @@ constexpr qreal kSoundLevelSwell = 0.08;
 constexpr int kStrikeSettleMs = 480;
 // The boom its last strike starts: the largest of all, for as long as it's heard.
 constexpr qreal kBoomSwell = 0.5;
+// santa_hat.svg's side, and how far up from the center it's drawn, of the logo's.
+constexpr qreal kHatSide = 1.5;
+constexpr qreal kHatTop = 0.68;
 
 } // namespace
 
-PulsingLogo::PulsingLogo(ViewModel::AudioPulse& pulse, ViewModel::LogoSound& sound, int side, QWidget* parent)
+PulsingLogo::PulsingLogo(ViewModel::AudioPulse& pulse, ViewModel::LogoSound& sound, int side,
+    bool holidayMood, QWidget* parent)
     : QWidget(parent)
     , pulse_(pulse)
     , sound_(sound)
@@ -39,6 +44,9 @@ PulsingLogo::PulsingLogo(ViewModel::AudioPulse& pulse, ViewModel::LogoSound& sou
     const int room = int(side * largest) / 2 + 1;
     setFixedSize(side + 2 * room, side + 2 * room);
     setCursor(Qt::PointingHandCursor);
+
+    if (holidayMood && Holiday::isNow())
+        hat_.load(QStringLiteral(":/icons/icons/santa_hat.svg"));
 
     clock_.start();
     connect(&ticker_, &FrameTicker::frame, this, &PulsingLogo::sample);
@@ -108,6 +116,12 @@ void PulsingLogo::paintEvent(QPaintEvent*)
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
     renderer_.render(&painter, QRectF((width() - size) / 2, (height() - size) / 2, size, size));
+    if (hat_.isValid()) {
+        const qreal side = size * kHatSide;
+        // Out of room above, a swelling logo pushes up into its hat.
+        const qreal down = std::max(0.0, size * kHatTop - height() / 2.0);
+        hat_.render(&painter, QRectF((width() - side) / 2, (height() - side) / 2 + down, side, side));
+    }
 }
 
 } // namespace Ui

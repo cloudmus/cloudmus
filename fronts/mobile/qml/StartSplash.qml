@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Window
 import QtQuick.Shapes
+import Cloudmus.Mobile
 
 // The start screen, over everything until the core is up. It takes over from
 // Android's own (MainActivity's StartScreen; the window's background before
@@ -60,6 +61,29 @@ Item {
         { amp: 0.36, k: 0.34, x: 0, v: 0 }, // the core
     ]
     property var _scales: [1, 1, 1, 1]
+
+    // The holidays' hat (Holiday::Snow says when). Android's screen has none, so
+    // it drops onto the cloud as the color goes, and is tossed up by the beats.
+    // In the 16 units of the logo: how far over the cloud, and how fast up.
+    readonly property bool _hatted: Theme.holidayMood && season.inSeason
+    property bool _hatOut: false
+    property real _hatHop: 0
+    property real _hatSpeed: 0
+    readonly property real _hatGravity: 110 // per s²: down again before the next beat
+    readonly property real _hatToss: 2.2 // the height at the strongest beat
+    function _tossHat(strength) {
+        if (_hatHop <= 0)
+            _hatSpeed = Math.sqrt(2 * _hatGravity * _hatToss * strength)
+    }
+    function _stepHat(dtMs) {
+        if (_hatHop <= 0 && _hatSpeed <= 0)
+            return
+        _hatSpeed -= _hatGravity * dtMs / 1000
+        _hatHop = Math.max(0, _hatHop + _hatSpeed * dtMs / 1000)
+        if (_hatHop === 0)
+            _hatSpeed = 0
+    }
+    readonly property Snow _season: Snow { id: season }
 
     anchors.fill: parent
     visible: _phase !== "done"
@@ -121,6 +145,16 @@ Item {
             NumberAnimation { target: colorLogo; property: "opacity"; to: 0; duration: 550; easing.type: Easing.InOutQuad }
             NumberAnimation { target: splash; property: "_glowIn"; to: 1; duration: 900; easing.type: Easing.OutCubic }
             NumberAnimation { target: splash; property: "_ink"; to: 1; duration: 550; easing.type: Easing.InOutQuad }
+            SequentialAnimation {
+                PauseAnimation { duration: 200 }
+                ScriptAction {
+                    script: {
+                        splash._hatHop = 9
+                        splash._hatSpeed = 0
+                        splash._hatOut = true
+                    }
+                }
+            }
         }
         ScriptAction {
             script: {
@@ -146,6 +180,7 @@ Item {
                 splash._glowIn = 1
                 splash._ink = 1
                 splash._lift = 1
+                splash._hatOut = true
                 splash._phase = "pulse"
             }
         }
@@ -166,8 +201,11 @@ Item {
         _untilBeatMs -= dtMs
         if (_untilBeatMs <= 0) {
             ++_beats
-            if (Math.random() > 0.08)
-                _env = Math.max(_env, _beats % 4 === 1 ? 1 : 0.55 + Math.random() * 0.3)
+            if (Math.random() > 0.08) {
+                const strength = _beats % 4 === 1 ? 1 : 0.55 + Math.random() * 0.3
+                _env = Math.max(_env, strength)
+                _tossHat(strength)
+            }
             if (_beats % 32 === 0)
                 _bpm = 96 + Math.random() * 40
             _untilBeatMs += 60000 / _bpm * (1 + (Math.random() - 0.5) * 0.04)
@@ -192,12 +230,21 @@ Item {
             scales.push(1 + part.x * part.amp)
         }
         _scales = scales
+        _stepHat(dtMs)
     }
 
     FrameAnimation {
         running: splash.visible && splash._phase !== "handoff"
         // A long gap (the app was away) isn't caught up with at once.
         onTriggered: splash._step(Math.min(frameTime, 0.05) * 1000)
+    }
+
+    // No touch gets to the pages under it without a core to act on it.
+    readonly property SwipeShield _shield: SwipeShield { active: !splash.ready }
+    MouseArea {
+        anchors.fill: parent
+        enabled: !splash.ready
+        preventStealing: true
     }
 
     Rectangle {
@@ -280,6 +327,24 @@ Item {
                         PathSvg { path: modelData }
                     }
                 }
+            }
+            // On the cloud's larger puff, going up with it as it swells, and
+            // tilted outward with its slope: the picture itself leans inward.
+            Image {
+                objectName: "splashHat"
+                visible: splash._hatted && opacity > 0
+                opacity: splash._hatOut ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: 150 } }
+                width: 16.5
+                height: width
+                x: 2.8
+                y: -1.3 - (splash._scales[0] - 1) * 5 - splash._hatHop
+                rotation: 20 + Math.min(splash._hatHop, 3) * 4
+                source: splash._hatted ? "qrc:/icons/santa_hat.svg" : ""
+                // For the size it's seen at, not the 16 units'.
+                sourceSize.width: Math.ceil(splash._monoSide * 1.2)
+                sourceSize.height: Math.ceil(splash._monoSide * 1.2)
+                smooth: true
             }
         }
     }

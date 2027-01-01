@@ -27,6 +27,7 @@ version="${version#v}"
 
 rm -rf "${APPDIR}"
 mkdir -p "${APPDIR}" "${DIST_DIR}"
+install -Dm644 packaging/appimage/THIRD_PARTY.txt "${APPDIR}/usr/share/doc/cloudmus/THIRD_PARTY.txt"
 
 # --- 1. Protocol codegen (Python side only — the C++ side is
 # regenerated automatically by CMake's own add_custom_command). Needed
@@ -452,8 +453,16 @@ if [ "${CLOUDMUS_APPIMAGE_ASAN:-}" = 1 ]; then
 fi
 
 # --- 7. Package the final AppImage ---
+# cp keeps the modes of the checkout's files, which may be the owner's alone
+# (one synced from another computer, a umask of 077): appimagetool refuses
+# those, as whoever runs the AppImage couldn't read them.
+chmod -R a+rX "${APPDIR}"
+
 echo "==> Running appimagetool"
 appimage="${DIST_DIR}/CloudMus-${version}-x86_64.AppImage"
+# A build of the same version may be running: its file can be replaced, but not
+# written over.
+rm -f "${appimage}"
 # zstd: see the Dockerfile's appimagetool. The runtime is the one the image
 # downloaded, so packaging needs no network.
 "${APPIMAGE_TOOLS_DIR}/appimagetool/AppRun" \

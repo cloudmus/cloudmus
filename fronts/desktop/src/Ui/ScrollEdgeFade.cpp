@@ -2,6 +2,7 @@
 
 #include <QAbstractScrollArea>
 #include <QEvent>
+#include <QGraphicsEffect>
 #include <QLinearGradient>
 #include <QPainter>
 #include <QScrollBar>
@@ -87,7 +88,61 @@ private:
     qreal target_ = 0.0;
 };
 
+// The viewport as it's drawn, its content thinned out toward the edges with
+// more beyond.
+class DissolvingEdges : public QGraphicsEffect {
+public:
+    explicit DissolvingEdges(QAbstractScrollArea* area)
+        : QGraphicsEffect(area->viewport())
+        , area_(area)
+    {
+        QScrollBar* bar = area->verticalScrollBar();
+        connect(bar, &QScrollBar::valueChanged, this, [this]() { update(); });
+        connect(bar, &QScrollBar::rangeChanged, this, [this]() { update(); });
+    }
+
+protected:
+    void draw(QPainter* painter) override
+    {
+        const QScrollBar* bar = area_->verticalScrollBar();
+        const auto share = [](int beyond) { return qBound(0.0, qreal(beyond) / kFadeHeight, 1.0); };
+        const qreal top = share(bar->value() - bar->minimum());
+        const qreal bottom = share(bar->maximum() - bar->value());
+        const QRectF rect = area_->viewport()->rect();
+        if ((top <= 0.0 && bottom <= 0.0) || rect.isEmpty()) {
+            drawSource(painter);
+            return;
+        }
+        QPoint offset;
+        QPixmap content = sourcePixmap(Qt::LogicalCoordinates, &offset, QGraphicsEffect::NoPad);
+        const qreal reach = qMin(0.5, kFadeHeight / rect.height());
+        const auto kept = [](qreal amount) { return QColor::fromRgbF(0, 0, 0, float(1.0 - amount)); };
+        QLinearGradient mask(rect.topLeft(), rect.bottomLeft());
+        mask.setColorAt(0.0, kept(top));
+        mask.setColorAt(reach / 2, kept(top * 0.55));
+        mask.setColorAt(reach, kept(0.0));
+        mask.setColorAt(1.0 - reach, kept(0.0));
+        mask.setColorAt(1.0 - reach / 2, kept(bottom * 0.55));
+        mask.setColorAt(1.0, kept(bottom));
+        {
+            QPainter masking(&content);
+            masking.translate(-offset);
+            masking.setCompositionMode(QPainter::CompositionMode_DestinationIn);
+            masking.fillRect(rect, mask);
+        }
+        painter->drawPixmap(offset, content);
+    }
+
+private:
+    QAbstractScrollArea* area_;
+};
+
 } // namespace
+
+void ScrollEdgeFade::attachDissolving(QAbstractScrollArea* area)
+{
+    area->viewport()->setGraphicsEffect(new DissolvingEdges(area));
+}
 
 void ScrollEdgeFade::attach(QAbstractScrollArea* area, std::function<QColor()> background)
 {

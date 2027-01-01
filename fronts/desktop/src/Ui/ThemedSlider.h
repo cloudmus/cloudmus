@@ -9,6 +9,8 @@ class QVariantAnimation;
 
 namespace Ui {
 
+class ValueBubble;
+
 // A horizontal QSlider that paints itself from Theme::palette() instead of
 // relying on QSS — QSS can't animate anything, and binding the handle's
 // visibility to the widget's own hover state needed a dynamic-property
@@ -51,6 +53,10 @@ public:
     using BubbleFormatter = std::function<QString(int value)>;
     void setValueBubble(BubbleFormatter format);
 
+    // Disabled, it's an empty groove, as there's nothing to tell. With this it
+    // still shows its value, dimmed: one that is moved for the user.
+    void setValueShownDisabled(bool shown);
+
     // Marks the range up to `value` as available (e.g. how much of a
     // stream is downloaded), painted between the empty groove and the
     // fill. Negative: nothing marked. Suppress repaint when a position
@@ -81,11 +87,12 @@ private:
     QVariantAnimation* engagedAnim_ = nullptr;
 
     int bufferedValue_ = -1;
+    bool valueShownDisabled_ = false;
 
     BubbleFormatter bubbleFormat_;
     // A child of window(), not of this slider: it floats above the slider,
     // outside its own (handle-high) bounds. QPointer — the window owns it.
-    QPointer<QWidget> bubble_;
+    QPointer<ValueBubble> bubble_;
 };
 
 } // namespace Ui

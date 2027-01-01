@@ -23,6 +23,10 @@ struct StreamQuality {
     bool operator==(const StreamQuality&) const = default;
 };
 
+// "Opus · 129 kbps"; empty when neither part is known. `kbpsFormat` is the
+// translated "%1 kbps".
+QString streamQualityText(const StreamQuality& quality, const QString& kbpsFormat);
+
 // What the app knows about a track beyond its metadata. liked/disliked
 // are unset while no source has said anything about them.
 struct TrackState {
@@ -75,7 +79,7 @@ public:
     // said neither codec nor bitrate.
     void setStreamQuality(const QString& sourceId, const QString& trackId, const StreamQuality& quality);
     // Somebody is about to show the track's stream quality: tells
-    // streamQualityWanted() unless it is known already.
+    // streamQualityWanted() unless it is known already, bitrate included.
     void requestStreamQuality(const QString& sourceId, const QString& trackId);
     // The source said the track can't be played (reason "unavailable",
     // docs/protocol.md §9.1). Lasts for the run.
@@ -88,6 +92,8 @@ signals:
     void changed(const QString& sourceId, const QString& trackId);
     // A successful user like/dislike action should also update cached playlists.
     void feedbackChanged(const QString& sourceId, const QString& trackId);
+    // changed(), but only for what became unavailable or available again.
+    void availabilityChanged(const QString& sourceId, const QString& trackId);
     // See requestStreamQuality(). Whoever can find it out answers with
     // setStreamQuality().
     void streamQualityWanted(const QString& sourceId, const QString& trackId);

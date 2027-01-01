@@ -56,6 +56,11 @@ class SettingsScreen : public QObject {
     // A source wants all the device's music, and the system's permission to
     // read it is still to be given (Rpc::HostMedia::permissionNeeded()).
     Q_PROPERTY(bool mediaPermissionNeeded READ mediaPermissionNeeded NOTIFY mediaPermissionNeededChanged)
+    // A USB drive or a card that's plugged in and can't be read
+    // (Rpc::HostMedia::blockedVolume()): its name, "" with none; and why:
+    // "permission" or "system". Set anew each time it's plugged in.
+    Q_PROPERTY(QString blockedVolume READ blockedVolume NOTIFY blockedVolumeChanged)
+    Q_PROPERTY(QString blockedVolumeReason READ blockedVolumeReason NOTIFY blockedVolumeChanged)
 
 public:
     SettingsScreen(App::Core& core, SourceSettings& sourceSettings, QObject* parent = nullptr);
@@ -93,6 +98,8 @@ public:
     bool proxyCheckOk() const { return proxyCheckOk_; }
     QString proxyCheckText() const { return proxyCheckText_; }
     bool mediaPermissionNeeded() const;
+    QString blockedVolume() const;
+    QString blockedVolumeReason() const;
 
 public slots:
     void setPlaylistTracks(int tracks);
@@ -142,6 +149,7 @@ signals:
     void languageChanged();
     void proxyCheckingChanged();
     void mediaPermissionNeededChanged();
+    void blockedVolumeChanged();
     // Other apps' tracks to delete: the UI has the system ask the user
     // (Rpc::HostMedia::removalNeedsConsent()).
     void mediaDeleteConsentNeeded(const QStringList& uris);

@@ -22,6 +22,7 @@ InfoDialog::InfoDialog(const QString& title, const QString& heading, const QStri
 {
     setWindowTitle(title);
     setProperty("themed", true); // see StyleSheet.cpp's dialogsBlock() for why
+    setProperty("themedControls", true);
     setWindowModality(Qt::ApplicationModal);
 
     auto* headingLabel = new QLabel(heading, this);

@@ -54,6 +54,12 @@ async def engine():
 
 
 @pytest.mark.asyncio
+async def test_video_output_is_disabled(engine):
+    eng, _ = engine
+    assert eng.mpv.vid is False
+
+
+@pytest.mark.asyncio
 async def test_load_queue_issues_play_for_first_track(engine):
     eng, client = engine
     await eng.load_queue("local-folder", [_track("1"), _track("2")], start_index=0)

@@ -190,9 +190,15 @@ impl Station {
             for _ in 0..LOOK_AT.min(fresh.len()) {
                 let at = self.below(fresh.len());
                 let track = fresh.swap_remove(at);
-                let (artist, folder) = (track.artist(), track.folder());
+                let Some(artist) = track.artist() else {
+                    continue;
+                };
+                let folder = track.folder();
                 let appeal = self.appeal(&artist, &folder, last_artist.as_deref());
                 looked.push((track, artist, folder, appeal));
+            }
+            if looked.is_empty() {
+                break;
             }
             let total: f64 = looked.iter().map(|(.., appeal)| appeal).sum();
             let mut target = self.unit() * total;
@@ -207,6 +213,9 @@ impl Station {
             let (track, artist, folder, _) = looked.swap_remove(chosen);
             // The others go back for the next pick.
             fresh.extend(looked.into_iter().map(|(track, ..)| track));
+            let Some(value) = track.track() else {
+                continue;
+            };
             self.served.insert(
                 track.id().to_owned(),
                 Served {
@@ -216,7 +225,7 @@ impl Station {
             );
             self.order.push(track.id().to_owned());
             last_artist = Some(artist);
-            picked.push(track.track());
+            picked.push(value);
         }
         picked
     }

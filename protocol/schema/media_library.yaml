@@ -21,6 +21,21 @@ properties:
         id: {type: string}
         path: {type: string}
       additionalProperties: false
+  # Removable volumes plugged in now (a USB drive, a card) that the source may
+  # read as ordinary files. Optional (2.6+).
+  volumes:
+    type: array
+    items:
+      type: object
+      x-name: MediaVolume
+      required: [id, title, path, mount]
+      properties:
+        id: {type: string}            # the same each time this volume is plugged in
+        title: {type: string}         # for the user
+        path: {type: string}          # where it's mounted; may differ next time
+        mount: {type: string}         # new each time it's plugged in: read it anew
+        writable: {type: boolean}     # files on it can be deleted; absent: no
+      additionalProperties: false
   items:
     type: array
     items:

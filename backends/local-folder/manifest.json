@@ -9,6 +9,6 @@
   "name[pt]": "Ficheiros",
   "name[ru]": "Файлы",
   "argv": ["./target/debug/cloudmus-backend-local-folder"],
-  "protocolVersion": "2.3",
+  "protocolVersion": "2.6",
   "icon": "icon.svg"
 }

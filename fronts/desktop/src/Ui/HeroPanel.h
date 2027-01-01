@@ -7,7 +7,9 @@
 
 #include <functional>
 
+#include "FrameClock.h"
 #include "Models.h"
+#include "Snow.h"
 #include "Transition.h"
 
 class QPushButton;
@@ -23,9 +25,15 @@ namespace Covers {
 class CoverArtCache;
 }
 
+namespace ViewModel {
+class AudioPulse;
+class RemoteControl;
+}
+
 namespace Ui {
 
 class CircularLoader;
+class RemoteGuestsStrip;
 
 // The central "hero" panel: a tall left-hand pane (in MainWindow, beside
 // the track list) that also doubles as a short banner (in SourcePanel).
@@ -54,6 +62,7 @@ class HeroPanel : public QWidget {
 
 public:
     explicit HeroPanel(Covers::CoverArtCache* coverCache, QWidget* parent = nullptr);
+    ~HeroPanel() override;
 
     void setPlaylist(const Playlist& playlist);
     void setNowPlaying(const Track& track);
@@ -77,6 +86,12 @@ public:
     // old Playlist.kind=="radioStation" inference; this widget no longer
     // looks at kind at all.
     void setFillMode(bool fill);
+    // Connected web-remote guests shown at the bottom-left of the panel.
+    void setRemoteControl(ViewModel::RemoteControl* remote);
+    // The holidays' snow on the playing track's cover: it sways to the beats
+    // of `pulse`, held only while it falls.
+    void setPulse(ViewModel::AudioPulse* pulse);
+    Holiday::Snow& snow() { return snow_; }
     // Where the cover is, in the panel; empty if there's none.
     QRect coverRectInPanel() const { return coverRect_; }
 
@@ -95,6 +110,9 @@ public:
 signals:
     void playClicked();
     void linkClicked(Ui::HeroPanel::Link link, const Artist& artist);
+    // Middle click on a link: to look at the picture of what it names. `rect`
+    // is where the link is, in the panel.
+    void linkImageRequested(Ui::HeroPanel::Link link, const Artist& artist, const QRect& rect);
     // The cover (a real one, not the placeholder) was clicked; `rect` is where it is, in the panel.
     void coverClicked(const QRect& rect);
 
@@ -114,6 +132,7 @@ protected:
     void mousePressEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
     void leaveEvent(QEvent* event) override;
+    void hideEvent(QHideEvent* event) override;
 
 private:
     struct Content {
@@ -145,6 +164,11 @@ private:
         QString icon; // a symbol before its first line; empty: none
     };
     void applyContent(const Content& content);
+    void holdPulse(bool hold);
+    bool snowHit(const QPoint& pos) const;
+    void paintBackdrop(QPainter& painter);
+    void paintSnowBehind(QPainter& painter) const;
+    void paintSnowInFront(QPainter& painter) const;
     void setTrack(const Track& track, bool showPlayButton);
     void regenerateSizedLayers();
     void renderBackground();
@@ -179,11 +203,16 @@ private:
         LayerTransition<TextLayer>& layer, const QString& text, const QString& icon = QString());
 
     Covers::CoverArtCache* coverCache_;
+    Holiday::Snow snow_;
+    FrameTicker snowTicker_; // while the snow moves
+    ViewModel::AudioPulse* pulse_ = nullptr;
+    bool holdsPulse_ = false;
 
     QPushButton* playButton_ = nullptr; // needs real clicks — see the class doc
     CircularLoader* playLoader_ = nullptr;
     // Nothing to see: lies over a title that's cut off, for its tooltip.
     QWidget* titleHint_ = nullptr;
+    RemoteGuestsStrip* remoteGuests_ = nullptr;
 
     Timing::Debounce* regenerate_ = nullptr;
     // Resized while hidden: the sized layers are redrawn when it shows.
@@ -199,6 +228,10 @@ private:
     LayerTransition<QPixmap> backgroundLayer_;
     // Static edge falloff over the background layers (see paintEvent()).
     QPixmap edgeFade_;
+    // All of the backdrop as one picture, while the snow has the panel drawn on
+    // every frame: scaling and blending it anew each time is most of the work.
+    QPixmap backdrop_;
+    qint64 backdropOf_ = 0; // the background it was made of
     QColor edgeFadeColor_;
     LayerTransition<CoverLayer> coverLayer_;
     LayerTransition<TextLayer> titleLayer_;
@@ -222,6 +255,8 @@ private:
     Target hoveredLink_;
     Target pressedLink_;
     bool coverPressed_ = false;
+    bool snowPressed_ = false;
+    Qt::MouseButton pressedButton_ = Qt::NoButton;
     bool isTrack_ = false;
     QString currentCoverUrl_;
     QString currentBgSeed_;

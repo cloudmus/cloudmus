@@ -141,6 +141,19 @@ public final class UiBridge {
         activity.runOnUiThread(() -> Appearance.setOverAura(activity, !over.isEmpty()));
     }
 
+    // No going dark while something runs that ends with the screen.
+    public static void keepScreenOn(Context context, String on) {
+        if (!(context instanceof android.app.Activity))
+            return;
+        android.app.Activity activity = (android.app.Activity) context;
+        activity.runOnUiThread(() -> {
+            if (!on.isEmpty())
+                activity.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else
+                activity.getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        });
+    }
+
     // Something on the screen is for another device's camera: full brightness,
     // and no going dark. Both are the window's own, so they need no permission
     // and don't hold once the app isn't in front.
@@ -178,6 +191,28 @@ public final class UiBridge {
 
     public static void setScreenBar(Context context, int side, int size) {
         ScreenFrame.chooseBar(context, side, size);
+    }
+
+    private static final StorageVolumes storage = new StorageVolumes();
+    private static boolean watchingStorage;
+    private static native void nativeStorageVolumesChanged();
+
+    public static synchronized void watchStorageVolumes(Context context) {
+        if (watchingStorage)
+            return;
+        storage.watch(context.getApplicationContext(), (action, path, removable) -> nativeStorageVolumesChanged());
+        watchingStorage = true;
+    }
+
+    public static String storageVolumes(Context context) {
+        org.json.JSONArray result = new org.json.JSONArray();
+        try {
+            for (StorageVolumes.Volume volume : storage.mounted(context, true))
+                result.put(volume.forPicker());
+        } catch (Exception error) {
+            CmLog.e("UiBridge", "list storage volumes", error);
+        }
+        return result.toString();
     }
 
     private static boolean volumeLogged;
@@ -291,10 +326,14 @@ public final class UiBridge {
             ((MainActivity) context).requestMusicPermission();
     }
 
-    // A source's path setting from the system's picker: a folder unless
-    // `directory` is empty. The answer comes back in PathPicker.
-    public static void pickPath(Context context, String directory) {
-        PathPicker.pick(context, !directory.isEmpty());
+    // A file picked in the app's own dialog plays as one opened from another
+    // app does: MainActivity.openAudio() sends the same command, and the screen
+    // goes to the track.
+    public static void openAudioFile(Context context, String path) {
+        context.startService(new Intent(context, PlaybackService.class)
+            .setAction(PlaybackService.ACTION_OPEN_AUDIO)
+            .setDataAndType(Uri.fromFile(new File(path)), "audio/*"));
+        audioOpened();
     }
 
     public static void grantMusicStorage(Context context) {

@@ -6,10 +6,14 @@ use lofty::probe::Probe;
 use lofty::tag::{Accessor, ItemKey};
 use std::collections::HashMap;
 use std::fs::{self, File};
-use std::io::{Read, Seek, SeekFrom};
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
 use std::time::SystemTime;
+use url::Url;
+
+use crate::config;
 
 #[derive(Clone, Default)]
 pub struct Metadata {
@@ -26,35 +30,141 @@ pub struct Metadata {
     pub cover: Option<Vec<u8>>,
 }
 
+#[derive(Clone)]
 struct CachedTags {
-    stamp: (SystemTime, u64),
+    stamp: (Option<u64>, SystemTime, u64),
     info: Metadata,
+    // None until a request asks for artwork. Some(None) means there was none.
+    cover: Option<Option<PathBuf>>,
 }
 
 static TAGS: LazyLock<Mutex<HashMap<PathBuf, CachedTags>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
-pub fn read_cached(path: &Path) -> Option<Metadata> {
+pub fn read_cached(
+    path: &Path,
+    mount: Option<u64>,
+    include_cover: bool,
+) -> Option<(Metadata, Option<String>)> {
     let stamp = || {
         let stat = fs::metadata(path).ok()?;
-        stat.is_file().then_some((stat.modified().ok()?, stat.len()))
+        stat.is_file()
+            .then_some((mount, stat.modified().ok()?, stat.len()))
     };
-    let mut cache = TAGS.lock().unwrap();
-    let Some(current) = stamp() else {
-        cache.remove(path);
-        return None;
-    };
-    if let Some(entry) = cache.get(path).filter(|entry| entry.stamp == current) {
-        return Some(entry.info.clone());
+    let current = stamp()?;
+    let cached = TAGS
+        .lock()
+        .unwrap()
+        .get(path)
+        .filter(|entry| entry.stamp == current)
+        .cloned();
+    if let Some(entry) = cached {
+        if !include_cover {
+            return Some((entry.info, None));
+        }
+        match entry.cover {
+            Some(None) => return Some((entry.info, None)),
+            Some(Some(file)) if file.is_file() => return Some((entry.info, file_url(file))),
+            _ => {}
+        }
     }
-    let mut info = read(path, false);
-    info.cover = None;
+    let mut info = read(path, include_cover);
     if stamp() != Some(current) {
-        cache.remove(path);
         return None;
     }
-    cache.insert(path.to_owned(), CachedTags { stamp: current, info: info.clone() });
-    Some(info)
+    let cover = include_cover.then(|| {
+        info.cover.take().and_then(|bytes| {
+            write_cover(path, Some(current.1), current.2, mount.is_some(), &bytes)
+        })
+    });
+    let mut cache = TAGS.lock().unwrap();
+    // A concurrent cover read for this version can satisfy a tags-only read too.
+    if include_cover || !cache.get(path).is_some_and(|entry| entry.stamp == current) {
+        cache.insert(
+            path.to_owned(),
+            CachedTags {
+                stamp: current,
+                info: info.clone(),
+                cover: cover.clone(),
+            },
+        );
+    }
+    Some((info, cover.flatten().and_then(file_url)))
+}
+
+pub fn cover_url(path: &Path, bytes: &[u8]) -> Option<String> {
+    let resolved = fs::canonicalize(path).ok()?;
+    let info = fs::metadata(&resolved).ok()?;
+    file_url(write_cover(
+        &resolved,
+        info.modified().ok(),
+        info.len(),
+        false,
+        bytes,
+    )?)
+}
+
+fn file_url(path: PathBuf) -> Option<String> {
+    Url::from_file_path(path).ok().map(Into::into)
+}
+
+fn write_cover(
+    path: &Path,
+    modified: Option<SystemTime>,
+    size: u64,
+    removable: bool,
+    bytes: &[u8],
+) -> Option<PathBuf> {
+    let extension = if bytes.starts_with(b"\x89PNG") {
+        "png"
+    } else if bytes.starts_with(b"\xff\xd8") {
+        "jpg"
+    } else if bytes.starts_with(b"GIF8") {
+        "gif"
+    } else if bytes.starts_with(b"BM") {
+        "bmp"
+    } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
+        "webp"
+    } else {
+        return None;
+    };
+    let mut key = DefaultHasher::new();
+    path.hash(&mut key);
+    modified.hash(&mut key);
+    size.hash(&mut key);
+    // Another mount can have a file with the same path, size and timestamp.
+    if removable {
+        bytes.hash(&mut key);
+    }
+    let dir = config::cover_dir();
+    let cover = dir.join(format!("{:016x}.{extension}", key.finish()));
+    if !cover.is_file() {
+        fs::create_dir_all(&dir).ok()?;
+        #[cfg(target_os = "android")]
+        if !cover_room(&dir, bytes.len() as u64) {
+            return None;
+        }
+        let mut temp = tempfile::NamedTempFile::new_in(dir).ok()?;
+        temp.write_all(bytes).ok()?;
+        temp.persist(&cover).ok()?;
+    }
+    Some(cover)
+}
+
+#[cfg(target_os = "android")]
+fn cover_room(dir: &Path, bytes: u64) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+
+    let Ok(path) = std::ffi::CString::new(dir.as_os_str().as_bytes()) else {
+        return false;
+    };
+    let mut stats = std::mem::MaybeUninit::<libc::statvfs>::uninit();
+    // The struct is initialized when statvfs succeeds.
+    if unsafe { libc::statvfs(path.as_ptr(), stats.as_mut_ptr()) } != 0 {
+        return false;
+    }
+    let stats = unsafe { stats.assume_init() };
+    stats.f_bavail.saturating_mul(stats.f_frsize) >= (1 << 30) + bytes
 }
 
 pub fn extension(path: &Path) -> String {

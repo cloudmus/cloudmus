@@ -32,6 +32,7 @@ namespace ViewModel {
 class Caching;
 class Downloads;
 class Preload;
+class RemoteControl;
 }
 namespace Hotkeys {
 class Registry;
@@ -70,8 +71,8 @@ public:
     // `openAt`: a Settings::Page::id() to show first instead of the top.
     SettingsDialog(Config::Settings& settings, App::Analytics& analytics, Rpc::SourceManager& sourceManager,
         ViewModel::Downloads& downloads, ViewModel::Preload& preload, ViewModel::Caching& caching,
-        Hotkeys::Registry& hotkeys, QWidget* parent = nullptr, const QString& openAt = { },
-        ApplyMode applyMode = platformApplyMode());
+        Hotkeys::Registry& hotkeys, ViewModel::RemoteControl& remoteControl, QWidget* parent = nullptr,
+        const QString& openAt = { }, ApplyMode applyMode = platformApplyMode());
 
     void done(int result) override;
 

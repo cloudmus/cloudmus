@@ -2,8 +2,10 @@
 
 #include <QDir>
 #include <QFile>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QNetworkProxy>
+#include <QPersistentModelIndex>
 #include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -12,6 +14,8 @@
 #include <QUuid>
 
 #include "ActivePlaylist.h"
+#include "ActiveTracks.h"
+#include "Caching.h"
 #include "AuthStates.h"
 #include "CoverArtCache.h"
 #include "FakeBackend.h"
@@ -22,6 +26,7 @@
 #include "OpenPlaylist.h"
 #include "PlaybackController.h"
 #include "PlaybackHistory.h"
+#include "Preload.h"
 #include "PlaylistEditing.h"
 #include "RpcClient.h"
 #include "RpcMethods.h"
@@ -122,7 +127,7 @@ private slots:
         qunsetenv("CLOUDMUS_FAKE_NO_CATALOG_PAGES");
         ViewModel::Downloads downloads(*sourceManager_, *session_, trackStates_, coverArtCache_,
             *settings_, messages_);
-        ViewModel::TrackActions actions(*sourceManager_, *playback_, *active_, downloads, *editing_);
+        ViewModel::TrackActions actions(*sourceManager_, *active_, downloads, *editing_);
         const QString fake = QStringLiteral("fake");
         Track item = track(QStringLiteral("t1"));
         item.artists = { Artist { {}, QStringLiteral("No ID") },
@@ -186,8 +191,73 @@ private slots:
 
         restartApp();
         start();
-        QVERIFY(!playback_->hasQueue());
+        QVERIFY(!playback_->hasCurrentTrack());
         QCOMPARE(active_->entries().size(), 1);
+    }
+
+    void aPlaylistListedLaterResumesOnlyIfStillWanted_data()
+    {
+        QTest::addColumn<bool>("cachedPlaylist");
+        QTest::addColumn<bool>("startupCommand");
+        QTest::addColumn<bool>("playsSomethingElse");
+        QTest::newRow("settings-autoplay") << false << false << false;
+        QTest::newRow("car-autoplay-from-saved-playlist") << true << true << false;
+        QTest::newRow("user-picked-another-playlist") << true << true << true;
+    }
+
+    void aPlaylistListedLaterResumesOnlyIfStillWanted()
+    {
+        QFETCH(bool, cachedPlaylist);
+        QFETCH(bool, startupCommand);
+        QFETCH(bool, playsSomethingElse);
+        const QString fake = QStringLiteral("fake");
+        const Playlist late = playlist(QStringLiteral("late-playlist"));
+        const QString catalog = temp_->filePath(QStringLiteral("extra-playlists.json"));
+        qputenv("CLOUDMUS_FAKE_PLAYLISTS_FILE", catalog.toUtf8());
+        const auto resetEnv = qScopeGuard([] { qunsetenv("CLOUDMUS_FAKE_PLAYLISTS_FILE"); });
+        const auto showPlaylist = [&] {
+            QFile file(catalog);
+            const QByteArray data = QJsonDocument(QJsonArray { late.toJson() }).toJson();
+            return file.open(QIODevice::WriteOnly) && file.write(data) == data.size();
+        };
+        if (cachedPlaylist) {
+            QVERIFY(showPlaylist());
+            start();
+            await(active_->activateAndPlay(fake, late));
+            active_->playRow(1);
+            QTRY_VERIFY(playback_->hasCurrentTrack());
+            QTRY_COMPARE(playback_->currentTrack().id, QStringLiteral("t2"));
+            restartApp();
+            QVERIFY(QFile::remove(catalog));
+        }
+        settings_->setLastActivePlaylist({ fake, late.id, late.kind });
+        settings_->setLastActiveTrack(QStringLiteral("t2"), 1);
+        settings_->setWasPlaying(true);
+        settings_->setResumePlaybackAtStartup(!startupCommand);
+        start(false);
+        if (startupCommand)
+            active_->resumeAtStartup();
+        QSignalSpy loaded(sources_.get(), &ViewModel::Sources::playlistsLoaded);
+        sourceManager_->startAll();
+        QVERIFY(loaded.wait(10000));
+        QVERIFY(!playback_->hasCurrentTrack());
+
+        if (playsSomethingElse) {
+            await(active_->activateAndPlay(fake, playlist(QStringLiteral("p1"))));
+            QTRY_VERIFY(playback_->hasCurrentTrack());
+            QCOMPARE(playback_->currentTrack().id, QStringLiteral("t1"));
+        }
+        QVERIFY(showPlaylist());
+        sourceManager_->notifySettingsChanged(fake);
+        QVERIFY(loaded.wait(10000));
+        if (playsSomethingElse) {
+            QCOMPARE(active_->context().playlist.id, QStringLiteral("p1"));
+            QCOMPARE(playback_->currentTrack().id, QStringLiteral("t1"));
+        } else {
+            QTRY_COMPARE(active_->context().playlist.id, late.id);
+            QTRY_VERIFY(playback_->hasCurrentTrack());
+            QCOMPARE(playback_->currentTrack().id, QStringLiteral("t2"));
+        }
     }
 
     void theLastActivePlaylistComesBackOnceItsSourceListsIt()
@@ -196,7 +266,7 @@ private slots:
         start();
         QTRY_COMPARE(active_->context().playlist.id, QStringLiteral("p1"));
         QTRY_COMPARE(active_->entries().size(), 2);
-        QVERIFY(!playback_->hasQueue()); // back, but not playing
+        QVERIFY(!playback_->hasCurrentTrack()); // back, but not playing
     }
 
     void theLastSongAndTrackListComeBackWithoutAutoplay()
@@ -214,12 +284,52 @@ private slots:
         start(false);
         QCOMPARE(active_->context().playlist.id, QStringLiteral("p1"));
         QCOMPARE(active_->entries().size(), 2); // cached before the source starts
-        QCOMPARE(active_->resumeIndex(), 1);
-        QVERIFY(!playback_->hasQueue());
+        QCOMPARE(active_->savedRow(), 1);
+        QVERIFY(!playback_->hasCurrentTrack());
 
         QSignalSpy loaded(sources_.get(), &ViewModel::Sources::playlistsLoaded);
         sourceManager_->startAll();
         QVERIFY(loaded.wait(10000));
+        active_->play();
+        QTRY_VERIFY(playback_->hasCurrentTrack());
+        QCOMPARE(playback_->currentTrack().id, QStringLiteral("t2"));
+    }
+
+    // The saved tracks are the queue too, though nothing plays: rows come
+    // with their uids, for the views to move and remove them.
+    void theSavedTracksAreQueuedAndEditableBeforeAnythingPlays()
+    {
+        settings_->setLastActivePlaylist({ QStringLiteral("fake"), QStringLiteral("p1"), QStringLiteral("playlist") });
+        start();
+        QTRY_COMPARE(active_->entries().size(), 2);
+        active_->playRow(1);
+        QTRY_VERIFY(playback_->hasCurrentTrack());
+
+        resetApp();
+        settings_ = std::make_unique<Config::Settings>(temp_->filePath(QStringLiteral("config.ini")));
+        start(false);
+        QTRY_VERIFY(playback_->hasQueue());
+        QVERIFY(!playback_->hasCurrentTrack());
+        QCOMPARE(active_->savedRow(), 1);
+        const auto rows = active_->entries();
+        QCOMPARE(rows.size(), 2);
+        QVERIFY(rows[0].uid != 0 && rows[1].uid != 0);
+        QVERIFY(playback_->canEditQueueIndex(0));
+
+        QVERIFY(active_->removeFromQueue(rows[0].uid));
+        QCOMPARE(active_->entries().size(), 1);
+        QCOMPARE(active_->savedRow(), 0);
+
+        // The source's fresh tracks go into the waiting queue, and what was
+        // removed stays removed.
+        QSignalSpy loaded(sources_.get(), &ViewModel::Sources::playlistsLoaded);
+        sourceManager_->startAll();
+        QVERIFY(loaded.wait(10000));
+        QTest::qWait(300);
+        QVERIFY(!playback_->hasCurrentTrack());
+        QCOMPARE(active_->entries().size(), 1);
+        QCOMPARE(active_->entries()[0].track.id, QStringLiteral("t2"));
+
         active_->play();
         QTRY_VERIFY(playback_->hasCurrentTrack());
         QCOMPARE(playback_->currentTrack().id, QStringLiteral("t2"));
@@ -251,7 +361,10 @@ private slots:
         QCOMPARE(active_->entries()[0].track.id, QStringLiteral("old-1"));
         QCOMPARE(active_->entries()[1].track.id, QStringLiteral("old-2"));
         QCOMPARE(trackStates_.state(QStringLiteral("fake"), QStringLiteral("old-2")).liked, std::optional<bool>(false));
-        QVERIFY(!playback_->hasQueue());
+        QVERIFY(!playback_->hasCurrentTrack());
+        // Queued, to be edited, with no station behind it: that comes with the play.
+        QTRY_VERIFY(playback_->hasQueue());
+        QVERIFY(playback_->awaitsStation());
 
         QSignalSpy loaded(sources_.get(), &ViewModel::Sources::playlistsLoaded);
         sourceManager_->startAll();
@@ -264,6 +377,8 @@ private slots:
             = QJsonDocument::fromJson(cache.readAll()).object().value(QStringLiteral("tracks")).toArray();
         QCOMPARE(cachedRows[1].toObject().value(QStringLiteral("track")).toObject().value(QStringLiteral("liked")),
             QJsonValue(true));
+        QVERIFY(!playback_->hasCurrentTrack());
+        QVERIFY(playback_->awaitsStation());
         active_->play();
         QTRY_VERIFY(playback_->hasCurrentTrack());
         QCOMPARE(playback_->currentTrack().id, QStringLiteral("old-2"));
@@ -385,7 +500,7 @@ private slots:
         settings_->setLastActivePlaylist({ QStringLiteral("fake"), QStringLiteral("p1"), QStringLiteral("playlist") });
         settings_->setLastActiveTrack(QStringLiteral("t2"), 1);
         start();
-        QVERIFY(!playback_->hasQueue());
+        QVERIFY(!playback_->hasCurrentTrack());
         active_->resume();
         QTRY_VERIFY(playback_->hasCurrentTrack());
         QCOMPARE(playback_->currentTrack().id, QStringLiteral("t2"));
@@ -551,6 +666,68 @@ private slots:
         QCOMPARE(playback_->currentTrack().id, QStringLiteral("t2"));
     }
 
+    void carAutoplayResumesASystemPausedTrack_data()
+    {
+        QTest::addColumn<bool>("pendingPlaylist");
+        QTest::newRow("source-already-listed") << false;
+        QTest::newRow("source-still-to-list") << true;
+    }
+
+    void carAutoplayResumesASystemPausedTrack()
+    {
+        QFETCH(bool, pendingPlaylist);
+        const QString sourceId = QStringLiteral("fake");
+        const QString trackId = QStringLiteral("t1");
+        seedCached(trackId);
+        start();
+        playback_->setOutput("null", 0);
+        await(active_->activateAndPlay(sourceId, playlist(QStringLiteral("p1"))));
+        QTRY_VERIFY(playback_->isPlaying());
+
+        if (pendingPlaylist) {
+            restartApp();
+            // The track can play from the cache before the source lists its
+            // playlists, so the startup playlist restore is still pending.
+            start(false);
+            playback_->setOutput("null", 0);
+            QTRY_VERIFY(playback_->isPlaying());
+        }
+        QCOMPARE(playback_->currentTrack().id, trackId);
+
+        // The service preserves this setting across a pause imposed by the car.
+        playback_->togglePause();
+        QVERIFY(!playback_->isPlaying());
+        QVERIFY(playback_->hasCurrentTrack());
+        settings_->setWasPlaying(true);
+        QSignalSpy playing(playback_.get(), &Playback::PlaybackController::playingChanged);
+
+        active_->resumeAtStartup();
+        QVERIFY(playback_->isPlaying());
+        QCOMPARE(playback_->currentTrack().id, trackId);
+        QCOMPARE(playing.count(), 1);
+
+        active_->resumeAtStartup();
+        QVERIFY(playback_->isPlaying());
+        QCOMPARE(playing.count(), 1);
+    }
+
+    void carAutoplayLeavesAStartingTrackAlone()
+    {
+        const QString trackId = QStringLiteral("t1");
+        seedCached(trackId);
+        start();
+        playback_->setOutput("null", 0);
+        playback_->loadQueue(QStringLiteral("fake"), { track(trackId) }, 0);
+        // The queue has a current track as soon as mpv is told to load it.
+        QVERIFY(playback_->hasCurrentTrack());
+        QVERIFY(!playback_->isPlaying());
+
+        active_->resumeAtStartup();
+        QVERIFY(!playback_->isPlaying());
+        QTRY_VERIFY(playback_->isPlaying());
+        QCOMPARE(playback_->currentTrack().id, trackId);
+    }
+
     void resumeAfterStopGoesOnWithTheSameSong()
     {
         start();
@@ -608,7 +785,7 @@ private slots:
         start();
         active_->resume();
         QTest::qWait(100);
-        QVERIFY(!playback_->hasQueue());
+        QVERIFY(!playback_->hasCurrentTrack());
     }
 
     void noResumeWhenItsOffOrPlaybackWasHalted()
@@ -617,7 +794,7 @@ private slots:
         settings_->setWasPlaying(true);
         start();
         QTRY_COMPARE(active_->entries().size(), 2);
-        QVERIFY(!playback_->hasQueue());
+        QVERIFY(!playback_->hasCurrentTrack());
 
         // Stopping is what the next run goes by.
         active_->play();
@@ -630,7 +807,7 @@ private slots:
         settings_->setResumePlaybackAtStartup(true);
         start();
         QTRY_COMPARE(active_->entries().size(), 2);
-        QVERIFY(!playback_->hasQueue());
+        QVERIFY(!playback_->hasCurrentTrack());
     }
 
     // The song is on disk, so nothing needs its source: it plays before the
@@ -671,7 +848,7 @@ private slots:
         restartApp();
         start(false);
         QTest::qWait(300);
-        QVERIFY(!playback_->hasQueue());
+        QVERIFY(!playback_->hasCurrentTrack());
 
         QSignalSpy loaded(sources_.get(), &ViewModel::Sources::playlistsLoaded);
         sourceManager_->startAll();
@@ -714,6 +891,90 @@ private slots:
         QCOMPARE(changed.size(), 0);
         QTRY_VERIFY(playback_->queue().size() > 2);
         QCOMPARE(playback_->queue().last().track.id, QStringLiteral("fresh"));
+    }
+
+    // Started from the track that plays: it plays on, first in the radio's
+    // queue, whether or not the station serves it itself.
+    void aRadioFromTheCurrentTrackGoesOnWithIt_data()
+    {
+        QTest::addColumn<QString>("seed");
+        QTest::addColumn<QStringList>("queue");
+        QTest::newRow("not served") << QStringLiteral("t1")
+                                    << QStringList { QStringLiteral("t1"), QStringLiteral("old-2"),
+                                           QStringLiteral("fresh") };
+        QTest::newRow("served") << QStringLiteral("fresh")
+                                << QStringList { QStringLiteral("fresh"), QStringLiteral("old-2") };
+    }
+
+    void aRadioFromTheCurrentTrackGoesOnWithIt()
+    {
+        QFETCH(QString, seed);
+        QFETCH(QStringList, queue);
+        start();
+        ViewModel::Downloads downloads(*sourceManager_, *session_, trackStates_, coverArtCache_, *settings_, messages_);
+        ViewModel::TrackActions actions(*sourceManager_, *active_, downloads, *editing_);
+        const QString fake = QStringLiteral("fake");
+        active_->activate({ fake, playlist(QStringLiteral("p1")) },
+            { { fake, track(QStringLiteral("before")) }, { fake, track(seed) },
+                { fake, track(QStringLiteral("after")) } },
+            1);
+        QTRY_VERIFY(playback_->hasCurrentTrack());
+        const quint64 uid = playback_->queue()[playback_->currentIndex()].uid;
+        QSignalSpy changed(playback_.get(), &Playback::PlaybackController::trackChanged);
+
+        actions.startRadio(fake, track(seed), QStringLiteral("Radio"));
+        QTRY_VERIFY(playback_->isRadio());
+        QStringList ids;
+        for (const Playback::QueueEntry& entry : playback_->queue())
+            ids.append(entry.track.id);
+        QCOMPARE(ids, queue);
+        QCOMPARE(playback_->currentIndex(), 0);
+        QCOMPARE(playback_->queue().first().uid, uid);
+        QCOMPARE(changed.size(), 0); // without a break
+        QVERIFY(!playback_->awaitsStation());
+        QCOMPARE(active_->context().playlist.id, seed);
+        QCOMPARE(active_->currentRow(), 0);
+        QCOMPARE(settings_->lastActiveTrackId(), seed);
+        QCOMPARE(settings_->lastActiveTrackIndex(), 0);
+    }
+
+    void aRadioFromAnotherTrackStartsWithIt()
+    {
+        start();
+        ViewModel::Downloads downloads(*sourceManager_, *session_, trackStates_, coverArtCache_, *settings_, messages_);
+        ViewModel::TrackActions actions(*sourceManager_, *active_, downloads, *editing_);
+        const QString fake = QStringLiteral("fake");
+        playback_->loadQueue(fake, { track(QStringLiteral("a")), track(QStringLiteral("b")) }, 0);
+        QTRY_VERIFY(playback_->hasCurrentTrack());
+        actions.startRadio(fake, track(QStringLiteral("b")), QStringLiteral("Radio"));
+        QTRY_VERIFY(playback_->isRadio() && playback_->hasCurrentTrack());
+        QTRY_COMPARE(playback_->currentTrack().id, QStringLiteral("b"));
+        QCOMPARE(playback_->queue().size(), 3);
+        QCOMPARE(playback_->currentIndex(), 0);
+    }
+
+    // The same with no network: what's downloaded follows it.
+    void anOfflineRadioFromTheCurrentTrackGoesOnWithIt()
+    {
+        const QString next = QStringLiteral("led-") + QUuid::createUuid().toString(QUuid::Id128);
+        seedCached(next);
+        start();
+        wireOfflineRadio();
+        active_->setOfflineProvider([](const QString&) { return true; });
+        ViewModel::Downloads downloads(*sourceManager_, *session_, trackStates_, coverArtCache_, *settings_, messages_);
+        ViewModel::TrackActions actions(*sourceManager_, *active_, downloads, *editing_);
+        const QString fake = QStringLiteral("fake");
+        playback_->loadQueue(fake, { track(QStringLiteral("a")), track(QStringLiteral("b")) }, 0);
+        QTRY_VERIFY(playback_->hasCurrentTrack());
+        history_.record(fake, track(next));
+        QSignalSpy changed(playback_.get(), &Playback::PlaybackController::trackChanged);
+        actions.startRadio(fake, track(QStringLiteral("a")), QStringLiteral("Radio"));
+        QTRY_VERIFY(playback_->isRadio());
+        QVERIFY(playback_->awaitsStation());
+        QCOMPARE(playback_->currentTrack().id, QStringLiteral("a"));
+        QCOMPARE(playback_->queue().size(), 2);
+        QCOMPARE(playback_->queue()[1].track.id, next);
+        QCOMPARE(changed.size(), 0);
     }
 
     // A radio with no station to be had goes on past its last downloaded
@@ -853,7 +1114,7 @@ private slots:
         active_->activate({ QStringLiteral("fake"), station }, { }, 0);
         QTRY_COMPARE(posted.size(), 1);
         QCOMPARE(posted.first().first().value<ViewModel::Messages::Kind>(), ViewModel::Messages::Kind::Error);
-        QVERIFY(!playback_->hasQueue());
+        QVERIFY(!playback_->hasCurrentTrack());
 
         history_.record(QStringLiteral("fake"), track(id));
         active_->activate({ QStringLiteral("fake"), station }, { }, 0);
@@ -996,14 +1257,354 @@ private slots:
         QCOMPARE(playback_->currentTrack().id, QStringLiteral("t1"));
     }
 
+    void activePlaylistMirrorsAndSavesManualQueueEdits()
+    {
+        start();
+        const QString fake = QStringLiteral("fake");
+        active_->activate({ fake, playlist(QStringLiteral("p1")) },
+            { { fake, track(QStringLiteral("t1")) }, { fake, track(QStringLiteral("t2")) },
+                { fake, track(QStringLiteral("t3")) } },
+            0);
+        QTRY_VERIFY(playback_->hasCurrentTrack());
+        QVERIFY(playback_->moveInQueue(playback_->queue()[2].uid, playback_->queue()[0].uid));
+        QVERIFY(playback_->removeFromQueue(playback_->queue()[2].uid));
+        QCOMPARE(settings_->lastActiveTrackIndex(), 1);
+        QCOMPARE(active_->entries().size(), 2);
+        QCOMPARE(active_->entries()[0].track.id, QStringLiteral("t3"));
+        QCOMPARE(active_->entries()[1].track.id, QStringLiteral("t1"));
+
+        QSignalSpy loading(active_.get(), &ViewModel::ActivePlaylist::loadingChanged);
+        active_->refresh();
+        QTRY_VERIFY(!active_->isLoading() && loading.count() >= 2);
+        QCOMPARE(active_->entries().size(), 1);
+        QCOMPARE(active_->entries()[0].track.id, QStringLiteral("t1"));
+        QCOMPARE(settings_->lastActiveTrackIndex(), 0);
+
+        playback_->stop();
+        QVERIFY(playback_->removeFromQueue(playback_->queue()[0].uid));
+        QVERIFY(active_->entries().isEmpty());
+        loading.clear();
+        active_->refresh();
+        QTRY_VERIFY(!active_->isLoading() && loading.count() >= 2);
+        QVERIFY(active_->entries().isEmpty());
+        QFile cache(temp_->filePath(QStringLiteral("active-playlist.json")));
+        QVERIFY(cache.open(QIODevice::ReadOnly));
+        const auto rows = QJsonDocument::fromJson(cache.readAll()).object().value(QStringLiteral("tracks"));
+        QVERIFY(rows.isArray());
+        QVERIFY(rows.toArray().isEmpty());
+    }
+
+    void playNowContinuesTheCurrentTrackAndInsertsAfterIt()
+    {
+        const QString fake = QStringLiteral("fake");
+        const QString a = QStringLiteral("a");
+        const QString b = QStringLiteral("b");
+        const QString c = QStringLiteral("c");
+        seedCached(a);
+        seedCached(b);
+        start();
+        playback_->setVolume(0);
+        ViewModel::Downloads downloads(*sourceManager_, *session_, trackStates_, coverArtCache_, *settings_, messages_);
+        ViewModel::TrackActions actions(*sourceManager_, *active_, downloads, *editing_);
+        active_->activate({ fake, playlist(QStringLiteral("p1")) }, { { fake, track(a) }, { fake, track(c) } }, 0);
+        QTRY_VERIFY(playback_->isPlaying());
+
+        QSignalSpy queueChanged(playback_.get(), &Playback::PlaybackController::queueChanged);
+        actions.playNow(fake, track(a));
+        QCOMPARE(queueChanged.size(), 0);
+        playback_->togglePause();
+        QVERIFY(!playback_->isPlaying());
+        actions.playNow(fake, track(a));
+        QVERIFY(playback_->isPlaying());
+        QCOMPARE(queueChanged.size(), 0);
+
+        actions.playNow(fake, track(b));
+        QCOMPARE(queueIds(), (QStringList { a, b, c }));
+        QVERIFY(playback_->queue()[1].userQueued);
+        QTRY_VERIFY(playback_->isPlaying());
+        playback_->togglePause();
+        actions.playNow(fake, track(c));
+        QCOMPARE(queueIds(), (QStringList { a, b, c, c }));
+        QTRY_COMPARE(playback_->currentTrack().id, c);
+        playback_->stop();
+        actions.playNow(fake, track(a));
+        QCOMPARE(queueIds(), (QStringList { a, b, c, a, c }));
+        QTRY_COMPARE(playback_->currentTrack().id, a);
+        QCOMPARE(playback_->currentIndex(), 3);
+    }
+
+    void playNowTwiceWhileStartingFollowsTheNewHead()
+    {
+        const QString fake = QStringLiteral("fake");
+        const QString a = QStringLiteral("a");
+        const QString b = QStringLiteral("b");
+        const QString c = QStringLiteral("c");
+        start();
+        active_->activate({ fake, playlist(QStringLiteral("p1")) }, { { fake, track(a) }, { fake, track(b) } }, 1);
+        QVERIFY(playback_->isStarting());
+        active_->playNow(fake, track(b));
+        QCOMPARE(queueIds(), (QStringList { a, b }));
+        active_->playNow(fake, track(c));
+        QCOMPARE(queueIds(), (QStringList { a, b, c }));
+        QCOMPARE(playback_->playOrderHead(), 2);
+
+        active_->playNow(fake, track(a));
+        QCOMPARE(queueIds(), (QStringList { a, b, c, a }));
+        QTRY_VERIFY(playback_->hasCurrentTrack());
+        QCOMPARE(playback_->currentIndex(), 3);
+        QCOMPARE(playback_->currentTrack().id, a);
+    }
+
+    void insertionKeepsRestoredTracks_data()
+    {
+        QTest::addColumn<int>("action");
+        QTest::addColumn<bool>("radio");
+        QTest::newRow("play-now") << 0 << false;
+        QTest::newRow("play-next") << 1 << false;
+        QTest::newRow("add-to-queue") << 2 << false;
+        QTest::newRow("restored-radio") << 0 << true;
+    }
+
+    void insertionKeepsRestoredTracks()
+    {
+        QFETCH(int, action);
+        QFETCH(bool, radio);
+        const QString fake = QStringLiteral("fake");
+        const QString a = QStringLiteral("a");
+        const QString b = QStringLiteral("b");
+        const QString c = QStringLiteral("c");
+        const QString found = QStringLiteral("found");
+        auto header = playlist(QStringLiteral("p1"));
+        if (radio)
+            header.kind = QStringLiteral("radioStation");
+        const QVector<Playback::QueueEntry> tracks { { fake, track(a) }, { fake, track(b) }, { fake, track(c) } };
+        start();
+        active_->setContext({ fake, header });
+        if (radio)
+            playback_->loadRadioQueue(fake, QStringLiteral("station"), tracks, 1);
+        else
+            playback_->loadQueue(tracks, 1);
+        QTRY_VERIFY(playback_->hasCurrentTrack());
+        restartApp();
+        settings_->setResumePlaybackAtStartup(false);
+        start(false);
+        QVERIFY(!playback_->hasCurrentTrack());
+        QCOMPARE(active_->savedRow(), 1);
+        ViewModel::Preload preload(*playback_, *settings_);
+        ViewModel::Caching caching(*playback_, coverArtCache_, *settings_);
+        ViewModel::ActiveTracks model(*active_, *playback_, trackStates_, preload, caching, coverArtCache_);
+        QCOMPARE(model.index(1).data(ViewModel::ActiveTracks::UidRole).toULongLong(), 0u);
+        QVERIFY(!model.index(1).data(ViewModel::ActiveTracks::PlayedRole).toBool());
+        QVERIFY(!model.index(1).data(ViewModel::ActiveTracks::EditableRole).toBool());
+        QSignalSpy reset(&model, &QAbstractItemModel::modelReset);
+        QSignalSpy removed(&model, &QAbstractItemModel::rowsRemoved);
+        if (action == 0)
+            active_->playNow(fake, track(found));
+        else if (action == 1)
+            active_->playNext(fake, track(found));
+        else
+            active_->addToQueue(fake, track(found));
+        QCOMPARE(queueIds(), action == 2 ? (QStringList { a, b, c, found }) : (QStringList { a, b, found, c }));
+        QCOMPARE(active_->context().playlist.id, header.id);
+        QCOMPARE(playback_->isRadio(), radio);
+        QCOMPARE(playback_->queue()[playback_->playOrderHead()].track.id, found);
+        QCOMPARE(reset.size(), 0);
+        // The rows listed before are the queue's now, not new ones.
+        QCOMPARE(removed.size(), 0);
+    }
+
+    void playNowInRunningRadioKeepsTheStation()
+    {
+        const QString fake = QStringLiteral("fake");
+        const QString a = QStringLiteral("a");
+        const QString b = QStringLiteral("b");
+        const QString found = QStringLiteral("found");
+        const QString station = QStringLiteral("station");
+        auto header = playlist(QStringLiteral("p1"));
+        header.kind = QStringLiteral("radioStation");
+        start();
+        active_->setContext({ fake, header });
+        playback_->loadRadioQueue(fake, station, { { fake, track(a) }, { fake, track(b) } }, 0);
+        QTRY_VERIFY(playback_->hasCurrentTrack());
+        active_->playNow(fake, track(found));
+        QTRY_COMPARE(playback_->currentTrack().id, found);
+        QCOMPARE(queueIds(), (QStringList { a, found, b }));
+        QVERIFY(playback_->isRadio());
+        QVERIFY(playback_->queue()[1].userQueued);
+        QCOMPARE(settings_->lastActiveTrackId(), a);
+        playback_->handleTracksAdded(fake, { station, { track(QStringLiteral("more")) }, false });
+        QCOMPARE(playback_->queue().size(), 4);
+    }
+
+    void rowsFollowShuffleAndTheStoredSongSurvivesRestart()
+    {
+        const QString fake = QStringLiteral("fake");
+        const QString a = QStringLiteral("t1");
+        const QString b = QStringLiteral("t2");
+        const QString c = QStringLiteral("t3");
+        const QString found = QStringLiteral("found");
+        start();
+        active_->activate({ fake, playlist(QStringLiteral("p1")) },
+            { { fake, track(a) }, { fake, track(b) }, { fake, track(c) } }, 1);
+        QTRY_VERIFY(playback_->hasCurrentTrack());
+        QCOMPARE(active_->currentRow(), 1);
+        QSignalSpy changed(active_.get(), &ViewModel::ActivePlaylist::entriesChanged);
+        playback_->setShuffle(true);
+        QCOMPARE(changed.size(), 1);
+        QCOMPARE(active_->currentRow(), 0);
+        QCOMPARE(active_->savedRow(), 0);
+        QCOMPARE(active_->entries().first().track.id, b);
+        QCOMPARE(settings_->lastActiveTrackIndex(), 1);
+
+        active_->playNow(fake, track(found));
+        QTRY_COMPARE(playback_->currentTrack().id, found);
+        QCOMPARE(active_->currentRow(), 1);
+        QCOMPARE(active_->entries()[1].track.id, found);
+        QCOMPARE(queueIds(), (QStringList { a, b, found, c }));
+        const int target = active_->rowForQueueIndex(3);
+        QCOMPARE(active_->entries()[target].track.id, c);
+        active_->playRow(target);
+        QTRY_COMPARE(playback_->currentTrack().id, c);
+        QCOMPARE(playback_->currentIndex(), 3);
+        QCOMPARE(settings_->lastActiveTrackIndex(), 2);
+
+        playback_->setShuffle(false);
+        QCOMPARE(active_->currentRow(), 3);
+        QCOMPARE(active_->savedRow(), 3);
+        QCOMPARE(settings_->lastActiveTrackIndex(), 2);
+        restartApp();
+        settings_->setResumePlaybackAtStartup(false);
+        start(false);
+        QCOMPARE(active_->entries().size(), 3);
+        QCOMPARE(active_->entries()[0].track.id, a);
+        QCOMPARE(active_->entries()[1].track.id, b);
+        QCOMPARE(active_->entries()[2].track.id, c);
+        QCOMPARE(active_->savedEntry()->track.id, c);
+        QCOMPARE(active_->savedRow(), 2);
+    }
+
+    void shufflingIsToldOfAtOnce()
+    {
+        using Model = ViewModel::ActiveTracks;
+        const QString fake = QStringLiteral("fake");
+        start();
+        ViewModel::Preload preload(*playback_, *settings_);
+        ViewModel::Caching caching(*playback_, coverArtCache_, *settings_);
+        Model model(*active_, *playback_, trackStates_, preload, caching, coverArtCache_);
+        QVector<Playback::QueueEntry> tracks;
+        for (int i = 0; i < 40; ++i)
+            tracks.append({ fake, track(QStringLiteral("t%1").arg(i)) });
+        active_->activate({ fake, playlist(QStringLiteral("p1")) }, tracks, 20);
+        QTRY_VERIFY(playback_->hasCurrentTrack());
+        QSignalSpy reset(&model, &QAbstractItemModel::modelReset);
+        QSignalSpy moved(&model, &QAbstractItemModel::rowsMoved);
+        playback_->setShuffle(true);
+        QCOMPARE(reset.size(), 1);
+        QCOMPARE(moved.size(), 0);
+        const auto rows = active_->entries();
+        for (int row = 0; row < rows.size(); ++row) {
+            QCOMPARE(model.index(row).data(Model::UidRole).toULongLong(), rows[row].uid);
+            QCOMPARE(model.index(row).data(Model::TrackIdRole).toString(), rows[row].track.id);
+        }
+        QVERIFY(model.index(0).data(Model::IsCurrentRole).toBool());
+
+        // All the rows a jump goes past are told of as one change.
+        QSignalSpy changed(&model, &QAbstractItemModel::dataChanged);
+        active_->playRow(39);
+        QTRY_COMPARE(active_->currentRow(), 39);
+        int played = 0;
+        for (const auto& change : changed)
+            played += change[2].value<QList<int>>().contains(Model::PlayedRole) ? 1 : 0;
+        QCOMPARE_LE(played, 2);
+        QVERIFY(model.index(38).data(Model::PlayedRole).toBool());
+    }
+
+    void activeRowsUseQueueIdentityAndNotifyOnlyChangedPlaybackRoles()
+    {
+        using Model = ViewModel::ActiveTracks;
+        const QString fake = QStringLiteral("fake");
+        const QString copy = QStringLiteral("copy");
+        start();
+        ViewModel::Preload preload(*playback_, *settings_);
+        ViewModel::Caching caching(*playback_, coverArtCache_, *settings_);
+        Model model(*active_, *playback_, trackStates_, preload, caching, coverArtCache_);
+        active_->activate({ fake, playlist(QStringLiteral("p1")) },
+            { { fake, track(copy) }, { fake, track(copy) }, { fake, track(QStringLiteral("tail")) } }, 0);
+        QTRY_VERIFY(playback_->hasCurrentTrack());
+        const QPersistentModelIndex first(model.index(0));
+        const QPersistentModelIndex second(model.index(1));
+        const QPersistentModelIndex tail(model.index(2));
+        const quint64 firstUid = first.data(Model::UidRole).toULongLong();
+        const quint64 secondUid = second.data(Model::UidRole).toULongLong();
+        QVERIFY(firstUid != secondUid);
+        QCOMPARE(model.roleNames().value(Model::UidRole), QByteArray("uid"));
+        QCOMPARE(model.roleNames().value(Model::PlayedRole), QByteArray("played"));
+        QCOMPARE(model.roleNames().value(Model::EditableRole), QByteArray("editable"));
+        QVERIFY(!first.data(Model::EditableRole).toBool());
+        QVERIFY(second.data(Model::EditableRole).toBool());
+
+        QList<QPair<int, QList<int>>> playbackChanges;
+        connect(&model, &QAbstractItemModel::dataChanged, this,
+            [&](const QModelIndex& first, const QModelIndex&, const QList<int>& roles) {
+                if (roles.contains(Model::IsCurrentRole) || roles.contains(Model::PlayedRole)
+                    || roles.contains(Model::EditableRole))
+                    playbackChanges.append({ first.row(), roles });
+            });
+        active_->playRow(1);
+        QVERIFY(playback_->isStarting());
+        QVERIFY(!first.data(Model::EditableRole).toBool());
+        QVERIFY(!second.data(Model::EditableRole).toBool());
+        QVERIFY(!first.data(Model::PlayedRole).toBool());
+        QCOMPARE(playbackChanges.size(), 1);
+        QCOMPARE(playbackChanges[0].first, 1);
+        QCOMPARE(playbackChanges[0].second, QList<int> { Model::EditableRole });
+        QTRY_COMPARE(playback_->currentIndex(), 1);
+        QVERIFY(first.data(Model::PlayedRole).toBool());
+        QVERIFY(first.data(Model::EditableRole).toBool());
+        QVERIFY(!second.data(Model::PlayedRole).toBool());
+        QCOMPARE(playbackChanges.size(), 3);
+        QCOMPARE(playbackChanges[1].first, 0);
+        QCOMPARE(playbackChanges[1].second, (QList<int> { Model::IsCurrentRole, Model::PlayedRole, Model::EditableRole }));
+        QCOMPARE(playbackChanges[2].first, 1);
+        QCOMPARE(playbackChanges[2].second, QList<int> { Model::IsCurrentRole });
+
+        QSignalSpy reset(&model, &QAbstractItemModel::modelReset);
+        QSignalSpy moved(&model, &QAbstractItemModel::rowsMoved);
+        QSignalSpy removed(&model, &QAbstractItemModel::rowsRemoved);
+        QSignalSpy inserted(&model, &QAbstractItemModel::rowsInserted);
+        QVERIFY(!active_->canMoveToPlayNext(secondUid)); // it plays
+        QVERIFY(!active_->canMoveToPlayNext(tail.data(Model::UidRole).toULongLong())); // it's next already
+        QVERIFY(active_->canMoveToPlayNext(firstUid));
+        QVERIFY(active_->moveInQueue(firstUid, 0));
+        QCOMPARE(moved.size(), 1);
+        QCOMPARE(first.row(), 2);
+        QCOMPARE(second.row(), 0);
+        QCOMPARE(first.data(Model::UidRole).toULongLong(), firstUid);
+        QVERIFY(!first.data(Model::PlayedRole).toBool());
+        QVERIFY(active_->removeFromQueue(firstUid));
+        QCOMPARE(removed.size(), 1);
+        QVERIFY(!first.isValid());
+        active_->playNext(fake, track(copy));
+        QCOMPARE(inserted.size(), 1);
+        QCOMPARE(model.rowCount(), 3);
+        QCOMPARE(reset.size(), 0);
+        QVERIFY(!active_->removeFromQueue(secondUid));
+        playbackChanges.clear();
+        playback_->stop();
+        QVERIFY(second.data(Model::EditableRole).toBool());
+        QCOMPARE(playbackChanges.size(), 1);
+        QCOMPARE(playbackChanges[0].first, 0);
+        QCOMPARE(playbackChanges[0].second, QList<int> { Model::EditableRole });
+    }
+
     void refreshingActivePlaylistKeepsUserQueuedTracks()
     {
         start();
         const QString fake = QStringLiteral("fake");
         await(active_->activateAndPlay(fake, playlist(QStringLiteral("p1"))));
         QTRY_VERIFY(playback_->hasCurrentTrack());
-        playback_->enqueueNext(fake, track(QStringLiteral("mine")));
-        playback_->enqueueAtEnd(fake, track(QStringLiteral("tail")));
+        active_->playNext(fake, track(QStringLiteral("mine")));
+        active_->addToQueue(fake, track(QStringLiteral("tail")));
         QCOMPARE(playback_->queue().size(), 4);
 
         QSignalSpy loading(active_.get(), &ViewModel::ActivePlaylist::loadingChanged);
@@ -1021,7 +1622,7 @@ private slots:
         const QString fake = QStringLiteral("fake");
         await(active_->activateAndPlay(fake, playlist(QStringLiteral("p1"))));
         QTRY_VERIFY(playback_->hasCurrentTrack());
-        playback_->enqueueNext(fake, track(QStringLiteral("t2")));
+        active_->playNext(fake, track(QStringLiteral("t2")));
         QCOMPARE(queueIds(), (QStringList { QStringLiteral("t1"), QStringLiteral("t2"), QStringLiteral("t2") }));
 
         QSignalSpy loading(active_.get(), &ViewModel::ActivePlaylist::loadingChanged);
@@ -1051,7 +1652,7 @@ private slots:
         QTRY_VERIFY(playback_->hasCurrentTrack());
         playback_->setShuffle(true);
         QVERIFY(playback_->shuffleActive());
-        playback_->enqueueNext(fake, track(QStringLiteral("mine")));
+        active_->playNext(fake, track(QStringLiteral("mine")));
         QCOMPARE(playback_->queue()[playback_->neighborIndex(1)].track.id, QStringLiteral("mine"));
 
         QSignalSpy loading(active_.get(), &ViewModel::ActivePlaylist::loadingChanged);

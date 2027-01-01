@@ -4,6 +4,7 @@ import QtQuick.Controls.Basic
 import QtQuick.Controls.impl
 import QtQuick.Effects
 import QtQuick.Layouts
+import Cloudmus.Mobile
 
 // The track that plays, big: cover, title, position and the transport. With
 // room to the side (`sideBySide`, or `progress` on the way there) the cover is
@@ -22,13 +23,25 @@ Item {
     // Over the generated background, which is dark in either theme.
     property bool overAura: false
     property bool showMenu: false
+    // ViewModel::RemoteControl: with guests playing along the volume of all
+    // together is set here, as on the remote's page; a phone's keys are its own.
+    property QtObject remote: null
+    // Not on a head unit, where a swipe on the cover sets that very volume.
+    readonly property bool volumeShown: remote !== null && nowPlaying !== null
+        && remote.speakers !== undefined && remote.speakers.length > 1
+        && !(volumeOnCover && (!platform || platform.systemVolumeMax <= 0))
+    property real _volumeShare: volumeShown ? 1 : 0
+    Behavior on _volumeShare { NumberAnimation { duration: Theme.durationPage; easing.type: Easing.OutCubic } }
+    readonly property real _volumeHeight: (Theme.touch + details.spacing) * _volumeShare
     // Swiping sideways goes to the next or the previous track. Off under what's
     // over the panel.
     property bool swipeEnabled: true
     // Swiping up or down on the cover sets the volume (a head unit, where the
     // phone's own keys are out of reach): the system's where the app may, else
     // the player's own (`nowPlaying`).
-    property bool volumeSwipe: false
+    property bool volumeOnCover: false
+    // The same, off for the moment under what's over the panel.
+    property bool volumeSwipe: volumeOnCover
     // Platform: the system's volume.
     property QtObject platform
     // Where the volume's level goes, over all it blurs, and what that is, back to
@@ -88,6 +101,7 @@ Item {
     readonly property real _playlistGap: Theme.dp(6) + Math.round(Math.min(Theme.dp(14), _spare * 0.2) * progress)
     // Below the title: the same in every layout.
     readonly property real _belowTitle: seekBar.implicitHeight + transport.implicitHeight + details.spacing * 2
+                                        + _volumeHeight
     readonly property real _coverOnTop: height - _belowTitle - titleRow.implicitHeight - _gap
     // Too low for a cover above the title (a phone on its side): beside it,
     // with the position and the transport under both. Set from outside: worked
@@ -96,6 +110,9 @@ Item {
     // The transport up between the position's times (SeekBar's `tight`): for a
     // screen that's wider than high.
     property bool tightTimes: false
+    // As large as the cover gets above the rest, whether the volume is there or not.
+    readonly property real largestSideAbove: compact ? _aboveSide
+        : Math.max(0, Math.min(width, _coverOnTop + _volumeHeight))
     readonly property real _compactRow: Math.max(0, height - _belowTitle)
     readonly property real _aboveSide: compact ? Math.min(_compactRow, width * 0.42)
                                                : Math.max(0, Math.min(width, _coverOnTop))
@@ -129,8 +146,11 @@ Item {
     // list's menu): the title has the room.
     readonly property bool _hasShuffle: _hasModes && nowPlaying.radio !== true
     readonly property real _miniModesWidth: _hasModes ? Theme.touch * (_hasShuffle ? 2 : 1) : 0
+    // Optional width reserved on the right of the mini player's title (for web-remote guests).
+    property real miniRightReserve: 0
     readonly property real _miniTitleWidth: Math.max(1, miniRect.x + miniRect.width - _miniPad - _miniTitleX
-                                                     - (_hasModes ? _miniModesWidth - Theme.dp(4) : 0))
+                                                     - (_hasModes ? _miniModesWidth - Theme.dp(4) : 0)
+                                                     - miniRightReserve)
     // The transport's row, under the cover and the title.
     readonly property real _miniRowCenter: (_miniTop + _miniCover + miniRect.y + miniRect.height) / 2
     // Fading out in the first part of folding, in in the last of unfolding.
@@ -150,6 +170,73 @@ Item {
     // for a panel that stays in one layout. Not worked out from this panel's size,
     // which changes on the way.
     property real coverMaxSide: 0
+
+    // The holidays' snow: falling behind the cover, a drift on its top edge.
+    // Where it falls, in the panel's coordinates.
+    property rect snowRect: Qt.rect(0, 0, width, height)
+    // Ui::Backend: the music's pulse, for the snowfall to sway to.
+    property QtObject pulseSource: null
+    Snow {
+        id: snowfall
+        objectName: "snow"
+        allowed: Theme.holidayMood
+        // Not in the mini player, nor on the way to it.
+        shown: panel.visible && panel.collapse <= 0 && Qt.application.state === Qt.ApplicationActive
+        playing: panel.nowPlaying !== null && panel.nowPlaying.playing === true
+        track: panel.nowPlaying && panel.nowPlaying.hasTrack === true
+            ? panel.nowPlaying.title + "\n" + panel.nowPlaying.artist : ""
+        property bool _holding: false
+        function _hold(on) {
+            if (on === _holding || !panel.pulseSource)
+                return
+            _holding = on
+            if (on)
+                panel.pulseSource.holdPulse()
+            else
+                panel.pulseSource.releasePulse()
+        }
+        onWantsBeatsChanged: _hold(wantsBeats)
+        Component.onDestruction: _hold(false)
+
+        // The cover as it's shown, its breath included, in the scene's coordinates.
+        readonly property real _side: coverBox.width * coverBox.scale
+        readonly property rect _cover: Qt.rect(coverBox.x + (coverBox.width - _side) / 2 - panel.snowRect.x,
+                                               coverBox.y + (coverBox.height - _side) / 2 - panel.snowRect.y, _side, _side)
+        function _place() {
+            setScene(Qt.size(panel.snowRect.width, panel.snowRect.height), _cover,
+                     Math.max(0, _cover.y + panel.snowRect.y + Theme.dp(8)))
+        }
+        on_CoverChanged: _place()
+        Component.onCompleted: _place()
+        // Whether a tap at `point`, in `item`, was on the drift: then it comes down.
+        function takesTap(item, point) {
+            const at = item.mapToItem(snowInFront, point.x, point.y)
+            if (!shown || !hitsDrift(at, Theme.dp(10)))
+                return false
+            collapseAt(at)
+            return true
+        }
+    }
+    FrameAnimation {
+        running: snowfall.running
+        onTriggered: snowfall.frame()
+    }
+    onSnowRectChanged: snowfall._place()
+    onSwipedSidewaysChanged: if (swipedSideways) snowfall.collapse()
+    Connections {
+        target: panel.pulseSource ? panel.pulseSource.pulse : null
+        ignoreUnknownSignals: true
+        function onBeat(strength) { snowfall.beat(strength) }
+    }
+    SnowLayer {
+        x: panel.snowRect.x
+        y: panel.snowRect.y
+        width: panel.snowRect.width
+        height: panel.snowRect.height
+        opacity: panel._fullOnly
+        visible: opacity > 0
+        snow: snowfall
+    }
 
     // The picture stays one size, scaled to what's asked for: its mask's texture
     // isn't made anew each frame, nor the picture decoded again at the other end.
@@ -181,10 +268,30 @@ Item {
         TapHandler {
             enabled: panel.trackScreen !== null && panel.nowPlaying !== null && panel.nowPlaying.coverUrl !== ""
                 && panel._atRest && panel.collapse <= 0
-            onTapped: {
+            onTapped: (point) => {
+                if (snowfall.takesTap(coverBox, point.position))
+                    return
                 panel.trackScreen.showPlaying()
                 panel.trackScreen.requestLargeCover()
                 coverPicture.open()
+            }
+        }
+        // The picture over the screen is of what plays: it changes with it.
+        Connections {
+            target: panel.nowPlaying
+            enabled: coverPicture.opened
+            function onTrackChanged() {
+                if (!panel.nowPlaying.hasTrack) {
+                    coverPicture.close()
+                    return
+                }
+                panel.trackScreen.showPlaying()
+                if (!panel.trackScreen.hasCover) {
+                    coverPicture.close()
+                    return
+                }
+                panel.trackScreen.requestLargeCover()
+                coverPicture.unzoom()
             }
         }
         FullScreenPicture {
@@ -409,6 +516,30 @@ Item {
             }
         }
     }
+    SnowLayer {
+        id: snowInFront
+        objectName: "snowInFront"
+        x: panel.snowRect.x
+        y: panel.snowRect.y
+        width: panel.snowRect.width
+        height: panel.snowRect.height
+        opacity: panel._fullOnly
+        visible: opacity > 0
+        snow: snowfall
+        front: true
+    }
+    // The part of the drift that stands over the cover; the rest is the cover's
+    // own tap (coverBox).
+    Item {
+        id: snowTouch
+        objectName: "snowTouch"
+        visible: snowfall.shown
+        x: coverBox.x
+        width: coverBox.width
+        height: coverBox.width * 0.2 + Theme.dp(10)
+        y: snowfall._cover.y + panel.snowRect.y - height
+        TapHandler { onTapped: (point) => snowfall.takesTap(snowTouch, point.position) }
+    }
     // A swipe sideways: the cover goes with the finger, dissolving, shrinking a
     // little and blurring the further it gets, never all that far. Its neighbor
     // looks out the same way, lazily, only part of the way: let go of near, the one
@@ -473,7 +604,7 @@ Item {
         id: trackSwipe
         objectName: "trackSwipe"
         parent: panel.swipeSurface
-        allowed: panel.swipeEnabled && !Pictures.shown && !panel._handingOver && panel._landed === 0
+        allowed: panel.swipeEnabled && !Popups.shown && !panel._handingOver && panel._landed === 0
         vertical: panel.volumeSwipe
         accepts: (way, scenePress) => way === Qt.Horizontal
             || (panel.platform !== null && panel._atRest && panel.collapse <= 0 && !panel._swiping
@@ -772,6 +903,7 @@ Item {
                         property: "width"
                         value: titleSlot.shownWidth / titleBlock.scale
                         when: panel._atRest
+                        delayed: true
                         restoreMode: Binding.RestoreNone
                     }
                     // Folding or unfolding: the wider of the two, once, as it sets out.
@@ -840,6 +972,49 @@ Item {
             Layout.topMargin: panel._loose
             implicitWidth: panel._rowWidth
             implicitHeight: Math.max(panel._playSize, Theme.touchLarge)
+        }
+
+        // Everyone's volume at once. Gone, it leaves neither height nor spacing.
+        Item {
+            objectName: "overallVolumeRow"
+            Layout.fillWidth: true
+            Layout.topMargin: -details.spacing * (1 - panel._volumeShare)
+            implicitHeight: Theme.touch * panel._volumeShare
+            opacity: panel._volumeShare * panel._fullOnly
+            enabled: panel._volumeShare > 0 && panel.collapse < 0.5
+            clip: panel._volumeShare < 1
+            RowLayout {
+                width: parent.width
+                height: Theme.touch
+                spacing: Theme.dp(8)
+                visible: parent.opacity > 0
+                component VolumeIcon: IconImage {
+                    sourceSize: Qt.size(Theme.dp(22), Theme.dp(22))
+                    color: panel.inkSecondaryColor
+                }
+                VolumeIcon { source: "qrc:/icons/volume_down.svg" }
+                AppSlider {
+                    id: overallVolume
+                    objectName: "overallVolume"
+                    Accessible.name: qsTr("Overall volume")
+                    enabled: !(panel.remote && panel.remote.calibration
+                               && panel.remote.calibration.state === "running")
+                    from: 0
+                    to: 100
+                    stepSize: 1
+                    bubbleText: qsTr("%1%").arg(Math.round(value))
+                    fillColor: panel.overAura ? Theme.accentOnAura : Theme.accent
+                    handleColor: panel.inkColor
+                    troughColor: panel.overAura ? "#40FFFFFF" : Theme.surface400
+                    onMoved: panel.nowPlaying.setVolume(Math.round(value))
+                    Binding on value {
+                        when: !overallVolume.pressed
+                        value: panel.nowPlaying && panel.nowPlaying.volume !== undefined ? panel.nowPlaying.volume : 100
+                        restoreMode: Binding.RestoreNone
+                    }
+                }
+                VolumeIcon { source: "qrc:/icons/volume_up.svg" }
+            }
         }
     }
 

@@ -3,9 +3,12 @@
 #include <QObject>
 #include <QSettings>
 #include <QStringList>
+#include <QTimer>
 
 #include "Core.h"
 #include "DownloadsScreen.h"
+#include "Feed.h"
+#include "HighlightsScreen.h"
 #include "ImitatedMusic.h"
 #include "LibraryScreen.h"
 #include "MainScreen.h"
@@ -45,6 +48,10 @@ public:
         // Where an update of the app is downloaded to; none: this build
         // can't install one by itself (the release page instead).
         QString updatesDir;
+        // How long after the last speaker has gone the volume all had together
+        // goes back to full and the microphone is let go: a page opened anew
+        // is back by then.
+        int speakersGoneAfterMs = 10000;
     };
 
     explicit MobileCore(const Paths& paths, QObject* parent = nullptr);
@@ -67,23 +74,30 @@ public:
     ViewModel::SourceSettingsScreen& sourceSettingsScreen() { return sourceSettingsScreen_; }
     ViewModel::PulseScreen& pulseScreen() { return pulseScreen_; }
     ViewModel::UpdateScreen& updateScreen() { return updateScreen_; }
+    ViewModel::HighlightsScreen& highlightsScreen() { return highlightsScreen_; }
     ViewModel::SignInHelperDownload& signInHelper() { return signInHelper_; }
+    ViewModel::RemoteControl& remoteControl() { return core_.remoteControl(); }
     ViewModel::ViewSession& viewSession() { return viewSession_; }
 
-    // The sign-in on screen (LibraryScreen::watchSignIn) waiting for its code
-    // to be confirmed elsewhere, in a browser, for the platform to keep the
-    // process alive meanwhile (Android's SignInService): an empty title when
-    // there is none.
-    struct SignInNotice {
+    // A foreground service of Android's and its notification; an empty title
+    // when it isn't needed.
+    struct Notice {
         QString title;
         QString text;
         QString channelName;
-        bool operator==(const SignInNotice&) const = default;
+        bool operator==(const Notice&) const = default;
     };
-    SignInNotice signInNotice() const;
+    // The sign-in on screen (LibraryScreen::watchSignIn) waiting for its code
+    // to be confirmed elsewhere, in a browser, for the platform to keep the
+    // process alive meanwhile (Android's SignInService).
+    Notice signInNotice() const;
+    // The speakers are kept in step by the microphone, for the platform to
+    // let it listen with the screen off too (Android's MicrophoneService).
+    Notice listeningNotice() const;
 
 signals:
     void signInNoticeChanged();
+    void listeningNoticeChanged();
 
 private:
     // Developer tools' audio output and soft edges (PlatformSettings), kept
@@ -91,13 +105,20 @@ private:
     void applyPlaybackExperiments();
     void leaveUnstartedWhatAskedForSignIn();
     void updateSignInNotice();
+    void updateListeningNotice();
+    void giveBackVolumeWithoutSpeakers();
     void setUpUpdates(const QString& updatesDir);
 
     QSettings settingsStore_;
     // Sources that were signing in when the app was unloaded, to be shown
     // again when they come back up (leaveUnstartedWhatAskedForSignIn()).
     QStringList resumingSignIn_;
-    SignInNotice signInNotice_;
+    Notice signInNotice_;
+    Notice listeningNotice_;
+    // Off the screen it couldn't be started again, so it outlives a guest that
+    // is gone for a while.
+    QTimer listeningEnds_;
+    QTimer volumeBack_;
     Core core_;
     ViewModel::PlatformSettings settings_;
     ViewModel::LibraryScreen library_;
@@ -118,7 +139,9 @@ private:
 #endif
     ViewModel::PulseScreen pulseScreen_;
     Update::UpdateChecker updates_;
+    Highlights::Feed highlightsFeed_;
     ViewModel::UpdateScreen updateScreen_;
+    ViewModel::HighlightsScreen highlightsScreen_;
     ViewModel::SignInHelperDownload signInHelper_;
     ViewModel::ViewSession viewSession_;
 };

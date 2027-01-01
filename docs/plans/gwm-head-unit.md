@@ -1,4 +1,4 @@
-# GWM head units: volume and storage access
+# GWM head units: volume, storage access and the microphone
 
 An investigation of 2026-11-25 on a GWM Haval head unit (logs from the unit,
 then its firmware). Storage access has a first fix (commit `1617037`, see
@@ -14,7 +14,12 @@ unit's volume is open work.
   with its own pages. Those pages don't know about storage. Android's own
   Settings app is still installed, and storage can be granted from there.
 - **No folder picker.** No app on the unit handles `OPEN_DOCUMENT_TREE`,
-  `OPEN_DOCUMENT` or `GET_CONTENT`.
+  `OPEN_DOCUMENT` or `GET_CONTENT`. CloudMus has a dialog of its own.
+- **Microphone.** Android's fast capture is wired to the radio tuner on the
+  unit, so it recorded pure silence. CloudMus records the ordinary way now. Not
+  checked on the unit.
+- **USB drives** should be readable with the storage permission alone, going
+  by the firmware. Not checked on the unit.
 
 ## The unit
 
@@ -193,6 +198,44 @@ app and on what `tcp://…:PORT`, and whether the siblings resolve (if they do
 and audio doesn't, that's itself the answer). The method codes and protobuf
 schema for `setVolume` are a separate, later step.
 
+## Microphone
+
+### What the user saw
+
+Adjusting the speakers by the microphone heard nothing (logs of 2026-12-30,
+build `0.8.0-135-gb1b27b1b`). The permission was granted and the recording
+opened without an error, but every window had `level dB -inf`: samples of exactly
+zero, where a microphone gives at least noise.
+
+### What the firmware shows
+
+1. miniaudio opens AAudio in its low latency mode by default, which asks Android
+   for a capture with the `FAST` flag.
+2. `libaudiopolicymanagerdefault.so`: an input profile without `FAST` suits a
+   request with it (`IOProfile::isCompatibleProfile`), and the flag goes on to
+   the audio HAL.
+3. `vendor.img:lib64/hw/audio.primary.msmnile.so`, where it opens an input: at
+   48 kHz with `FAST` it takes the path `low-latency-record`, otherwise
+   `audio-record`.
+4. `vendor.img:etc/mixer_paths_adp.xml`: `audio-record` is `SEC_TDM_TX_1`, but
+   `low-latency-record` is `SEC_TDM_TX_3`, the line of all the `capture-fm`
+   paths: the radio tuner.
+
+That the unit loads `mixer_paths_adp.xml` is inferred: only that one has the
+paths for 4 and 7 channels the HAL asks for. In `mixer_paths_custom.xml` both
+paths are the same line.
+
+### Done, not checked on the unit
+
+`MicrophoneCapture` asks for the ordinary capture on Android
+(`ma_performance_profile_conservative`). The log (`cloudmus.webremote.microphone`)
+tells which input was opened, the loudest sample and what broke a recording off.
+
+If it's still silent: GWM has a microphone switch of its own among its privacy
+settings (`gwm_privacy_mic_main_status` in
+`system.img:system/etc/gwm_privacy_default.xml`, on by default). What it does to
+an app's recording hasn't been read.
+
 ## Storage
 
 ### What the user saw
@@ -234,10 +277,16 @@ schema for `setVolume` are a separate, later step.
    `GRANT_RUNTIME_PERMISSIONS`, so an app can't open it directly.
 5. **No document picker.** There's no DocumentsUI. None of the 172 APKs in
    `system/app` and `system/priv-app` handles `OPEN_DOCUMENT_TREE`,
-   `OPEN_DOCUMENT` or `GET_CONTENT`. `PathPicker.pick()` ends in its "no
-   picker" branch.
+   `OPEN_DOCUMENT` or `GET_CONTENT`.
 6. **MediaStore needs the permission too.** The `media` provider's read
    permission is `READ_EXTERNAL_STORAGE`.
+7. **USB drives are mounted for apps.** `build.prop` has
+   `persist.sys.adoptable=force_on`, and `StorageManagerService` (its
+   `onVolumeCreatedLocked` is Android's own) makes a public volume visible to
+   apps only on an adoptable disk. So a drive should be at `/storage/<UUID>`,
+   readable with `READ_EXTERNAL_STORAGE`. GWM's own USB player asks for
+   nothing more than the storage permissions. `vold` knows vfat and exfat;
+   there's no trace of NTFS.
 
 ### Done
 
@@ -248,6 +297,10 @@ Android's own app page. If that page can't open, they open its list of apps,
 and only after that do they fall back to what other devices do. The log says
 which screen opened (`GwmAppSettings: opened …` or `can't open …`).
 
+A dialog of the app's own picks folders and files, and USB drives show up as
+playlists by themselves ("USB drives and cards" in
+[`../android.md`](../android.md)).
+
 ### Open
 
 - **Check it on the unit:** grant storage from Android's page, then save a
@@ -257,12 +310,9 @@ which screen opened (`GwmAppSettings: opened …` or `can't open …`).
   `REVOKE_AGREEMENT_RESULT`), and whether it revokes anything isn't known.
 - **The fallback isn't an error.** When saving ends up in the app's own
   folder, the message should say where the track went, not report a failure.
-- **No picker:** where nothing handles `OPEN_DOCUMENT_TREE`, offer the
-  folders the app can reach instead of a silent cancel. Those are its own
-  folder on internal storage and on each USB drive
-  (`getExternalFilesDirs()`), plus shared folders once storage is granted.
-  Whether the app's folder on a USB drive works on this unit hasn't been
-  checked: no drive showed up in the logs.
+- **USB drives:** grant storage, plug a drive in, open its playlist, pick a
+  folder on it in the source's settings, take it out while it plays. The log
+  has the volume's path, UUID and whether it can be read (`StorageVolumes`).
 - **For development only,** `adb shell pm grant app.cloudmus.mobile
   android.permission.READ_EXTERNAL_STORAGE` (and `WRITE_…`) should work if
   adb is on (the engineering menu) and the permission isn't system- or

@@ -18,7 +18,7 @@ SourceSettingsScreen::SourceSettingsScreen(App::Core& core, SourceSettings& sour
     , sourceSettings_(sourceSettings)
     , connectionRows_({ "connectionId", "title", "isCurrent" })
     , fieldRows_({ "key", "groupTitle", "groupDescription", "isFirst", "isLast", "label", "description", "type", "value", "isSet", "minimum",
-          "maximum", "options", "placeholder", "pathKind", "error" })
+          "maximum", "options", "placeholder", "pathKind", "fileExtensions", "error" })
 {
     Rpc::SourceManager& manager = core_.sourceManager();
     const auto refreshIfOpen = [this](const QString& sourceId) {
@@ -320,6 +320,8 @@ void SourceSettingsScreen::rebuildFields()
                 { QStringLiteral("placeholder"), field.placeholder.value_or(QString()) },
                 // A path's: "directory" or "file".
                 { QStringLiteral("pathKind"), field.pathKind.value_or(QStringLiteral("directory")) },
+                // A file path's: what it takes, lower case, no dot; none: any file.
+                { QStringLiteral("fileExtensions"), QVariant(field.fileExtensions.value_or(QStringList())) },
                 { QStringLiteral("error"), fieldErrors_.value(field.key) },
             });
         }

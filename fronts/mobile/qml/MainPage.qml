@@ -24,6 +24,7 @@ Page {
     // which is see-through.
     readonly property bool auraUnderStatusBar: wide
     readonly property bool auraSpansStatusBar: false
+    signal speakersRequested()
     signal nowPlayingRequested()
     signal nowPlayingCloseRequested()
     // A finger moving it: where it'd be (0 .. 1); let go, at what speed upwards,
@@ -35,9 +36,7 @@ Page {
     signal libraryRequested()
     signal downloadsRequested()
     // The menu's: check for an update now (Main.qml), the About page.
-    signal checkForUpdatesRequested()
     signal aboutRequested()
-    signal introRequested()
     // The update pointed at beside the bar's other icons (UpdatePage).
     signal updateRequested()
     signal trackMenuRequested()
@@ -73,6 +72,35 @@ Page {
         && (playlist.isRadio === true || (nowPlaying !== null && nowPlaying.radio === true))
     readonly property bool restartingRadio: playlist !== null && playlist.startingRadio === true
 
+    // A file picked on the device plays as one handed over by another app
+    // does (MainActivity.openAudio()). Where the system has no file manager of
+    // its own to hand them over, as on a head unit, it's the way to a track.
+    readonly property bool canOpenFile: platform !== null && platform.android === true
+    Settings {
+        id: openFileSettings
+        category: "ui"
+        // Where the last one was picked.
+        property string openFileFolder: ""
+    }
+    Loader {
+        id: filePicker
+        // A popup, not a part of the layout.
+        visible: false
+        active: false
+        sourceComponent: PathPicker {
+            objectName: "openFilePicker"
+            platform: page.platform
+            onPicked: (path) => {
+                openFileSettings.openFileFolder = path.substring(0, path.lastIndexOf("/"))
+                page.platform.openAudioFile(path)
+            }
+        }
+    }
+    function openFile() {
+        filePicker.active = true
+        filePicker.item.show("file", openFileSettings.openFileFolder, filePicker.item.audioExtensions)
+    }
+
     component ListMenu: DropMenu {
         DropMenuItem {
             objectName: "restartRadioEntry"
@@ -98,26 +126,17 @@ Page {
             onTriggered: page.downloadsRequested()
         }
         DropMenuItem {
+            objectName: "openFileEntry"
+            iconName: "folder"
+            available: page.canOpenFile
+            text: qsTr("Open file")
+            onTriggered: page.openFile()
+        }
+        DropMenuItem {
             objectName: "settingsEntry"
             iconName: "tune"
             text: qsTr("Settings")
             onTriggered: page.settingsRequested()
-        }
-        // What it finds is a toast or the Update page (Main.qml).
-        DropMenuItem {
-            objectName: "checkForUpdatesEntry"
-            iconName: "upgrade"
-            available: page.backend.updateScreen !== null
-            enabled: page.backend.updateScreen !== null && page.backend.updateScreen.checking !== true
-            text: qsTr("Check for updates")
-            onTriggered: page.checkForUpdatesRequested()
-        }
-        // The first launch's slides (OnboardingPage), again.
-        DropMenuItem {
-            objectName: "introEntry"
-            iconName: "info"
-            text: qsTr("Introduction")
-            onTriggered: page.introRequested()
         }
         DropMenuItem {
             objectName: "aboutEntry"
@@ -157,7 +176,12 @@ Page {
     }
 
     // The track's screen has no room for it.
-    onScreenProgressChanged: if (screenProgress > 0) filterOpen = false
+    onScreenProgressChanged: {
+        if (screenProgress > 0) {
+            filterOpen = false
+            reorder.cancel()
+        }
+    }
 
     function _part(from, to) { return Math.max(0, Math.min(1, (screenProgress - from) / (to - from))) }
     // The bar folds first and the panel rises into the room it leaves.
@@ -181,12 +205,42 @@ Page {
     property bool filterOpen: false
     onFilterOpenChanged: {
         if (filterOpen) {
+            reorder.cancel()
             filterField.forceActiveFocus()
         } else {
             filterField.text = ""
             filterField.focus = false
         }
     }
+    // The core outlives the page (Android closes the app, the music plays on)
+    // and keeps the filter it was last given: it's told this page's each time
+    // it's there, not only as it's typed.
+    readonly property QtObject _filteredScreen: backend.ready ? backend.mainScreen : null
+    on_FilteredScreenChanged: _sendFilter()
+    function _sendFilter() {
+        if (_filteredScreen)
+            _filteredScreen.setFilter(filterField.text)
+    }
+    // A row under the finger by its grip (QueueReorder).
+    readonly property bool reordering: reorder.dragging
+    // Back or Escape puts it back where it was (Main.qml).
+    function backInside() {
+        if (!reorder.dragging)
+            return false
+        reorder.cancel()
+        return true
+    }
+
+    // The playing track's row or, with nothing loaded, the saved one's; -1
+    // with none in the list.
+    readonly property int currentRow: backend.mainScreen && backend.mainScreen.currentRow !== undefined
+                                      ? backend.mainScreen.currentRow : -1
+    // Where it is in the list's view, and whether most of it is out of sight.
+    readonly property real _currentTop: list.originY + currentRow * reorder.rowStep - list.contentY
+    readonly property real _viewBottom: list.height - (_miniShown ? 0 : Theme.insetBottom)
+    readonly property bool _currentAway: currentRow >= 0 && currentRow < list.count && _viewBottom > 0
+        && Math.min(_currentTop + reorder.rowStep, _viewBottom) - Math.max(_currentTop, 0) < reorder.rowStep / 2
+
     // Playback goes on to another track: the list goes to it, unless a finger
     // has it, and then a finger may take it anywhere until the next one.
     property int _followRow: -1
@@ -204,13 +258,17 @@ Page {
         const atOnce = _followAtOnce
         _followAtOnce = false
         _followRow = -1
-        if (list.moving)
+        if (list.moving || reorder.dragging)
             return
         const item = list.itemAtIndex(row)
         // Clear of the edges, where rows dissolve.
         const margin = Math.min(Theme.rowHeight / 2, list.height / 4)
         if (item && item.y >= list.contentY + margin && item.y + item.height <= list.contentY + list.height - margin)
             return
+        _scrollToRow(row, atOnce)
+    }
+    // The row brought to the middle.
+    function _scrollToRow(row, atOnce) {
         following.stop()
         const from = list.contentY
         list.positionViewAtIndex(row, ListView.Center)
@@ -239,6 +297,7 @@ Page {
             page._followRow = row
             Qt.callLater(page._follow)
         }
+        function onMoveRefused(uid) { reorder.refuse(uid) }
     }
 
     // Another playlist has its own rows.
@@ -378,9 +437,13 @@ Page {
                 // Hidden on a phone, where a cover of this size would be decoded for nothing
                 // at every change of track.
                 nowPlaying: page.wide ? page.nowPlaying : null
+                pulseSource: page.backend
+                snowRect: Qt.rect(-x, -y, hero.width, page.height)
                 playlist: page.playlist
+                remote: page.backend.remoteControl
                 overAura: true
                 swipeEnabled: page.gesturesEnabled
+                volumeOnCover: page.wide
                 volumeSwipe: page.wide && page.gesturesEnabled
                 platform: page.platform
                 // The level shows over the whole screen and blurs what's under it,
@@ -401,18 +464,42 @@ Page {
                     page.trackMenuRequested()
                 }
             }
+            // The speakers' button: beside the track's buttons in the source's
+            // row, in the corner on the track's screen, where those go down to
+            // the title. On a low screen the title's row is right under that
+            // corner, and it's beside the source's button instead.
+            property real _speakersShare: heroSpeakers.allowed ? 1 : 0
+            Behavior on _speakersShare { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+            readonly property real _speakersRoom: Theme.touch * _speakersShare
+            SpeakersButton {
+                id: heroSpeakers
+                objectName: "heroSpeakers"
+                readonly property real _listX: hero.width - page._heroMargin - width - page._awayButtons
+                readonly property real _trackX: trackPanel.compact ? heroGuests._splitX
+                                                                   : hero.width - page._heroMargin - width
+                x: _listX + (_trackX - _listX) * page.screenProgress
+                y: page._heroMargin + (sourceBar.height - height) / 2
+                remote: page.backend.remoteControl
+                opacity: hero._speakersShare
+                visible: opacity > 0
+                enabled: allowed
+                onClicked: page.speakersRequested()
+            }
+            property real _guestsFold: heroGuests.hasGuests ? 1 : 0
+            Behavior on _guestsFold { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
             SourceBar {
                 id: sourceBar
                 objectName: "sourceBar"
                 x: page._heroMargin
                 y: page._heroMargin
-                fullWidth: hero.width - page._heroMargin * 2 - page._awayButtons - Theme.dp(8)
-                folded: page._barFolded
+                fullWidth: hero.width - page._heroMargin * 2 - page._awayButtons - hero._speakersRoom - Theme.dp(8)
+                folded: Math.max(page._barFolded, hero._guestsFold)
                 library: page.library
                 onClicked: page.libraryRequested()
             }
             // The list's menu, in the screen's left column when it's the track's.
             DownloadButton {
+                id: railMenuButton
                 objectName: "railMenu"
                 x: page._heroMargin + (sourceBar.height - width) / 2
                 y: parent.height - height - page._heroMargin + Theme.dp(16) * (1 - page._panelRisen)
@@ -426,6 +513,22 @@ Page {
                 onClicked: railMenu.open()
                 // At the bottom of the screen: opens over the button.
                 ListMenu { id: railMenu; objectName: "railDropMenu"; upwards: true }
+            }
+            RemoteGuestsStrip {
+                id: heroGuests
+                objectName: "heroRemoteGuests"
+                readonly property real _splitX: page._heroMargin + sourceBar.height + Theme.dp(4)
+                readonly property real _expandedX: hero.width - page._heroMargin - implicitWidth
+                                                 - (trackPanel.compact ? 0 : hero._speakersRoom)
+                x: _splitX + (_expandedX - _splitX) * page.screenProgress
+                y: page._heroMargin + (sourceBar.height - _badgeSize) / 2 - _headroom
+                // As in the source's row, the narrower place, in both modes: the
+                // icons don't gather and part as the screen turns.
+                maximumWidth: page.width - page._listFullWidth - page._heroMargin - _splitX
+                              - page._awayButtons - Theme.touch * (heroSpeakers.allowed ? 1 : 0)
+                hostVisible: page.wide && page.visible
+                remote: page.backend.remoteControl
+                bubbleParent: glassLayer
             }
         }
 
@@ -580,7 +683,11 @@ Page {
                 id: filterField
                 objectName: "mainFilter"
                 searchEverywhereEnabled: true
-                onSearchEverywhereRequested: (query) => page.searchEverywhereRequested(query)
+                // The words go on to the search; the list is whole again.
+                onSearchEverywhereRequested: (query) => {
+                    page.filterOpen = false
+                    page.searchEverywhereRequested(query)
+                }
                 parent: page.wide ? filterInBar : filterUnderBar
                 visible: page.filterOpen
                 anchors.left: parent.left
@@ -588,7 +695,7 @@ Page {
                 anchors.bottom: parent.bottom
                 anchors.margins: page.wide ? 0 : Theme.dp(8)
                 height: Theme.barHeight - Theme.dp(16)
-                onTextChanged: if (page.backend.mainScreen) page.backend.mainScreen.setFilter(text)
+                onTextChanged: page._sendFilter()
             }
 
             // Going down to its covers it's only cut off: the list keeps its
@@ -614,9 +721,117 @@ Page {
                     width: page.wide ? page._listFullWidth : parent.width
                     height: parent.height
                     // With the mini player below, it's that keeps clear of the bar.
-                    bottomMargin: page._miniShown ? 0 : Theme.insetBottom
+                    // And a long list goes on past the round button, for it not
+                    // to cover the last row for good.
+                    // Set later, not at once: scrolled to its end, the list lays
+                    // itself out again for it, and its height changes in turn.
+                    Binding on bottomMargin {
+                        delayed: true
+                        value: (page._miniShown ? 0 : Theme.insetBottom)
+                            + (page.currentRow >= 0 && list.contentHeight > list.height
+                               ? currentTrackButton.height + Theme.dp(24) : 0)
+                    }
+                    // Off under what's over the page: a swipe there is not the list's.
+                    interactive: page.gesturesEnabled
                     model: page.backend.tracks
+                    // On the list, not in its rows: a handler in a row keeps the
+                    // list from taking a touch for a scroll (a tap comes of it).
+                    AxisSwipe {
+                        id: rowSwipe
+                        objectName: "rowSwipe"
+                        property Item row: null
+                        function _rowAt(scenePress) {
+                            const p = list.mapFromItem(null, scenePress.x, scenePress.y)
+                            return list.itemAt(p.x + list.contentX, p.y + list.contentY)
+                        }
+                        allowed: page.gesturesEnabled && !reorder.busy
+                        view: list
+                        accepts: (way, scenePress) => {
+                            const item = _rowAt(scenePress)
+                            return !!item && item.grip === true && !item._leaving
+                        }
+                        onBegan: {
+                            row = _rowAt(scenePress)
+                            if (row)
+                                row.swipeBegan()
+                        }
+                        onMoved: (distance) => { if (row) row.swipeX = distance }
+                        onReleased: (velocity) => {
+                            if (row)
+                                row.swipeReleased(velocity)
+                            row = null
+                        }
+                    }
+                    // The rows below close up over a removed one.
+                    removeDisplaced: Transition {
+                        NumberAnimation { property: "y"; duration: SwipeOut.settleMs; easing.type: Easing.OutCubic }
+                    }
                     delegate: TrackRow {
+                        id: trackRow
+                        required property var uid
+                        required property var played
+                        required property var editable
+                        dimmed: played === true
+                        gripSpace: uid > 0 && filterField.text === ""
+                        // Not on the list narrowed to its covers.
+                        grip: gripSpace && editable === true && page.screenProgress === 0
+                        opacity: reorder.hides(index) ? 0 : 1
+                        // Swiped sideways, a row goes out of the queue: it
+                        // follows the finger, and let go far enough or thrown
+                        // (SwipeOut) it leaves; else it comes back.
+                        property real swipeX: 0
+                        property bool _leaving: false
+                        transform: [
+                            Translate {
+                                y: reorder.shiftOf(trackRow.index)
+                                Behavior on y {
+                                    enabled: reorder.animating
+                                    NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+                                }
+                            },
+                            Translate { x: trackRow.swipeX }
+                        ]
+                        // Called by the list's swipe (rowSwipe), whose row it is.
+                        function swipeReleased(velocity) {
+                            if (SwipeOut.leaves(swipeX, width, velocity, Theme.scale)) {
+                                _leaving = true
+                                leaveAnimation.to = (swipeX < 0 ? -1 : 1) * width
+                                leaveAnimation.start()
+                            } else {
+                                backAnimation.start()
+                            }
+                        }
+                        function swipeBegan() { backAnimation.stop() }
+                        NumberAnimation {
+                            id: backAnimation
+                            target: trackRow
+                            property: "swipeX"
+                            to: 0
+                            duration: SwipeOut.settleMs
+                            easing.type: Easing.OutCubic
+                        }
+                        NumberAnimation {
+                            id: leaveAnimation
+                            target: trackRow
+                            property: "swipeX"
+                            duration: SwipeOut.settleMs
+                            easing.type: Easing.OutCubic
+                            onFinished: {
+                                if (page.backend.mainScreen)
+                                    page.backend.mainScreen.removeEntry(trackRow.uid)
+                                giveUp.restart()
+                            }
+                        }
+                        // The row is gone from the list by itself; if it's
+                        // still here, the queue kept it: it comes back.
+                        Timer {
+                            id: giveUp
+                            interval: 2000
+                            onTriggered: {
+                                trackRow._leaving = false
+                                backAnimation.start()
+                            }
+                        }
                         playing: page.nowPlaying && page.nowPlaying.playing === true
                         showMenu: page.backend.trackScreen !== null
                         layoutWidth: page.wide ? page._listFullWidth : 0
@@ -650,6 +865,31 @@ Page {
                         anchors.fill: parent
                         shown: list.count === 0 && filterField.text.trim() !== ""
                                && !!page.playlist && page.playlist.count > 0
+                    }
+                }
+                QueueReorder {
+                    id: reorder
+                    objectName: "queueReorder"
+                    list: list
+                    width: list.width
+                    height: list.height
+                    bottomInset: page._miniShown ? 0 : Theme.insetBottom
+                    onMoveRequested: (uid, beforeUid) => page.backend.mainScreen.moveEntry(uid, beforeUid)
+                }
+                // Over the list's bottom right corner; over the covers, in their
+                // middle, when that's all there is of it.
+                CurrentTrackButton {
+                    id: currentTrackButton
+                    objectName: "currentTrackButton"
+                    width: Math.min(Theme.dp(48), page._coversWidth - Theme.dp(8))
+                    x: parent.width - width - Theme.dp(16) * (1 - page.screenProgress)
+                       - (page._coversWidth - width) / 2 * page.screenProgress
+                    y: parent.height - height - Theme.dp(16) - (page._miniShown ? 0 : Theme.insetBottom)
+                    shown: page._currentAway && !reorder.dragging
+                    up: page._currentTop + reorder.rowStep / 2 < page._viewBottom / 2
+                    onClicked: {
+                        list.cancelFlick()
+                        page._scrollToRow(page.currentRow, false)
                     }
                 }
             }

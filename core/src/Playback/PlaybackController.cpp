@@ -8,6 +8,8 @@
 #include <QUrl>
 
 #include <algorithm>
+#include <atomic>
+#include <numeric>
 #include <stdexcept>
 
 #include "AudioPlayer.h"
@@ -27,6 +29,10 @@ namespace {
 // googlevideo answers some with 403 Forbidden); a fresh one usually plays.
 constexpr int kMaxStartRetries = 2;
 Q_LOGGING_CATEGORY(lcPlayback, "cloudmus.playback")
+
+QString trackKey(const QString& sourceId, const QString& trackId) { return sourceId + QChar(0x1f) + trackId; }
+
+bool isUserQueued(const QueueEntry& entry) { return entry.userQueued || !entry.localInput.isEmpty(); }
 }
 
 PlaybackController::PlaybackController(Rpc::SourceManager& sourceManager, QObject* parent, const QString& trackCacheDir)
@@ -101,8 +107,16 @@ PlaybackController::PlaybackController(Rpc::SourceManager& sourceManager, QObjec
     connect(sourceWaitTimer_, &QTimer::timeout, this, [this]() {
         const QString sourceId = awaitedSourceId_;
         clearAwaited();
+        updatePreloadWindow();
         emit loadingChanged(false);
         reportError(sourceId, QStringLiteral("unavailable"), QStringLiteral("Source is unavailable"));
+    });
+    connect(&sourceManager_, &Rpc::SourceManager::mediaVolumeLeaving, this, [this](const QString& path) {
+        if (!audioPlayer_->usesFilesUnder(path))
+            return;
+        qCInfo(lcPlayback) << "releasing playback on a volume being unmounted:" << path;
+        dropCurrentTrack(/*immediate=*/true);
+        emit halted();
     });
     // The moment a source answers, not once it has listed its playlists.
     connect(&sourceManager_, &Rpc::SourceManager::sourceReady, this,
@@ -154,6 +168,131 @@ qint64 PlaybackController::positionMs() const
     return hasCurrentTrack() ? std::clamp(lastKnownPositionMs_, qint64(0), qint64(currentTrack().durationMs)) : 0;
 }
 
+QueueEntry PlaybackController::newQueueEntry(QueueEntry entry)
+{
+    static std::atomic<quint64> lastUid { 0 };
+    entry.uid = lastUid.fetch_add(1, std::memory_order_relaxed) + 1;
+    return entry;
+}
+
+void PlaybackController::resetQueueEdits()
+{
+    queueEdited_ = false;
+    removedPlaylistEntries_.clear();
+    removedRadioTracks_.clear();
+    skipStreak_ = 0;
+}
+
+int PlaybackController::queueIndexForUid(quint64 uid) const
+{
+    for (int i = 0; i < queue_.size(); ++i) {
+        if (queue_[i].uid == uid)
+            return i;
+    }
+    return -1;
+}
+
+bool PlaybackController::isPinned(int index) const
+{
+    return index == index_ || index == startingIndex_ || index == awaitedIndex_;
+}
+
+bool PlaybackController::canEditQueueIndex(int index) const
+{
+    return index >= 0 && index < queue_.size() && !isPinned(index);
+}
+
+QVector<int> PlaybackController::playOrder() const
+{
+    if (shuffleActive() && order_.size() == queue_.size())
+        return order_;
+    QVector<int> order(queue_.size());
+    std::iota(order.begin(), order.end(), 0);
+    return order;
+}
+
+bool PlaybackController::removeFromQueue(quint64 uid)
+{
+    const int removed = queueIndexForUid(uid);
+    if (!canEditQueueIndex(removed))
+        return false;
+
+    const QueueEntry& entry = std::as_const(queue_)[removed];
+    if (waveMode_) {
+        removedRadioTracks_.insert(trackKey(entry.sourceId, entry.track.id));
+    } else if (!isUserQueued(entry)) {
+        auto& removedEntries = removedPlaylistEntries_[trackKey(entry.sourceId, entry.track.id)];
+        removedEntries.insert(std::lower_bound(removedEntries.begin(), removedEntries.end(), uid), uid);
+    }
+    queueEdited_ = true;
+    skipStreak_ = 0;
+    invalidatePrepared();
+    queue_.removeAt(removed);
+    const auto remap = [removed](int i) { return i > removed ? i - 1 : i; };
+    index_ = remap(index_);
+    startingIndex_ = remap(startingIndex_);
+    awaitedIndex_ = remap(awaitedIndex_);
+    if (shuffleActive()) {
+        order_.removeOne(removed);
+        for (int& i : order_)
+            i = remap(i);
+    }
+
+    if (!hasQueue())
+        emit queueAvailabilityChanged(false);
+    emit queueChanged();
+    updatePreloadWindow();
+    return true;
+}
+
+bool PlaybackController::moveInQueue(quint64 uid, quint64 beforeUid)
+{
+    const int from = queueIndexForUid(uid);
+    const int before = beforeUid == 0 ? int(queue_.size()) : queueIndexForUid(beforeUid);
+    if (!canEditQueueIndex(from) || before < 0)
+        return false;
+
+    const bool shuffled = shuffleActive() && order_.size() == queue_.size();
+    const int fromPosition = shuffled ? int(order_.indexOf(from)) : from;
+    const int beforePosition = shuffled && beforeUid != 0 ? int(order_.indexOf(before)) : before;
+    const int toPosition = beforePosition - (fromPosition < beforePosition ? 1 : 0);
+    if (fromPosition == toPosition)
+        return true;
+
+    queueEdited_ = true;
+    skipStreak_ = 0;
+    invalidatePrepared();
+    if (shuffled) {
+        order_.move(fromPosition, toPosition);
+        emit playOrderChanged();
+    } else {
+        queue_.move(from, toPosition);
+        if (waveMode_)
+            queue_[toPosition].userQueued = true;
+        const auto remap = [from, toPosition](int i) {
+            if (i > from && i <= toPosition)
+                return i - 1;
+            if (i >= toPosition && i < from)
+                return i + 1;
+            return i;
+        };
+        index_ = remap(index_);
+        startingIndex_ = remap(startingIndex_);
+        awaitedIndex_ = remap(awaitedIndex_);
+        emit queueChanged();
+    }
+    updatePreloadWindow();
+    return true;
+}
+
+bool PlaybackController::moveToPlayNext(quint64 uid, int fallbackIndex)
+{
+    const auto order = playOrder();
+    const int head = playOrderHead();
+    const qsizetype next = order.indexOf(head >= 0 ? head : fallbackIndex) + 1;
+    return moveInQueue(uid, next < order.size() ? queue_[order[next]].uid : 0);
+}
+
 void PlaybackController::loadQueue(const QString& sourceId, const QList<Track>& tracks, int startIndex)
 {
     QVector<QueueEntry> entries;
@@ -167,11 +306,13 @@ void PlaybackController::loadQueue(const QVector<QueueEntry>& entries, int start
 {
     if (startIndex >= 0 && startIndex < entries.size())
         forgetUnavailable(entries[startIndex].sourceId, entries[startIndex].track.id);
-    skipStreak_ = 0;
+    resetQueueEdits();
     invalidatePrepared();
     setWaveMode(false);
     awaitingRadioTracks_ = false;
     queue_ = entries;
+    for (QueueEntry& entry : queue_)
+        entry = newQueueEntry(std::move(entry));
     if (shuffleActive())
         reshuffle(startIndex);
     emit queueAvailabilityChanged(hasQueue());
@@ -188,15 +329,7 @@ void PlaybackController::replaceQueue(const QVector<QueueEntry>& entries)
     const int oldSize = int(queue_.size());
     const int newSize = int(entries.size());
 
-    const auto isUserQueued = [](const QueueEntry& entry) {
-        return entry.userQueued || !entry.localInput.isEmpty();
-    };
-    const auto isPinned = [this](int i) {
-        return i == index_ || i == startingIndex_ || i == awaitedIndex_;
-    };
-    const auto entryKey = [](const QueueEntry& entry) {
-        return entry.sourceId + QChar(0x1f) + entry.track.id;
-    };
+    const auto entryKey = [](const QueueEntry& entry) { return trackKey(entry.sourceId, entry.track.id); };
 
     // Match old playlist (non-userQueued) entries to `entries` in occurrence
     // order so duplicate tracks and user-queued entries with the same id are
@@ -211,12 +344,10 @@ void PlaybackController::replaceQueue(const QVector<QueueEntry>& entries)
         newByKey[entryKey(entries[j])].append(j);
 
     QVector<int> matchedNew(oldSize, -1);
-    for (auto it = oldByKey.cbegin(); it != oldByKey.cend(); ++it) {
-        const auto found = newByKey.constFind(it.key());
-        if (found == newByKey.cend())
-            continue;
-        const QVector<int>& oldIndices = it.value();
-        const QVector<int>& newIndices = found.value();
+    QSet<int> suppressed;
+    for (auto it = newByKey.cbegin(); it != newByKey.cend(); ++it) {
+        const QVector<int> oldIndices = oldByKey.value(it.key());
+        const QVector<int>& newIndices = it.value();
         QVector<int> chosen;
         if (oldIndices.size() <= newIndices.size()) {
             chosen = oldIndices;
@@ -232,23 +363,25 @@ void PlaybackController::replaceQueue(const QVector<QueueEntry>& entries)
             }
             std::sort(chosen.begin(), chosen.end());
         }
-        for (int k = 0; k < chosen.size(); ++k)
-            matchedNew[chosen[k]] = newIndices[k];
-    }
-
-    // Keep user-queued entries and any unmatched pinned entry right after the
-    // entry they followed (or after the nearest earlier surviving entry).
-    QVector<int> beforeFirst;
-    QVector<QVector<int>> afterNew(newSize);
-    int anchor = -1;
-    for (int i = 0; i < oldSize; ++i) {
-        if (matchedNew[i] >= 0) {
-            anchor = matchedNew[i];
-        } else if (isUserQueued(queue_[i]) || isPinned(i)) {
-            if (anchor < 0)
-                beforeFirst.append(i);
-            else
-                afterNew[anchor].append(i);
+        if (queueEdited_) {
+            // Moving copies must not swap the fresh data matched to them.
+            std::sort(chosen.begin(), chosen.end(), [this](int a, int b) { return queue_[a].uid < queue_[b].uid; });
+        }
+        const auto removed = removedPlaylistEntries_.constFind(it.key());
+        const auto removedEnd
+            = removed == removedPlaylistEntries_.cend() ? 0 : qMin(removed->size(), newIndices.size() - chosen.size());
+        qsizetype removedPos = 0;
+        qsizetype newPos = 0;
+        for (int oldIdx : std::as_const(chosen)) {
+            while (removedPos < removedEnd && (*removed)[removedPos] < queue_[oldIdx].uid) {
+                suppressed.insert(newIndices[newPos++]);
+                ++removedPos;
+            }
+            matchedNew[oldIdx] = newIndices[newPos++];
+        }
+        while (removedPos < removedEnd) {
+            suppressed.insert(newIndices[newPos++]);
+            ++removedPos;
         }
     }
 
@@ -263,16 +396,46 @@ void PlaybackController::replaceQueue(const QVector<QueueEntry>& entries)
     QVector<int> oldToNew(oldSize, -1);
     const auto appendKept = [&](int oldIdx) {
         oldToNew[oldIdx] = int(next.size());
-        next.append(queue_[oldIdx]);
+        const int newIdx = matchedNew[oldIdx];
+        QueueEntry entry = newIdx < 0 ? queue_[oldIdx] : entries[newIdx];
+        entry.uid = queue_[oldIdx].uid;
+        next.append(std::move(entry));
     };
-    for (int oldIdx : beforeFirst)
-        appendKept(oldIdx);
-    for (int j = 0; j < newSize; ++j) {
-        if (oldOfNew[j] >= 0)
-            oldToNew[oldOfNew[j]] = int(next.size());
-        next.append(entries[j]);
-        for (int oldIdx : afterNew[j])
+    if (queueEdited_) {
+        for (int i = 0; i < oldSize; ++i) {
+            if (matchedNew[i] >= 0 || isUserQueued(queue_[i]) || isPinned(i))
+                appendKept(i);
+        }
+        for (int j = 0; j < newSize; ++j) {
+            if (oldOfNew[j] < 0 && !suppressed.contains(j))
+                next.append(newQueueEntry(entries[j]));
+        }
+    } else {
+        // Keep user-queued entries and any unmatched pinned entry right after
+        // the nearest earlier surviving entry in the refreshed playlist.
+        QVector<int> beforeFirst;
+        QVector<QVector<int>> afterNew(newSize);
+        int anchor = -1;
+        for (int i = 0; i < oldSize; ++i) {
+            if (matchedNew[i] >= 0) {
+                anchor = matchedNew[i];
+            } else if (isUserQueued(queue_[i]) || isPinned(i)) {
+                if (anchor < 0)
+                    beforeFirst.append(i);
+                else
+                    afterNew[anchor].append(i);
+            }
+        }
+        for (int oldIdx : beforeFirst)
             appendKept(oldIdx);
+        for (int j = 0; j < newSize; ++j) {
+            if (oldOfNew[j] >= 0)
+                appendKept(oldOfNew[j]);
+            else
+                next.append(newQueueEntry(entries[j]));
+            for (int oldIdx : afterNew[j])
+                appendKept(oldIdx);
+        }
     }
 
     const auto remap = [&](int idx) {
@@ -290,7 +453,9 @@ void PlaybackController::replaceQueue(const QVector<QueueEntry>& entries)
 
     if (shuffleActive()) {
         const int head = hasCurrentTrack() ? index_ : (startingIndex_ >= 0 ? startingIndex_ : awaitedIndex_);
-        if (order_.size() != oldSize) {
+        if (head < 0 && order_.isEmpty()) {
+            // Idle and not shuffled yet (restoreQueue()): it stays so.
+        } else if (order_.size() != oldSize) {
             reshuffle(head);
         } else {
             QVector<int> newOrder;
@@ -303,12 +468,19 @@ void PlaybackController::replaceQueue(const QVector<QueueEntry>& entries)
                     inOrder[mapped] = true;
                 }
             }
-            const int headPos = head >= 0 ? int(newOrder.indexOf(head)) : -1;
-            int tailStart = headPos + 1;
-            while (tailStart < newOrder.size() && isUserQueued(queue_[newOrder[tailStart]]))
-                ++tailStart;
-            for (int i = 0; i < queue_.size(); ++i) {
-                if (!inOrder[i]) {
+            if (queueEdited_) {
+                for (int i = 0; i < queue_.size(); ++i) {
+                    if (!inOrder[i])
+                        newOrder.append(i);
+                }
+            } else {
+                const int headPos = head >= 0 ? int(newOrder.indexOf(head)) : -1;
+                int tailStart = headPos + 1;
+                while (tailStart < newOrder.size() && isUserQueued(queue_[newOrder[tailStart]]))
+                    ++tailStart;
+                for (int i = 0; i < queue_.size(); ++i) {
+                    if (inOrder[i])
+                        continue;
                     const int pos = QRandomGenerator::global()->bounded(tailStart, int(newOrder.size()) + 1);
                     newOrder.insert(pos, i);
                 }
@@ -391,25 +563,21 @@ void PlaybackController::stopAfterFailure()
     }
 }
 
-namespace {
-QString unavailableKey(const QString& sourceId, const QString& trackId) { return sourceId + QChar(0x1f) + trackId; }
-}
-
 void PlaybackController::setUnavailable(const QString& sourceId, const QString& trackId)
 {
-    unavailable_.insert(unavailableKey(sourceId, trackId), QDateTime::currentMSecsSinceEpoch());
+    unavailable_.insert(trackKey(sourceId, trackId), QDateTime::currentMSecsSinceEpoch());
     emit trackUnavailable(sourceId, trackId);
 }
 
 bool PlaybackController::isUnavailable(const QString& sourceId, const QString& trackId) const
 {
-    const auto it = unavailable_.constFind(unavailableKey(sourceId, trackId));
+    const auto it = unavailable_.constFind(trackKey(sourceId, trackId));
     return it != unavailable_.constEnd() && QDateTime::currentMSecsSinceEpoch() - it.value() < kUnavailableForMs;
 }
 
 void PlaybackController::forgetUnavailable(const QString& sourceId, const QString& trackId)
 {
-    if (unavailable_.remove(unavailableKey(sourceId, trackId)) > 0)
+    if (unavailable_.remove(trackKey(sourceId, trackId)) > 0)
         emit trackAvailableAgain(sourceId, trackId);
 }
 
@@ -509,6 +677,11 @@ void PlaybackController::playAt(int index)
     startRetries_ = 0;
     skipStreak_ = 0;
     awaitingRadioTracks_ = false;
+    // A queue restored unshuffled gets its order as it is first played.
+    if (shuffleActive() && order_.size() != queue_.size()) {
+        reshuffle(index);
+        emit playOrderChanged();
+    }
     // Picking another track of the queue is not a skip, whichever way it
     // goes: a skip tells a radio "not this", and the station answers by
     // replacing what's queued. Where the queue stands now the station
@@ -527,18 +700,66 @@ void PlaybackController::startRadio(
     loadRadioQueue(sourceId, stationId, std::move(entries), startIndex);
 }
 
-void PlaybackController::loadRadioQueue(
-    const QString& sourceId, const QString& stationId, QVector<QueueEntry> entries, int startIndex)
+bool PlaybackController::continueAsRadio(const QString& sourceId, const QString& stationId, const QList<Track>& tracks)
 {
+    if (tracks.isEmpty() || !hasCurrentTrack() || startingIndex_ >= 0 || awaitedIndex_ >= 0)
+        return false;
+    QueueEntry current = queue_[index_];
+    if (!current.localInput.isEmpty() || current.sourceId != sourceId || current.track.id != tracks.first().id)
+        return false;
+    resetQueueEdits();
     invalidatePrepared();
     setWaveMode(true);
     awaitingRadioTracks_ = false;
     waveSourceId_ = sourceId;
     waveStationId_ = stationId;
+    // The station's own now, however it was queued before.
+    current.userQueued = false;
+    QVector<QueueEntry> entries { std::move(current) };
+    entries.reserve(tracks.size());
+    for (qsizetype i = 1; i < tracks.size(); ++i)
+        entries.append(newQueueEntry({ sourceId, tracks[i] }));
+    queue_ = std::move(entries);
+    index_ = 0;
+    emit queueChanged();
+    reportCurrentToStation();
+    updatePreloadWindow();
+    resumeCurrent();
+    return true;
+}
+
+void PlaybackController::loadRadioQueue(
+    const QString& sourceId, const QString& stationId, QVector<QueueEntry> entries, int startIndex)
+{
+    resetQueueEdits();
+    invalidatePrepared();
+    setWaveMode(true);
+    awaitingRadioTracks_ = false;
+    waveSourceId_ = sourceId;
+    waveStationId_ = stationId;
+    for (QueueEntry& entry : entries)
+        entry = newQueueEntry(std::move(entry));
     queue_ = std::move(entries);
     emit queueAvailabilityChanged(hasQueue());
     emit queueChanged();
     playIndex(startIndex);
+}
+
+void PlaybackController::restoreQueue(QVector<QueueEntry> entries, const QString& radioSourceId)
+{
+    if (hasQueue() || entries.isEmpty())
+        return;
+    resetQueueEdits();
+    invalidatePrepared();
+    setWaveMode(!radioSourceId.isEmpty());
+    awaitingRadioTracks_ = false;
+    waveSourceId_ = radioSourceId;
+    waveStationId_.clear();
+    for (QueueEntry& entry : entries)
+        entry = newQueueEntry(std::move(entry));
+    queue_ = std::move(entries);
+    emit queueAvailabilityChanged(true);
+    emit queueChanged();
 }
 
 void PlaybackController::attachStation(const QString& sourceId, const QString& stationId, const QList<Track>& tracks)
@@ -548,15 +769,20 @@ void PlaybackController::attachStation(const QString& sourceId, const QString& s
     waveStationId_ = stationId;
     preloader_->retryFailed(sourceId);
     handleTracksAdded(sourceId, TracksAddedParams { stationId, tracks, true });
-    // Where the listener is, which is also what makes the station send
-    // more once little is left after it.
-    Rpc::RpcClient* client = sourceManager_.client(sourceId);
-    if (hasCurrentTrack() && currentSourceId() == sourceId && client != nullptr && client->available()) {
-        const TrackStartedParams started { currentTrack().id, queuedAfter(index_) };
-        sendRadioFeedback(sourceId, [started](Rpc::RpcClient& c) {
-            return Rpc::feedbackTrackStarted(c, started);
-        }).detach();
-    }
+    reportCurrentToStation();
+}
+
+void PlaybackController::reportCurrentToStation()
+{
+    if (awaitsStation() || !hasCurrentTrack() || currentSourceId() != waveSourceId_)
+        return;
+    const Rpc::RpcClient* client = sourceManager_.client(waveSourceId_);
+    if (client == nullptr || !client->available())
+        return;
+    const TrackStartedParams started { currentTrack().id, queuedAfter(index_) };
+    sendRadioFeedback(waveSourceId_, [started](Rpc::RpcClient& c) {
+        return Rpc::feedbackTrackStarted(c, started);
+    }).detach();
 }
 
 void PlaybackController::clearAwaited()
@@ -591,64 +817,49 @@ void PlaybackController::sourceCameUp(const QString& sourceId)
     updatePreloadWindow();
 }
 
-void PlaybackController::enqueueNext(const QString& sourceId, const Track& track)
-{
-    const int inserted = insertNext({ sourceId, track, true });
-    if (!hasCurrentTrack())
-        playIndex(inserted);
-    else
-        updatePreloadWindow();
-}
-
-void PlaybackController::playLocalInput(QueueEntry entry) { playAt(insertNext(std::move(entry))); }
-
-int PlaybackController::insertNext(QueueEntry entry)
+void PlaybackController::insertQueueEntry(QueueEntry entry, int afterIndex, bool playImmediately)
 {
     invalidatePrepared();
     const bool wasEmpty = !hasQueue();
-    const int current = hasCurrentTrack() ? index_ : -1;
-    const int insertPos = current + 1;
+    const bool atEnd = afterIndex < 0;
+    const int insertPos = atEnd ? int(queue_.size()) : afterIndex + 1;
+    entry = newQueueEntry(std::move(entry));
+    const quint64 uid = entry.uid;
     queue_.insert(insertPos, std::move(entry));
+    const auto remap = [insertPos](int i) { return i >= insertPos ? i + 1 : i; };
+    index_ = remap(index_);
+    startingIndex_ = remap(startingIndex_);
+    awaitedIndex_ = remap(awaitedIndex_);
     if (shuffleActive()) {
-        // "Play Next" means next in play order too.
-        for (int& i : order_) {
-            if (i >= insertPos)
-                ++i;
-        }
-        order_.insert(order_.indexOf(current) + 1, insertPos);
+        const qsizetype position = atEnd ? order_.size() : order_.indexOf(afterIndex) + 1;
+        for (int& i : order_)
+            i = remap(i);
+        order_.insert(position, insertPos);
     }
+    const int transition = transitionGeneration_;
     if (wasEmpty)
         emit queueAvailabilityChanged(true);
     emit queueChanged();
-    return insertPos;
-}
-
-void PlaybackController::enqueueAtEnd(const QString& sourceId, const Track& track)
-{
-    invalidatePrepared();
-    const bool wasEmpty = !hasQueue();
-    const bool shouldPlayImmediately = !hasCurrentTrack();
-    queue_.append(QueueEntry { sourceId, track, /*userQueued=*/true });
-    if (shuffleActive())
-        order_.append(queue_.size() - 1);
-    if (wasEmpty)
-        emit queueAvailabilityChanged(true);
-    emit queueChanged();
-    // Play the entry just appended (queue_.size() - 1), not index 0 — stop()
-    // leaves hasCurrentTrack() false without clearing queue_, so index 0
-    // could be a stale leftover entry from before Stop was pressed rather
-    // than the track this call is actually about.
-    if (shouldPlayImmediately)
-        playIndex(queue_.size() - 1);
-    else
-        updatePreloadWindow();
+    // A slot may have picked another track while seeing the new queue.
+    if (playImmediately && transition == transitionGeneration_) {
+        const int index = queueIndexForUid(uid);
+        if (index >= 0) {
+            playAt(index);
+            return;
+        }
+    }
+    updatePreloadWindow();
 }
 
 void PlaybackController::handleTracksAdded(const QString& sourceId, const TracksAddedParams& params)
 {
     if (!waveMode_ || sourceId != waveSourceId_ || params.stationId != waveStationId_)
         return;
+    const bool hadQueue = hasQueue();
     invalidatePrepared();
+    const int lastPinned = qMax(qMax(index_, startingIndex_), awaitedIndex_);
+    const auto wasRemoved
+        = [&](const Track& track) { return removedRadioTracks_.contains(trackKey(sourceId, track.id)); };
     if (params.replaceUpcoming.value_or(false)) {
         // The station recomputed what comes next (docs/protocol.md §7.1):
         // drop the station's own unplayed tracks after the current (or
@@ -660,7 +871,7 @@ void PlaybackController::handleTracksAdded(const QString& sourceId, const Tracks
         // are preloaded, though: the cache may hold many more of the queue
         // (played before, or fetched under a larger setting), and a "not
         // this" must not take that long to show.
-        int keep = qMin(qMax(index_, startingIndex_), int(queue_.size()) - 1);
+        int keep = qMin(lastPinned, int(queue_.size()) - 1);
         const int furthest = keep + radioPreloadDepth_;
         while (keep >= 0 && keep < furthest && keep + 1 < queue_.size()
             && preloader_->isCached(queue_[keep + 1].sourceId, queue_[keep + 1].track.id))
@@ -670,30 +881,35 @@ void PlaybackController::handleTracksAdded(const QString& sourceId, const Tracks
             playedIds.insert(queue_[i].track.id);
         QVector<QueueEntry> userQueued;
         for (int i = keep + 1; i < queue_.size(); ++i) {
-            if (queue_[i].userQueued)
+            if (queue_[i].userQueued) {
                 userQueued.append(queue_[i]);
+                if (queue_[i].sourceId == sourceId)
+                    playedIds.insert(queue_[i].track.id);
+            }
         }
         queue_.resize(keep + 1);
         queue_ += userQueued;
         for (const Track& t : params.tracks) {
-            if (!playedIds.contains(t.id))
-                queue_.append(QueueEntry { sourceId, t });
+            if (!playedIds.contains(t.id) && !wasRemoved(t))
+                queue_.append(newQueueEntry({ sourceId, t }));
         }
     } else {
         // Minus what's already queued to come: the station counts what it
         // has sent, which this queue doesn't follow (see above, and
         // queuedAfter()), so a batch can repeat a track still waiting here.
         QSet<QString> queuedIds;
-        for (int i = qMax(index_, startingIndex_) + 1; i < queue_.size(); ++i)
+        for (int i = lastPinned + 1; i < queue_.size(); ++i)
             queuedIds.insert(queue_[i].track.id);
         for (const Track& t : params.tracks) {
-            if (queuedIds.contains(t.id))
+            if (queuedIds.contains(t.id) || wasRemoved(t))
                 continue;
             queuedIds.insert(t.id);
-            queue_.append(QueueEntry { sourceId, t });
+            queue_.append(newQueueEntry({ sourceId, t }));
         }
     }
     trimRadioQueue();
+    if (hadQueue != hasQueue())
+        emit queueAvailabilityChanged(hasQueue());
     emit queueChanged();
     if (awaitingRadioTracks_ && index_ + 1 < queue_.size()) {
         awaitingRadioTracks_ = false;
@@ -712,7 +928,12 @@ Rpc::Task<void> PlaybackController::playIndexAsync(int index, bool isRetry)
 
     // A slow backend or the redirect preflight must not leave the old track
     // audible after the user has selected a new one.
-    stopForTransition();
+    const QPointer<PlaybackController> alive(this);
+    const int transition = transitionGeneration_ + 1;
+    stopForTransition(index);
+    if (!alive || transition != transitionGeneration_)
+        co_return;
+    index = startingIndex_;
 
     // All downloaded, or on its way already: nothing to ask the source for
     // — which is also what plays with the source or the network gone. A
@@ -726,8 +947,12 @@ Rpc::Task<void> PlaybackController::playIndexAsync(int index, bool isRetry)
             || (!isRetry && preloader_->download(cached.sourceId, cached.track.id) != nullptr)) {
             qCDebug(lcPlayback) << "playing" << cached.track.id << (onDisk ? "from the cache" : "from its download");
             emit loadingChanged(true);
+            if (!alive || transition != transitionGeneration_)
+                co_return;
+            index = startingIndex_;
             playTimeoutTimer_->start(startTimeoutFor(index));
-            becomeCurrent(index, cached, isRetry);
+            startingIndex_ = -1;
+            becomeCurrent(index, queue_[index], isRetry);
             updatePreloadWindow();
             startCurrentAudio(std::nullopt);
             co_return;
@@ -737,6 +962,7 @@ Rpc::Task<void> PlaybackController::playIndexAsync(int index, bool isRetry)
     Rpc::RpcClient* client = sourceManager_.client(queue_[index].sourceId);
     if (client == nullptr || !client->available()) {
         const QString sourceId = queue_[index].sourceId;
+        startingIndex_ = -1;
         // Still starting (or not yet spawned): the track plays when it is
         // up — a tap right after launch isn't lost.
         if (sourceManager_.isStarting(sourceId)) {
@@ -746,6 +972,9 @@ Rpc::Task<void> PlaybackController::playIndexAsync(int index, bool isRetry)
             awaitedTransition_ = transitionGeneration_;
             sourceWaitTimer_->start(kSourceWaitMs);
             emit loadingChanged(true);
+            if (!alive || transition != transitionGeneration_)
+                co_return;
+            updatePreloadWindow();
             sourceManager_.startDeferred(sourceId);
             co_return;
         }
@@ -758,53 +987,45 @@ Rpc::Task<void> PlaybackController::playIndexAsync(int index, bool isRetry)
     // again now rather than waiting on a play that won't come.
     if (reachable_) {
         const QString sourceId = queue_[index].sourceId;
-        const QPointer<PlaybackController> guard(this);
-        const int transition = transitionGeneration_;
-        startingIndex_ = index; // holds the queue still (see trimRadioQueue())
         emit loadingChanged(true);
+        if (!alive || transition != transitionGeneration_)
+            co_return;
         const bool reachable = co_await reachable_(sourceId);
-        if (!guard || transition != transitionGeneration_)
+        if (!alive || transition != transitionGeneration_)
             co_return;
         index = startingIndex_;
-        startingIndex_ = -1;
         if (!reachable) {
+            startingIndex_ = -1;
             emit loadingChanged(false);
             goOnOffline(index, sourceId);
             co_return;
         }
         client = sourceManager_.client(sourceId);
         if (client == nullptr || !client->available()) {
+            startingIndex_ = -1;
             emit loadingChanged(false);
             reportError(sourceId, QStringLiteral("unavailable"), QStringLiteral("Source is unavailable"));
             co_return;
         }
     }
 
-    // By value, not const&: queue_ is a QVector, and handleTracksAdded()
-    // (driven by a radio/tracksAdded notification that can arrive at any
-    // time — including while this coroutine is suspended at the co_await
-    // below) appends to it, which can reallocate the backing storage and
-    // dangle a reference into it. That's exactly the failure this used to
-    // have: playback.play still succeeds (it only needs entry.track.id,
-    // read before the suspension) and the actual audio plays fine (that
-    // comes from a separate track/streamReady notification, not from
-    // `entry`), but trackChanged(entry.track, ...) below — which drives the
-    // hero panel's title/cover — could fire with a dangling QueueEntry,
-    // showing garbage or blank metadata for a track that's audibly playing.
-    const QueueEntry entry = queue_[index];
-    const QPointer<PlaybackController> alive(this);
-    const int transition = transitionGeneration_;
+    // Queue edits and refreshes remap startingIndex_ during either wait.
+    // Keep the request data by value and read the current metadata on success.
+    const QString sourceId = queue_[index].sourceId;
+    const PlayParams params { queue_[index].track.id };
     const int id = client->allocateRequestId();
     latestRequestId_ = id;
-    latestRequestSourceId_ = entry.sourceId;
-    startingIndex_ = index;
+    latestRequestSourceId_ = sourceId;
     emit loadingChanged(true);
-    playTimeoutTimer_->start(startTimeoutFor(index));
+    if (!alive || transition != transitionGeneration_)
+        co_return;
+    playTimeoutTimer_->start(startTimeoutFor(startingIndex_));
     // Whatever was downloading for the old track makes way now.
     updatePreloadWindow();
+    if (!alive || transition != transitionGeneration_ || id != latestRequestId_)
+        co_return;
 
     try {
-        PlayParams params { entry.track.id };
         co_await client->callWithId<PlayResult>(id, QStringLiteral("playback.play"), params.toJson(), 5000);
     } catch (const Rpc::RpcCallException& e) {
         if (!alive)
@@ -822,11 +1043,11 @@ Rpc::Task<void> PlaybackController::playIndexAsync(int index, bool isRetry)
             const QString message = QString::fromStdString(e.error().message.toStdString());
             const bool blocked = e.error().data.value(QStringLiteral("reason")).toString() == QStringLiteral("blocked");
             if (blocked)
-                preloader_->block(entry.sourceId, message);
+                preloader_->block(sourceId, message);
             if (e.isOffline())
-                goOnOffline(index, entry.sourceId);
+                goOnOffline(index, sourceId);
             else
-                reportError(entry.sourceId, blocked ? QStringLiteral("blocked") : QStringLiteral("rejected"), message);
+                reportError(sourceId, blocked ? QStringLiteral("blocked") : QStringLiteral("rejected"), message);
         }
         co_return;
     }
@@ -839,11 +1060,11 @@ Rpc::Task<void> PlaybackController::playIndexAsync(int index, bool isRetry)
 
     index = startingIndex_;
     startingIndex_ = -1;
-    becomeCurrent(index, entry, isRetry);
+    becomeCurrent(index, queue_[index], isRetry);
     if (earlyStreamReady_) {
         const StreamReadyParams ready = *earlyStreamReady_;
         earlyStreamReady_.reset();
-        handleStreamReady(entry.sourceId, ready);
+        handleStreamReady(sourceId, ready);
     }
     if (earlyTrackError_) {
         const auto error = *earlyTrackError_;
@@ -869,7 +1090,7 @@ void PlaybackController::goOnOffline(int index, const QString& sourceId)
     reportError(sourceId, QStringLiteral("offline"), tr("No network connection, and no downloaded track follows"));
 }
 
-void PlaybackController::becomeCurrent(int index, const QueueEntry& entry, bool isRetry)
+void PlaybackController::becomeCurrent(int index, QueueEntry entry, bool isRetry)
 {
     const bool wasCurrentTrack = hasCurrentTrack();
     index_ = index;
@@ -877,14 +1098,16 @@ void PlaybackController::becomeCurrent(int index, const QueueEntry& entry, bool 
         playReported_ = false;
     // The queue may have grown while playback.play was in flight; the
     // trim waited for it (see trimRadioQueue()).
-    trimRadioQueue();
+    const bool trimmed = trimRadioQueue();
     lastKnownPositionMs_ = 0;
+    if (trimmed)
+        emit queueChanged();
     if (!wasCurrentTrack)
         emit currentTrackAvailabilityChanged(true);
     if (waveMode_) {
         Rpc::RpcClient* client = sourceManager_.client(entry.sourceId);
         if (client != nullptr && client->available()) {
-            const TrackStartedParams started { entry.track.id, queuedAfter(index) };
+            const TrackStartedParams started { entry.track.id, queuedAfter(index_) };
             sendRadioFeedback(entry.sourceId, [started](Rpc::RpcClient& c) {
                 return Rpc::feedbackTrackStarted(c, started);
             }).detach();
@@ -952,7 +1175,13 @@ void PlaybackController::startCurrentAudio(const std::optional<StreamDescriptor>
         return;
     }
     if (StreamDownload* download = preloader_->download(entry.sourceId, entry.track.id)) {
-        audioPlayer_->play(download, title);
+        audioPlayer_->play(download, title,
+            [this, source = entry.sourceId, track = entry.track.id]() -> AudioPlayer::DecodeSource {
+                const QString cached = preloader_->readyUrl(source, track);
+                return cached.isEmpty()
+                    ? AudioPlayer::DecodeSource { { }, preloader_->download(source, track) }
+                    : AudioPlayer::DecodeSource { cached, { } };
+            });
         return;
     }
     if (stream) {
@@ -1098,7 +1327,9 @@ int PlaybackController::stepFrom(int delta)
             reshuffle(-1);
             if (count > 1 && order_.first() == index_)
                 std::swap(order_[0], order_[count - 1]);
-            return order_.first();
+            const quint64 firstUid = queue_[order_.first()].uid;
+            emit playOrderChanged();
+            return queueIndexForUid(firstUid);
         }
         return order_.last();
     }
@@ -1126,6 +1357,7 @@ void PlaybackController::setShuffle(bool on)
 {
     if (shuffle_ == on)
         return;
+    const bool wasActive = shuffleActive();
     shuffle_ = on;
     if (shuffleActive())
         reshuffle(index_); // the rest of the list shuffled after what's playing
@@ -1133,6 +1365,8 @@ void PlaybackController::setShuffle(bool on)
         order_.clear();
     invalidatePrepared();
     updatePreloadWindow();
+    if (wasActive != shuffleActive())
+        emit playOrderChanged();
     emit playModeChanged();
 }
 
@@ -1203,14 +1437,16 @@ int PlaybackController::fillRadioFromCache(int from)
 {
     if (!waveMode_ || !offlineRadio_ || filledFromCache_ || from < 0 || from >= queue_.size())
         return -1;
-    const QList<Track> tracks = offlineRadio_(waveSourceId_, kOfflineRadioBatch);
+    QList<Track> tracks = offlineRadio_(waveSourceId_, kOfflineRadioBatch);
+    tracks.removeIf(
+        [this](const Track& track) { return removedRadioTracks_.contains(trackKey(waveSourceId_, track.id)); });
     if (tracks.isEmpty())
         return -1;
     filledFromCache_ = true;
     qCInfo(lcPlayback) << "the radio goes on with" << tracks.size() << "downloaded tracks";
     invalidatePrepared();
     for (const Track& track : tracks)
-        queue_.append(QueueEntry { waveSourceId_, track });
+        queue_.append(newQueueEntry({ waveSourceId_, track }));
     // The trim drops from the front: `from` moves with it.
     const int before = index_;
     trimRadioQueue();
@@ -1291,16 +1527,22 @@ void PlaybackController::togglePause()
         emit halted();
 }
 
+void PlaybackController::resumeCurrent()
+{
+    if (!playing_ && !isStarting() && !playTimeoutTimer_->isActive())
+        togglePause();
+}
+
 void PlaybackController::stop()
 {
     dropCurrentTrack();
     emit halted();
 }
 
-void PlaybackController::dropCurrentTrack()
+void PlaybackController::dropCurrentTrack(bool immediate)
 {
     reportPlayed();
-    stopForTransition();
+    stopForTransition(-1, immediate);
     // Discards any in-flight playback.play this stop() interrupts —
     // without this, a track/streamReady that arrives after index_ is
     // reset below would pass handleStreamReady()'s requestId check (it's
@@ -1319,17 +1561,23 @@ void PlaybackController::dropCurrentTrack()
     updatePreloadWindow();
 }
 
-void PlaybackController::stopForTransition()
+void PlaybackController::stopForTransition(int nextStartingIndex, bool immediate)
 {
     preparedStartPending_ = false;
     reloadOnResume_ = false;
     ++transitionGeneration_;
-    invalidatePrepared();
-    audioPlayer_->stop();
+    if (immediate) {
+        // AudioPlayer drops pending loads itself before stopping mpv.
+        preparedIndex_ = -1;
+        preparedReady_ = false;
+    } else {
+        invalidatePrepared();
+    }
+    audioPlayer_->stop(immediate);
     playTimeoutTimer_->stop();
     clearAwaited();
     latestRequestId_ = -1;
-    startingIndex_ = -1;
+    startingIndex_ = nextStartingIndex;
     earlyStreamReady_.reset();
     earlyTrackError_.reset();
     currentStream_.reset();
@@ -1356,25 +1604,33 @@ void PlaybackController::invalidatePrepared()
     audioPlayer_->clearPrepared();
 }
 
-void PlaybackController::trimRadioQueue()
+bool PlaybackController::trimRadioQueue()
 {
-    // While a track is starting, playIndexAsync() holds its index across a
-    // suspension: shifting the queue now would make it land on another track.
+    // Once the starting track becomes current, it can anchor the trim.
     if (!waveMode_ || startingIndex_ >= 0 || index_ < 0)
-        return;
-    const int drop = qMin(int(queue_.size()) - kMaxRadioQueue, index_);
+        return false;
+    const int firstPinned = awaitedIndex_ < 0 ? index_ : qMin(index_, awaitedIndex_);
+    const int drop = qMin(int(queue_.size()) - kMaxRadioQueue, firstPinned);
     if (drop <= 0)
-        return;
+        return false;
     invalidatePrepared();
     queue_.remove(0, drop);
     index_ -= drop;
+    if (awaitedIndex_ >= 0)
+        awaitedIndex_ -= drop;
+    return true;
+}
+
+int PlaybackController::playOrderHead() const
+{
+    return startingIndex_ >= 0 ? startingIndex_ : (awaitedIndex_ >= 0 ? awaitedIndex_ : index_);
 }
 
 void PlaybackController::updatePreloadWindow()
 {
     // While a track is starting it is already the one that matters: the
     // old one's downloads would only get in its way.
-    const int head = startingIndex_ >= 0 ? startingIndex_ : index_;
+    const int head = playOrderHead();
     if (head < 0 || head >= queue_.size()) {
         preloader_->setWindow({ });
         return;

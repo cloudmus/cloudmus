@@ -4,14 +4,18 @@
 #include <QListView>
 #include <QPushButton>
 #include <QTemporaryDir>
+#include <QScopeGuard>
 #include <QTest>
 
 #include "Analytics.h"
 #include "AuthStates.h"
 #include "Caching.h"
+#include "Core.h"
 #include "CoverArtCache.h"
 #include "Downloads.h"
 #include "FakeBackend.h"
+#include "Fonts.h"
+#include "Languages.h"
 #include "Messages.h"
 #include "PlaybackController.h"
 #include "Preload.h"
@@ -20,8 +24,11 @@
 #include "SettingsDialog.h"
 #include "SourceManager.h"
 #include "SourceSession.h"
+#include "Spacing.h"
 #include "TestSupport.h"
 #include "TrackStates.h"
+#include "Translator.h"
+#include "Typography.h"
 
 namespace Tests {
 
@@ -47,7 +54,7 @@ private:
     void open(Ui::SettingsDialog::ApplyMode mode)
     {
         dialog_ = std::make_unique<Ui::SettingsDialog>(*settings_, *analytics_, *sourceManager_,
-            *downloads_, *preload_, *caching_, *hotkeys_, nullptr, QString(), mode);
+            *downloads_, *preload_, *caching_, *hotkeys_, core_->remoteControl(), nullptr, QString(), mode);
         // The first page is built only once shown (Settings::PageStack).
         dialog_->show();
         QTRY_VERIFY(notificationCheck() != nullptr);
@@ -57,7 +64,8 @@ private:
     void openAt(const QString& id)
     {
         dialog_ = std::make_unique<Ui::SettingsDialog>(*settings_, *analytics_, *sourceManager_, *downloads_,
-            *preload_, *caching_, *hotkeys_, nullptr, id, Ui::SettingsDialog::ApplyMode::Instant);
+            *preload_, *caching_, *hotkeys_, core_->remoteControl(), nullptr, id,
+            Ui::SettingsDialog::ApplyMode::Instant);
         dialog_->show();
     }
 
@@ -102,6 +110,8 @@ private:
     std::unique_ptr<ViewModel::Preload> preload_;
     std::unique_ptr<ViewModel::Caching> caching_;
     std::unique_ptr<Hotkeys::Registry> hotkeys_;
+    // Only for its RemoteControl, which the dialog's page shows.
+    std::unique_ptr<App::Core> core_;
     std::unique_ptr<Ui::SettingsDialog> dialog_;
 
 private slots:
@@ -121,11 +131,13 @@ private slots:
         preload_ = std::make_unique<ViewModel::Preload>(*playback_, *settings_);
         caching_ = std::make_unique<ViewModel::Caching>(*playback_, coverArtCache_, *settings_);
         hotkeys_ = std::make_unique<Hotkeys::Registry>(*settings_);
+        core_ = std::make_unique<App::Core>();
     }
 
     void cleanup()
     {
         dialog_.reset();
+        core_.reset();
         hotkeys_.reset();
         caching_.reset();
         preload_.reset();
@@ -148,6 +160,20 @@ private slots:
         // the dialog's debounced apply has run.
         QVERIFY(settings_->trackNotifications() != wanted);
         QTRY_COMPARE(settings_->trackNotifications(), wanted);
+    }
+
+    void holidayMoodIsOfferedOnlyInSeason()
+    {
+        const auto cleanup = qScopeGuard([]() { qputenv("CLOUDMUS_HOLIDAY", "0"); });
+        for (const bool season : { false, true }) {
+            qputenv("CLOUDMUS_HOLIDAY", season ? "1" : "0");
+            openAt(QStringLiteral("interface"));
+            // Built once shown.
+            QTRY_VERIFY(dialog_->findChild<QCheckBox*>(QStringLiteral("holidayMood")) != nullptr);
+            auto* check = dialog_->findChild<QCheckBox*>(QStringLiteral("holidayMood"));
+            QCOMPARE(check->isVisible(), season);
+            QVERIFY(check->isChecked());
+        }
     }
 
     void closingSavesWhatIsStillPending()
@@ -210,6 +236,42 @@ private slots:
     {
         openAt(QStringLiteral("privacy"));
         QTRY_COMPARE(sidebar()->currentIndex().data().toString(), QStringLiteral("Privacy"));
+    }
+
+    void opensAtTheRemotePage()
+    {
+        openAt(QStringLiteral("remote"));
+        QTRY_COMPARE(sidebar()->currentIndex().data().toString(), QStringLiteral("Remote and speakers"));
+    }
+
+    // In every language: the sidebar widens for a long one, up to a point.
+    void theRemotePagesTitleFitsTheSidebar_data()
+    {
+        QTest::addColumn<QString>("code");
+        for (const I18n::Language& language : I18n::supportedLanguages())
+            QTest::newRow(qPrintable(language.code)) << language.code;
+    }
+    void theRemotePagesTitleFitsTheSidebar()
+    {
+        QFETCH(QString, code);
+        // In the app's own font: the system's may be wider.
+        Theme::registerApplicationFonts();
+        I18n::Catalog catalog;
+        if (code != QLatin1String("en"))
+            QVERIFY(catalog.load(QStringLiteral("cloudmus_%1.qm").arg(code), QStringLiteral(":/i18n")));
+        qApp->installTranslator(&catalog);
+        const auto remove = qScopeGuard([&]() { qApp->removeTranslator(&catalog); });
+        openAt(QStringLiteral("remote"));
+        QTRY_VERIFY(sidebar()->currentIndex().isValid());
+        const QString title = sidebar()->currentIndex().data().toString();
+        QCOMPARE(title != QStringLiteral("Remote and speakers"), code != QLatin1String("en"));
+        QFont font = Theme::font(Theme::TextStyle::Body);
+        font.setWeight(QFont::DemiBold);
+        // The icon and the gaps around it: NavItemDelegate.
+        const int room = sidebar()->visualRect(sidebar()->currentIndex()).width() - 16 - 3 * Theme::Spacing::space2;
+        QVERIFY2(QFontMetrics(font).horizontalAdvance(title) <= room, qPrintable(title));
+        if (const QString dir = qEnvironmentVariable("CLOUDMUS_REMOTE_SHOTS"); !dir.isEmpty())
+            dialog_->grab().save(dir + QStringLiteral("/settings-") + code + QStringLiteral(".png"));
     }
 
     // A proxy just added has no host yet: it waits for one, and doesn't

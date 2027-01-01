@@ -51,20 +51,20 @@ public:
     }
 
     // A WAV of silence: something mpv plays, and nobody hears.
-    static QByteArray silence(int seconds)
+    static QByteArray silence(int seconds, quint32 rate = 8000, quint16 channels = 1)
     {
-        const quint32 samples = 8000 * quint32(seconds);
+        const quint32 bytes = rate * quint32(seconds) * channels * 2;
         QByteArray wave;
         QDataStream stream(&wave, QIODevice::WriteOnly);
         stream.setByteOrder(QDataStream::LittleEndian);
         stream.writeRawData("RIFF", 4);
-        stream << quint32(36 + samples * 2);
+        stream << quint32(36 + bytes);
         stream.writeRawData("WAVEfmt ", 8);
-        stream << quint32(16) << quint16(1) << quint16(1) << quint32(8000) << quint32(16000) << quint16(2)
-               << quint16(16);
+        stream << quint32(16) << quint16(1) << channels << rate << quint32(rate * channels * 2)
+               << quint16(channels * 2) << quint16(16);
         stream.writeRawData("data", 4);
-        stream << quint32(samples * 2);
-        return wave + QByteArray(samples * 2, '\0');
+        stream << bytes;
+        return wave + QByteArray(bytes, '\0');
     }
 
     // Answers the requests for `path` that were held back, and stops
@@ -86,6 +86,8 @@ public:
     QSet<QString> held;
     // These answer 403.
     QSet<QString> forbidden;
+    // These answer 302 Found to the given Location.
+    QHash<QString, QByteArray> redirects;
     // The next answer for the path stops after this many body bytes, the
     // connection left open.
     QHash<QString, qint64> stallAfter;
@@ -129,6 +131,12 @@ private:
 
     void answer(QTcpSocket* socket, const QString& path, qint64 start, qint64 end)
     {
+        if (redirects.contains(path)) {
+            socket->write("HTTP/1.1 302 Found\r\nLocation: " + redirects.value(path)
+                + "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            socket->disconnectFromHost();
+            return;
+        }
         if (forbidden.contains(path)) {
             socket->write("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
             socket->disconnectFromHost();

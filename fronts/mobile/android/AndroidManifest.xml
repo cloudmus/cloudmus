@@ -11,14 +11,21 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <!-- SignInService: kept while a sign-in's code is confirmed in a browser. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- MicrophoneService: keeping the speakers in step with the screen off. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
 
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <!-- Adjusting the speakers in the room by their chirps (Microphones);
+         asked for when that is started. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <!-- Installing an update the app downloaded (the GitHub build only:
          fronts/mobile/CMakeLists.txt, CLOUDMUS_ANDROID_DISTRIBUTION). -->
     <!-- %%CLOUDMUS_INSTALL_PERMISSION%% -->
@@ -32,9 +39,6 @@
         <package android:name="app.cloudmus.signin" />
         <provider android:authorities="androidx.car.app.connection" />
         <provider android:authorities="media" />
-        <intent>
-            <action android:name="android.intent.action.OPEN_DOCUMENT_TREE" />
-        </intent>
     </queries>
 
     <supports-screens
@@ -153,6 +157,14 @@
             android:name="app.cloudmus.mobile.SignInService"
             android:process=":playback"
             android:foregroundServiceType="dataSync"
+            android:exported="false" />
+
+        <!-- The microphone with the screen off, while the speakers are kept in
+             step by it: see MicrophoneService (mediaPlayback: its way out). -->
+        <service
+            android:name="app.cloudmus.mobile.MicrophoneService"
+            android:process=":playback"
+            android:foregroundServiceType="microphone|mediaPlayback"
             android:exported="false" />
 
         <!-- Covers for a media browser in another app: see CoverProvider. -->

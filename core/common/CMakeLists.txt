@@ -1,10 +1,15 @@
 # cloudmus-common: the few pieces that need Qt Core/Gui alone — the language
-# (I18n), the About data, the introduction (Intro), the cover art (reading, fitting, the aura), QR
+# (I18n), the About data, the introduction (Intro and its embedded Lottie files),
+# Lottie rendering (Lottie), the cover art (reading, fitting, the aura), QR
 # codes (Qr) and saving power (Power). Linked by cloudmus-core, and by the mobile front's UI process on
 # its own, which has none of the core.
 # Expects from the including project: C++20, AUTOMOC, the Qt6 Core and Gui
 # targets.
+add_subdirectory(../third_party/thorvg thorvg)
+
 add_library(cloudmus-common STATIC
+    ../src/Lottie/Animation.h
+    ../src/Lottie/Animation.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Power/PowerSaver.h
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Power/PowerSaver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Power/AmbientClock.h
@@ -13,6 +18,14 @@ add_library(cloudmus-common STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Power/PlaybackSampler.cpp
 
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Loader/LoaderStyle.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Swipe/SwipeOut.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Holiday/Season.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Holiday/Season.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Holiday/Snowfall.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Holiday/Snowfall.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Holiday/Snow.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Holiday/Snow.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Files/AudioFiles.h
 
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/I18n/Languages.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/I18n/Languages.h
@@ -24,9 +37,8 @@ add_library(cloudmus-common STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Covers/ImageCaption.h
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Covers/MeshAura.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Covers/MeshAura.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/About/Licenses.h
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/About/People.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Intro/Art.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Intro/Art.h
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Intro/Slides.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Intro/Slides.h
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Qr/QrPicture.cpp
@@ -36,6 +48,10 @@ add_library(cloudmus-common STATIC
 target_include_directories(cloudmus-common PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Power
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Loader
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Swipe
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Holiday
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Lottie
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/Files
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/I18n
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Covers
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/About
@@ -43,8 +59,19 @@ target_include_directories(cloudmus-common PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/Qr
 )
 target_include_directories(cloudmus-common PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/qrcodegen)
-target_link_libraries(cloudmus-common PUBLIC Qt6::Core Qt6::Gui)
+target_link_libraries(cloudmus-common PUBLIC Qt6::Core Qt6::Gui PRIVATE cloudmus-thorvg)
 set_target_properties(cloudmus-common PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+set(_intro_dir ${CMAKE_CURRENT_SOURCE_DIR}/../resources/intro)
+qt_add_resources(cloudmus-common "cloudmus_intro" PREFIX "/intro" BASE ${_intro_dir} FILES
+    ${_intro_dir}/logo.json
+    ${_intro_dir}/sources.json
+    ${_intro_dir}/wave.json
+    ${_intro_dir}/offline-computer.json
+    ${_intro_dir}/offline-phone.json
+    ${_intro_dir}/start-computer.json
+    ${_intro_dir}/start-phone.json
+)
 
 
 # The texts of both fronts and the core: ../translations/cloudmus_<code>.ts, one

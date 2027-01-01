@@ -2,8 +2,10 @@
 
 #include "Sources.h"
 
+#include <QSet>
 #include <QUrl>
 
+#include <algorithm>
 #include <utility>
 
 #include "Caching.h"
@@ -32,6 +34,7 @@ void TrackListModel::setTracks(const QString& sourceId, const QList<Track>& trac
     tracks_ = QVector<Track>(tracks.begin(), tracks.end());
     mixedSourceIds_.clear();
     playedAt_.clear();
+    queueUids_.clear();
     mixedSource_ = false;
     endResetModel();
 }
@@ -43,6 +46,7 @@ void TrackListModel::setMixedSourceTracks(const QList<MixedSourceEntry>& entries
     tracks_.clear();
     mixedSourceIds_.clear();
     playedAt_.clear();
+    queueUids_.clear();
     tracks_.reserve(entries.size());
     mixedSourceIds_.reserve(entries.size());
     playedAt_.reserve(entries.size());
@@ -104,6 +108,127 @@ void TrackListModel::updateMixedSourceTracks(const QList<MixedSourceEntry>& entr
         endInsertRows();
     }
 
+    refreshMixedSourceTracks(entries);
+}
+
+void TrackListModel::updateQueueTracks(const QList<MixedSourceEntry>& entries)
+{
+    mixedSource_ = true;
+    QSet<quint64> incoming;
+    for (const auto& entry : entries)
+        incoming.insert(entry.uid);
+
+    if (queueUids_.isEmpty() && !tracks_.isEmpty())
+        queueUids_.fill(0, tracks_.size());
+    adoptRows(entries);
+
+    for (int last = int(queueUids_.size()) - 1; last >= 0;) {
+        if (incoming.contains(queueUids_[last])) {
+            --last;
+            continue;
+        }
+        int first = last;
+        while (first > 0 && !incoming.contains(queueUids_[first - 1]))
+            --first;
+        const int count = last - first + 1;
+        beginRemoveRows({}, first, last);
+        tracks_.remove(first, count);
+        mixedSourceIds_.remove(first, count);
+        playedAt_.remove(first, count);
+        queueUids_.remove(first, count);
+        endRemoveRows();
+        last = first - 1;
+    }
+
+    const auto move = [this](int from, int to) {
+        beginMoveRows({}, from, from, {}, to > from ? to + 1 : to);
+        tracks_.move(from, to);
+        mixedSourceIds_.move(from, to);
+        playedAt_.move(from, to);
+        queueUids_.move(from, to);
+        endMoveRows();
+    };
+
+    QList<quint64> retained;
+    const QSet<quint64> existing(queueUids_.cbegin(), queueUids_.cend());
+    for (const auto& entry : entries) {
+        if (existing.contains(entry.uid))
+            retained.append(entry.uid);
+    }
+    // One entry moved by hand, down or up: a move of that row alone.
+    if (const auto mismatch = std::mismatch(queueUids_.cbegin(), queueUids_.cend(), retained.cbegin());
+        mismatch.first != queueUids_.cend()) {
+        const int first = int(mismatch.first - queueUids_.cbegin());
+        const int down = int(retained.indexOf(queueUids_[first], first));
+        const int up = int(queueUids_.indexOf(retained[first], first));
+        auto moved = queueUids_;
+        moved.move(first, down);
+        if (moved == retained) {
+            move(first, down);
+        } else {
+            moved = queueUids_;
+            moved.move(up, first);
+            if (moved != retained) {
+                // Shuffled: thousands of moves, each a packet to the mobile
+                // front's other process, would say no more than a reset.
+                setMixedSourceTracks(entries);
+                for (const auto& entry : entries)
+                    queueUids_.append(entry.uid);
+                return;
+            }
+            move(up, first);
+        }
+    }
+
+    for (int first = 0; first < entries.size();) {
+        if (existing.contains(entries[first].uid)) {
+            ++first;
+            continue;
+        }
+        int end = first + 1;
+        while (end < entries.size() && !existing.contains(entries[end].uid))
+            ++end;
+        beginInsertRows({}, first, end - 1);
+        for (int row = first; row < end; ++row) {
+            const auto& entry = entries[row];
+            tracks_.insert(row, entry.track);
+            mixedSourceIds_.insert(row, entry.sourceId);
+            playedAt_.insert(row, entry.playedAt);
+            queueUids_.insert(row, entry.uid);
+        }
+        endInsertRows();
+        first = end;
+    }
+    refreshMixedSourceTracks(entries);
+}
+
+void TrackListModel::adoptRows(const QList<MixedSourceEntry>& entries)
+{
+    // The tracks listed before there was a queue become its entries: those at
+    // the start and the end that are the same stay the rows they were, for a
+    // view not to lose its place as playback starts.
+    if (queueUids_.isEmpty()
+        || std::any_of(queueUids_.cbegin(), queueUids_.cend(), [](quint64 uid) { return uid != 0; }))
+        return;
+    const auto same = [this, &entries](int row, int entry) {
+        return tracks_[row].id == entries[entry].track.id && sourceIdAt(row) == entries[entry].sourceId;
+    };
+    const int rows = int(tracks_.size());
+    const int size = int(entries.size());
+    int head = 0;
+    for (; head < rows && head < size && same(head, head); ++head)
+        queueUids_[head] = entries[head].uid;
+    int tail = 0;
+    for (; tail < rows - head && tail < size - head && same(rows - 1 - tail, size - 1 - tail); ++tail)
+        queueUids_[rows - 1 - tail] = entries[size - 1 - tail].uid;
+    if (head > 0)
+        emit dataChanged(index(0), index(head - 1));
+    if (tail > 0)
+        emit dataChanged(index(rows - tail), index(rows - 1));
+}
+
+void TrackListModel::refreshMixedSourceTracks(const QList<MixedSourceEntry>& entries)
+{
     // The rows kept: told of only if there's something new to show on them.
     for (int row = 0; row < tracks_.size(); ++row) {
         const Track& fresh = entries[row].track;
@@ -163,6 +288,7 @@ void TrackListModel::clear()
     tracks_.clear();
     mixedSourceIds_.clear();
     playedAt_.clear();
+    queueUids_.clear();
     mixedSource_ = false;
     endResetModel();
 }

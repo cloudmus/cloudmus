@@ -4,7 +4,8 @@ import QtQuick.Controls.impl
 import QtQuick.Layouts
 
 // About CloudMus, as the desktop's About dialog (Ui::AboutDialog): the logo,
-// name and version, where the project lives, and its authors and license.
+// name and version, where the project lives, and its tabs: updates, What's New
+// and the introduction; the people; what it's made with; the license.
 // The logo and the clouds behind move with what plays.
 Page {
     id: page
@@ -16,12 +17,20 @@ Page {
     // The version tapped five times in a row: Developer tools are shown in
     // Settings (Main.qml's uiSettings.developerTools).
     signal developerToolsRequested()
+    signal checkForUpdatesRequested()
+    // The page of the update already known.
+    signal updateRequested()
+    signal whatsNewRequested()
+    signal introRequested()
 
+    readonly property QtObject updates: backend ? backend.updateScreen : null
+    // A check's outcome has been told here (one still under way is a toast's).
+    StackView.onRemoved: if (updates && updates.checking !== true) updates.clearCheck()
 
     readonly property QtObject pulse: backend ? backend.pulse : null
-    // 0: Authors, 1: Contributors, 2: Technologies, 3: License.
+    // 0: Overview, 1: Authors, 2: Technologies, 3: License.
     property int tab: 0
-    readonly property var _panes: [authorsPane, contributorsPane, technologiesPane, licensePane]
+    readonly property var _panes: [overviewPane, authorsPane, technologiesPane, licensePane]
     // A tab has been switched to: from then on the panes' room follows them
     // smoothly, not on the first show.
     property bool _panesMoved: false
@@ -264,11 +273,11 @@ Page {
                     spacing: Theme.spacing
                     Repeater {
                         id: tabRepeater
-                        model: [qsTr("Authors"), qsTr("Contributors"), qsTr("Technologies"), qsTr("License")]
+                        model: [qsTr("Overview"), qsTr("Authors"), qsTr("Technologies"), qsTr("License")]
                         delegate: Chip {
                             required property int index
                             required property string modelData
-                            objectName: ["authorsTab", "contributorsTab", "technologiesTab", "licenseTab"][index]
+                            objectName: ["overviewTab", "authorsTab", "technologiesTab", "licenseTab"][index]
                             text: modelData
                             checked: page.tab === index
                             onClicked: page.select(index)
@@ -297,25 +306,74 @@ Page {
                     NumberAnimation { duration: Theme.durationPage; easing.type: Easing.OutCubic }
                 }
 
+                TabPane {
+                    id: overviewPane
+                    objectName: "overview"
+                    index: 0
+                    SettingsGroup {
+                        Layout.fillWidth: true
+                        SettingsRow {
+                            objectName: "aboutUpdates"
+                            readonly property bool known: page.updates !== null && page.updates.available === true
+                            shown: page.updates !== null
+                            enabled: page.updates !== null && page.updates.checking !== true
+                            iconSource: "qrc:/icons/upgrade.svg"
+                            text: known ? qsTr("Update to %1").arg(page.updates.version) : qsTr("Check for updates")
+                            subtitle: page.updates ? page.updates.status : ""
+                            chevron: known
+                            onClicked: known ? page.updateRequested() : page.checkForUpdatesRequested()
+                        }
+                        SettingsRow {
+                            objectName: "aboutWhatsNew"
+                            shown: page.backend !== null && page.backend.highlightsScreen !== null
+                            iconSource: "qrc:/icons/star.svg"
+                            text: qsTr("What's New")
+                            subtitle: qsTr("What this version has brought")
+                            onClicked: page.whatsNewRequested()
+                        }
+                        SettingsRow {
+                            objectName: "aboutIntro"
+                            iconSource: "qrc:/icons/info.svg"
+                            text: qsTr("Introduction")
+                            subtitle: qsTr("A short tour of CloudMus")
+                            onClicked: page.introRequested()
+                        }
+                    }
+                }
+
                 // A card each, one under another: the page's column is narrow
-                // for two side by side even on a head unit.
-                component People: Repeater {
-                    delegate: PersonCard {
-                        required property var modelData
-                        person: modelData
+                // for two side by side even on a head unit. The page scrolls,
+                // however many they are.
+                component People: ColumnLayout {
+                    id: people
+                    property string title
+                    property var list: []
+                    Layout.fillWidth: true
+                    spacing: Theme.spacing
+                    SectionHeading { text: people.title }
+                    Repeater {
+                        model: people.list
+                        delegate: PersonCard {
+                            required property var modelData
+                            person: modelData
+                        }
                     }
                 }
                 TabPane {
                     id: authorsPane
-                    objectName: "authors"
-                    index: 0
-                    People { model: page.platform ? page.platform.authors : [] }
-                }
-                TabPane {
-                    id: contributorsPane
-                    objectName: "contributors"
+                    objectName: "people"
                     index: 1
-                    People { model: page.platform ? page.platform.contributors : [] }
+                    spacing: Theme.padding * 1.5
+                    People {
+                        objectName: "authors"
+                        title: qsTr("Authors")
+                        list: page.platform ? page.platform.authors : []
+                    }
+                    People {
+                        objectName: "contributors"
+                        title: qsTr("Contributors")
+                        list: page.platform ? page.platform.contributors : []
+                    }
                 }
 
                 // The AI agents that wrote code for it, and what it's made with,
@@ -337,6 +395,8 @@ Page {
                               what: qsTr("The interface, on the desktop and on phones") },
                             { logo: "qrc:/about/mpv.svg", name: "mpv", url: "https://mpv.io",
                               what: qsTr("Plays the music") },
+                            { logo: "qrc:/about/thorvg.svg", tinted: true, name: "ThorVG", url: "https://www.thorvg.org",
+                              what: qsTr("Plays Lottie animations") },
                             { logo: "qrc:/about/cpp.svg", name: "C++", url: "https://isocpp.org",
                               what: qsTr("The app itself") },
                             // Black: the text's color, for the dark theme.

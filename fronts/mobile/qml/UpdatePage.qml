@@ -25,6 +25,10 @@ Page {
     readonly property bool viaStore: screen !== null && screen.via === 1
     readonly property bool viaPage: screen !== null && screen.via === 2
     readonly property string version: screen ? screen.version : ""
+    // The offer has slides: they come first, its notes the last page of them.
+    readonly property bool slidesShown: step === stepOffer && screen !== null && screen.slides.length > 0
+    // On its side the slides need the height: Install and Skip go up into the bar.
+    readonly property bool actionsInBar: slidesShown && width > height * 1.1
 
     // Ready, and Android doesn't let CloudMus install apps yet: asked again
     // whenever the app comes back to the front (from Android's settings).
@@ -80,8 +84,14 @@ Page {
     background: Rectangle { color: Theme.surface0 }
 
     header: PageBar {
+        id: bar
         title: qsTr("CloudMus Update")
         onBackRequested: page.leave()
+        Loader {
+            parent: bar.trailing
+            active: page.actionsInBar
+            sourceComponent: actionButtons
+        }
     }
 
     ColumnLayout {
@@ -90,8 +100,28 @@ Page {
         anchors.rightMargin: Theme.padding
         spacing: Theme.spacing
 
+        // The slides run to the page's sides; the version, Install and Skip
+        // stay under them.
+        Loader {
+            objectName: "updateSlides"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.leftMargin: -Theme.padding
+            Layout.rightMargin: -Theme.padding
+            active: page.slidesShown
+            visible: active
+            sourceComponent: ReleaseDeck {
+                objectName: "updateDeck"
+                slides: page.screen.slides
+                notes: page.screen.notes
+                topRoom: Theme.dp(12)
+                onSeen: page.screen.slidesSeen()
+            }
+        }
+
         Text {
             objectName: "updateHeading"
+            visible: !page.slidesShown
             Layout.fillWidth: true
             Layout.topMargin: Theme.padding
             wrapMode: Text.Wrap
@@ -110,7 +140,7 @@ Page {
 
         BodyText {
             objectName: "updateText"
-            visible: text !== ""
+            visible: text !== "" && !page.actionsInBar
             textFormat: Text.StyledText
             color: Theme.inkSecondary
             text: !page.screen ? ""
@@ -141,28 +171,14 @@ Page {
             }
         }
 
-        // The releases' notes.
-        ScrollArea {
+        // The releases' notes, when there are no slides to have them last.
+        ReleaseNotes {
             id: notesArea
+            objectName: "updateNotes"
             Layout.fillWidth: true
             Layout.fillHeight: true
-            visible: page.step === page.stepOffer
-            contentWidth: width
-            contentHeight: notes.implicitHeight + Theme.padding
-            clip: true
-            Text {
-                id: notes
-                objectName: "updateNotes"
-                width: notesArea.width
-                wrapMode: Text.Wrap
-                textFormat: Text.MarkdownText
-                color: Theme.ink
-                linkColor: Theme.accent
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBody
-                text: page.screen ? page.screen.notes : ""
-                onLinkActivated: (link) => Links.open(link)
-            }
+            visible: page.step === page.stepOffer && !page.slidesShown
+            text: page.screen ? page.screen.notes : ""
         }
 
         // The download, or the store's.
@@ -216,11 +232,21 @@ Page {
             }
         }
 
-        Item { Layout.fillHeight: true; visible: !notesArea.visible }
+        Item { Layout.fillHeight: true; visible: !notesArea.visible && !page.slidesShown }
 
-        RowLayout {
+        Loader {
             Layout.alignment: Qt.AlignRight
             Layout.bottomMargin: Theme.padding
+            active: !page.actionsInBar
+            visible: active
+            sourceComponent: actionButtons
+        }
+    }
+
+    // The step's actions, Install and Skip with them: under the slides, or in the bar.
+    Component {
+        id: actionButtons
+        RowLayout {
             spacing: Theme.spacing
             TextButton {
                 objectName: "updateSkip"

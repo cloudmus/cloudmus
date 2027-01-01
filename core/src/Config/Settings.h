@@ -35,6 +35,15 @@ struct ProxyConfig {
     bool operator==(const ProxyConfig&) const = default;
 };
 
+struct BlockedRemoteGuest {
+    QString id;
+    QString clientId;
+    QString peerIp;
+    QString emoji;
+
+    bool operator==(const BlockedRemoteGuest&) const = default;
+};
+
 // QSettings-backed, cloudmus/fronts/qt/config.ini under Config::configHome().
 class Settings {
 public:
@@ -69,6 +78,33 @@ public:
     // open again at startup; empty for nothing.
     QString sidebarSelection() const;
     void setSidebarSelection(const QString& key);
+
+    QString webRemoteSpeakerFormat() const;
+    void setWebRemoteSpeakerFormat(const QString& name);
+    QString webRemoteSpeakerPlace() const;
+    void setWebRemoteSpeakerPlace(const QString& place);
+    double webRemoteSpeakerOffsetMs() const;
+    void setWebRemoteSpeakerOffsetMs(double ms);
+    int webRemoteSpeakerTrim() const;
+    void setWebRemoteSpeakerTrim(int percent);
+    QString webRemoteMicrophone() const;
+    void setWebRemoteMicrophone(const QString& id);
+    bool webRemoteSyncCheck() const;
+    void setWebRemoteSyncCheck(bool on);
+    bool webRemoteSpeakersAllowed() const;
+    void setWebRemoteSpeakersAllowed(bool allowed);
+    bool webRemoteEnabled() const;
+    void setWebRemoteEnabled(bool enabled);
+    QString webRemoteKey() const;
+    void setWebRemoteKey(const QString& key);
+    quint16 webRemotePort() const;
+    void setWebRemotePort(quint16 port);
+    QString webRemoteHost() const;
+    void setWebRemoteHost(const QString& host);
+    QList<BlockedRemoteGuest> webRemoteBlockedGuests() const;
+    void setWebRemoteBlockedGuests(const QList<BlockedRemoteGuest>& guests);
+    int webRemoteActivitySeconds() const;
+    void setWebRemoteActivitySeconds(int seconds);
 
     // Normal and quiet mode each keep their own level; `quiet` is which one
     // is in effect.
@@ -155,6 +191,10 @@ public:
     // Windows, where each one also piles up in the Action Center.
     bool trackNotifications() const;
     void setTrackNotifications(bool on);
+
+    // Snow on the playing cover over the New Year (Holiday::Snow).
+    bool holidayMood() const;
+    void setHolidayMood(bool on);
 
     // One hotkey as the user set it (Hotkeys::actions() names them by id).
     // `key` is a QKeySequence in portable text, empty for none.
@@ -313,6 +353,12 @@ public:
     // again at startup — a newer one is.
     QString skippedUpdateVersion() const;
     void setSkippedUpdateVersion(const QString& version);
+
+    // The newest release whose highlights the user has seen (or that was
+    // running on a new install), empty at first. Saved
+    // through Highlights::rememberSeen(), which never goes back.
+    QString highlightsSeenVersion() const;
+    void setHighlightsSeenVersion(const QString& version);
 
     bool analyticsEnabled() const;
     void setAnalyticsEnabled(bool on);

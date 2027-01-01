@@ -65,7 +65,10 @@ void messageHandler(QtMsgType type, const QMessageLogContext& context, const QSt
 
     // Every message, verbose or not: a crash report carries the last ones,
     // and the crash that needs them rarely happens with --debug on.
-    Diagnostics::CrashReporter::addBreadcrumb(line);
+    // Not what the guests' devices tell of themselves: it isn't the owner's to
+    // send, and would push the rest out.
+    if (!hasCategory || qstrcmp(context.category, "cloudmus.webremote.telemetry") != 0)
+        Diagnostics::CrashReporter::addBreadcrumb(line);
 
     // Verbose (qDebug/qInfo) output is opt-in; warnings/errors always show —
     // those indicate a real problem (backend spawn failure, RPC error, etc.)

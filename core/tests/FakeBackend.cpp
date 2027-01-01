@@ -8,6 +8,7 @@
 #include <QJsonObject>
 #include <QThread>
 #include <QThreadPool>
+#include <QUrl>
 
 #include "Paths.h"
 
@@ -15,6 +16,8 @@
 #include <iostream>
 #include <mutex>
 #include <string>
+
+#include <utility>
 
 namespace Tests {
 
@@ -154,7 +157,9 @@ void replySearch(
                 { QStringLiteral("name"), QStringLiteral("Another Artist") } },
         };
         QJsonObject foundAlbum = album();
-        foundAlbum.insert(QStringLiteral("id"), QStringLiteral("album-1") + suffix);
+        // One with something to read about it is looked for by its id.
+        foundAlbum.insert(QStringLiteral("id"),
+            query.startsWith(QStringLiteral("about-")) ? query : QStringLiteral("album-1") + suffix);
         albums.append(foundAlbum);
         for (int i = 1; i <= 3; ++i) {
             const QString trackId = QStringLiteral("%1-%2%3-%4").arg(source.id, query, suffix).arg(i);
@@ -172,6 +177,29 @@ void replySearch(
         { QStringLiteral("tracks"), tracks } });
 }
 
+// An album with something to read about it, by its id: "about-long",
+// "about-short", "about-text" (no link), "about-link" (no text).
+QJsonObject describedAlbum(const QString& albumId)
+{
+    QJsonObject result = album();
+    result.insert(QStringLiteral("id"), albumId);
+    result.insert(QStringLiteral("title"), albumId);
+    if (albumId != QStringLiteral("about-link")) {
+        const QString line = QStringLiteral("The Album is the third studio album by The Artist, released in 2024. ");
+        result.insert(QStringLiteral("description"),
+            line.repeated(albumId == QStringLiteral("about-long") ? 60 : 1) + QStringLiteral("\n\nFrom Wikipedia"));
+    }
+    if (albumId != QStringLiteral("about-text")) {
+        const auto link = [](const QString& url) {
+            return QJsonObject { { QStringLiteral("title"), QStringLiteral("Wikipedia") }, { QStringLiteral("url"), url },
+                { QStringLiteral("kind"), QStringLiteral("wikipedia") } };
+        };
+        result.insert(QStringLiteral("links"), QJsonArray { link(QStringLiteral("https://example.invalid/wiki/Album")),
+            link(QStringLiteral("javascript:alert(1)")) });
+    }
+    return result;
+}
+
 QJsonObject artistDetails(const QString& artistId)
 {
     const auto link = [](const QString& url) {
@@ -180,7 +208,8 @@ QJsonObject artistDetails(const QString& artistId)
     };
     QJsonObject details { { QStringLiteral("id"), artistId },
         { QStringLiteral("name"), artistId == QStringLiteral("artist-1") ? QStringLiteral("The Artist") : artistId },
-        { QStringLiteral("webUrl"), QStringLiteral("file:///artist") },
+        { QStringLiteral("webUrl"), artistId == QStringLiteral("artist-2") ? QStringLiteral("https://example.invalid/page")
+                                                                          : QStringLiteral("file:///artist") },
         { QStringLiteral("genres"), QJsonArray { QStringLiteral("Electronic") } },
         { QStringLiteral("countries"), QJsonArray { QStringLiteral("Norway") } },
         { QStringLiteral("listeners"), QStringLiteral("100") },
@@ -455,6 +484,12 @@ int runFakeBackend(int argc, char** argv)
                         { QStringLiteral("trackCount"), 2 }, { QStringLiteral("kind"), QStringLiteral("playlist") },
                         { QStringLiteral("parentId"), QStringLiteral("p1") } });
             }
+            // Tests can change what this source lists without restarting it.
+            QFile extra(qEnvironmentVariable("CLOUDMUS_FAKE_PLAYLISTS_FILE"));
+            if (!extra.fileName().isEmpty() && extra.open(QIODevice::ReadOnly)) {
+                for (const auto& playlist : QJsonDocument::fromJson(extra.readAll()).array())
+                    playlists.append(playlist);
+            }
             reply(id, { { QStringLiteral("playlists"), playlists } });
         } else if (method == QStringLiteral("catalog.search")) {
             const QString query
@@ -557,6 +592,23 @@ int runFakeBackend(int argc, char** argv)
                 header.insert(QStringLiteral("kind"), QStringLiteral("playlist"));
                 result.insert(QStringLiteral("playlist"), header);
             }
+            if (playlistId.startsWith(QStringLiteral("about-")))
+                result.insert(QStringLiteral("playlist"), describedAlbum(playlistId));
+            // More tracks than a page shows, and something to read about the
+            // album only from the second time on.
+            if (playlistId == QStringLiteral("later-long")) {
+                QJsonArray many;
+                for (int i = 1; i <= 40; ++i)
+                    many.append(track(QStringLiteral("many-%1").arg(i)));
+                result.insert(QStringLiteral("tracks"), many);
+                static bool listed = false;
+                if (std::exchange(listed, true)) {
+                    QJsonObject header = describedAlbum(QStringLiteral("about-long"));
+                    header.insert(QStringLiteral("id"), playlistId);
+                    header.insert(QStringLiteral("title"), playlistId);
+                    result.insert(QStringLiteral("playlist"), header);
+                }
+            }
             reply(id, result);
         } else if (method == QStringLiteral("catalog.listLiked")) {
             reply(id,
@@ -621,6 +673,9 @@ int runFakeBackend(int argc, char** argv)
             if (trackId == QStringLiteral("late"))
                 QThread::msleep(kPlayTimeoutMs + 500);
             reply(id, { { QStringLiteral("accepted"), true } });
+            const QUrl input(trackId);
+            const bool missingFile = qEnvironmentVariableIsSet("CLOUDMUS_FAKE_CHECK_FILES")
+                && input.isLocalFile() && !QFile::exists(input.toLocalFile());
             const QString url = trackId == QStringLiteral("refused") || trackId == QStringLiteral("late")
                 ? QStringLiteral("http://127.0.0.1:9/") + trackId
                 : trackId.startsWith(QStringLiteral("http://")) || trackId.startsWith(QStringLiteral("file://"))
@@ -628,7 +683,7 @@ int runFakeBackend(int argc, char** argv)
                 : QString();
             // "gone" and "offline": the source can't produce the stream, and
             // says why (docs/protocol.md §9.1).
-            if (trackId == QStringLiteral("gone") || trackId == QStringLiteral("offline")) {
+            if (missingFile || trackId == QStringLiteral("gone") || trackId == QStringLiteral("offline")) {
                 const bool offline = trackId == QStringLiteral("offline");
                 notify(QStringLiteral("error"),
                     { { QStringLiteral("code"), offline ? 1200 : 1300 }, { QStringLiteral("message"), trackId },
@@ -642,7 +697,7 @@ int runFakeBackend(int argc, char** argv)
                 notify(QStringLiteral("error"),
                     { { QStringLiteral("code"), 1201 }, { QStringLiteral("message"), kBlockedMessage },
                         { QStringLiteral("data"), blockedData(trackId) } });
-            if (!url.isEmpty())
+            if (!missingFile && !url.isEmpty())
                 notify(QStringLiteral("track/streamReady"),
                     { { QStringLiteral("requestId"), id }, { QStringLiteral("trackId"), trackId },
                         { QStringLiteral("stream"),

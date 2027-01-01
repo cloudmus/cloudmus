@@ -2,9 +2,9 @@
 
 #include <QAccessible>
 #include <QClipboard>
+#include <QDir>
 #include <QDesktopServices>
 #include <QElapsedTimer>
-#include <QFile>
 #include <QFutureWatcher>
 #include <QCoreApplication>
 #include <QGuiApplication>
@@ -25,13 +25,17 @@
 #include <memory>
 
 #ifdef Q_OS_ANDROID
+#include <QJsonArray>
+#include <QJsonDocument>
 #include <QJniEnvironment>
 #include <QJniObject>
+#include <QPermissions>
 #endif
 
 #include <algorithm>
 
 #include "Log.h"
+#include "Licenses.h"
 #include "People.h"
 #include "QmlErrors.h"
 
@@ -66,12 +70,16 @@ Platform::Platform(QString logDirectory, QObject* parent)
     readInsets();
     readVolume();
     readPowerSave();
+    QJniObject::callStaticMethod<void>(
+        "app/cloudmus/mobile/UiBridge", "watchStorageVolumes", QNativeInterface::QAndroidApplication::context());
     // After the window has loaded, to see it.
     QTimer::singleShot(0, this, &Platform::takeOpenRequests);
     refreshSignInHelper();
     connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
-        if (state == Qt::ApplicationActive)
+        if (state == Qt::ApplicationActive) {
             refreshSignInHelper();
+            refreshStorageVolumes();
+        }
     });
 #endif
 }
@@ -281,16 +289,7 @@ QString Platform::version() const { return QStringLiteral(CLOUDMUS_MOBILE_VERSIO
 
 QString Platform::licenseText() const
 {
-    QFile file(QStringLiteral(":/about/LICENSE"));
-    if (!file.open(QIODevice::ReadOnly))
-        return { };
-    // LICENSE is hard-wrapped at 80 columns: each paragraph's lines rejoined,
-    // it reflows to the screen instead of reading ragged (as on the desktop).
-    QStringList paragraphs = QString::fromUtf8(file.readAll()).split(QStringLiteral("\n\n"));
-    for (QString& paragraph : paragraphs)
-        paragraph = paragraph.simplified();
-    paragraphs.removeAll(QString());
-    return paragraphs.join(QLatin1Char('\n'));
+    return About::licenseParagraphs().join(QLatin1Char('\n'));
 }
 
 namespace {
@@ -512,6 +511,33 @@ void Platform::requestMediaDelete(const QStringList& uris)
 #endif
 }
 
+QVariantList Platform::storageVolumes() const
+{
+#ifdef Q_OS_ANDROID
+    if (!storageVolumes_)
+        storageVolumes_ = QJsonDocument::fromJson(bridgeString("storageVolumes").toUtf8()).array().toVariantList();
+    // Titled apart from it: the language may change.
+    QVariantList volumes = *storageVolumes_;
+    if (!volumes.isEmpty()) {
+        QVariantMap first = volumes.front().toMap();
+        if (!first.value(QStringLiteral("removable")).toBool()) {
+            first.insert(QStringLiteral("title"), QCoreApplication::translate("PathPicker", "Device storage"));
+            volumes.front() = first;
+        }
+    }
+    return volumes;
+#else
+    return { QVariantMap { { QStringLiteral("title"), QCoreApplication::translate("PathPicker", "Device storage") }, { QStringLiteral("path"), QDir::homePath() },
+        { QStringLiteral("removable"), false }, { QStringLiteral("readable"), true } } };
+#endif
+}
+
+void Platform::refreshStorageVolumes()
+{
+    storageVolumes_.reset();
+    emit storageVolumesChanged();
+}
+
 void Platform::requestMusicPermission()
 {
 #ifdef Q_OS_ANDROID
@@ -520,14 +546,14 @@ void Platform::requestMusicPermission()
 #endif
 }
 
-void Platform::pickPath(bool directory) const
+void Platform::openAudioFile(const QString& path) const
 {
 #ifdef Q_OS_ANDROID
-    QJniObject::callStaticMethod<void>("app/cloudmus/mobile/UiBridge", "pickPath",
+    QJniObject::callStaticMethod<void>("app/cloudmus/mobile/UiBridge", "openAudioFile",
         "(Landroid/content/Context;Ljava/lang/String;)V", QNativeInterface::QAndroidApplication::context().object(),
-        QJniObject::fromString(directory ? QStringLiteral("yes") : QString()).object<jstring>());
+        QJniObject::fromString(path).object<jstring>());
 #else
-    Q_UNUSED(directory)
+    Q_UNUSED(path)
 #endif
 }
 
@@ -655,6 +681,31 @@ void Platform::setStatusBarOverAura(bool over) const
 #else
     Q_UNUSED(over)
 #endif
+}
+
+void Platform::keepScreenOn(bool on) const
+{
+#ifdef Q_OS_ANDROID
+    QJniObject::callStaticMethod<void>("app/cloudmus/mobile/UiBridge", "keepScreenOn",
+        "(Landroid/content/Context;Ljava/lang/String;)V", QNativeInterface::QAndroidApplication::context().object(),
+        QJniObject::fromString(on ? QStringLiteral("yes") : QString()).object<jstring>());
+#else
+    Q_UNUSED(on)
+#endif
+}
+
+void Platform::requestMicrophone()
+{
+#ifdef Q_OS_ANDROID
+    const QMicrophonePermission permission;
+    if (qApp->checkPermission(permission) != Qt::PermissionStatus::Granted) {
+        qApp->requestPermission(permission, this, [this](const QPermission& reply) {
+            emit microphoneAnswered(reply.status() == Qt::PermissionStatus::Granted);
+        });
+        return;
+    }
+#endif
+    emit microphoneAnswered(true);
 }
 
 void Platform::setScreenAwake(bool on) const
@@ -964,6 +1015,12 @@ void Platform::startService()
 
 #ifdef Q_OS_ANDROID
 // From Android's main thread; the views' is another one.
+extern "C" JNIEXPORT void JNICALL Java_app_cloudmus_mobile_UiBridge_nativeStorageVolumesChanged(JNIEnv*, jclass)
+{
+    if (Ui::Platform* platform = Ui::instance.load())
+        QMetaObject::invokeMethod(platform, &Ui::Platform::refreshStorageVolumes, Qt::QueuedConnection);
+}
+
 extern "C" JNIEXPORT void JNICALL Java_app_cloudmus_mobile_UiBridge_nativeInsetsChanged(JNIEnv*, jclass)
 {
     if (Ui::Platform* platform = Ui::instance.load())
@@ -1045,20 +1102,6 @@ extern "C" JNIEXPORT void JNICALL Java_app_cloudmus_mobile_SignInWebActivity_nat
         platform,
         [platform, request = fromJava(env, request), result = fromJava(env, result)] {
             emit platform->signedInWithBrowser(request, result);
-        },
-        Qt::QueuedConnection);
-}
-
-extern "C" JNIEXPORT void JNICALL Java_app_cloudmus_mobile_PathPicker_nativePicked(
-    JNIEnv* env, jclass, jstring path, jboolean cancelled)
-{
-    Ui::Platform* platform = Ui::instance.load();
-    if (!platform)
-        return;
-    QMetaObject::invokeMethod(
-        platform,
-        [platform, path = fromJava(env, path), cancelled = bool(cancelled)] {
-            emit platform->pathPicked(path, cancelled);
         },
         Qt::QueuedConnection);
 }

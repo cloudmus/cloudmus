@@ -148,6 +148,7 @@ private slots:
         QTest::addColumn<QString>("sample");
         QTest::addColumn<QString>("extension");
         QTest::newRow("m4a (YouTube)") << QStringLiteral("m4a.sample") << QStringLiteral(".m4a");
+        QTest::newRow("mp4 with video (YouTube)") << QStringLiteral("mp4-video.sample") << QStringLiteral(".m4a");
         QTest::newRow("webm (YouTube)") << QStringLiteral("webm.sample") << QStringLiteral(".webm");
         QTest::newRow("opus") << QStringLiteral("opus.sample") << QStringLiteral(".opus");
         QTest::newRow("mp3 (Yandex)") << QStringLiteral("mp3.sample") << QStringLiteral(".mp3");

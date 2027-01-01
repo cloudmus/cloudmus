@@ -1,7 +1,15 @@
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTest>
 
+#include "AuthStates.h"
 #include "Connectivity.h"
+#include "Core.h"
+#include "FakeBackend.h"
+#include "RpcClient.h"
+#include "SidebarModel.h"
+#include "SourceManager.h"
+#include "Sources.h"
 #include "TestSupport.h"
 
 namespace Tests {
@@ -66,6 +74,83 @@ private slots:
         QCOMPARE(changed.size(), 2);
         QCOMPARE(online.size(), 1);
         QCOMPARE(online.first().first().toString(), QStringLiteral("a"));
+    }
+
+    void aSwitchedOffSourceIsForgotten()
+    {
+        FakeService service;
+        QStringList sources { QStringLiteral("a") };
+        auto connectivity = make(service);
+        connectivity->setSourcesProvider([&sources]() { return sources; });
+        QSignalSpy changed(connectivity.get(), &Connectivity::offlineChanged);
+        QSignalSpy state(connectivity.get(), &Connectivity::stateChanged);
+        QSignalSpy online(connectivity.get(), &Connectivity::sourceOnline);
+
+        service.online[QStringLiteral("a")] = false;
+        connectivity->reportOffline(QStringLiteral("a"));
+        sources.clear();
+        connectivity->forget(QStringLiteral("a"));
+        QVERIFY(!connectivity->offline());
+        QCOMPARE(changed.size(), 2);
+        QCOMPARE(state.size(), 2);
+        QCOMPARE(online.size(), 0);
+
+        // A check still under way for it says nothing any more.
+        QVERIFY(await(connectivity->checkSource(QStringLiteral("a"))));
+        QVERIFY(!connectivity->offline());
+    }
+
+    // Not signed in to: whatever fails there isn't the network's doing.
+    void aSourceThatIsNotWatchedIsNeverOffline()
+    {
+        FakeService service;
+        service.online[QStringLiteral("other")] = false;
+        auto connectivity = make(service);
+        QSignalSpy state(connectivity.get(), &Connectivity::stateChanged);
+        connectivity->reportOffline(QStringLiteral("other"));
+        connectivity->suspect(QStringLiteral("other"));
+        QTRY_VERIFY(service.asked.value(QStringLiteral("a")) >= 3);
+        QVERIFY(!connectivity->offline());
+        QCOMPARE(state.size(), 0);
+        QVERIFY(!service.asked.contains(QStringLiteral("other")));
+    }
+
+    void aSourceIsWatchedOnlyWhileSignedIn()
+    {
+        installFakeBackendManifest();
+        qputenv("CLOUDMUS_FAKE_AUTH", "1");
+        qputenv("CLOUDMUS_FAKE_SIGNED_OUT", "1");
+        const auto restore = qScopeGuard([]() {
+            qunsetenv("CLOUDMUS_FAKE_AUTH");
+            qunsetenv("CLOUDMUS_FAKE_SIGNED_OUT");
+        });
+        const QString fake = QStringLiteral("fake");
+        App::Core core;
+        Connectivity& connectivity = core.connectivity();
+        connectivity.setSystemOffline(false);
+        const auto marked = [&]() {
+            const QModelIndex row = core.sources().model().indexForSource(fake);
+            return row.data(ViewModel::SidebarModel::IsOfflineRole).toBool();
+        };
+        core.sourceManager().startAll();
+        QTRY_VERIFY(core.authStates().state(fake).hasProblem);
+        connectivity.reportOffline(fake);
+        QVERIFY(!connectivity.offline());
+        QVERIFY(!marked());
+
+        await(core.sourceManager().client(fake)->callVoid(QStringLiteral("fake.authenticate"), { }, 5000));
+        QTRY_VERIFY(core.authStates().state(fake).authenticated);
+        connectivity.reportOffline(fake);
+        QVERIFY(connectivity.isOffline(fake));
+        QVERIFY(marked());
+
+        // Signed out while it can't be reached: nothing is left to say of it,
+        // nor while the system has no network at all.
+        core.authStates().setSignedOut(fake);
+        QVERIFY(!connectivity.offline());
+        QVERIFY(!marked());
+        connectivity.setSystemOffline(true);
+        QVERIFY(!marked());
     }
 
     void aQuietDropShowsUpAtTheNextCheck()

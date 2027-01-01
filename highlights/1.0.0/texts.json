@@ -1,0 +1,154 @@
+{
+  "order": [
+    "web-remote",
+    "room-speakers",
+    "queue-edit",
+    "usb-music"
+  ],
+  "slides": {
+    "web-remote": {
+      "en": {
+        "title": "A remote on any phone",
+        "text": "Turn on the web remote in the settings and show the QR code. Anyone on your Wi-Fi can pick the music, with nothing to install."
+      },
+      "be": {
+        "title": "Пульт на любым тэлефоне",
+        "text": "Уключыце вэб-пульт у наладах і пакажыце QR-код. Музыку зможа выбіраць кожны ў вашай сетцы Wi-Fi, усталёўваць нічога не трэба."
+      },
+      "de": {
+        "title": "Fernbedienung auf jedem Handy",
+        "text": "Schalten Sie die Web-Fernbedienung in den Einstellungen ein und zeigen Sie den QR-Code. Jeder in Ihrem WLAN kann die Musik auswählen, ganz ohne Installation."
+      },
+      "es": {
+        "title": "Un mando en cualquier móvil",
+        "text": "Activa el mando web en los ajustes y muestra el código QR. Cualquiera en tu Wi-Fi podrá elegir la música, sin instalar nada."
+      },
+      "fr": {
+        "title": "Une télécommande sur tout téléphone",
+        "text": "Activez la télécommande web dans les paramètres et montrez le QR code. Chacun sur votre Wi-Fi peut choisir la musique, sans rien installer."
+      },
+      "it": {
+        "title": "Un telecomando su ogni telefono",
+        "text": "Attiva il telecomando web nelle impostazioni e mostra il codice QR. Chiunque sia sul tuo Wi-Fi può scegliere la musica, senza installare nulla."
+      },
+      "pt": {
+        "title": "Um comando em qualquer telemóvel",
+        "text": "Ative o comando web nas definições e mostre o código QR. Quem estiver na sua rede Wi-Fi pode escolher a música, sem instalar nada."
+      },
+      "ru": {
+        "title": "Пульт на любом телефоне",
+        "text": "Включите веб-пульт в настройках и покажите QR-код. Музыку сможет выбирать каждый в вашей сети Wi-Fi, устанавливать ничего не нужно."
+      }
+    },
+    "room-speakers": {
+      "en": {
+        "title": "Surround sound from your phones",
+        "text": "Connect phones to the remote and set them around the room: front, center, rear, subwoofer. Each plays its own channel, as in a 5.1 system, and a microphone evens them out."
+      },
+      "be": {
+        "title": "Аб'ёмны гук з вашых тэлефонаў",
+        "text": "Падключыце тэлефоны да пульта і расстаўце іх па пакоі: спераду, у цэнтры, ззаду, сабвуфер. Кожны грае свой канал, як у сістэме 5.1, а мікрафон іх падладзіць."
+      },
+      "de": {
+        "title": "Raumklang aus Ihren Handys",
+        "text": "Verbinden Sie Handys mit der Fernbedienung und verteilen Sie sie im Raum: vorn, Mitte, hinten, Subwoofer. Jedes spielt seinen eigenen Kanal wie in einem 5.1-System, das Mikrofon gleicht sie ab."
+      },
+      "es": {
+        "title": "Sonido envolvente con tus móviles",
+        "text": "Conecta móviles al mando y repártelos por la sala: delante, centro, detrás, subwoofer. Cada uno reproduce su canal, como en un sistema 5.1, y el micrófono los iguala."
+      },
+      "fr": {
+        "title": "Un son surround avec vos téléphones",
+        "text": "Connectez des téléphones à la télécommande et placez-les dans la pièce : avant, centre, arrière, caisson. Chacun joue son canal, comme un système 5.1, et le micro les accorde."
+      },
+      "it": {
+        "title": "Audio surround dai tuoi telefoni",
+        "text": "Collega i telefoni al telecomando e disponili nella stanza: davanti, centro, dietro, subwoofer. Ognuno riproduce il suo canale, come in un sistema 5.1, e il microfono li allinea."
+      },
+      "pt": {
+        "title": "Som surround com os seus telemóveis",
+        "text": "Ligue telemóveis ao comando e distribua-os pela sala: frente, centro, trás, subwoofer. Cada um toca o seu canal, como num sistema 5.1, e o microfone acerta-os."
+      },
+      "ru": {
+        "title": "Объёмный звук из ваших телефонов",
+        "text": "Подключите телефоны к пульту и расставьте по комнате: спереди, в центре, сзади, сабвуфер. Каждый играет свой канал, как в системе 5.1, а микрофон их подстроит."
+      }
+    },
+    "queue-edit": {
+      "en": {
+        "title": "Your queue, your order",
+        "text": "Drag a track to where it should play, or remove it from its menu or with the Delete key. Your playlist stays as it was.",
+        "textPhone": "Drag a track by the grip at its right to where it should play, or swipe it aside to remove it. Your playlist stays as it was."
+      },
+      "be": {
+        "title": "Чарга ў вашым парадку",
+        "text": "Перацягніце трэк туды, дзе ён павінен прагучаць, або прыбярыце яго праз меню ці клавішай Delete. Плэйліст застанецца ранейшым.",
+        "textPhone": "Перацягніце трэк за ручку справа туды, дзе ён павінен прагучаць, або змахніце ўбок, каб прыбраць. Плэйліст застанецца ранейшым."
+      },
+      "de": {
+        "title": "Ihre Warteschlange, Ihre Reihenfolge",
+        "text": "Ziehen Sie einen Titel an die gewünschte Stelle oder entfernen Sie ihn über sein Menü oder mit der Entf-Taste. Die Playlist bleibt, wie sie war.",
+        "textPhone": "Ziehen Sie einen Titel am Griff rechts an die gewünschte Stelle oder wischen Sie ihn zur Seite, um ihn zu entfernen. Die Playlist bleibt, wie sie war."
+      },
+      "es": {
+        "title": "Tu cola, en tu orden",
+        "text": "Arrastra una pista al lugar donde deba sonar, o quítala desde su menú o con la tecla Supr. Tu lista queda como estaba.",
+        "textPhone": "Arrastra una pista por el tirador de la derecha al lugar donde deba sonar, o deslízala hacia un lado para quitarla. Tu lista queda como estaba."
+      },
+      "fr": {
+        "title": "Votre file, dans votre ordre",
+        "text": "Faites glisser un titre à l'endroit voulu, ou retirez-le depuis son menu ou avec la touche Suppr. Votre playlist reste intacte.",
+        "textPhone": "Faites glisser un titre par la poignée à droite à l'endroit voulu, ou balayez-le sur le côté pour le retirer. Votre playlist reste intacte."
+      },
+      "it": {
+        "title": "La tua coda, nel tuo ordine",
+        "text": "Trascina un brano nel punto in cui deve suonare, o rimuovilo dal suo menu o con il tasto Canc. La playlist resta com'era.",
+        "textPhone": "Trascina un brano dalla maniglia a destra nel punto in cui deve suonare, o scorrilo di lato per rimuoverlo. La playlist resta com'era."
+      },
+      "pt": {
+        "title": "A sua fila, na sua ordem",
+        "text": "Arraste uma faixa para o lugar onde deve tocar, ou remova-a pelo menu ou com a tecla Delete. A sua playlist fica como estava.",
+        "textPhone": "Arraste uma faixa pela pega à direita para o lugar onde deve tocar, ou deslize-a para o lado para a remover. A sua playlist fica como estava."
+      },
+      "ru": {
+        "title": "Очередь в вашем порядке",
+        "text": "Перетащите трек туда, где он должен прозвучать, или уберите его через меню либо клавишей Delete. Плейлист останется прежним.",
+        "textPhone": "Перетащите трек за ручку справа туда, где он должен прозвучать, или смахните в сторону, чтобы убрать. Плейлист останется прежним."
+      }
+    },
+    "usb-music": {
+      "en": {
+        "title": "Your USB drive, in your car",
+        "text": "Plug a drive into the car, and it comes up under Local Folder with its folders: press Play and go. A drive or a memory card in a phone works the same way."
+      },
+      "be": {
+        "title": "Ваша флэшка ў машыне",
+        "text": "Устаўце флэшку ў машыне, і яна з'явіцца ў крыніцы «Файлы» са сваімі папкамі: націсніце Play і едзьце. Гэтак жа працуе флэшка або карта памяці ў тэлефоне."
+      },
+      "de": {
+        "title": "Ihr USB-Stick im Auto",
+        "text": "Stecken Sie einen Stick im Auto ein, und er erscheint unter „Dateien“ mit seinen Ordnern: Play drücken und los. Mit Stick oder Speicherkarte am Handy geht es genauso."
+      },
+      "es": {
+        "title": "Tu memoria USB, en el coche",
+        "text": "Conecta una memoria USB en el coche y aparecerá en «Archivos» con sus carpetas: pulsa Play y en marcha. En el móvil funciona igual, también con tarjetas."
+      },
+      "fr": {
+        "title": "Votre clé USB, en voiture",
+        "text": "Branchez une clé dans la voiture : elle apparaît dans « Fichiers » avec ses dossiers. Appuyez sur Play et en route. Sur un téléphone, une clé ou une carte mémoire marche de même."
+      },
+      "it": {
+        "title": "La tua chiavetta USB, in auto",
+        "text": "Collega una chiavetta in auto e comparirà in «File» con le sue cartelle: premi Play e parti. Sul telefono funziona allo stesso modo, anche con una scheda di memoria."
+      },
+      "pt": {
+        "title": "A sua pen USB, no carro",
+        "text": "Ligue uma pen no carro e aparece em «Ficheiros» com as suas pastas: carregue em Play e siga viagem. No telemóvel funciona da mesma forma, também com cartões de memória."
+      },
+      "ru": {
+        "title": "Ваша флешка в машине",
+        "text": "Вставьте флешку в машине, и она появится в источнике «Файлы» со своими папками: нажмите Play и поехали. Так же работает флешка или карта памяти в телефоне."
+      }
+    }
+  }
+}

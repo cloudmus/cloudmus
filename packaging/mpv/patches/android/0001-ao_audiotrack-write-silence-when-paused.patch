@@ -1,0 +1,23 @@
+ao_audiotrack: write silence when there is nothing to play
+
+With --audio-stream-silence the AudioTrack goes on playing while paused, but
+the thread asked for data without padding and got none. It then wrote zero
+bytes, which returns at once, and asked again: a busy loop on a whole core
+until playback went on, and no silence sent either.
+
+Only the output's own state is touched with the buffer's lock held, so waiting
+for it here can't deadlock.
+--- a/audio/out/ao_audiotrack.c
++++ b/audio/out/ao_audiotrack.c
+@@ -583,7 +583,10 @@ static MP_THREAD_VOID ao_thread(void *arg)
+             int64_t ts = mp_time_ns();
+             ts += MP_TIME_S_TO_NS(read_samples / (double)(ao->samplerate));
+             ts += MP_TIME_S_TO_NS(AudioTrack_getLatency(ao));
+-            int samples = ao_read_data(ao, &p->chunk, read_samples, ts, NULL, false, false);
++            bool silence = ao->stream_silence;
++            int samples = ao_read_data(ao, &p->chunk, read_samples, ts, NULL, silence, silence);
++            if (silence)
++                samples = read_samples;
+             int ret = AudioTrack_write(ao, samples * ao->sstride);
+             if (ret >= 0) {
+                 p->written_frames += ret / ao->sstride;

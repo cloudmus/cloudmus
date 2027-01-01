@@ -13,10 +13,15 @@ Item {
     property real tipX: 0
     // Where the pointer's tip is, from the top of the parent.
     property real tipY: 0
+    // Optional cap on text width before eliding (0 = unlimited).
+    property real maxWidth: 0
+    // When true, the chip sits below `tipY` with its pointer pointing up.
+    property bool below: false
 
     readonly property real _pointer: Theme.dp(6)
     readonly property real _radius: Theme.dp(8)
-    readonly property real _chipWidth: label.implicitWidth + Theme.dp(24)
+    readonly property real _textWidth: maxWidth > 0 ? Math.min(label.implicitWidth, maxWidth) : label.implicitWidth
+    readonly property real _chipWidth: _textWidth + Theme.dp(24)
     readonly property real _chipHeight: label.implicitHeight + Theme.dp(12)
     readonly property real _left: parent
         ? Math.max(0, Math.min(parent.width - _chipWidth, tipX - _chipWidth / 2)) : 0
@@ -31,7 +36,7 @@ Item {
 
     visible: _t > 0
     x: _left
-    y: tipY - _chipHeight - _pointer
+    y: below ? tipY : tipY - _chipHeight - _pointer
     width: _chipWidth
     height: _chipHeight + _pointer
     opacity: Math.min(1, _t)
@@ -39,11 +44,11 @@ Item {
     transform: [
         Scale {
             origin.x: bubble._pointerX
-            origin.y: bubble.height
+            origin.y: bubble.below ? 0 : bubble.height
             xScale: 0.6 + 0.4 * bubble._t
             yScale: xScale
         },
-        Translate { y: (1 - bubble._t) * Theme.dp(4) }
+        Translate { y: (bubble.below ? -1 : 1) * (1 - bubble._t) * Theme.dp(4) }
     ]
 
     // The pointer's x on the chip, kept clear of the rounded corners.
@@ -52,6 +57,7 @@ Item {
 
     Shape {
         anchors.fill: parent
+        visible: !bubble.below
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
             strokeColor: Theme.border
@@ -72,11 +78,37 @@ Item {
             PathArc { x: bubble._radius; y: 0.5; radiusX: bubble._radius; radiusY: bubble._radius }
         }
     }
+    Shape {
+        anchors.fill: parent
+        visible: bubble.below
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            strokeColor: Theme.border
+            strokeWidth: 1
+            fillColor: Theme.surface400
+            startX: bubble._radius
+            startY: bubble._pointer + 0.5
+            PathLine { x: bubble._pointerX - bubble._pointer; y: bubble._pointer + 0.5 }
+            PathLine { x: bubble._pointerX; y: 0.5 }
+            PathLine { x: bubble._pointerX + bubble._pointer; y: bubble._pointer + 0.5 }
+            PathLine { x: bubble._chipWidth - bubble._radius; y: bubble._pointer + 0.5 }
+            PathArc { x: bubble._chipWidth - 0.5; y: bubble._pointer + bubble._radius; radiusX: bubble._radius; radiusY: bubble._radius }
+            PathLine { x: bubble._chipWidth - 0.5; y: bubble._pointer + bubble._chipHeight - bubble._radius }
+            PathArc { x: bubble._chipWidth - bubble._radius; y: bubble._pointer + bubble._chipHeight - 0.5; radiusX: bubble._radius; radiusY: bubble._radius }
+            PathLine { x: bubble._radius; y: bubble._pointer + bubble._chipHeight - 0.5 }
+            PathArc { x: 0.5; y: bubble._pointer + bubble._chipHeight - bubble._radius; radiusX: bubble._radius; radiusY: bubble._radius }
+            PathLine { x: 0.5; y: bubble._pointer + bubble._radius }
+            PathArc { x: bubble._radius; y: bubble._pointer + 0.5; radiusX: bubble._radius; radiusY: bubble._radius }
+        }
+    }
     Text {
         id: label
         x: Theme.dp(12)
-        y: Theme.dp(6)
+        y: (bubble.below ? bubble._pointer : 0) + Theme.dp(6)
+        width: bubble._textWidth
         text: bubble.text
+        textFormat: Text.PlainText
+        elide: Text.ElideRight
         color: Theme.ink
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontBody

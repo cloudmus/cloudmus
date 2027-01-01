@@ -19,6 +19,7 @@
 #include <limits>
 #include <mutex>
 #include <thread>
+#include <unistd.h>
 #include <vector>
 
 #include "Analytics.h"
@@ -71,6 +72,11 @@ constexpr jlong kSystemPause = 1;
 
 jclass bridgeClass = nullptr;
 jclass storageClass = nullptr;
+jclass localAddressesClass = nullptr;
+jmethodID localHostsMethod = nullptr;
+jclass microphonesClass = nullptr;
+jmethodID microphoneInputsMethod = nullptr;
+jmethodID microphoneRefusalMethod = nullptr;
 jmethodID openContentMethod = nullptr;
 jmethodID publishMethod = nullptr;
 jmethodID remuxOpusMethod = nullptr;
@@ -92,6 +98,10 @@ jmethodID onBrowseResultMethod = nullptr;
 jmethodID onLibraryChangedMethod = nullptr;
 jmethodID onDownloadsMethod = nullptr;
 jmethodID onSignInMethod = nullptr;
+jmethodID onListeningMethod = nullptr;
+jmethodID onRemoteMethod = nullptr;
+jmethodID mediaVolumeMethod = nullptr;
+jmethodID setMediaVolumeMethod = nullptr;
 jmethodID deviceInfoMethod = nullptr;
 jmethodID crashedLastRunMethod = nullptr;
 jmethodID crashJavaMethod = nullptr;
@@ -168,8 +178,9 @@ QueueReport queueReport(App::MobileCore& core)
     Playback::PlaybackController& playback = core.core().playback();
     if (!playback.hasCurrentTrack())
         return report;
+    const auto& playlist = core.core().activePlaylist();
     const auto& queue = playback.queue();
-    const int current = playback.currentIndex();
+    const int current = playlist.currentRow();
     report.first = std::max(0, current - kQueueBefore);
     const int end = std::min(int(queue.size()), current + kQueueAfter + 1);
     report.current = current;
@@ -178,7 +189,7 @@ QueueReport queueReport(App::MobileCore& core)
     report.hasNext = playback.neighborIndex(1) >= 0 || playback.isRadio();
     Covers::CoverArtCache& covers = core.core().coverArtCache();
     for (int i = report.first; i < end; ++i) {
-        const Playback::QueueEntry& entry = queue.at(i);
+        const Playback::QueueEntry& entry = queue.at(playlist.queueIndexForRow(i));
         const Track& track = entry.track;
         QStringList artists;
         for (const Artist& artist : track.artists)
@@ -326,6 +337,20 @@ public:
     }
 
     bool permissionNeeded() const override { return permissionNeeded_; }
+    std::optional<Rpc::BlockedVolume> blockedVolume() const override { return blockedVolume_; }
+
+    void updateBlockedVolume(QString title, int reason)
+    {
+        if (reason == 0) {
+            blockedVolume_.reset();
+        } else {
+            if (title.isEmpty())
+                title = QCoreApplication::translate("AndroidHostMedia", "USB storage");
+            blockedVolume_ = Rpc::BlockedVolume { std::move(title),
+                reason == 1 ? Rpc::BlockedVolume::Reason::Permission : Rpc::BlockedVolume::Reason::System };
+        }
+        emit blockedVolumeChanged();
+    }
 
     void remove(const QStringList& uris) override
     {
@@ -377,6 +402,7 @@ private:
     qint64 revision_ = 1;
     QSet<QString> wantingAll_;
     bool permissionNeeded_ = false;
+    std::optional<Rpc::BlockedVolume> blockedVolume_;
 };
 
 AndroidHostMedia* hostMediaInstance = nullptr; // only touched in the core thread
@@ -417,6 +443,71 @@ bool isTrackSaved(const QString& subfolder, const QString& baseName)
     env->DeleteLocalRef(array);
     env->DeleteLocalRef(stringClass);
     return !failed && saved;
+}
+
+// A static method's String[], with nothing for a null.
+QStringList callForStrings(jclass owner, jmethodID method, const char* what)
+{
+    JNIEnv* env = Android::Jni::env();
+    const auto array = static_cast<jobjectArray>(env->CallStaticObjectMethod(owner, method));
+    if (Android::Jni::checkException(env, what) || array == nullptr)
+        return {};
+    QStringList strings;
+    const jsize count = env->GetArrayLength(array);
+    strings.reserve(count);
+    for (jsize i = 0; i < count; ++i) {
+        auto item = static_cast<jstring>(env->GetObjectArrayElement(array, i));
+        if (item != nullptr) {
+            strings.append(toQString(env, item));
+            env->DeleteLocalRef(item);
+        }
+    }
+    env->DeleteLocalRef(array);
+    return strings;
+}
+
+QStringList localHosts() { return callForStrings(localAddressesClass, localHostsMethod, "LocalAddresses.hosts"); }
+
+// Microphones.java gives four strings for each.
+QVariantList microphoneInputs()
+{
+    const QStringList found = callForStrings(microphonesClass, microphoneInputsMethod, "Microphones.inputs");
+    QVariantList inputs;
+    for (qsizetype i = 0; i + 3 < found.size(); i += 4) {
+        inputs.append(QVariantMap { { QStringLiteral("nativeId"), found[i].toInt() }, { QStringLiteral("id"), found[i + 1] },
+            { QStringLiteral("name"), found[i + 2] }, { QStringLiteral("bluetooth"), !found[i + 3].isEmpty() } });
+    }
+    return inputs;
+}
+
+QString microphoneRefusal()
+{
+    JNIEnv* env = Android::Jni::env();
+    const auto reason = static_cast<jstring>(env->CallStaticObjectMethod(microphonesClass, microphoneRefusalMethod));
+    if (Android::Jni::checkException(env, "Microphones.refusal") || reason == nullptr)
+        return {};
+    const QString text = toQString(env, reason);
+    env->DeleteLocalRef(reason);
+    return text;
+}
+
+void reportNotice(jmethodID method, const char* what, const App::MobileCore::Notice& notice)
+{
+    JNIEnv* env = Android::Jni::env();
+    const jstring texts[] = { toJava(env, notice.title), toJava(env, notice.text), toJava(env, notice.channelName) };
+    env->CallStaticVoidMethod(bridgeClass, method, texts[0], texts[1], texts[2]);
+    Android::Jni::checkException(env, what);
+    for (const jstring text : texts)
+        env->DeleteLocalRef(text);
+}
+
+void reportRemote(App::MobileCore& core)
+{
+    const auto& remote = core.remoteControl();
+    JNIEnv* env = Android::Jni::env();
+    env->CallStaticVoidMethod(bridgeClass, onRemoteMethod, jboolean(remote.enabled()), jint(remote.clients()),
+        jboolean(remote.resting()));
+    Android::Jni::checkException(env, "CoreBridge.onRemote");
 }
 
 // What the backends find around them. Their Python and data are the app's,
@@ -517,6 +608,21 @@ void runCore(QString filesDir, QString cacheDir, QString libraryDir, QString nat
         core.core().playback().setAudioSession(audioSession);
     core.core().downloads().setPublisher(QStringLiteral("Music/CloudMus"), publishTrack, remuxOpus, isTrackSaved);
     core.core().playback().setContentOpener(openContent);
+    core.remoteControl().setAddressProvider(localHosts);
+    core.remoteControl().setVolumeControl({
+        []() -> int {
+            JNIEnv* env = Android::Jni::env();
+            const jint level = env->CallStaticIntMethod(bridgeClass, mediaVolumeMethod);
+            return Android::Jni::checkException(env, "CoreBridge.mediaVolume") ? -1 : int(level);
+        },
+        [](int level) {
+            JNIEnv* env = Android::Jni::env();
+            env->CallStaticVoidMethod(bridgeClass, setMediaVolumeMethod, jint(level));
+            Android::Jni::checkException(env, "CoreBridge.setMediaVolume");
+        },
+    });
+    core.remoteControl().setCalibrationCapture(
+        WebRemote::MicrophoneCapture::create({ microphoneInputs, microphoneRefusal }));
     // Without it no stream or cover loads, and nothing else says why.
     qInfo() << "TLS:" << QSslSocket::activeBackend() << QSslSocket::supportsSsl()
             << QSslSocket::sslLibraryVersionString();
@@ -536,7 +642,7 @@ void runCore(QString filesDir, QString cacheDir, QString libraryDir, QString nat
     queueLater.setInterval(200);
     QObject::connect(&queueLater, &QTimer::timeout, &core, queue);
     const auto queueSoon = [&queueLater] { queueLater.start(); };
-    QObject::connect(&core.core().playback(), &Playback::PlaybackController::queueChanged, &core, queueSoon);
+    QObject::connect(&core.core().activePlaylist(), &ViewModel::ActivePlaylist::entriesChanged, &core, queueSoon);
     QObject::connect(&now, &ViewModel::NowPlaying::playModesChanged, &core, queueSoon);
     QObject::connect(&core.core().coverArtCache(), &Covers::CoverArtCache::pixmapReady, &core, queueSoon);
     auto track = [&core] { reportTrack(core); };
@@ -568,16 +674,16 @@ void runCore(QString filesDir, QString cacheDir, QString libraryDir, QString nat
     // A code being confirmed in a browser: the process is kept while it is
     // (SignInService), or a phone short of memory unloads it meanwhile.
     auto signIn = [&core] {
-        const App::MobileCore::SignInNotice notice = core.signInNotice();
-        JNIEnv* env = Android::Jni::env();
-        const jstring texts[]
-            = { toJava(env, notice.title), toJava(env, notice.text), toJava(env, notice.channelName) };
-        env->CallStaticVoidMethod(bridgeClass, onSignInMethod, texts[0], texts[1], texts[2]);
-        Android::Jni::checkException(env, "CoreBridge.onSignIn");
-        for (const jstring text : texts)
-            env->DeleteLocalRef(text);
+        reportNotice(onSignInMethod, "CoreBridge.onSignIn", core.signInNotice());
     };
     QObject::connect(&core, &App::MobileCore::signInNoticeChanged, &core, signIn);
+    // The microphone with the screen off (MicrophoneService).
+    QObject::connect(&core, &App::MobileCore::listeningNoticeChanged, &core,
+        [&core] { reportNotice(onListeningMethod, "CoreBridge.onListening", core.listeningNotice()); });
+    auto remote = [&core] { reportRemote(core); };
+    QObject::connect(&core.remoteControl(), &ViewModel::RemoteControl::enabledChanged, &core, remote);
+    QObject::connect(&core.remoteControl(), &ViewModel::RemoteControl::clientsChanged, &core, remote);
+    QObject::connect(&core.remoteControl(), &ViewModel::RemoteControl::restingChanged, &core, remote);
     core.settings().onAutoplayChanged = [](bool enabled) {
         JNIEnv* env = Android::Jni::env();
         env->CallStaticVoidMethod(bridgeClass, onAutoplayMethod, jboolean(enabled));
@@ -608,6 +714,7 @@ void runCore(QString filesDir, QString cacheDir, QString libraryDir, QString nat
     reportFeedback(core);
     reportPlayModes(core);
     reportState(core);
+    reportRemote(core);
     JNIEnv* env = Android::Jni::env();
     env->CallStaticVoidMethod(bridgeClass, onReadyMethod);
     Android::Jni::checkException(env, "CoreBridge.onCoreReady");
@@ -677,6 +784,23 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*)
     deleteMediaMethod = env->GetStaticMethodID(storageClass, "delete", "([Ljava/lang/String;)[Ljava/lang/String;");
     if (Android::Jni::checkException(env, "MusicStorage methods"))
         return JNI_ERR;
+    jclass addresses = env->FindClass("app/cloudmus/mobile/LocalAddresses");
+    if (Android::Jni::checkException(env, "FindClass LocalAddresses") || !addresses)
+        return JNI_ERR;
+    localAddressesClass = static_cast<jclass>(env->NewGlobalRef(addresses));
+    env->DeleteLocalRef(addresses);
+    localHostsMethod = env->GetStaticMethodID(localAddressesClass, "hosts", "()[Ljava/lang/String;");
+    if (Android::Jni::checkException(env, "LocalAddresses.hosts"))
+        return JNI_ERR;
+    jclass microphones = env->FindClass("app/cloudmus/mobile/Microphones");
+    if (Android::Jni::checkException(env, "FindClass Microphones") || !microphones)
+        return JNI_ERR;
+    microphonesClass = static_cast<jclass>(env->NewGlobalRef(microphones));
+    env->DeleteLocalRef(microphones);
+    microphoneInputsMethod = env->GetStaticMethodID(microphonesClass, "inputs", "()[Ljava/lang/String;");
+    microphoneRefusalMethod = env->GetStaticMethodID(microphonesClass, "refusal", "()Ljava/lang/String;");
+    if (Android::Jni::checkException(env, "Microphones"))
+        return JNI_ERR;
     onReadyMethod = env->GetStaticMethodID(bridgeClass, "onCoreReady", "()V");
     onStoppedMethod = env->GetStaticMethodID(bridgeClass, "onStopped", "()V");
     onBrowseResultMethod = env->GetStaticMethodID(bridgeClass, "onBrowseResult", "(I[Ljava/lang/String;)V");
@@ -685,6 +809,11 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*)
         bridgeClass, "onDownloads", "(ZZZLjava/lang/String;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;)V");
     onSignInMethod = env->GetStaticMethodID(
         bridgeClass, "onSignIn", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V");
+    onListeningMethod = env->GetStaticMethodID(
+        bridgeClass, "onListening", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V");
+    onRemoteMethod = env->GetStaticMethodID(bridgeClass, "onRemote", "(ZIZ)V");
+    mediaVolumeMethod = env->GetStaticMethodID(bridgeClass, "mediaVolume", "()I");
+    setMediaVolumeMethod = env->GetStaticMethodID(bridgeClass, "setMediaVolume", "(I)V");
     deviceInfoMethod = env->GetStaticMethodID(bridgeClass, "deviceInfo", "()Ljava/lang/String;");
     crashedLastRunMethod = env->GetStaticMethodID(bridgeClass, "crashedLastRun", "()Z");
     crashJavaMethod = env->GetStaticMethodID(bridgeClass, "crashJavaForTest", "()V");
@@ -726,6 +855,31 @@ extern "C" JNIEXPORT void JNICALL Java_app_cloudmus_mobile_CoreBridge_nativeMusi
     post([] {
         if (hostMediaInstance)
             hostMediaInstance->publish();
+    });
+}
+
+extern "C" JNIEXPORT jboolean JNICALL Java_app_cloudmus_mobile_MusicStorage_removeEmptyDirectory(
+    JNIEnv* env, jclass, jstring path)
+{
+    // rmdir checks the type and emptiness in one operation.
+    return ::rmdir(toQString(env, path).toUtf8().constData()) == 0;
+}
+
+extern "C" JNIEXPORT void JNICALL Java_app_cloudmus_mobile_CoreBridge_nativeVolumeLeaving(
+    JNIEnv* env, jclass, jstring path)
+{
+    post([path = toQString(env, path)] {
+        if (hostMediaInstance)
+            emit hostMediaInstance->volumeLeaving(path);
+    });
+}
+
+extern "C" JNIEXPORT void JNICALL Java_app_cloudmus_mobile_CoreBridge_nativeBlockedVolumeChanged(
+    JNIEnv* env, jclass, jstring title, jint reason)
+{
+    post([title = toQString(env, title), reason] {
+        if (hostMediaInstance)
+            hostMediaInstance->updateBlockedVolume(title, reason);
     });
 }
 
@@ -811,7 +965,7 @@ extern "C" JNIEXPORT void JNICALL Java_app_cloudmus_mobile_CoreBridge_nativeComm
                 break;
             case Autoplay:
                 if (coreInstance->core().settings().wasPlaying())
-                    now.play();
+                    coreInstance->activePlaylist().resumeAtStartup();
                 else
                     qInfo() << "autoplay: paused when last left, staying paused";
                 break;
@@ -865,7 +1019,9 @@ extern "C" JNIEXPORT void JNICALL Java_app_cloudmus_mobile_CoreBridge_nativePlay
     post([index, id = toQString(env, id)] {
         if (!coreInstance)
             return;
-        const auto& queue = coreInstance->core().playback().queue();
+        if (!coreInstance->core().playback().hasQueue())
+            return;
+        const auto queue = coreInstance->activePlaylist().entries();
         const auto matches = [&](int at) {
             const Playback::QueueEntry& entry = queue.at(at);
             return entry.sourceId + QLatin1Char('/') + entry.track.id == id;
@@ -900,6 +1056,22 @@ extern "C" JNIEXPORT void JNICALL Java_app_cloudmus_mobile_CoreBridge_nativeView
     post([] {
         if (coreInstance)
             coreInstance->library().watchSignIn(QString());
+    });
+}
+
+extern "C" JNIEXPORT void JNICALL Java_app_cloudmus_mobile_CoreBridge_nativeRemoteNetworkChanged(JNIEnv*, jclass)
+{
+    post([] {
+        if (coreInstance)
+            coreInstance->remoteControl().refreshAddresses();
+    });
+}
+
+extern "C" JNIEXPORT void JNICALL Java_app_cloudmus_mobile_CoreBridge_nativeRemoteVolumeChanged(JNIEnv*, jclass)
+{
+    post([] {
+        if (coreInstance)
+            coreInstance->remoteControl().systemVolumeChanged();
     });
 }
 

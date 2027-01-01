@@ -8,6 +8,7 @@ namespace ViewModel {
 
 inline bool playlistHasSource(const Playlist& playlist)
 {
+    // Search playlists can still be restored from older versions.
     return playlist.kind != QStringLiteral("search");
 }
 

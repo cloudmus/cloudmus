@@ -75,11 +75,12 @@ async def test_unavailable_and_offline_errors_carry_the_track_and_reason(monkeyp
 async def test_youtube_bot_check_explains_how_to_retry(monkeypatch, locale, hint):
     asked = []
 
-    def extract(video_id):
+    def extract(video_id, stamp):
         asked.append(video_id)
         raise DownloadError(f"ERROR: [youtube] {video_id}: Sign in to confirm you’re not a bot.")
 
     monkeypatch.setattr(playback, "_extract_info", extract)
+    monkeypatch.setattr(playback, "_progressive_fallback", lambda key, cancel, **options: None)
     monkeypatch.setattr(playback, "RETRY_INITIAL_DELAY", 0.01)
     monkeypatch.setattr(playback, "RETRY_MAX_DELAY", 0.01)
     backend = server.build_server()
@@ -100,8 +101,8 @@ async def test_youtube_bot_check_explains_how_to_retry(monkeypatch, locale, hint
         translator.set_locale(previous_locale)
 
     assert method == "error"
-    # Once for each of the two calls: no retries against a block.
-    assert asked == ["42", "42"]
+    # The second call is inside the guest's bot check pause.
+    assert asked == ["42"]
     assert info.value.code == 1201
     assert info.value.data == {"retryable": False, "trackId": "42", "reason": "blocked"}
     assert params == {"code": info.value.code, "message": str(info.value), "data": info.value.data}

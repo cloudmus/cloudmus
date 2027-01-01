@@ -46,6 +46,7 @@ public:
 
 public slots:
     void setQuery(const QString& text);
+    void searchFor(const QString& text);
     void submit();
     void retry();
     void refresh();

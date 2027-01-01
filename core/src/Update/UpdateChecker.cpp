@@ -53,7 +53,7 @@ void FeedFetch::next()
 {
     QNetworkRequest request(urls_.takeFirst());
     request.setRawHeader("Accept", "application/vnd.github+json");
-    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("CloudMus/%1").arg(currentVersion_));
+    request.setHeader(QNetworkRequest::UserAgentHeader, Update::userAgent(currentVersion_));
     request.setTransferTimeout(20000);
     qCDebug(lcUpdate).noquote() << "asking" << request.url().toString();
     reply_ = network_.get(request);
@@ -101,8 +101,8 @@ UpdateChecker::UpdateChecker(Config::Settings& settings, QObject* parent, QNetwo
 void UpdateChecker::configure(QString currentVersion, QUrl feedUrl, QString assetSuffix, QUrl fallbackUrl)
 {
     if (feedUrl.isEmpty()) {
-        feedUrl = QUrl(QStringLiteral("https://github.com/cloudmus/cloudmus/releases/latest/download/releases.json"));
-        fallbackUrl = QUrl(QStringLiteral("https://api.github.com/repos/cloudmus/cloudmus/releases?per_page=30"));
+        feedUrl = publishedFile(QStringLiteral("releases.json"));
+        fallbackUrl = QUrl(QStringLiteral("https://github.com/cloudmus/cloudmus/releases/latest/download/releases.json"));
     }
     currentVersion_ = std::move(currentVersion);
     feedUrl_ = std::move(feedUrl);

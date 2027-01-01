@@ -47,6 +47,9 @@ jobs:
       - name: Backends
         run: pytest backends/
 
+      - name: Highlight slides
+        run: pytest highlights/tests
+
       # Off for now: python-mpv wants libmpv, which the runner lacks (apt
       # install libmpv2), and the front isn't kept up.
       # - name: TUI
@@ -132,7 +135,7 @@ jobs:
           # offscreen platform run on.
           sudo apt-get install -y -qq ninja-build ccache pkg-config gcc-14 g++-14 libmpv-dev \
               libglib2.0-0t64 libgl1 libegl1 libdbus-1-3 libxkbcommon0 libfontconfig1 \
-              libgl1-mesa-dev libxkbcommon-dev
+              libgl1-mesa-dev libxkbcommon-dev pulseaudio pulseaudio-utils
           python -m venv .venv
           .venv/bin/pip install --quiet aqtinstall jinja2 pyyaml
           if [ ! -d "$HOME/Qt/$QT_VERSION/gcc_64" ]; then
@@ -152,17 +155,21 @@ jobs:
           ccache --show-stats
 
       # The playback tests play for real through libmpv, and the runner has no
-      # sound card: ALSA, the last of the player's outputs, gets a null one.
-      - name: Give ALSA a null sound card
+      # sound card: a sound server with a null output. Not ALSA's null card,
+      # which takes the sound at once: a track is over as soon as it starts.
+      - name: Start a sound server without a card
         run: |
-          printf 'pcm.!default { type null }\nctl.!default { type null }\n' > ~/.asoundrc
+          pulseaudio --daemonize --exit-idle-time=-1 -n \
+              --load=module-native-protocol-unix --load=module-null-sink
+          pactl info
 
       # Offscreen: no display on the runner. The tests of mobile that need a
-      # real GPU draw in software there (docs/android.md).
+      # real GPU draw in software there (docs/android.md). The time is for the
+      # core's and mobile's suites: each runs for more than ten minutes here.
       - name: Test
         env:
           QT_QPA_PLATFORM: offscreen
           CLOUDMUS_DEV_BACKENDS: "1"
         run: |
           source .venv/bin/activate
-          ctest --test-dir build --output-on-failure --timeout 600
+          ctest --test-dir build --output-on-failure --timeout 2400

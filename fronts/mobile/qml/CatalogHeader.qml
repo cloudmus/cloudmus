@@ -249,7 +249,11 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.margins: header._margin
             Layout.preferredHeight: Theme.barHeight - Theme.dp(16)
-            onSearchEverywhereRequested: (query) => header.searchEverywhereRequested(query)
+            // The words go on to the search; the list is whole again.
+            onSearchEverywhereRequested: (query) => {
+                header.closeFilter()
+                header.searchEverywhereRequested(query)
+            }
             // Text put in by anything but the button shows the field.
             onTextChanged: {
                 if (text !== "")

@@ -42,12 +42,22 @@ ItemDelegate {
     readonly property color faintAccent: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.35)
     readonly property bool current: isCurrent === true
     property bool playing: false
+    // Played before the one that does: the cover and texts faded.
+    property bool dimmed: false
+    // The list is edited by dragging: room for the grip at the right end, and
+    // the grip itself on the rows that can be moved. The list takes the finger
+    // there (QueueReorder), not the row.
+    property bool gripSpace: false
+    property bool grip: false
+    readonly property real gripWidth: Theme.dp(40)
+    // Of what fades: an unavailable row has its own fading already.
+    readonly property real _dim: dimmed && unavailable !== true ? 0.5 : 1
 
     // Its list's, or its parent's when something else (a Loader) holds it.
     width: ListView.view ? ListView.view.width : (parent ? parent.width : 0)
     // Scaling with the rest: a column of covers takes them for its margins.
     leftPadding: Theme.dp(10)
-    rightPadding: Theme.dp(10)
+    rightPadding: gripSpace ? 0 : Theme.dp(10)
     // Basic's ItemDelegate pads more at the top than at the bottom.
     topPadding: 0
     bottomPadding: 0
@@ -108,6 +118,7 @@ ItemDelegate {
                 Layout.preferredWidth: Theme.dp(52)
                 Layout.preferredHeight: Theme.dp(52)
                 source: row.coverUrl || ""
+                opacity: row._dim
 
                 // Picked: a check over the cover.
                 Rectangle {
@@ -138,8 +149,10 @@ ItemDelegate {
                 }
             }
             ColumnLayout {
+                objectName: "rowTexts"
                 Layout.fillWidth: true
                 spacing: Theme.dp(2)
+                opacity: row._dim
                 Text {
                     Layout.fillWidth: true
                     text: row.title || ""
@@ -161,6 +174,7 @@ ItemDelegate {
             }
             RowLayout {
                 spacing: Theme.dp(8)
+                opacity: row._dim
                 Rectangle {
                     objectName: "cachedMark"
                     visible: row.cached === true
@@ -195,6 +209,7 @@ ItemDelegate {
             }
             ColumnLayout {
                 spacing: 0
+                opacity: row._dim
                 Text {
                     Layout.alignment: Qt.AlignRight
                     // Not every list a source has comes with durations.
@@ -218,6 +233,28 @@ ItemDelegate {
                 iconName: "more_horiz"
                 color: Theme.inkSecondary
                 onClicked: row.menuRequested()
+            }
+            // Two lines, in a place as wide as a finger needs.
+            Item {
+                objectName: "rowGrip"
+                visible: row.gripSpace
+                opacity: row.grip ? 1 : 0
+                Layout.preferredWidth: row.gripWidth
+                Layout.fillHeight: true
+                Layout.leftMargin: -Theme.dp(14)
+                Column {
+                    anchors.centerIn: parent
+                    spacing: Theme.dp(6)
+                    Repeater {
+                        model: 2
+                        Rectangle {
+                            width: Theme.dp(16)
+                            height: Theme.dp(2)
+                            radius: height / 2
+                            color: Theme.inkTertiary
+                        }
+                    }
+                }
             }
         }
     }

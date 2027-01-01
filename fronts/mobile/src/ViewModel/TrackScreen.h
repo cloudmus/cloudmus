@@ -35,6 +35,8 @@ class TrackScreen : public QObject {
     Q_PROPERTY(QString album READ album NOTIFY albumChanged)
     Q_PROPERTY(qint64 durationMs READ durationMs NOTIFY durationMsChanged)
     Q_PROPERTY(QString coverUrl READ coverUrl NOTIFY coverUrlChanged)
+    // It has a picture, whether or not that's at hand yet.
+    Q_PROPERTY(bool hasCover READ hasCover NOTIFY coverUrlChanged)
     Q_PROPERTY(QString largeCoverUrl READ largeCoverUrl NOTIFY largeCoverUrlChanged)
     Q_PROPERTY(QString seed READ seed NOTIFY seedChanged)
     Q_PROPERTY(QString sourceName READ sourceName NOTIFY sourceNameChanged)
@@ -47,6 +49,11 @@ class TrackScreen : public QObject {
     Q_PROPERTY(bool liked READ liked NOTIFY likedChanged)
     Q_PROPERTY(bool disliked READ disliked NOTIFY dislikedChanged)
     Q_PROPERTY(bool canPlay READ canPlay NOTIFY canPlayChanged)
+    // The queue's: a row of the main list is an entry to move or remove, a track
+    // from elsewhere is added. Follows the queue while the sheet is open.
+    Q_PROPERTY(bool canPlayNext READ canPlayNext NOTIFY canPlayNextChanged)
+    Q_PROPERTY(bool canAddToEnd READ canAddToEnd NOTIFY canAddToEndChanged)
+    Q_PROPERTY(bool canRemoveFromQueue READ canRemoveFromQueue NOTIFY canRemoveFromQueueChanged)
     Q_PROPERTY(bool canLike READ canLike NOTIFY canLikeChanged)
     Q_PROPERTY(bool canDislike READ canDislike NOTIFY canDislikeChanged)
     Q_PROPERTY(bool canStartRadio READ canStartRadio NOTIFY canStartRadioChanged)
@@ -70,6 +77,7 @@ public:
     QString album() const { return track_.album ? track_.album->title : QString(); }
     qint64 durationMs() const { return track_.durationMs; }
     QString coverUrl() const;
+    bool hasCover() const { return !coverSource().isEmpty(); }
     QVariantList captionLines() const;
     QString largeCoverUrl() const { return largeCover_.url(); }
     QString seed() const;
@@ -82,6 +90,9 @@ public:
     bool liked() const;
     bool disliked() const;
     bool canPlay() const { return bool(play_); }
+    bool canPlayNext() const;
+    bool canAddToEnd() const;
+    bool canRemoveFromQueue() const;
     bool canLike() const;
     bool canDislike() const;
     bool canStartRadio() const;
@@ -108,7 +119,9 @@ public slots:
 
     void play();
     void playNext();
+    // To the end of the queue.
     void addToQueue();
+    void removeFromQueue();
     void toggleLiked();
     void toggleDisliked();
     // `title`: how the station is shown ("Radio: …"), in the view's language.
@@ -139,6 +152,9 @@ signals:
     void likedChanged();
     void dislikedChanged();
     void canPlayChanged();
+    void canPlayNextChanged();
+    void canAddToEndChanged();
+    void canRemoveFromQueueChanged();
     void canLikeChanged();
     void canDislikeChanged();
     void canStartRadioChanged();
@@ -149,7 +165,10 @@ signals:
     void playlistsFailedChanged();
 
 private:
-    void show(const QString& sourceId, const Track& track, std::function<void()> play);
+    void show(const QString& sourceId, const Track& track, std::function<void()> play, quint64 uid = 0);
+    // The queue's index of the entry shown, -1 if it wasn't one or has gone.
+    int queueIndex() const;
+    void announceQueue();
     void announce();
     void announceState();
     Rpc::Task<void> fetchPlaylists(QString sourceId, Track track);
@@ -163,6 +182,8 @@ private:
     QString sourceId_;
     Track track_;
     std::function<void()> play_;
+    // Of the main list's row, once there's a queue; 0 otherwise.
+    quint64 uid_ = 0;
     QList<Playlist> playlists_;
     QStringList containing_;
     QStringList changing_;
@@ -171,6 +192,8 @@ private:
     void showPlaylists();
     // A cover as a file: URL for an Image, or empty while it downloads.
     QString localCoverUrl(const QString& cover) const;
+    // The track's, or its album's.
+    QString coverSource() const;
 };
 
 } // namespace ViewModel

@@ -1,15 +1,18 @@
 #include "HeroPanel.h"
 
+#include "AudioPulse.h"
 #include "MeshAura.h"
 #include "NowPlaying.h"
 
 #include <QFontMetrics>
 #include <QIcon>
+#include <QLinearGradient>
 #include <QMouseEvent>
 #include <QPaintEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPushButton>
+#include <QRadialGradient>
 #include <QResizeEvent>
 #include <QTimer>
 
@@ -21,6 +24,8 @@
 #include "Icons.h"
 #include "Metrics.h"
 #include "Radius.h"
+#include "RemoteControl.h"
+#include "RemoteGuestsStrip.h"
 #include "Spacing.h"
 #include "TextLayout.h"
 #include "ThemedToolTip.h"
@@ -75,8 +80,41 @@ constexpr int kTitleMaxLines = 2;
 constexpr int kSubtitleMaxLines = 3;
 constexpr int kAlbumMaxLines = 2;
 
+// How near over the snow on the cover a click still counts as on it.
+constexpr int kSnowSlop = 4;
+constexpr int kSnowHemLayers = 7;
+
 const QColor kWhiteText = QColor(255, 255, 255);
 const QColor kWhiteSubtext = QColor(255, 255, 255, 220);
+
+// Round and soft, from one picture stretched to each.
+void paintFlakes(QPainter& painter, const QList<Holiday::Snowfall::Flake>& flakes)
+{
+    using Holiday::Snowfall;
+    static const QPixmap soft = []() {
+        constexpr int side = 32;
+        QPixmap picture(side, side);
+        picture.fill(Qt::transparent);
+        QRadialGradient light(QPointF(side, side) / 2, side / 2.0);
+        QColor clear = Holiday::kSnowTop;
+        clear.setAlpha(0);
+        light.setColorAt(0, Holiday::kSnowTop);
+        light.setColorAt(Snowfall::kSolid / Snowfall::kSoft, Holiday::kSnowTop);
+        light.setColorAt(1, clear);
+        QPainter(&picture).fillRect(picture.rect(), light);
+        return picture;
+    }();
+    if (flakes.isEmpty())
+        return;
+    painter.save();
+    for (const auto& flake : flakes) {
+        const qreal radius = flake.radius * Snowfall::kSoft;
+        painter.setOpacity(flake.opacity);
+        painter.drawPixmap(QRectF(flake.center - QPointF(radius, radius), QSizeF(radius, radius) * 2), soft,
+            QRectF(soft.rect()));
+    }
+    painter.restore();
+}
 } // namespace
 
 HeroPanel::HeroPanel(Covers::CoverArtCache* coverCache, QWidget* parent)
@@ -145,6 +183,16 @@ HeroPanel::HeroPanel(Covers::CoverArtCache* coverCache, QWidget* parent)
         refreshCoverOverlay();
     });
 
+    connect(&snow_, &Holiday::Snow::changed, this, qOverload<>(&QWidget::update));
+    connect(&snowTicker_, &FrameTicker::frame, &snow_, &Holiday::Snow::frame);
+    connect(&snow_, &Holiday::Snow::runningChanged, this, [this](bool running) {
+        if (running)
+            snowTicker_.start();
+        else
+            snowTicker_.stop();
+    });
+    connect(&snow_, &Holiday::Snow::wantsBeatsChanged, this, &HeroPanel::holdPulse);
+
     setMouseTracking(true); // the artist and the album are links
 
     setFillMode(false);
@@ -153,15 +201,48 @@ HeroPanel::HeroPanel(Covers::CoverArtCache* coverCache, QWidget* parent)
     sizedLayersStale_ = true;
 }
 
+HeroPanel::~HeroPanel() { holdPulse(false); }
+
+void HeroPanel::setPulse(ViewModel::AudioPulse* pulse)
+{
+    holdPulse(false);
+    if (pulse_)
+        disconnect(pulse_, nullptr, &snow_, nullptr);
+    pulse_ = pulse;
+    if (pulse_)
+        connect(pulse_, &ViewModel::AudioPulse::beat, &snow_, &Holiday::Snow::beat);
+    holdPulse(snow_.wantsBeats());
+}
+
+void HeroPanel::holdPulse(bool hold)
+{
+    if (!pulse_ || hold == holdsPulse_)
+        return;
+    holdsPulse_ = hold;
+    if (hold)
+        pulse_->acquire();
+    else
+        pulse_->release();
+}
+
 void HeroPanel::setPlaylist(const Playlist& playlist)
 {
+    snow_.setTrack(QString());
     applyContent(Content { playlist.title, playlist.description.value_or(QString()),
         playlist.coverUrl.value_or(QString()), playlist.title, /*isPromo=*/true });
 }
 
-void HeroPanel::setNowPlaying(const Track& track) { setTrack(track, false); }
+void HeroPanel::setNowPlaying(const Track& track)
+{
+    setTrack(track, false);
+    snow_.setTrack(track.id);
+}
 
-void HeroPanel::setResumeTrack(const Track& track) { setTrack(track, true); }
+void HeroPanel::setResumeTrack(const Track& track)
+{
+    snow_.setTrack(QString());
+    setTrack(track, true);
+}
 
 void HeroPanel::setTrack(const Track& track, bool showPlayButton)
 {
@@ -191,6 +272,7 @@ void HeroPanel::clearNowPlaying()
 {
     regenerate_->cancel();
     placeholderTimer_->stop();
+    snow_.setTrack(QString());
     isPromo_ = true;
     currentCoverUrl_.clear();
     titleText_.clear();
@@ -283,6 +365,17 @@ void HeroPanel::setPlayBusy(bool busy)
 void HeroPanel::setFillMode(bool fill)
 {
     fillMode_ = fill;
+    relayout();
+}
+
+void HeroPanel::setRemoteControl(ViewModel::RemoteControl* remote)
+{
+    delete remoteGuests_;
+    remoteGuests_ = nullptr;
+    if (remote != nullptr) {
+        remoteGuests_ = new RemoteGuestsStrip(*remote, this);
+        connect(remoteGuests_, &RemoteGuestsStrip::sizeHintChanged, this, &HeroPanel::relayout);
+    }
     relayout();
 }
 
@@ -515,16 +608,23 @@ void HeroPanel::relayout()
         playButton_->hide();
     }
 
+    snow_.setScene(size(), coverRect_, coverRect_.top());
+
+    if (remoteGuests_ != nullptr) {
+        const QSize guestsSize = remoteGuests_->sizeHint();
+        if (!guestsSize.isEmpty()) {
+            remoteGuests_->setGeometry(
+                kStandardMargin, height() - kStandardMargin - guestsSize.height(), guestsSize.width(),
+                guestsSize.height());
+            remoteGuests_->raise();
+        }
+    }
+
     update();
 }
 
-void HeroPanel::paintEvent(QPaintEvent* event)
+void HeroPanel::paintBackdrop(QPainter& painter)
 {
-    Q_UNUSED(event);
-    QPainter painter(this);
-    painter.setRenderHint(QPainter::Antialiasing);
-    painter.setRenderHint(QPainter::SmoothPixmapTransform);
-
     backgroundLayer_.forEach([&](const QPixmap& pixmap, const LayerState& state) {
         painter.setOpacity(state.opacity);
         painter.drawPixmap(rect(), pixmap);
@@ -544,6 +644,35 @@ void HeroPanel::paintEvent(QPaintEvent* event)
     painter.drawPixmap(rect(), edgeFade_);
 
     Covers::paintMeshAuraVignette(painter, rect());
+}
+
+void HeroPanel::paintEvent(QPaintEvent* event)
+{
+    Q_UNUSED(event);
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+
+    const QPixmap* background = backgroundLayer_.current();
+    const QColor edgeColor = palette().color(QPalette::Window);
+    if (!snow_.running() || !background || !backgroundLayer_.settled()) {
+        backdrop_ = QPixmap();
+        paintBackdrop(painter);
+    } else {
+        const QSize pixels = size() * devicePixelRatioF();
+        if (backdrop_.size() != pixels || backdropOf_ != background->cacheKey() || edgeFadeColor_ != edgeColor) {
+            backdrop_ = QPixmap(pixels);
+            backdrop_.setDevicePixelRatio(devicePixelRatioF());
+            backdrop_.fill(Qt::transparent);
+            QPainter onto(&backdrop_);
+            onto.setRenderHint(QPainter::SmoothPixmapTransform);
+            paintBackdrop(onto);
+            backdropOf_ = background->cacheKey();
+        }
+        painter.drawPixmap(0, 0, backdrop_);
+    }
+
+    paintSnowBehind(painter);
 
     // 2x Radius::md, not the bare token: this cover is large enough that
     // md's own 8px (right for other panels at their
@@ -562,6 +691,8 @@ void HeroPanel::paintEvent(QPaintEvent* event)
         painter.drawPixmap(cover.rect, cover.pixmap);
         painter.restore();
     });
+
+    paintSnowInFront(painter);
 
     // `link`: the layer shown now, underlined while the mouse is on it.
     const auto paintText = [&](QFont font, const QColor& color, const TextLayer* link = nullptr) {
@@ -612,6 +743,60 @@ void HeroPanel::paintEvent(QPaintEvent* event)
     }
 }
 
+void HeroPanel::paintSnowBehind(QPainter& painter) const { paintFlakes(painter, snow_.snowfall().falling()); }
+
+void HeroPanel::paintSnowInFront(QPainter& painter) const
+{
+    using Column = Holiday::Snowfall::Column;
+    const QList<Column> drift = snow_.snowfall().drift();
+    if (!drift.isEmpty()) {
+        const auto outline = [&drift](auto above, auto below) {
+            QPolygonF polygon;
+            polygon.reserve(drift.size() * 2);
+            for (const Column& column : drift)
+                polygon.append(QPointF(column.x, above(column)));
+            for (auto column = drift.crbegin(); column != drift.crend(); ++column)
+                polygon.append(QPointF(column->x, below(*column)));
+            return polygon;
+        };
+        painter.save();
+        painter.setPen(Qt::NoPen);
+        // Its lower edge dissolves along its own shape: see-through layers, each
+        // reaching less far down than the one before. Only that edge, and a little
+        // under the body for no seam: filled up to the top, they'd cost more than
+        // the rest of the panel.
+        const auto underBody = [](const Column& column) { return std::max(column.top, column.edge - 1.5); };
+        QColor hem = Holiday::kSnowBottom;
+        hem.setAlphaF(0.36f);
+        painter.setBrush(hem);
+        for (int layer = kSnowHemLayers; layer > 0; --layer) {
+            painter.drawPolygon(outline(underBody, [layer](const Column& column) {
+                return column.edge + (column.bottom - column.edge) * layer / kSnowHemLayers;
+            }));
+        }
+        const QPolygonF body = outline(
+            [](const Column& column) { return column.top; }, [](const Column& column) { return column.edge; });
+        const QRectF bounds = body.boundingRect();
+        QLinearGradient white(bounds.topLeft(), bounds.bottomLeft());
+        white.setColorAt(0, Holiday::kSnowTop);
+        white.setColorAt(1, Holiday::kSnowBottom);
+        painter.setBrush(white);
+        painter.drawPolygon(body);
+        painter.restore();
+        paintFlakes(painter, snow_.snowfall().powder());
+    }
+    paintFlakes(painter, snow_.snowfall().avalanche());
+}
+
+bool HeroPanel::snowHit(const QPoint& pos) const { return snow_.hitsDrift(pos, kSnowSlop); }
+
+void HeroPanel::hideEvent(QHideEvent* event)
+{
+    QWidget::hideEvent(event);
+    // Minimized too, where isVisible() goes on being true.
+    snow_.setShown(false);
+}
+
 void HeroPanel::resizeEvent(QResizeEvent* event)
 {
     QWidget::resizeEvent(event);
@@ -632,6 +817,7 @@ void HeroPanel::resizeEvent(QResizeEvent* event)
 void HeroPanel::showEvent(QShowEvent* event)
 {
     QWidget::showEvent(event);
+    snow_.setShown(true);
     if (sizedLayersStale_) {
         // The render takes a moment and blocks the UI, so let the page
         // switch paint first; the background then fades in (nothing to
@@ -712,25 +898,39 @@ bool HeroPanel::coverClickable(const QPoint& pos) const
 void HeroPanel::mouseMoveEvent(QMouseEvent* event)
 {
     setHoveredLink(linkAt(event->position().toPoint()));
-    const bool pointing = hoveredLink_.link != Link::None || coverClickable(event->position().toPoint());
+    const bool pointing = hoveredLink_.link != Link::None || snowHit(event->position().toPoint())
+        || coverClickable(event->position().toPoint());
     setCursor(pointing ? Qt::PointingHandCursor : Qt::ArrowCursor);
     QWidget::mouseMoveEvent(event);
 }
 
 void HeroPanel::mousePressEvent(QMouseEvent* event)
 {
-    pressedLink_ = event->button() == Qt::LeftButton ? linkAt(event->position().toPoint()) : Target { };
-    coverPressed_ = event->button() == Qt::LeftButton && coverClickable(event->position().toPoint());
+    // The middle button looks at pictures: the cover's, as a left click does,
+    // and that of what a link names.
+    const bool used = event->button() == Qt::LeftButton || event->button() == Qt::MiddleButton;
+    pressedButton_ = event->button();
+    pressedLink_ = used ? linkAt(event->position().toPoint()) : Target { };
+    snowPressed_ = event->button() == Qt::LeftButton && snowHit(event->position().toPoint());
+    coverPressed_ = used && !snowPressed_ && coverClickable(event->position().toPoint());
     QWidget::mousePressEvent(event);
 }
 
 void HeroPanel::mouseReleaseEvent(QMouseEvent* event)
 {
     const Target target = linkAt(event->position().toPoint());
-    if (event->button() == Qt::LeftButton && target.link != Link::None && target == pressedLink_)
-        emit linkClicked(target.link, artists_.value(target.artist));
+    const bool same = event->button() == pressedButton_;
+    if (same && target.link != Link::None && target == pressedLink_) {
+        if (event->button() == Qt::LeftButton)
+            emit linkClicked(target.link, artists_.value(target.artist));
+        else
+            emit linkImageRequested(target.link, artists_.value(target.artist), linkRects(target).value(0));
+    }
     pressedLink_ = { };
-    if (event->button() == Qt::LeftButton && coverPressed_ && coverClickable(event->position().toPoint()))
+    if (same && snowPressed_)
+        snow_.collapseAt(event->position());
+    snowPressed_ = false;
+    if (same && coverPressed_ && coverClickable(event->position().toPoint()))
         emit coverClicked(coverRect_);
     coverPressed_ = false;
     QWidget::mouseReleaseEvent(event);

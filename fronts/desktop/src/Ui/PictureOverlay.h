@@ -40,6 +40,8 @@ public:
     void present(const QRect& from, const QPixmap& picture);
     // The same picture, sharper. Nothing once it's on its way back.
     void setPicture(const QPixmap& picture);
+    // Back to its size that fits, for a picture that's another one now.
+    void unzoom() { zoomTo(1, { }); }
     // Back to `from` (where its place is now; the last known otherwise).
     void dismiss(const QRect& from = { });
     // Where a picture of this shape is at rest, in logical pixels.

@@ -39,6 +39,7 @@ void WindowHost::create()
         emit aboutToReallyQuit();
     });
     connect(window_.get(), &MainWindow::checkForUpdatesRequested, this, &WindowHost::checkForUpdatesRequested);
+    connect(window_.get(), &MainWindow::updateRequested, this, &WindowHost::updateRequested);
     emit windowCreated(window_.get());
 }
 

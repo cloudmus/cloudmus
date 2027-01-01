@@ -6,6 +6,8 @@
 #include <QString>
 #include <QVariantList>
 
+#include <optional>
+
 class QThread;
 class QTimer;
 
@@ -58,6 +60,10 @@ class Platform : public QObject {
     // drawn as on a head unit's (ScreenFrame.java). Takes effect at the next
     // start; Android only.
     Q_PROPERTY(QString screenFrame READ screenFrame WRITE setScreenFrame NOTIFY screenFrameChanged)
+    // Where files are, for picking one (PathPicker.qml): the device's storage,
+    // then each USB drive and card plugged in. Each a map of `title`, `path`,
+    // `removable` and `readable` (false: not without the system's permission).
+    Q_PROPERTY(QVariantList storageVolumes READ storageVolumes NOTIFY storageVolumesChanged)
     // The system's music volume and its top, in the system's own steps. 0 and 0
     // where the app can't set it (a fixed volume, or not Android): the player's
     // own volume is what there is then.
@@ -135,6 +141,9 @@ public:
     // `theme` as for openUrl().
     Q_INVOKABLE void signInWithHelper(const QString& request, const QString& method, const QString& title,
         double scale, const QString& theme) const;
+    QVariantList storageVolumes() const;
+    // They may have changed: asked for again.
+    void refreshStorageVolumes();
     QString version() const;
     QString licenseText() const;
     QVariantList authors() const;
@@ -193,6 +202,10 @@ public:
     // While on, the screen doesn't go dark and is at its brightest: for
     // something another device's camera reads (QrCode.qml).
     Q_INVOKABLE void setScreenAwake(bool on) const;
+    // The same without the brightness.
+    Q_INVOKABLE void keepScreenOn(bool on) const;
+    // Asks for the microphone if need be; microphoneAnswered() follows.
+    Q_INVOKABLE void requestMicrophone();
     // The head unit's media setup (launcher, media services, the apps the
     // car's widget lists) into the log; what to tell the user.
     Q_INVOKABLE QString logSystemProbe() const;
@@ -204,9 +217,9 @@ public:
     // The system's question for reading the device's music, which a source
     // asked for (ViewModel::SettingsScreen::mediaPermissionNeeded).
     Q_INVOKABLE void requestMusicPermission();
-    // A source's path setting from the system's picker, a folder or a file:
-    // the answer in pathPicked(). Android only.
-    Q_INVOKABLE void pickPath(bool directory) const;
+    // Plays a file from the device's storage as "Open with CloudMus" does for
+    // a file another app hands over (audioOpened() follows). Android only.
+    Q_INVOKABLE void openAudioFile(const QString& path) const;
     // The system's question for deleting other apps' tracks.
     Q_INVOKABLE void requestMediaDelete(const QStringList& uris);
     Q_INVOKABLE void grantMusicStorage() const;
@@ -269,11 +282,14 @@ public:
     static void limitAccessibility();
 
 signals:
+    // Something was plugged in or out, or the permission changed.
+    void storageVolumesChanged();
     void crashReportsChanged();
     void insetsChanged();
     void screenFrameChanged();
     void systemVolumeChanged();
     void systemPowerSaveChanged();
+    void microphoneAnswered(bool granted);
     void exportProgressChanged();
     // What to tell the user: where the zip went, or what went wrong.
     void systemAppsExported(const QString& result);
@@ -306,9 +322,6 @@ signals:
     void storeUpdateChecked(int versionCode, const QString& error, bool manual);
     void storeUpdateChanged();
     void updateServerChanged();
-    // pickPath()'s answer: the path, or empty for what isn't on the device's
-    // storage (a cloud's document); `cancelled` when nothing was picked.
-    void pathPicked(const QString& path, bool cancelled);
     // The store's flow is over without the app restarting: left
     // (`cancelled`) or failed.
     void storeUpdateEnded(bool cancelled, const QString& error);
@@ -316,6 +329,10 @@ signals:
 private:
     void pollExportProgress();
 
+    // The system's answer, till something changes: QML reads the property anew
+    // for each element of the list it looks at, and each answer takes the
+    // system tens of milliseconds.
+    mutable std::optional<QVariantList> storageVolumes_;
     QString logDirectory_;
     QString signInHelper_;
     int insetTop_ = 0;

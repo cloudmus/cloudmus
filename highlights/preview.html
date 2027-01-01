@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CloudMus Highlights Preview</title>
+<style>
+  :root {
+    --bg: #0e0d12;
+    --surface: rgba(255, 255, 255, 0.06);
+    --border: rgba(255, 255, 255, 0.14);
+    --text: #f5f5f7;
+    --muted: rgba(255, 255, 255, 0.65);
+    --accent: #FF6A45;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: center;
+    padding: 12px 20px;
+    background: rgba(14, 13, 18, 0.9);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+  header h1 {
+    font-size: 16px;
+    font-weight: 600;
+    margin: 0 auto 0 0;
+  }
+  .control {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+  }
+  select, button {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .seg {
+    display: inline-flex;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .seg button {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .seg button.active {
+    background: var(--accent);
+    color: #fff;
+    font-weight: 600;
+  }
+  input[type="range"] {
+    width: 180px;
+    accent-color: var(--accent);
+  }
+  .time-label {
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    min-width: 52px;
+  }
+  main {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 24px 20px 48px;
+  }
+  .release-title {
+    font-size: 20px;
+    margin: 24px 0 14px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+    gap: 20px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .stage {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    background: radial-gradient(circle at 25% 20%, #3a2333 0%, #1c1626 52%, #100f16 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+  .lottie-box {
+    width: 100%;
+    height: 100%;
+  }
+  .unavailable {
+    color: var(--muted);
+    font-size: 13px;
+    padding: 16px;
+    text-align: center;
+  }
+  .meta {
+    padding: 16px 18px 18px;
+  }
+  .meta .id-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .meta h2 {
+    margin: 0 0 6px;
+    font-size: 17px;
+    line-height: 1.3;
+  }
+  .meta p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.45;
+    color: rgba(255, 255, 255, 0.85);
+  }
+  .error-banner {
+    display: none;
+    background: rgba(255, 106, 69, 0.16);
+    border: 1px solid var(--accent);
+    color: #fff;
+    padding: 10px 14px;
+    border-radius: 10px;
+    margin-bottom: 16px;
+    font-size: 13px;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>CloudMus Highlights Preview</h1>
+  <div class="control">
+    <label for="lang-select">Language</label>
+    <select id="lang-select"></select>
+  </div>
+  <div class="control">
+    <div class="seg" role="group" aria-label="Device">
+      <button type="button" id="btn-computer" class="active">Computer</button>
+      <button type="button" id="btn-phone">Phone</button>
+    </div>
+  </div>
+  <div class="control">
+    <button type="button" id="btn-play">Pause</button>
+    <input type="range" id="scrubber" min="0" max="1000" value="0" aria-label="Time">
+    <span class="time-label" id="time-label">0%</span>
+  </div>
+</header>
+<main>
+  <div id="cdn-error" class="error-banner">
+    Could not load lottie-web from CDN. Check network access and reload.
+  </div>
+  <div id="content"></div>
+</main>
+
+<script
+  src="https://cdn.jsdelivr.net/npm/lottie-web@5.12.2/build/player/lottie.min.js"
+  integrity="sha384-J8C0MvgX4WP58J4N2W99vCKd2J6z99ynOJ5bEfE6jeP7kVTW1drYtv/jzrxM5jbm"
+  crossorigin="anonymous"></script>
+<script>
+const PREVIEW_DATA = __PREVIEW_DATA__;
+
+(() => {
+  const langSelect = document.getElementById("lang-select");
+  const btnComputer = document.getElementById("btn-computer");
+  const btnPhone = document.getElementById("btn-phone");
+  const btnPlay = document.getElementById("btn-play");
+  const scrubber = document.getElementById("scrubber");
+  const timeLabel = document.getElementById("time-label");
+  const content = document.getElementById("content");
+  const cdnError = document.getElementById("cdn-error");
+
+  const langs = PREVIEW_DATA.languages || ["en"];
+  for (const code of langs) {
+    const opt = document.createElement("option");
+    opt.value = code;
+    opt.textContent = code;
+    langSelect.appendChild(opt);
+  }
+  langSelect.value = [navigator.language.slice(0, 2), "en", langs[0]].find((code) => langs.includes(code));
+
+  let device = "computer";
+  let paused = false;
+  let progress = 0;
+  let animations = [];
+  let scrubbing = false;
+
+  function destroyAnimations() {
+    for (const anim of animations) {
+      anim.destroy();
+    }
+    animations = [];
+  }
+
+  function render() {
+    destroyAnimations();
+    content.innerHTML = "";
+    const lang = langSelect.value;
+
+    if (!window.lottie) {
+      cdnError.style.display = "block";
+    }
+
+    for (const rel of PREVIEW_DATA.releases || []) {
+      const h = document.createElement("h2");
+      h.className = "release-title";
+      h.textContent = `Release ${rel.version}`;
+      content.appendChild(h);
+
+      const grid = document.createElement("div");
+      grid.className = "grid";
+      content.appendChild(grid);
+
+      for (const slide of rel.slides || []) {
+        const card = document.createElement("article");
+        card.className = "card";
+
+        const stage = document.createElement("div");
+        stage.className = "stage";
+        card.appendChild(stage);
+
+        // One made for the other device only is shown all the same, and says so.
+        const only = slide.devices && !slide.devices.includes(device) ? slide.devices[0] : null;
+        const shownOn = only || device;
+        let artKey = null;
+        if (typeof slide.art === "string") {
+          artKey = slide.art;
+        } else if (slide.art && slide.art[shownOn]) {
+          artKey = slide.art[shownOn];
+        }
+
+        const lottieData = artKey ? PREVIEW_DATA.animations[artKey] : null;
+
+        if (lottieData && window.lottie) {
+          const box = document.createElement("div");
+          box.className = "lottie-box";
+          stage.appendChild(box);
+          const anim = window.lottie.loadAnimation({
+            container: box,
+            renderer: "svg",
+            loop: true,
+            autoplay: !paused,
+            animationData: JSON.parse(JSON.stringify(lottieData)),
+          });
+          anim.addEventListener("DOMLoaded", () => {
+            const frame = progress * anim.totalFrames;
+            if (paused) {
+              anim.goToAndStop(frame, true);
+            } else {
+              anim.goToAndPlay(frame, true);
+            }
+          });
+          animations.push(anim);
+        } else {
+          const msg = document.createElement("div");
+          msg.className = "unavailable";
+          msg.textContent = lottieData ? "lottie-web unavailable" : "No picture";
+          stage.appendChild(msg);
+        }
+
+        const meta = document.createElement("div");
+        meta.className = "meta";
+
+        const idRow = document.createElement("div");
+        idRow.className = "id-row";
+        const idSpan = document.createElement("span");
+        idSpan.textContent = only ? `${slide.id} · ${only} only` : slide.id;
+        const seedSpan = document.createElement("span");
+        seedSpan.textContent = slide.seed || "";
+        idRow.appendChild(idSpan);
+        idRow.appendChild(seedSpan);
+
+        const texts = (slide.texts && slide.texts[lang]) || {};
+        const titleEl = document.createElement("h2");
+        titleEl.textContent = texts.title || "(missing title)";
+
+        const bodyEl = document.createElement("p");
+        const textVal = (shownOn === "phone" && texts.textPhone) ? texts.textPhone : texts.text;
+        bodyEl.textContent = textVal || "(missing text)";
+
+        meta.appendChild(idRow);
+        meta.appendChild(titleEl);
+        meta.appendChild(bodyEl);
+        card.appendChild(meta);
+        grid.appendChild(card);
+      }
+    }
+  }
+
+  function applyProgress(p) {
+    progress = p;
+    timeLabel.textContent = `${Math.round(p * 100)}%`;
+    for (const anim of animations) {
+      const frame = p * anim.totalFrames;
+      if (paused) {
+        anim.goToAndStop(frame, true);
+      } else {
+        anim.goToAndPlay(frame, true);
+      }
+    }
+  }
+
+  function tick() {
+    if (!paused && !scrubbing && animations.length > 0) {
+      const first = animations[0];
+      if (first.totalFrames > 0) {
+        const p = (first.currentFrame % first.totalFrames) / first.totalFrames;
+        progress = p;
+        scrubber.value = String(Math.round(p * 1000));
+        timeLabel.textContent = `${Math.round(p * 100)}%`;
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  langSelect.addEventListener("change", render);
+  btnComputer.addEventListener("click", () => {
+    device = "computer";
+    btnComputer.classList.add("active");
+    btnPhone.classList.remove("active");
+    render();
+  });
+  btnPhone.addEventListener("click", () => {
+    device = "phone";
+    btnPhone.classList.add("active");
+    btnComputer.classList.remove("active");
+    render();
+  });
+  btnPlay.addEventListener("click", () => {
+    paused = !paused;
+    btnPlay.textContent = paused ? "Play" : "Pause";
+    for (const anim of animations) {
+      if (paused) {
+        anim.pause();
+      } else {
+        anim.play();
+      }
+    }
+  });
+  scrubber.addEventListener("input", () => {
+    scrubbing = true;
+    applyProgress(Number(scrubber.value) / 1000);
+  });
+  scrubber.addEventListener("change", () => {
+    scrubbing = false;
+  });
+
+  render();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

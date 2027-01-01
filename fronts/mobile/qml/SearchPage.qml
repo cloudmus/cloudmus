@@ -22,7 +22,7 @@ Page {
     readonly property bool wide: width > height * 1.1
     readonly property string searchState: search.state
     readonly property bool hasResults: search.artistCount + search.albumCount + search.trackCount > 0
-    // Old results stay while the next are searched for.
+    // Old results stay while the next are searched for, as a query is typed.
     readonly property bool listShown: hasResults && (searchState === "results" || searchState === "searching")
     // Not every query's search names who failed: the last names stand while the
     // line folds away.
@@ -46,8 +46,7 @@ Page {
         dismissKeyboard()
         field.restore(query)
         results.toTop()
-        search.setQuery(query)
-        search.submit()
+        search.searchFor(query)
     }
 
     // What's opened from here leaves the field without focus, so the way back
@@ -267,11 +266,7 @@ Page {
                 refreshing: page.search !== null && page.search.searching === true
                 onRefreshRequested: if (page.search) page.search.refresh()
 
-                // A header that grows does it upwards, taking what's on screen
-                // with it: the place from its top is kept instead (ArtistPage).
-                property real fromTop: 0
-                onContentYChanged: if (moving) fromTop = contentY - originY
-                onOriginYChanged: if (!moving) contentY = originY + fromTop
+                keepsPlace: true
                 // A new query starts from the top; a late source or a chip
                 // leaves where it is.
                 function toTop() {

@@ -1,6 +1,7 @@
 #include "PictureTile.h"
 
 #include <QKeyEvent>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QVariantAnimation>
@@ -86,6 +87,28 @@ void PictureTile::keyPressEvent(QKeyEvent* event)
         return;
     }
     QAbstractButton::keyPressEvent(event);
+}
+
+void PictureTile::mousePressEvent(QMouseEvent* event)
+{
+    if (event->button() == Qt::MiddleButton) {
+        middlePressed_ = true;
+        event->accept();
+        return;
+    }
+    QAbstractButton::mousePressEvent(event);
+}
+
+void PictureTile::mouseReleaseEvent(QMouseEvent* event)
+{
+    if (event->button() == Qt::MiddleButton) {
+        if (middlePressed_ && !url_.isEmpty() && rect().contains(event->position().toPoint()))
+            emit imageRequested(QRect(mapTo(window(), QPoint(padding, padding)), QSize(kSide, kSide)));
+        middlePressed_ = false;
+        event->accept();
+        return;
+    }
+    QAbstractButton::mouseReleaseEvent(event);
 }
 
 QSize PictureTile::sizeHint() const

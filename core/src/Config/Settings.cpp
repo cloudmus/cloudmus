@@ -3,6 +3,9 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QStandardPaths>
@@ -12,7 +15,9 @@
 
 #include "CoverArtCache.h"
 #include "DiskSpace.h"
+#include "Guests.h"
 #include "Paths.h"
+#include "Speakers.h"
 
 namespace Config {
 
@@ -181,6 +186,160 @@ QString Settings::sidebarSelection() const { return settings_.value(QStringLiter
 
 void Settings::setSidebarSelection(const QString& key) { settings_.setValue(QStringLiteral("sidebar/selection"), key); }
 
+QString Settings::webRemoteSpeakerFormat() const
+{
+    const auto name = settings_.value(QStringLiteral("webRemote/speakerFormat")).toString();
+    return WebRemote::isSpeakerFormat(name) ? name : QString(WebRemote::soundFormat(WebRemote::defaultSpeakerFormat).name);
+}
+
+void Settings::setWebRemoteSpeakerFormat(const QString& name)
+{
+    if (WebRemote::isSpeakerFormat(name))
+        settings_.setValue(QStringLiteral("webRemote/speakerFormat"), name);
+}
+
+QString Settings::webRemoteSpeakerPlace() const
+{
+    const QString place = settings_.value(QStringLiteral("webRemote/speakerPlace")).toString();
+    return WebRemote::speakerPlace(place) ? place : QStringLiteral("stereo");
+}
+
+void Settings::setWebRemoteSpeakerPlace(const QString& place)
+{
+    if (WebRemote::speakerPlace(place))
+        settings_.setValue(QStringLiteral("webRemote/speakerPlace"), place);
+}
+
+double Settings::webRemoteSpeakerOffsetMs() const
+{
+    return WebRemote::clampedSpeakerOffset(settings_.value(QStringLiteral("webRemote/speakerOffsetMs")).toDouble());
+}
+
+void Settings::setWebRemoteSpeakerOffsetMs(double ms)
+{
+    settings_.setValue(QStringLiteral("webRemote/speakerOffsetMs"), WebRemote::clampedSpeakerOffset(ms));
+}
+
+int Settings::webRemoteSpeakerTrim() const
+{
+    return qBound(0, settings_.value(QStringLiteral("webRemote/speakerTrim"), 100).toInt(), 100);
+}
+
+void Settings::setWebRemoteSpeakerTrim(int percent)
+{
+    settings_.setValue(QStringLiteral("webRemote/speakerTrim"), qBound(0, percent, 100));
+}
+
+QString Settings::webRemoteMicrophone() const
+{
+    return settings_.value(QStringLiteral("webRemote/microphone")).toString();
+}
+
+void Settings::setWebRemoteMicrophone(const QString& id)
+{
+    settings_.setValue(QStringLiteral("webRemote/microphone"), id);
+}
+
+bool Settings::webRemoteSyncCheck() const
+{
+    return settings_.value(QStringLiteral("webRemote/syncCheck"), false).toBool();
+}
+
+void Settings::setWebRemoteSyncCheck(bool on)
+{
+    settings_.setValue(QStringLiteral("webRemote/syncCheck"), on);
+}
+
+bool Settings::webRemoteSpeakersAllowed() const
+{
+    return settings_.value(QStringLiteral("webRemote/speakersAllowed"), false).toBool();
+}
+
+void Settings::setWebRemoteSpeakersAllowed(bool allowed)
+{
+    settings_.setValue(QStringLiteral("webRemote/speakersAllowed"), allowed);
+}
+
+bool Settings::webRemoteEnabled() const { return settings_.value(QStringLiteral("webRemote/enabled"), false).toBool(); }
+
+void Settings::setWebRemoteEnabled(bool enabled) { settings_.setValue(QStringLiteral("webRemote/enabled"), enabled); }
+
+QString Settings::webRemoteKey() const { return settings_.value(QStringLiteral("webRemote/key")).toString(); }
+
+void Settings::setWebRemoteKey(const QString& key)
+{
+    settings_.setValue(QStringLiteral("webRemote/key"), key);
+    settings_.sync();
+    restrictPermissions();
+}
+
+quint16 Settings::webRemotePort() const { return settings_.value(QStringLiteral("webRemote/port")).value<quint16>(); }
+
+void Settings::setWebRemotePort(quint16 port) { settings_.setValue(QStringLiteral("webRemote/port"), port); }
+
+QString Settings::webRemoteHost() const { return settings_.value(QStringLiteral("webRemote/host")).toString(); }
+
+void Settings::setWebRemoteHost(const QString& host) { settings_.setValue(QStringLiteral("webRemote/host"), host); }
+
+QList<BlockedRemoteGuest> Settings::webRemoteBlockedGuests() const
+{
+    const QByteArray raw = settings_.value(QStringLiteral("webRemote/blocked")).toString().toUtf8();
+    const QJsonDocument doc = QJsonDocument::fromJson(raw);
+    if (!doc.isArray())
+        return { };
+    QList<BlockedRemoteGuest> result;
+    for (const QJsonValue& value : doc.array()) {
+        const QJsonObject obj = value.toObject();
+        const QString id = obj.value(QStringLiteral("id")).toString();
+        const QString clientId = obj.value(QStringLiteral("clientId")).toString();
+        const QString peerIp = obj.value(QStringLiteral("peerIp")).toString();
+        const QString emoji = obj.value(QStringLiteral("emoji")).toString();
+        if (id.isEmpty() || (clientId.isEmpty() && peerIp.isEmpty()))
+            continue;
+        result.append({ id, clientId, peerIp, emoji });
+    }
+    return result;
+}
+
+void Settings::setWebRemoteBlockedGuests(const QList<BlockedRemoteGuest>& guests)
+{
+    if (guests.isEmpty()) {
+        settings_.remove(QStringLiteral("webRemote/blocked"));
+        return;
+    }
+    QJsonArray array;
+    for (const BlockedRemoteGuest& guest : guests) {
+        QJsonObject obj {
+            { QStringLiteral("id"), guest.id },
+            { QStringLiteral("emoji"), guest.emoji },
+        };
+        if (!guest.clientId.isEmpty())
+            obj.insert(QStringLiteral("clientId"), guest.clientId);
+        if (!guest.peerIp.isEmpty())
+            obj.insert(QStringLiteral("peerIp"), guest.peerIp);
+        array.append(obj);
+    }
+    settings_.setValue(
+        QStringLiteral("webRemote/blocked"), QString::fromUtf8(QJsonDocument(array).toJson(QJsonDocument::Compact)));
+}
+
+int Settings::webRemoteActivitySeconds() const
+{
+    return qBound(WebRemote::kActivityDisplayMinSeconds,
+        settings_.value(QStringLiteral("webRemote/activitySeconds"), WebRemote::kActivityDisplayDefaultSeconds).toInt(),
+        WebRemote::kActivityDisplayMaxSeconds);
+}
+
+void Settings::setWebRemoteActivitySeconds(int seconds)
+{
+    const QString key = QStringLiteral("webRemote/activitySeconds");
+    seconds = qBound(WebRemote::kActivityDisplayMinSeconds, seconds, WebRemote::kActivityDisplayMaxSeconds);
+    if (seconds == WebRemote::kActivityDisplayDefaultSeconds)
+        settings_.remove(key);
+    else
+        settings_.setValue(key, seconds);
+}
+
 int Settings::volume() const { return settings_.value(QStringLiteral("playback/volume"), 100).toInt(); }
 
 void Settings::setVolume(int volume0To100) { settings_.setValue(QStringLiteral("playback/volume"), volume0To100); }
@@ -312,6 +471,10 @@ void Settings::setAmbientFps(int fps)
         settings_.setValue(key, fps);
 }
 
+bool Settings::holidayMood() const { return settings_.value(QStringLiteral("ui/holidayMood"), true).toBool(); }
+
+void Settings::setHolidayMood(bool on) { settings_.setValue(QStringLiteral("ui/holidayMood"), on); }
+
 bool Settings::trackNotifications() const
 {
 #ifdef Q_OS_WIN
@@ -358,6 +521,16 @@ QString Settings::skippedUpdateVersion() const
 void Settings::setSkippedUpdateVersion(const QString& version)
 {
     settings_.setValue(QStringLiteral("updates/skippedVersion"), version);
+}
+
+QString Settings::highlightsSeenVersion() const
+{
+    return settings_.value(QStringLiteral("highlights/seenVersion")).toString();
+}
+
+void Settings::setHighlightsSeenVersion(const QString& version)
+{
+    settings_.setValue(QStringLiteral("highlights/seenVersion"), version);
 }
 
 bool Settings::closeMinimizesToTray() const

@@ -1,14 +1,19 @@
+#include <QDir>
 #include <QFile>
+#include <QTemporaryDir>
+#include <QUrl>
 #include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTest>
 
+#include <algorithm>
 #include <optional>
 
 #include "AuthStates.h"
 #include "CoverArtCache.h"
 #include "FakeBackend.h"
 #include "FakeUpstream.h"
+#include "HostMedia.h"
 #include "Messages.h"
 #include "PlaybackController.h"
 #include "Preloader.h"
@@ -63,6 +68,8 @@ private slots:
     {
         // Tests named aLocal... run against a source without a network.
         qputenv("CLOUDMUS_FAKE_NETWORK", QByteArray(QTest::currentTestFunction()).startsWith("aLocal") ? "0" : "1");
+        if (QByteArray(QTest::currentTestFunction()) == "aLocalVolumeTrackPlaysAgainAfterReturning")
+            qputenv("CLOUDMUS_FAKE_CHECK_FILES", "1");
         upstream_ = std::make_unique<FakeUpstream>();
         for (const char* name : { "a", "b", "c", "d" })
             upstream_->bodies.insert(QLatin1Char('/') + QLatin1String(name), FakeUpstream::silence(30));
@@ -85,6 +92,7 @@ private slots:
         playback_.reset();
         sourceManager_.reset();
         upstream_.reset();
+        qunsetenv("CLOUDMUS_FAKE_CHECK_FILES");
     }
 
     void theNextTrackIsNotFetchedBeforeThePlayingOneIsThere()
@@ -394,6 +402,107 @@ private slots:
         // Nothing was fetched from anywhere.
         QCOMPARE(upstream_->requests.size(), 0);
         QCOMPARE(playback_->trackCache().totalBytes(), qint64(0));
+    }
+
+    void aLocalVolumeEjectKeepsTheQueue_data()
+    {
+        QTest::addColumn<bool>("prepared");
+        QTest::newRow("current") << false;
+        QTest::newRow("prepared-next") << true;
+    }
+
+    void aLocalVolumeEjectKeepsTheQueue()
+    {
+        QFETCH(bool, prepared);
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString root = dir.filePath(QStringLiteral("usb"));
+        const QString other = dir.filePath(QStringLiteral("usb-other"));
+        QVERIFY(QDir().mkpath(root));
+        QVERIFY(QDir().mkpath(other));
+        const auto fileTrack = [&](const QString& folder, Track& track) {
+            QFile file(folder + QLatin1Char('/') + track.title + QStringLiteral(".wav"));
+            track.id = QUrl::fromLocalFile(file.fileName()).toString();
+            return file.open(QIODevice::WriteOnly) && file.write(FakeUpstream::silence(30)) > 0;
+        };
+        Track first = track(QStringLiteral("first"));
+        Track second = track(QStringLiteral("second"));
+        QVERIFY(fileTrack(prepared ? other : root, first));
+        QVERIFY(fileTrack(prepared ? root : other, second));
+        const QString currentFile = QUrl(first.id).toLocalFile();
+#ifdef Q_OS_UNIX
+        if (!prepared) {
+            const QString link = dir.filePath(QStringLiteral("alias.wav"));
+            QVERIFY(QFile::link(currentFile, link));
+            first.id = QUrl::fromLocalFile(link).toString();
+        }
+#endif
+        struct Media : Rpc::HostMedia {
+            QString libraryPath() const override { return {}; }
+            qint64 revision() const override { return 0; }
+            void want(const QString&, bool) override {}
+        } media;
+        sourceManager_->setHostMedia(&media);
+        const auto detach = qScopeGuard([&] { sourceManager_->setHostMedia(nullptr); });
+        playback_->setOutput("null", 0);
+        auto* audio = playback_->findChild<Playback::AudioPlayer*>();
+        QVERIFY(audio);
+        QSignalSpy queued(audio, &Playback::AudioPlayer::prepared);
+        const QString fake = QStringLiteral("fake");
+        playback_->loadQueue(fake, { first, second }, 0);
+        QTRY_VERIFY(playback_->isPlaying());
+        QTRY_COMPARE(queued.size(), 1);
+
+#ifdef Q_OS_LINUX
+        const auto readerOpen = [&] {
+            const auto files = QDir(QStringLiteral("/proc/self/fd")).entryInfoList(QDir::Files | QDir::System);
+            return std::any_of(files.cbegin(), files.cend(),
+                [&](const QFileInfo& file) { return file.symLinkTarget() == currentFile; });
+        };
+        QTRY_VERIFY(readerOpen());
+#endif
+        const QString sibling = dir.filePath(QStringLiteral("us"));
+        QVERIFY(QDir().mkpath(sibling));
+        emit media.volumeLeaving(sibling); // a common prefix is not a parent
+        QVERIFY(playback_->isPlaying());
+        playback_->setEdges(1000, 5000);
+        QSignalSpy halted(playback_.get(), &Playback::PlaybackController::halted);
+        QSignalSpy changed(playback_.get(), &Playback::PlaybackController::trackChanged);
+        emit media.volumeLeaving(root);
+        QCOMPARE(halted.size(), 1);
+        QVERIFY(!playback_->hasCurrentTrack());
+        QCOMPARE(queueNames(), (QStringList {first.title, second.title}));
+#ifdef Q_OS_LINUX
+        QTRY_VERIFY_WITH_TIMEOUT(!readerOpen(), 1500);
+#endif
+        QTest::qWait(150);
+        QCOMPARE(changed.size(), 0);
+        QVERIFY(!playback_->isPlaying());
+    }
+
+    void aLocalVolumeTrackPlaysAgainAfterReturning()
+    {
+        QTemporaryDir dir;
+        const QString fileName = dir.filePath(QStringLiteral("returning.wav"));
+        Track song = track(QStringLiteral("returning"));
+        song.id = QUrl::fromLocalFile(fileName).toString();
+        const QString fake = QStringLiteral("fake");
+        playback_->setOutput("null", 0);
+        playback_->loadQueue(fake, { song }, 0);
+        QTRY_VERIFY(playback_->isUnavailable(fake, song.id));
+        QVERIFY(playback_->hasQueue());
+
+        QFile file(fileName);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        const QByteArray sound = FakeUpstream::silence(30);
+        QCOMPARE(file.write(sound), sound.size());
+        file.close();
+        QSignalSpy available(playback_.get(), &Playback::PlaybackController::trackAvailableAgain);
+        playback_->playAt(0);
+        QCOMPARE(available.size(), 1);
+        QTRY_VERIFY(playback_->isPlaying());
+        QVERIFY(!playback_->isUnavailable(fake, song.id));
+        QCOMPARE(playback_->currentTrack().id, song.id);
     }
 
     // A skip makes a radio replace what's coming — after what's already

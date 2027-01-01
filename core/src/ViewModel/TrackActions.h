@@ -9,9 +9,6 @@
 namespace App {
 class PlaylistEditing;
 }
-namespace Playback {
-class PlaybackController;
-}
 namespace Rpc {
 class SourceManager;
 }
@@ -35,28 +32,28 @@ public:
         bool playlists = false;
     };
 
-    TrackActions(Rpc::SourceManager& sourceManager, Playback::PlaybackController& playback,
-        ActivePlaylist& activePlaylist, Downloads& downloads, App::PlaylistEditing& playlistEditing,
-        QObject* parent = nullptr);
+    TrackActions(Rpc::SourceManager& sourceManager, ActivePlaylist& activePlaylist, Downloads& downloads,
+        App::PlaylistEditing& playlistEditing, QObject* parent = nullptr);
 
     QList<Artist> artists(const QString& sourceId, const Track& track) const;
     QList<PlaylistArtist> artists(const QString& sourceId, const Playlist& playlist) const;
     std::optional<Playlist> album(const QString& sourceId, const Track& track) const;
+    bool supportsBrowse(const QString& sourceId, const QString& capability) const;
     Available available(const QString& sourceId) const;
     // Whether a whole playlist can be saved: not a station, downloads on.
     bool canDownloadPlaylist(const QString& sourceId, const Playlist& playlist) const;
 
+    void playNow(const QString& sourceId, const Track& track);
     void playNext(const QString& sourceId, const Track& track);
     void addToQueue(const QString& sourceId, const Track& track);
-    // A station from this track, shown as `title`. Not in the source's
+    // A station from this track, shown as `title`: the track first (going on if
+    // it plays already), then the station's. Not in the source's
     // playlists, but saved with its tracks like any active playlist, so the
     // next run restores it.
     void startRadio(const QString& sourceId, const Track& track, const QString& title);
 
 private:
-    bool supportsBrowse(const QString& sourceId, const QString& capability) const;
     Rpc::SourceManager& sourceManager_;
-    Playback::PlaybackController& playback_;
     ActivePlaylist& activePlaylist_;
     Downloads& downloads_;
     App::PlaylistEditing& playlistEditing_;

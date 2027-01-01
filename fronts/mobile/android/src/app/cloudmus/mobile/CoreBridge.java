@@ -82,18 +82,27 @@ public final class CoreBridge {
         }
     }
 
+    public interface RemoteListener {
+        void onRemote(boolean enabled, int clients, boolean resting);
+    }
+
     private static Listener listener;
     private static Runnable stopHandler;
-    private static boolean started;
+    private static RemoteListener remoteListener;
+    private static boolean remoteEnabled;
+    private static int remoteClients;
+    private static boolean remoteResting;
+    private static volatile boolean started;
 
     private CoreBridge() {
     }
 
     // To try an update: update-feed.txt in the app's external files
     // (Android/data/app.cloudmus.mobile/files, which adb can write) holds a
-    // feed's URL (GitHub's releases JSON), and optionally on a second line the
-    // version to pretend to be. App::MobileCore reads them from the
-    // environment, as the desktop's --update-feed and --update-from.
+    // feed's URL (GitHub's releases JSON), optionally on a second line the
+    // version to pretend to be, and optionally on a third line a release
+    // highlights index URL. App::MobileCore reads them from the environment,
+    // as the desktop's --update-feed, --update-from and --highlights-feed.
     private static void useTestUpdateFeed(Context context) {
         File dir = context.getExternalFilesDir(null);
         File file = dir != null ? new File(dir, "update-feed.txt") : null;
@@ -105,6 +114,8 @@ public final class CoreBridge {
                 android.system.Os.setenv("CLOUDMUS_UPDATE_FEED", lines.get(0).trim(), true);
             if (lines.size() > 1 && !lines.get(1).trim().isEmpty())
                 android.system.Os.setenv("CLOUDMUS_UPDATE_FROM", lines.get(1).trim(), true);
+            if (lines.size() > 2 && !lines.get(2).trim().isEmpty())
+                android.system.Os.setenv("CLOUDMUS_HIGHLIGHTS_FEED", lines.get(2).trim(), true);
             CmLog.i("CoreBridge", "update feed for trying: " + lines);
         } catch (Exception error) {
             CmLog.e("CoreBridge", "read " + file, error);
@@ -112,6 +123,8 @@ public final class CoreBridge {
     }
 
     static native void nativeMusicChanged();
+    static native void nativeVolumeLeaving(String path);
+    static native void nativeBlockedVolumeChanged(String title, int reason);
     static native void nativeOpenAudio(String uri, String title, String artist, String album, String cover, long duration,
                                        boolean persistent);
 
@@ -136,6 +149,10 @@ public final class CoreBridge {
 
     // The views were swiped away: no page of theirs is on screen.
     static native void nativeViewsGone();
+
+    // Web remote: network interfaces or system media volume changed.
+    private static native void nativeRemoteNetworkChanged();
+    private static native void nativeRemoteVolumeChanged();
 
     // One entry of what a media browser lists (ViewModel::MediaTree).
     public static final class BrowseItem {
@@ -262,6 +279,59 @@ public final class CoreBridge {
     // What to do when a view asks the player to stop for good.
     public static synchronized void setStopHandler(Runnable handler) {
         stopHandler = handler;
+    }
+
+    // Web remote state (enabled, open client count, resting) for PlaybackService.
+    public static synchronized void setRemoteListener(RemoteListener value) {
+        remoteListener = value;
+        if (value != null)
+            value.onRemote(remoteEnabled, remoteClients, remoteResting);
+    }
+
+    static void remoteNetworkChanged() {
+        if (started)
+            nativeRemoteNetworkChanged();
+    }
+
+    static void remoteVolumeChanged() {
+        if (started)
+            nativeRemoteVolumeChanged();
+    }
+
+    // 0..100 scaled from STREAM_MUSIC's max; -1 when volume is fixed or unavailable.
+    @SuppressWarnings("unused")
+    static int mediaVolume() {
+        Context context = CmLog.context();
+        if (context == null)
+            return -1;
+        AudioManager audio = context.getSystemService(AudioManager.class);
+        if (audio == null || audio.isVolumeFixed())
+            return -1;
+        int max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+        if (max <= 0)
+            return -1;
+        int current = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
+        return Math.max(0, Math.min(100, Math.round(current * 100.0f / max)));
+    }
+
+    @SuppressWarnings("unused")
+    static void setMediaVolume(int percent) {
+        Context context = CmLog.context();
+        if (context == null)
+            return;
+        AudioManager audio = context.getSystemService(AudioManager.class);
+        if (audio == null || audio.isVolumeFixed())
+            return;
+        int max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+        if (max <= 0)
+            return;
+        int clamped = Math.max(0, Math.min(100, percent));
+        int index = Math.round(clamped * max / 100.0f);
+        try {
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, index, 0);
+        } catch (SecurityException error) {
+            CmLog.w(TAG, "setStreamVolume: " + error.getMessage());
+        }
     }
 
     private static int audioSession;
@@ -489,12 +559,36 @@ public final class CoreBridge {
     }
 
     // From the core, on its thread: a code being confirmed in a browser
-    // (MobileCore::SignInNotice); an empty title once there's none.
+    // (MobileCore::signInNotice); an empty title once there's none.
     @SuppressWarnings("unused")
     static void onSignIn(String title, String text, String channelName) {
         Context context = CmLog.context();
         if (context != null)
             SignInService.update(context, title, text, channelName);
+    }
+
+    // From the core, on its thread: the speakers are kept in step by the
+    // microphone (MobileCore::listeningNotice); an empty title once they aren't.
+    @SuppressWarnings("unused")
+    static void onListening(String title, String text, String channelName) {
+        Context context = CmLog.context();
+        if (context != null)
+            MicrophoneService.update(context, title, text, channelName);
+    }
+
+    // From the core, on its thread: web remote enabled state, open client
+    // count, and whether nothing has played there for long.
+    @SuppressWarnings("unused")
+    static void onRemote(boolean enabled, int clients, boolean resting) {
+        RemoteListener current;
+        synchronized (CoreBridge.class) {
+            remoteEnabled = enabled;
+            remoteClients = clients;
+            remoteResting = resting;
+            current = remoteListener;
+        }
+        if (current != null)
+            current.onRemote(enabled, clients, resting);
     }
 
     // From the core: a view stopped the player (NowPlaying::stop()).

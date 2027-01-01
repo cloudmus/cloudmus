@@ -182,7 +182,10 @@ fetch() {
     local name=$1 version=$2 url=$3 sha=$4
     local archive=$cache/$name-$version.tar.${url##*.tar.}
     if [[ ! -f $archive ]]; then
-        curl -fL --retry 3 -o "$archive.part" "$url" >&2 || return
+        # A mirror may go silent mid-file, and curl alone waits forever: give
+        # up on it after 30 s below 1 KB/s, which --retry takes as a timeout.
+        curl -fL --retry 3 --connect-timeout 30 --speed-limit 1000 --speed-time 30 \
+            -o "$archive.part" "$url" >&2 || return
         mv "$archive.part" "$archive" || return
     fi
     echo "$sha  $archive" | "${checksum[@]}" -c - >&2 || return
@@ -279,12 +282,24 @@ build_libplacebo() {
 }
 
 build_mpv() {
+    local fix
+    if [[ $target == android-* ]]; then
+        for fix in "$here"/patches/android/*.patch; do
+            patch -d "$1" -p1 -i "$fix"
+        done
+    fi
     if [[ $target == macos ]]; then
         # Core Audio calls utils-mac.c, normally built only with Cocoa,
         # which would pull in Swift and video output. Keep the original fix.
         sed -i '' "s|'audio/out/ao_coreaudio_utils.c')|'audio/out/ao_coreaudio_utils.c', 'osdep/utils-mac.c')|" \
             "$1/meson.build"
         grep -q "'osdep/utils-mac.c')" "$1/meson.build"
+        # From mpv 0.42.0: an output that failed to open left its device
+        # listener behind, and the next device change crashed in it. Drop
+        # them when mpv is updated.
+        for fix in "$here"/patches/macos/*.patch; do
+            patch -d "$1" -p1 -i "$fix"
+        done
     fi
     # libplacebo is C++, but its .pc doesn't say so, and mpv links as C.
     meson setup "$1/_build" "$1" --prefix="$prefix" --libdir=lib --buildtype=release \

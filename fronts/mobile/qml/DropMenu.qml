@@ -15,6 +15,7 @@ Menu {
 
     // Opens over the button rather than under it.
     property bool upwards: false
+    readonly property SwipeShield _shield: SwipeShield { active: menu.visible }
     // 0 → 1 while it opens: how far the panel has unfolded.
     property real unfold: 1
     // Only up or down: a panel widening to the left reads as the menu jumping

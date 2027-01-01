@@ -24,6 +24,7 @@ Item {
     signal artistRequested()
     signal albumRequested()
     signal copyRequested(string text)
+    signal speakersRequested()
     // A finger moving it: where it'd be now (0 .. 1); let go, at what speed
     // upwards, and whether it had been open when it was taken.
     signal dragged(real progress)
@@ -145,7 +146,7 @@ Item {
         AxisSwipe {
             id: seekSwipe
             objectName: "miniSeekSwipe"
-            allowed: page.swipeEnabled && !Pictures.shown && page.progress <= 0 && page.nowPlaying !== null
+            allowed: page.swipeEnabled && !Popups.shown && page.progress <= 0 && page.nowPlaying !== null
                 && PlaybackPosition.durationFor(page.nowPlaying) > 0
             property real startMs: 0
             onBegan: page._scrubMs = startMs = PlaybackPosition.valueFor(page.nowPlaying)
@@ -163,7 +164,7 @@ Item {
         DragHandler {
             id: swipe
             // One way for a whole gesture, whichever it began as.
-            enabled: page.swipeEnabled && !Pictures.shown && !trackPanel.swipedSideways && seekSwipe.axis === 0
+            enabled: page.swipeEnabled && !Popups.shown && !trackPanel.swipedSideways && seekSwipe.axis === 0
             target: null
             xAxis.enabled: false
             property real from: 0
@@ -223,6 +224,11 @@ Item {
                         font.pixelSize: Theme.fontBody
                         font.weight: Font.DemiBold
                     }
+                    SpeakersButton {
+                        objectName: "nowPlayingSpeakers"
+                        remote: page.backend.remoteControl
+                        onClicked: page.speakersRequested()
+                    }
                     // The track's menu, opposite the arrow: beside the title there's
                     // no width to spare. No "stop and close" here: next to "collapse"
                     // it read as closing the page, and a slip would cut the music
@@ -248,13 +254,17 @@ Item {
                 anchors.topMargin: Theme.barHeight + Theme.padding / 2
                 anchors.bottomMargin: Theme.padding * 1.5 + Theme.insetBottom
                 nowPlaying: page.nowPlaying
+                pulseSource: page.backend
+                snowRect: Qt.rect(-trackPanel.x, -trackPanel.y - Theme.insetTop, page.width, page.height + Theme.insetTop)
                 playlist: page.backend.playlist
+                remote: page.backend.remoteControl
                 collapse: 1 - page.progress
+                miniRightReserve: nowPlayingGuests.hasGuests ? nowPlayingGuests.implicitWidth + Theme.dp(8) : 0
                 // The bar, in the panel's coordinates: the page's width at its bottom.
                 miniRect: Qt.rect(-trackPanel.x, page.height - Theme.miniPlayerHeight - trackPanel.y, page.width, Theme.miniPlayerContent)
                 // The picture stays as large as it gets: scaled, not decoded anew
                 // at every size on the way.
-                coverMaxSide: Math.round(trackPanel._aboveSide)
+                coverMaxSide: Math.round(trackPanel.largestSideAbove)
                 overAura: true
                 // In the light theme there's only a light background until the
                 // picture is in.
@@ -274,6 +284,24 @@ Item {
                 // Larger than on a head unit: the title and the artist have the width.
                 titleSizeAbove: Theme.dp(24)
                 artistSizeAbove: Theme.dp(18)
+            }
+
+            RemoteGuestsStrip {
+                id: nowPlayingGuests
+                objectName: "nowPlayingRemoteGuests"
+                readonly property real _modesLeft: page.width - Theme.padding
+                    - (trackPanel._hasModes ? trackPanel._miniModesWidth - Theme.dp(4) : 0)
+                readonly property real _miniX: _modesLeft - implicitWidth - Theme.dp(4)
+                readonly property real _miniY: page.height - Theme.miniPlayerHeight + Theme.dp(14)
+                    + (Theme.dp(48) - _badgeSize) / 2 - _headroom
+                readonly property real _fullX: (page.width - implicitWidth) / 2
+                readonly property real _fullY: Theme.barHeight + Theme.dp(12) - _headroom
+                iconScale: 0.82 + 0.18 * page.progress
+                x: _miniX + (_fullX - _miniX) * page.progress
+                y: _miniY + (_fullY - _miniY) * page.progress
+                hostVisible: page.visible
+                remote: page.backend.remoteControl
+                bubbleParent: page
             }
         }
     }

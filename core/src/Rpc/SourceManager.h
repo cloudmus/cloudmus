@@ -117,6 +117,10 @@ signals:
     void sourceCrashed(const QString& sourceId);
     // HostMedia::permissionNeeded() changed.
     void mediaPermissionNeededChanged();
+    // HostMedia::blockedVolume() changed.
+    void mediaBlockedVolumeChanged();
+    // HostMedia::volumeLeaving(), passed on.
+    void mediaVolumeLeaving(const QString& path);
     // HostMedia::removalNeedsConsent(), passed on.
     void mediaRemovalNeedsConsent(const QStringList& uris);
 

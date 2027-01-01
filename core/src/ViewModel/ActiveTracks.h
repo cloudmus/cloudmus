@@ -28,15 +28,31 @@ public:
         Library::TrackStates& trackStates, Preload& preload, Caching& caching,
         Covers::CoverArtCache& covers, QObject* parent = nullptr);
 
+    enum QueueRole {
+        UidRole = IsVideoRole + 1,
+        PlayedRole,
+        EditableRole,
+    };
+
+    QHash<int, QByteArray> roleNames() const override;
     QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
 
 private:
     void refill();
-    void markCurrent();
+    void updatePlaybackRoles();
+
+    struct PlaybackRoles {
+        bool current = false;
+        bool played = false;
+        bool editable = false;
+    };
+    QHash<quint64, PlaybackRoles> readPlaybackRoles() const;
+    void notifyPlaybackRoles(const QHash<quint64, PlaybackRoles>& previous, int previousSavedRow);
 
     ActivePlaylist& activePlaylist_;
     Playback::PlaybackController& playback_;
-    int current_ = -1;
+    QHash<quint64, PlaybackRoles> playbackRoles_;
+    int savedRow_ = -1;
 };
 
 } // namespace ViewModel

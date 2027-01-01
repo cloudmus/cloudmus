@@ -14,4 +14,5 @@ STRINGS = {
     "Helps when YouTube asks to verify that you're human. The account may get restricted or banned.": 'Utile si YouTube demande de vérifier que vous êtes humain. Le compte peut être restreint ou banni.',
     'Artist not found': 'Artiste introuvable',
     'Artist or album not found': 'Artiste ou album introuvable',
+    'Wikipedia': 'Wikipédia',
 }

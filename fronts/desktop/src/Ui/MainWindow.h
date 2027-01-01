@@ -48,6 +48,7 @@ class CoverArtCache;
 namespace ViewModel {
 class ConnectionStatus;
 class LogoSound;
+class RemoteControl;
 class SidebarModel;
 }
 
@@ -57,6 +58,9 @@ class TrackListModel;
 }
 
 namespace Ui {
+
+class AboutDialog;
+class PictureOverlay;
 
 class NavItemDelegate;
 using ViewModel::TrackListModel;
@@ -68,6 +72,8 @@ class ToastNotifier;
 class HeroPanel;
 class EmptyStatePlaceholder;
 class IntroductionOverlay;
+class CurrentTrackButton;
+class QueueListView;
 class PlaylistSheet;
 class PlaylistBar;
 
@@ -101,10 +107,16 @@ public:
     // a minimized one is brought back instead.
     void toggleShown();
 
+    // The About dialog is up: it tells the outcome of a check itself.
+    bool aboutShown() const { return !about_.isNull(); }
+    void closeAbout();
+
 signals:
     void aboutToReallyQuit();
-    // The menu's "Check for updates" (Ui::UpdateFlow answers it).
+    // Asked for in the About dialog or macOS's menu: a check, and the update
+    // already known (Ui::UpdateFlow answers both).
     void checkForUpdatesRequested();
+    void updateRequested();
 
 protected:
     void closeEvent(QCloseEvent* event) override;
@@ -127,6 +139,9 @@ private:
     void onSourceChanged(const QString& sourceId);
     void onSidebarActivated(const QModelIndex& index);
     void onSidebarDoubleClicked(const QModelIndex& index);
+    // The middle click's: the row's cover or photo, if it has one.
+    void showSidebarImage(const QModelIndex& index, const QPoint& globalPos);
+    QPersistentModelIndex sidebarPressed_;
     // Right-click on sidebarView_. A source header offers "Force Refresh
     // Playlists" (ViewModel::Sources::refresh()); a Wave/Liked/Playlist row
     // offers "Play" (same as double-click — see onSidebarDoubleClicked).
@@ -144,13 +159,24 @@ private:
     // refreshMainList(). A double-click plays that row.
     void onTrackDoubleClicked(const QModelIndex& index);
     void onTrackContextMenuRequested(const QPoint& pos);
+    // What a menu does with the queue for the track: none of those empty
+    // is offered.
+    struct MenuQueueActions {
+        std::function<void()> playNext;
+        std::function<void()> addToEnd;
+        std::function<void()> remove;
+    };
+    // Those of a row of the main list, which is an entry of the queue: it
+    // moves rather than being added again.
+    MenuQueueActions queueRowActions(const QModelIndex& index);
     // Shared track context menu for the main list and the sheet: Play
-    // (`play`, which differs between the two)/Play Next/Add to Queue always
-    // shown; Like/Dislike/Start Radio/Save to Downloads only when the
-    // source declares the matching capability; Open Track Page only when
-    // the track has a webUrl.
-    void showTrackMenu(
-        const QString& sourceId, const Track& track, const QPoint& globalPos, std::function<void()> play);
+    // (`play`, which differs between the two)/Play Next/Add to the end/Remove
+    // from queue (the main list's, `queue`; else the track is added);
+    // Like/Dislike/Start Radio/Save to Downloads only when the source
+    // declares the matching capability; Open Track Page only when the track
+    // has a webUrl.
+    void showTrackMenu(const QString& sourceId, const Track& track, const QPoint& globalPos, std::function<void()> play,
+        std::optional<MenuQueueActions> queue = std::nullopt);
     // What the hero shows of a track, the playing or the saved one; none for
     // a playlist.
     std::optional<Playback::QueueEntry> heroTrack() const;
@@ -180,7 +206,8 @@ private:
     // The toolbar button's menu for the playing track.
     void showPlaylistsMenu(QWidget* button);
 
-    void showAboutDialog();
+    void showAboutDialog(App::DesktopCore& core);
+    QPointer<AboutDialog> about_;
     // `openAt`: a Settings::Page::id() to open the dialog on.
     void showSettingsDialog(const QString& openAt = { });
 
@@ -190,7 +217,8 @@ private:
     // Hooks the main list, the hero's playlist mode and the busy states up
     // to activePlaylist_, and shows what it has right away.
     void bindActivePlaylist();
-    // The main list shows ActivePlaylist::entries().
+    // What goes around the main list's rows: whether there's a list at all,
+    // and the saved place in it.
     void refreshMainList();
     void restoreSavedTrackPosition();
     // Hero shows the playing track (trackChanged) or, with nothing
@@ -225,7 +253,14 @@ private:
     std::optional<ImageSubject> heroSubject() const;
     // The picture grown out of `from` (in the window) over the window, with its
     // caption. A click on a line of that closes it and goes there.
-    void showImageViewer(const ImageSubject& subject, const QRect& from);
+    // `followPlaying`: the picture is the playing track's, and changes with it.
+    void showImageViewer(const ImageSubject& subject, const QRect& from, bool followPlaying = false);
+    // As showImageViewer(), for an artist known only by id (a link): asks its
+    // source for the photo first. Nothing if it has none.
+    Rpc::Task<void> showArtistImage(QString sourceId, QString artistId, QRect from);
+    quint64 artistImageRequest_ = 0;
+    // What `overlay` shows: the caption and, as far as it's at hand, the picture.
+    void setViewerSubject(PictureOverlay* overlay, const ImageSubject& subject, const QRect& origin);
     // `globalPos`: where a menu was asked; the picture grows from there.
     QRect imageViewerOrigin(const QPoint& globalPos) const;
     QRect heroCoverRect() const;
@@ -316,6 +351,8 @@ private:
     ViewModel::Caching& caching_;
     // The keyboard shortcuts' settings (the Settings dialog's page).
     Hotkeys::Registry& hotkeys_;
+    // The web remote's settings (the Settings dialog's page).
+    ViewModel::RemoteControl& remoteControl_;
     App::PlaylistEditing& playlistEditing_;
     // The sources and their playlists; owns sidebarModel_.
     ViewModel::Sources& sources_;
@@ -348,8 +385,13 @@ private:
     QTreeView* sidebarView_ = nullptr;
     NavItemDelegate* sidebarDelegate_ = nullptr;
     HeroPanel* heroPanel_ = nullptr;
+    // The core's ViewModel::ActiveTracks: the queue, or the active
+    // playlist's tracks until there is one.
     TrackListModel* trackListModel_ = nullptr;
-    QListView* trackListView_ = nullptr;
+    QueueListView* trackListView_ = nullptr;
+    CurrentTrackButton* currentTrackButton_ = nullptr;
+    // The main list's scroll, kept while its model is reset.
+    int trackListScroll_ = 0;
     SmoothScroller* trackListScroller_ = nullptr;
     // Glides the playing row to the middle of the main list when it's out
     // of view.

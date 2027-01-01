@@ -2,13 +2,13 @@
 
 #include <QWidget>
 
+#include "HeadedListView.h"
 #include "Models.h"
 #include "Search.h"
 
 class QHBoxLayout;
 class QLabel;
 class QLineEdit;
-class QListView;
 class QProgressBar;
 class QPushButton;
 class QShortcut;
@@ -23,10 +23,12 @@ class CoverArtCache;
 namespace ViewModel {
 class TrackFilterModel;
 class TrackListModel;
+struct AlbumAbout;
 }
 
 namespace Ui {
 
+class AlbumAboutPane;
 class AnimatedPresenter;
 class ArtistPanel;
 class EmptyStatePlaceholder;
@@ -72,6 +74,8 @@ public:
     // without tracks the panel has the whole width.
     void showArtist();
     void setArtistHeader(const QString& name, const QString& facts, const QString& coverUrl, bool hasTracks);
+    // What there is to read about the album, over its tracks.
+    void setAlbumAbout(const ViewModel::AlbumAbout& about);
     // The start of the subtitle that can be clicked (an album's artists); empty: none.
     void setSubtitleLink(const QString& text);
     // The header's star: shown if `available`, filled if `on`.
@@ -122,6 +126,8 @@ signals:
     void downloadAllClicked();
     void starClicked();
     void subtitleLinkClicked(const QPoint& globalPos);
+    // Middle click on it.
+    void subtitleLinkImageRequested(const QPoint& globalPos);
     // The header's cover is clicked: to be looked at, from `rect` (in the window).
     void coverClicked(const QRect& rect);
     // present()'s animation is over.
@@ -173,10 +179,11 @@ private:
     ArtistPanel* artistPanel_ = nullptr;
     QWidget* tracksBox_ = nullptr; // trackView_ under its heading
     QWidget* popularTitle_ = nullptr; // an artist's page
+    AlbumAboutPane* albumAbout_ = nullptr; // an album's, heading trackView_
     // The popular tracks are there to list.
     bool hasTracks_ = true;
     void showPopular();
-    QListView* trackView_ = nullptr;
+    HeadedListView* trackView_ = nullptr;
     HeroPanel* radioHero_ = nullptr; // over the whole sheet, under backButton_
     QProgressBar* busyIndicator_ = nullptr;
     SourcePanel* sourcePanel_ = nullptr;

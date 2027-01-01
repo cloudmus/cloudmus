@@ -26,6 +26,7 @@
 #include <functional>
 
 #include "AnimatedPresenter.h"
+#include "AlbumAboutPane.h"
 #include "ArtistPanel.h"
 #include "CoverArtCache.h"
 #include "EmptyStatePlaceholder.h"
@@ -41,7 +42,6 @@
 #include "ScrollEdgeFade.h"
 #include "SearchPanel.h"
 #include "SectionTitle.h"
-#include "SmoothScroller.h"
 #include "SourcePanel.h"
 #include "Spacing.h"
 #include "TabOrder.h"
@@ -173,6 +173,7 @@ public:
         update();
     }
     std::function<void(const QPoint& globalPos)> onLinkClicked;
+    std::function<void(const QPoint& globalPos)> onLinkImageRequested;
     // The cover was clicked, which is at `rect` of the window.
     std::function<void(const QRect& rect)> onCoverClicked;
 
@@ -246,16 +247,23 @@ protected:
     }
     void mousePressEvent(QMouseEvent* event) override
     {
-        pressed_ = event->button() == Qt::LeftButton ? partAt(event->position().toPoint()) : Part::None;
+        // The middle button looks at pictures: the cover's, as a left click
+        // does, and that of whoever the link names.
+        const bool used = event->button() == Qt::LeftButton || event->button() == Qt::MiddleButton;
+        pressedButton_ = event->button();
+        pressed_ = used ? partAt(event->position().toPoint()) : Part::None;
     }
     void mouseReleaseEvent(QMouseEvent* event) override
     {
         const Part part = partAt(event->position().toPoint());
-        if (event->button() == Qt::LeftButton && part == pressed_) {
+        if (event->button() == pressedButton_ && part == pressed_) {
             if (part == Part::Cover)
                 enlarge();
-            else if (part == Part::Link && onLinkClicked)
-                onLinkClicked(event->globalPosition().toPoint());
+            else if (part == Part::Link) {
+                const auto& act = event->button() == Qt::LeftButton ? onLinkClicked : onLinkImageRequested;
+                if (act)
+                    act(event->globalPosition().toPoint());
+            }
         }
         pressed_ = Part::None;
     }
@@ -340,6 +348,7 @@ private:
     QRect linkRect_;
     Part hovered_ = Part::None;
     Part pressed_ = Part::None;
+    Qt::MouseButton pressedButton_ = Qt::NoButton;
 };
 
 PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
@@ -389,6 +398,7 @@ PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
     connect(sourceMenuButton_, &QToolButton::clicked, this, [this]() { emit sourceMenuRequested(sourceMenuButton_); });
 
     headerInfo_->onLinkClicked = [this](const QPoint& globalPos) { emit subtitleLinkClicked(globalPos); };
+    headerInfo_->onLinkImageRequested = [this](const QPoint& globalPos) { emit subtitleLinkImageRequested(globalPos); };
     headerInfo_->onCoverClicked = [this](const QRect& rect) { emit coverClicked(rect); };
 
     starButton_ = new QToolButton(this);
@@ -415,7 +425,11 @@ PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
     filterEdit_->setPlaceholderText(tr("Filter by title, artist or album"));
     filterEdit_->setObjectName(QStringLiteral("sheetFilter"));
     filterEdit_->setFont(Theme::font(Theme::TextStyle::Body));
-    configureTrackFilterField(filterEdit_, [this](const QString& text) { emit searchEverywhereRequested(text); });
+    configureTrackFilterField(filterEdit_, [this](const QString& text) {
+        // The words go on to the search; the list is whole again.
+        filterEdit_->clear();
+        emit searchEverywhereRequested(text);
+    });
 
     Theme::followTheme(this, [this]() {
         setStar(!starButton_->isHidden(), starred_);
@@ -441,17 +455,17 @@ PlaylistSheet::PlaylistSheet(Covers::CoverArtCache* coverCache, QWidget* parent)
     // scrollbar floating at the view's right edge.
     trackDelegate_->setRowInsets(Theme::Spacing::space2, Theme::Spacing::space1);
     connect(coverCache, &Covers::CoverArtCache::pixmapReady, this, [this]() { trackView_->viewport()->update(); });
-    trackView_ = new QListView(this);
+    trackView_ = new HeadedListView(this);
     trackView_->setObjectName(QStringLiteral("trackListView")); // same look as the main list — StyleSheet.cpp
     trackView_->setModel(filterProxy_);
     trackView_->setItemDelegate(trackDelegate_);
     trackView_->setMouseTracking(true);
-    trackView_->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     trackView_->setContextMenuPolicy(Qt::CustomContextMenu);
-    SmoothScroller::attach(trackView_);
     // Before OverlayScrollBar::attach — see ScrollEdgeFade's class doc.
     ScrollEdgeFade::attach(trackView_, [] { return Theme::palette().surface0; });
     OverlayScrollBar::attach(trackView_);
+    albumAbout_ = new AlbumAboutPane(trackView_->viewport());
+    trackView_->setHeader(albumAbout_);
     const auto activate = [this](const QModelIndex& index) {
         if (index.isValid())
             emit trackActivated(sourceRow(index));
@@ -586,6 +600,7 @@ void PlaylistSheet::showTracks(const QString& title, const QString& subtitle, co
     radioHero_->hide();
     pages_->show();
     artistPanel_->hide();
+    albumAbout_->reset();
     hasTracks_ = true;
     showPopular();
     setSubtitleLink(QString());
@@ -633,6 +648,8 @@ void PlaylistSheet::showPopular()
     popularTitle_->setVisible(artist && filterProxy_->rowCount() > 0);
 }
 
+
+void PlaylistSheet::setAlbumAbout(const ViewModel::AlbumAbout& about) { albumAbout_->setAbout(about); }
 
 void PlaylistSheet::setSubtitleLink(const QString& text) { headerInfo_->setLink(text); }
 

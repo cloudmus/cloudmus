@@ -28,6 +28,7 @@
 #include "Settings/PageStack.h"
 #include "Settings/PlaybackPage.h"
 #include "Settings/PrivacyPage.h"
+#include "Settings/RemotePage.h"
 #include "Settings/SourcePage.h"
 #include "Settings/StartupPage.h"
 #include "SidebarModel.h"
@@ -37,11 +38,16 @@
 #include "TabOrder.h"
 #include "ToastNotifier.h"
 #include "Tokens.h"
+#include "Typography.h"
 
 namespace Ui {
 
 namespace {
 constexpr int kSidebarWidth = 200;
+// As far as it widens for a long title; one longer still is elided.
+constexpr int kSidebarMaxWidth = 240;
+// What a row takes besides its title (NavItemDelegate): the icon and the gaps.
+constexpr int kSidebarRowExtra = 16 + Theme::Spacing::space2 * 3 + 2;
 // Wide enough for the longest translations of the shortcuts' table.
 constexpr int kOpenWidth = 960;
 // Long enough that a burst of edits (typing in a line edit, stepping a
@@ -67,7 +73,8 @@ SettingsDialog::ApplyMode SettingsDialog::platformApplyMode()
 
 SettingsDialog::SettingsDialog(Config::Settings& settings, App::Analytics& analytics, Rpc::SourceManager& sourceManager,
     ViewModel::Downloads& downloads, ViewModel::Preload& preload, ViewModel::Caching& caching,
-    Hotkeys::Registry& hotkeys, QWidget* parent, const QString& openAt, ApplyMode applyMode)
+    Hotkeys::Registry& hotkeys, ViewModel::RemoteControl& remoteControl, QWidget* parent, const QString& openAt,
+    ApplyMode applyMode)
     : QDialog(parent)
     , settings_(settings)
     , sourceManager_(sourceManager)
@@ -75,6 +82,7 @@ SettingsDialog::SettingsDialog(Config::Settings& settings, App::Analytics& analy
 {
     setWindowTitle(tr("Settings"));
     setProperty("themed", true); // see StyleSheet.cpp's dialogsBlock() for why
+    setProperty("themedControls", true);
     setMinimumSize(640, 420);
     if (!restoreGeometry(settings_.settingsDialogGeometry()))
         resize(kOpenWidth, 600);
@@ -137,6 +145,7 @@ SettingsDialog::SettingsDialog(Config::Settings& settings, App::Analytics& analy
     auto* network = new Settings::NetworkPage(settings_, sourceSettings_, *toastNotifier_, restarts_,
         applyMode == ApplyMode::Instant, this);
     addPage(network);
+    addPage(new Settings::RemotePage(remoteControl, this));
     addPage(new Settings::BatteryPage(settings_, this));
     addPage(new Settings::PrivacyPage(settings_, analytics, this));
     for (const Rpc::BackendManifest& manifest : sourceManager.manifests()) {
@@ -234,6 +243,11 @@ void SettingsDialog::addPage(Settings::Page* page)
     item->setData(page->iconPath(), ViewModel::SidebarModel::SourceIconPathRole);
     item->setData(int(pages_.size()), kPageIndexRole);
     sidebarModel_->appendRow(item);
+    // A selected title is the widest.
+    QFont font = Theme::font(Theme::TextStyle::Body);
+    font.setWeight(QFont::DemiBold);
+    const int wanted = QFontMetrics(font).horizontalAdvance(item->text()) + kSidebarRowExtra;
+    sidebarView_->setFixedWidth(qMax(sidebarView_->minimumWidth(), qBound(kSidebarWidth, wanted, kSidebarMaxWidth)));
 
     pages_.push_back(page);
     pageStack_->addPage(page);

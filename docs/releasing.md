@@ -30,18 +30,22 @@ look through what it changes (`.github/` and the build scripts above all)
 before pressing it.
 
 The release notes are also what the app's updater shows users: at startup
-and from the menu's "Check for Updates…", it lists the notes of every
+and from the About page's "Check for updates", it lists the notes of every
 release newer than the running version (so keep them as `- ` bullets), and
 downloads the release's AppImage, `-Setup.exe` or DMG asset — keep those
 names (`CloudMus-<v>-x86_64.AppImage`, `CloudMus-<v>-x86_64-Setup.exe`,
 `CloudMus-<v>-x86_64.dmg`, `CloudMus-<v>-arm64.dmg`). Drafts and
 prereleases are never offered.
 
-The check reads the list of releases from `releases.json`, a file the release
-workflow attaches to each release after its builds (GitHub's API, which limits
-requests by address, is only the fallback). Notes edited on GitHub after that
-reach the app with the next release, or by uploading a new `releases.json` to
-the latest one (the command is in `release.yml`).
+The check reads the list of releases from `releases.json` on GitHub Pages
+(`https://cloudmus.github.io/cloudmus/releases.json`), published after each
+release by `.github/workflows/pages.yml` together with the slides of What's New.
+The release workflow also attaches the file to the release itself: versions up
+to 0.8.0 read it there, and later ones do when Pages fails, so don't drop it.
+Notes edited on GitHub after that reach the app once the Pages workflow is run
+by hand (Actions → Pages → Run workflow, or `gh workflow run pages.yml`);
+for the older versions, upload a new `releases.json` to the latest release
+(`.github/releases-json.sh` makes it).
 
 The DMGs are signed ad hoc, not with a Developer ID: the first start of a
 downloaded copy needs System Settings → Privacy & Security → Open Anyway
@@ -125,7 +129,13 @@ keep the original newest-first order.
    git commit -am "Release <x.y.z>"
    ```
 
-6. Create an annotated tag on that commit whose message is the version
+6. If this release has highlight slides (`highlights/<x.y.z>/`), check that
+   the folder is named after the version picked and that each slide's feature is
+   in the release. They are published from `develop` on their own
+   (`docs/highlights.md`, "Publishing"); look that the last Pages run passed. A
+   release without slides is fine — the dialogs then show the notes alone.
+
+7. Create an annotated tag on that commit whose message is the version
    followed by that release's changelog bullets, merge the branch into
    `master` and `develop`, and push all three:
 

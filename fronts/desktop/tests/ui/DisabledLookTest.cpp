@@ -93,6 +93,7 @@ private slots:
 
         QDialog dialog;
         dialog.setProperty("themed", true);
+        dialog.setProperty("themedControls", true);
         auto* layout = new QVBoxLayout(&dialog);
         QWidget* control = make(&dialog);
         layout->addWidget(control);

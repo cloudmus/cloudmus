@@ -4,6 +4,8 @@
 #include <QDir>
 #include <QUrl>
 
+#include <utility>
+
 #include "PlaybackController.h"
 #include "ProxyRouting.h"
 #include "SidebarModel.h"
@@ -35,7 +37,9 @@ MobileCore::MobileCore(const Paths& paths, QObject* parent)
     , pulseScreen_(core_.audioPulse(), core_.logoSound())
 #endif
     , updates_(core_.settings())
+    , highlightsFeed_(*updates_.network(), Intro::Device::Phone, Highlights::Feed::defaultCacheDir())
     , updateScreen_(updates_)
+    , highlightsScreen_(highlightsFeed_, updates_, core_.settings())
     , signInHelper_(updates_)
     , viewSession_(core_)
 {
@@ -45,6 +49,27 @@ MobileCore::MobileCore(const Paths& paths, QObject* parent)
     core_.activePlaylist().setRefreshDelay(paths.refreshDelayMs);
     core_.sourceManager().setSpawnDelay(paths.spawnDelayMs);
     leaveUnstartedWhatAskedForSignIn();
+    listeningEnds_.setSingleShot(true);
+    listeningEnds_.setInterval(paths.speakersGoneAfterMs);
+    connect(&listeningEnds_, &QTimer::timeout, this, [this] {
+        listeningNotice_ = { };
+        emit listeningNoticeChanged();
+    });
+    for (const auto changed : { &ViewModel::RemoteControl::enabledChanged, &ViewModel::RemoteControl::speakersAllowedChanged,
+             &ViewModel::RemoteControl::speakersChanged, &ViewModel::RemoteControl::syncCheckChanged,
+             &ViewModel::RemoteControl::restingChanged })
+        connect(&remoteControl(), changed, this, &MobileCore::updateListeningNotice);
+    connect(&core_.translator(), &I18n::Translator::languageChanged, this, &MobileCore::updateListeningNotice);
+    volumeBack_.setSingleShot(true);
+    volumeBack_.setInterval(paths.speakersGoneAfterMs);
+    connect(&volumeBack_, &QTimer::timeout, this, &MobileCore::giveBackVolumeWithoutSpeakers);
+    connect(&remoteControl(), &ViewModel::RemoteControl::speakersChanged, this, [this] {
+        if (remoteControl().speakers().size() > 1)
+            volumeBack_.stop();
+        else if (!volumeBack_.isActive())
+            volumeBack_.start();
+    });
+    volumeBack_.start(); // the app may have been closed with it low
     applyPlaybackExperiments();
     // As the desktop's main() does: the streams go through a local relay.
     Net::bypassProxyForLoopback();
@@ -60,7 +85,20 @@ void MobileCore::setUpUpdates(const QString& updatesDir)
     // update-feed.txt in the app's external files).
     const QString from = qEnvironmentVariable("CLOUDMUS_UPDATE_FROM");
     const QUrl testFeed(qEnvironmentVariable("CLOUDMUS_UPDATE_FEED"));
+    const QUrl testHighlightsFeed(qEnvironmentVariable("CLOUDMUS_HIGHLIGHTS_FEED"));
     const QString version = from.isEmpty() ? QStringLiteral(CLOUDMUS_MOBILE_VERSION) : from;
+    highlightsFeed_.setVersion(version);
+    if (testHighlightsFeed.isValid() && !testHighlightsFeed.isEmpty())
+        highlightsFeed_.setUrl(testHighlightsFeed);
+    updateScreen_.setHighlights(&highlightsFeed_, core_.settings(), &core_.translator());
+    highlightsScreen_.setTranslator(&core_.translator());
+    highlightsScreen_.setCheckDevBuildsProvider([this] { return updateScreen_.checkDevBuilds(); });
+    connect(
+        &highlightsScreen_, &ViewModel::HighlightsScreen::stepTaken, &core_.analytics(), &Analytics::recordHighlights);
+    connect(&updateScreen_, &ViewModel::UpdateScreen::stepTaken, &core_.analytics(),
+        [this](const QString& step) { core_.analytics().recordUpdate(step); });
+    connect(&updateScreen_, &ViewModel::UpdateScreen::offered, &core_.analytics(),
+        [this](bool manual) { core_.analytics().recordUpdate(QStringLiteral("offered"), manual); });
     // Developer tools' update server, if any (PlatformSettings::updateServer).
     auto configure = [this, version, testFeed] {
         QUrl feed = testFeed;
@@ -172,11 +210,11 @@ void MobileCore::leaveUnstartedWhatAskedForSignIn()
     });
 }
 
-MobileCore::SignInNotice MobileCore::signInNotice() const { return signInNotice_; }
+MobileCore::Notice MobileCore::signInNotice() const { return signInNotice_; }
 
 void MobileCore::updateSignInNotice()
 {
-    SignInNotice notice;
+    Notice notice;
     const Rpc::AuthStates& states = core_.authStates();
     const ViewModel::SidebarModel& model = core_.sources().model();
     // Only for the sign-in on screen (the app may be behind a browser then):
@@ -192,6 +230,40 @@ void MobileCore::updateSignInNotice()
         return;
     signInNotice_ = notice;
     emit signInNoticeChanged();
+}
+
+MobileCore::Notice MobileCore::listeningNotice() const { return listeningNotice_; }
+
+void MobileCore::updateListeningNotice()
+{
+    const auto& remote = remoteControl();
+    const bool on = remote.enabled() && remote.speakersAllowed() && remote.syncCheck() && !remote.resting();
+    if (on && remote.speakers().size() > 1)
+        listeningEnds_.stop();
+    else if (on && !listeningNotice_.title.isEmpty()) {
+        if (!listeningEnds_.isActive())
+            listeningEnds_.start();
+    } else {
+        listeningEnds_.stop();
+        if (!std::exchange(listeningNotice_, { }).title.isEmpty())
+            emit listeningNoticeChanged();
+        return;
+    }
+    const Notice notice { tr("Keeping the speakers in step"), tr("Once a minute the microphone listens to them"),
+        tr("Microphone") };
+    if (notice == listeningNotice_)
+        return;
+    listeningNotice_ = notice;
+    emit listeningNoticeChanged();
+}
+
+// The player's own volume is there for all the speakers together: without them
+// nothing in the app shows it, and a phone would stay quiet for no reason to be
+// seen. Not where it's the only volume there is, as on a head unit.
+void MobileCore::giveBackVolumeWithoutSpeakers()
+{
+    if (remoteControl().speakers().size() <= 1 && remoteControl().hasSystemVolume() && !nowPlaying().quiet())
+        nowPlaying().glideToVolume(100);
 }
 
 } // namespace App

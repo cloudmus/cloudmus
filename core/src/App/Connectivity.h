@@ -25,6 +25,8 @@ namespace App {
 // (docs/protocol.md §7.9). Each networked source is checked every 30 seconds,
 // at once on checkNow() (the offline indicator), and by whoever is about to
 // need it (checkSource(), playback before a track that isn't downloaded).
+// What isn't among the sources (SourcesProvider) — switched off, or not signed
+// in to — is never offline, whatever is reported of it.
 // A source without connectionCheck is "checked" by retryWanted, which lists
 // its playlists again.
 class Connectivity : public QObject {
@@ -43,7 +45,8 @@ public:
     // nullopt: the source can't be asked that way (not running, or no
     // connectionCheck); retryWanted() goes out instead.
     using Checker = std::function<Rpc::Task<std::optional<CheckResult>>(QString sourceId)>;
-    // The sources that reach the network, running or not.
+    // The sources whose service is worth reaching: running, with a network,
+    // and not waiting for a sign-in.
     using SourcesProvider = std::function<QStringList()>;
 
     explicit Connectivity(SystemNetwork system = SystemNetwork::Follow, QObject* parent = nullptr);
@@ -71,6 +74,9 @@ public:
     void reportOffline(const QString& sourceId, const QString& detail = QString());
     // The source answered.
     void reportReached(const QString& sourceId);
+    // The source was switched off or signed out: nothing is left to be
+    // offline, and it hasn't come back either.
+    void forget(const QString& sourceId);
 
     // Every source, now (the indicator's click).
     void checkNow();
@@ -99,6 +105,7 @@ signals:
 private:
     Rpc::Task<void> runCheck(QString sourceId);
     void checkAll();
+    bool watched(const QString& sourceId) const { return !sources_ || sources_().contains(sourceId); }
     void setOffline(const QString& sourceId, bool offline, const QString& detail);
     void notify(bool wasOffline);
 

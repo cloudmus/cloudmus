@@ -23,6 +23,7 @@
 #include "PlaylistEditing.h"
 #include "Connectivity.h"
 #include "Preload.h"
+#include "RemoteControl.h"
 #include "ProxyRouting.h"
 #include "Settings.h"
 #include "TrackFetch.h"
@@ -80,12 +81,18 @@ public:
     Connectivity& connectivity() { return connectivity_; }
     ViewModel::ConnectionStatus& connectionStatus() { return connectionStatus_; }
     Library::SavedItems& savedItems() { return savedItems_; }
+    ViewModel::RemoteControl& remoteControl() { return remoteControl_; }
     Outbox& outbox() { return outbox_; }
 
 private:
     // How a source reaches the network: its setting, except for a source
     // that doesn't use the network at all (whatever an older setting says).
     Net::Connection connectionOf(const QString& sourceId) const;
+    // The running sources whose service is worth reaching, for Connectivity:
+    // not one that needs a sign-in, which there is nothing to ask of yet.
+    QStringList watchedSources() const;
+    // The sidebar's mark of a service that can't be reached.
+    void markOffline(const QString& sourceId);
     // connection.check for Connectivity: nullopt when the source can't be
     // asked that way.
     Rpc::Task<std::optional<Connectivity::CheckResult>> checkConnection(QString sourceId);
@@ -134,6 +141,7 @@ private:
     ListeningTime listeningTime_;
     Connectivity connectivity_;
     ViewModel::ConnectionStatus connectionStatus_;
+    ViewModel::RemoteControl remoteControl_;
 };
 
 } // namespace App

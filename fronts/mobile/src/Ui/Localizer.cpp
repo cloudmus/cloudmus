@@ -34,7 +34,8 @@ QVariantList Localizer::languages() const
 
 void Localizer::connectCore()
 {
-    QObject* screen = backend_.settingsScreen();
+    // A core that's back is a new one, behind the same object: told again.
+    QObject* screen = backend_.ready() ? backend_.settingsScreen() : nullptr;
     if (screen == screen_.data())
         return;
     screen_ = screen;
@@ -43,7 +44,7 @@ void Localizer::connectCore()
     // The core can't tell the system's language on Android.
     QMetaObject::invokeMethod(screen, "setSystemLanguages", Q_ARG(QStringList, QLocale::system().uiLanguages()));
     // The core's language is the one saved; whatever it says wins.
-    connect(screen, SIGNAL(languageChanged()), this, SLOT(syncFromCore()));
+    connect(screen, SIGNAL(languageChanged()), this, SLOT(syncFromCore()), Qt::UniqueConnection);
     syncFromCore();
 }
 

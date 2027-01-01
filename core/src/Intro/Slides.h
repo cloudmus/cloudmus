@@ -14,7 +14,7 @@ enum class Device {
 };
 
 struct Slide {
-    // Which picture: "logo", "sources", "wave", "offline" or "start".
+    // Resource path of the slide's Lottie picture (e.g. ":/intro/logo.json").
     QString art;
     // The background's seed (Covers::meshAuraImage()): each slide's own, for
     // the colors to change as they go by.

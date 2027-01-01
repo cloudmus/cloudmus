@@ -3,6 +3,7 @@
 #include <QHash>
 #include <QNetworkProxy>
 #include <QObject>
+#include <QSet>
 #include <QString>
 #include <QVector>
 
@@ -109,6 +110,11 @@ public:
     StreamDownload* download(const QString& sourceId, const QString& trackId) const;
     // Forgets a track that turned out unplayable, cached file included.
     void discard(const QString& sourceId, const QString& trackId);
+    // The listener doesn't want this track any more (disliked): its file
+    // goes, at once or — while it is in the window or demanded — as soon as
+    // it leaves. keep() takes that back.
+    void evict(const QString& sourceId, const QString& trackId);
+    void keep(const QString& sourceId, const QString& trackId);
     // Another try for a source's wanted tracks that failed — it wasn't
     // there to ask when they were first wanted, and is now. Lifts block().
     void retryFailed(const QString& sourceId);
@@ -196,6 +202,8 @@ private:
     void onFailed(const QString& key, bool expired);
     void setState(const QString& key, State state);
     void dropEntry(const QString& key);
+    // Removes the files of evicted tracks nothing wants any more.
+    void removeEvicted();
     void stopResolving(Entry& entry);
 
     TrackCache& cache_;
@@ -206,6 +214,7 @@ private:
     QVector<QString> order_; // keys, in play order
     QVector<QString> demanded_; // keys, in the order they were asked for
     QHash<QString, Entry> entries_;
+    QSet<QString> evicted_; // keys whose file is still to be removed
     QHash<QString, QString> blocked_; // source id -> its message
     bool schedulePending_ = false;
 };

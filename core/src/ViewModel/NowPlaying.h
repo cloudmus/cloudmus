@@ -173,6 +173,8 @@ public:
 
 public slots:
     void setVolume(int volume0To100);
+    // The same, fading there: for a change nobody makes by hand at the moment.
+    void glideToVolume(int volume0To100);
     // Plays or pauses whatever the state: for what asks for one or the other
     // (a media button, the audio focus).
     void play();
@@ -217,6 +219,8 @@ signals:
     void playingChanged(bool playing);
     void loadingChanged(bool loading);
     void positionChanged(qint64 positionMs, qint64 durationMs);
+    // The position jumped, rather than moved on as it plays.
+    void seeked();
     void bufferedChanged(qint64 bufferedMs); // -1: not cached (a local file)
     void queueAvailabilityChanged(bool available);
     void playModesChanged();
@@ -230,6 +234,7 @@ signals:
     void feedbackSent(const QString& sourceId, const QString& action);
 
 private:
+    void changeVolume(int volume0To100, bool animated);
     void emitTrackChanged();
     void step(int delta);
     void updateTrackDirection();

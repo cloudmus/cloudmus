@@ -7,6 +7,7 @@
 #include <QPointer>
 #include <QPushButton>
 #include <QScrollBar>
+#include <QSignalSpy>
 #include <QTest>
 #include <QToolButton>
 #include <QTreeView>
@@ -179,11 +180,15 @@ private slots:
         view->scrollToTop();
         const auto row = view->model()->index(0, 0);
         const auto hit = view->visualRect(row).center();
+        const auto chosen = row.data(ViewModel::TrackListModel::TrackIdRole).toString();
+        const auto active = core.activePlaylist().context();
         QTest::mouseClick(view->viewport(), Qt::LeftButton, {}, hit);
         QTest::mouseDClick(view->viewport(), Qt::LeftButton, {}, hit);
         QTRY_COMPARE(core.browse().page(), Page::None);
-        QCOMPARE(core.activePlaylist().context().sourceId, kSecond);
-        QCOMPARE(core.activePlaylist().context().playlist.kind, QStringLiteral("search"));
+        QVERIFY(core.activePlaylist().context().sameAs(active));
+        QTRY_VERIFY(core.playback().hasCurrentTrack());
+        QCOMPARE(core.playback().currentSourceId(), kSecond);
+        QCOMPARE(core.playback().currentTrack().id, chosen);
         for (Rpc::RpcClient* client : core.sourceManager().clients())
             await(client->shutdown());
     }
@@ -256,7 +261,7 @@ private slots:
         const QPointer<QLineEdit> leavingField(field);
         core.browse().back();
         QTRY_VERIFY(filter->isVisible());
-        QCOMPARE(filter->text(), QStringLiteral("sea"));
+        QCOMPARE(filter->text(), QString());
         QTRY_VERIFY(leavingField.isNull());
         core.browse().close();
         Playlist active;
@@ -280,7 +285,8 @@ private slots:
         QCOMPARE(core.browse().page(), Page::Search);
         QCOMPARE(core.search().query(), QStringLiteral("sea"));
         QCOMPARE(searchEdit(window)->text(), QStringLiteral("sea"));
-        QCOMPARE(activeFilter->text(), QStringLiteral("sea"));
+        QCOMPARE(activeFilter->text(), QString());
+        QTRY_VERIFY(!activeFilter->isVisible());
         auto* activeSearch = window.findChild<Ui::PlaylistSheet*>(QStringLiteral("searchSheet"));
         QVERIFY(activeSearch);
         QTRY_VERIFY(hasSource(activeSearch, kFirst) && hasSource(activeSearch, kSecond));
@@ -290,6 +296,25 @@ private slots:
 
     // More tiles than fit in the first rows wait behind "Show all"; what was
     // shown and still is keeps its tile, so its picture doesn't blink.
+    void middleClickAsksForATilesPictureOnly()
+    {
+        Covers::CoverArtCache covers;
+        QWidget window;
+        Ui::PictureTile with(
+            &covers, QStringLiteral("A"), { }, QStringLiteral("file:///no/such/cover"), { }, false, &window);
+        Ui::PictureTile without(&covers, QStringLiteral("B"), { }, { }, { }, false, &window);
+        with.resize(with.sizeHint());
+        without.resize(without.sizeHint());
+        QSignalSpy clicked(&with, &QAbstractButton::clicked);
+        QSignalSpy wanted(&with, &Ui::PictureTile::imageRequested);
+        QSignalSpy none(&without, &Ui::PictureTile::imageRequested);
+        QTest::mouseClick(&with, Qt::MiddleButton);
+        QTest::mouseClick(&without, Qt::MiddleButton);
+        QCOMPARE(wanted.size(), 1);
+        QCOMPARE(none.size(), 0);
+        QCOMPARE(clicked.size(), 0);
+    }
+
     void manyResultsAreFoldedAndKeepTheirTiles()
     {
         Covers::CoverArtCache covers;

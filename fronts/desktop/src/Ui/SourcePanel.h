@@ -78,6 +78,10 @@ signals:
     void artistMenuRequested(QString sourceId, SavedArtist artist, QPoint globalPos);
     void albumMenuRequested(QString sourceId, Playlist album, QPoint globalPos);
     void favoriteToggled(QString sourceId, QString playlistId);
+    // Middle click on a picture (`from`, in the window): to look at it.
+    void artistImageRequested(QString sourceId, SavedArtist artist, QRect from);
+    // Of an album or a playlist.
+    void albumImageRequested(QString sourceId, Playlist album, QRect from);
 
 private:
     // A titled grid of tiles; not there while it's empty.

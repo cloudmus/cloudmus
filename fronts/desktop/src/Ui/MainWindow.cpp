@@ -44,14 +44,18 @@
 #include <optional>
 
 #include "AboutDialog.h"
+#include "ActiveTracks.h"
 #include "CircularLoader.h"
 #include "ConnectionStatus.h"
 #include "CoverArtCache.h"
+#include "CurrentTrackButton.h"
 #include "PictureOverlay.h"
+#include "QueueListView.h"
 #include "Radius.h"
 #include "Debounce.h"
 #include "DownloadPaths.h"
 #include "DownloadsPanel.h"
+#include "SpeakersPanel.h"
 #include "EmptyStatePlaceholder.h"
 #include "HeroPanel.h"
 #include "Icons.h"
@@ -85,6 +89,7 @@
 #include "TrackFilterField.h"
 #include "TrackFilterModel.h"
 #include "TrackHoverCard.h"
+#include "AlbumAbout.h"
 #include "ArtistPanel.h"
 #include "TrackListModel.h"
 #include "TrackRowDelegate.h"
@@ -159,6 +164,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     , preload_(core.preload())
     , caching_(core.caching())
     , hotkeys_(core.hotkeys())
+    , remoteControl_(core.remoteControl())
     , playlistEditing_(core.playlistEditing())
     , sources_(core.sources())
     , activePlaylist_(core.activePlaylist())
@@ -206,7 +212,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     toolbar->setFloatable(false);
     toolbar->setAllowedAreas(Qt::BottomToolBarArea);
     toolbar->addWidget(nowPlayingBar_);
-    // --- the app actions: Settings, Updates, About, Quit. One set, placed
+    // --- the app actions: Settings, an update, About, Quit. One set, placed
     // wherever this desktop takes it — the native menu bar when the
     // platform claims one (macOS always; a Linux desktop with a global
     // menu), else the hamburger menu button in NowPlayingBar's transport
@@ -217,15 +223,27 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     // menuRole is for).
     settingsAction->setMenuRole(QAction::PreferencesRole);
     connect(settingsAction, &QAction::triggered, this, [this]() { showSettingsDialog(); });
+#ifdef Q_OS_MACOS
+    // Where macOS's users look for it. Elsewhere it's in the About dialog, with
+    // What's New and the introduction.
     auto* updatesAction = new QAction(tr("Check for updates"), this);
     updatesAction->setMenuRole(QAction::ApplicationSpecificRole);
     connect(updatesAction, &QAction::triggered, this, &MainWindow::checkForUpdatesRequested);
-    auto* introductionAction = new QAction(tr("Introduction"), this);
-    introductionAction->setMenuRole(QAction::ApplicationSpecificRole);
-    connect(introductionAction, &QAction::triggered, &core.introduction(), &App::Introduction::open);
+#else
+    // There while an update is known.
+    auto* updatesAction = new QAction(this);
+    connect(updatesAction, &QAction::triggered, this, &MainWindow::updateRequested);
+    const auto showUpdate = [updatesAction, &updates = core.updateScreen()]() {
+        updatesAction->setText(tr("Update to %1").arg(updates.version()));
+        updatesAction->setVisible(updates.available());
+    };
+    connect(&core.updateScreen(), &ViewModel::UpdateScreen::availableChanged, updatesAction, showUpdate);
+    showUpdate();
+#endif
+    updatesAction->setObjectName(QStringLiteral("updatesAction"));
     auto* aboutAction = new QAction(tr("About CloudMus"), this);
     aboutAction->setMenuRole(QAction::AboutRole);
-    connect(aboutAction, &QAction::triggered, this, &MainWindow::showAboutDialog);
+    connect(aboutAction, &QAction::triggered, this, [this, &core]() { showAboutDialog(core); });
     // The application menu's Quit item is titled with the app's name
     // (Apple HIG); the hamburger and Linux menus stop at "Quit".
 #ifdef Q_OS_MACOS
@@ -244,7 +262,6 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
             = [](const char* name) { return Theme::icon(QString::fromLatin1(name), Theme::IconColor::Ink, 16); };
         settingsAction->setIcon(glyph("tune"));
         updatesAction->setIcon(glyph("upgrade"));
-        introductionAction->setIcon(glyph("info"));
         aboutAction->setIcon(glyph("cloudmus"));
         quitAction->setIcon(glyph("logout"));
     });
@@ -266,7 +283,6 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
         auto* appMenu = nativeBar->addMenu(tr("File"));
         appMenu->addAction(settingsAction);
         appMenu->addAction(updatesAction);
-        appMenu->addAction(introductionAction);
         appMenu->addAction(aboutAction);
         appMenu->addSeparator();
         appMenu->addAction(quitAction);
@@ -281,7 +297,6 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
         auto* appMenu = nativeBar->addMenu(QStringLiteral("CloudMus"));
         appMenu->addAction(settingsAction);
         appMenu->addAction(updatesAction);
-        appMenu->addAction(introductionAction);
         appMenu->addAction(aboutAction);
         appMenu->addSeparator();
         appMenu->addAction(quitAction);
@@ -313,7 +328,6 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
         auto* menu = new QMenu(menuButton);
         menu->addAction(settingsAction);
         menu->addAction(updatesAction);
-        menu->addAction(introductionAction);
         menu->addAction(aboutAction);
         menu->addSeparator();
         menu->addAction(quitAction);
@@ -401,28 +415,31 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     // PlaylistHeader, this is never toggled again after construction (see
     // setTrackListVisible()).
     heroPanel_->setFillMode(true);
+    heroPanel_->setRemoteControl(&remoteControl_);
+    heroPanel_->setPulse(&audioPulse_);
+    heroPanel_->snow().setAllowed(settings_.holidayMood());
+    heroPanel_->snow().setPlaying(nowPlaying_.playing());
+    connect(&nowPlaying_, &ViewModel::NowPlaying::playingChanged, &heroPanel_->snow(), &Holiday::Snow::setPlaying);
     connect(heroPanel_, &HeroPanel::playClicked, &activePlaylist_, &ViewModel::ActivePlaylist::play);
     heroPanel_->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(heroPanel_, &HeroPanel::customContextMenuRequested, this, &MainWindow::onHeroContextMenuRequested);
 
-    trackListModel_ = new TrackListModel(this);
-    trackListModel_->setTrackStates(trackStates_);
-    trackListModel_->setPreload(&preload_);
-    trackListModel_->setCaching(&caching_);
+    trackListModel_ = &core.activeTracks();
     trackListFilter_ = new ViewModel::TrackFilterModel(this);
     trackListFilter_->setSourceModel(trackListModel_);
     trackRowDelegate_ = new TrackRowDelegate(coverArtCache_, this);
+    trackRowDelegate_->setQueueList(true);
     connect(
         coverArtCache_, &Covers::CoverArtCache::pixmapReady, this, [this]() { trackListView_->viewport()->update(); });
-    trackListView_ = new QListView(this);
+    trackListView_ = new QueueListView(activePlaylist_, trackRowDelegate_, this);
     trackListView_->setObjectName(QStringLiteral("trackListView")); // see StyleSheet.cpp's trackListBlock()
     trackListView_->setModel(trackListFilter_);
-    trackListView_->setItemDelegate(trackRowDelegate_);
     // Needed for State_MouseOver to be set at all — see the delegate's
     // hover-only play button drawn over the cover thumbnail.
     trackListView_->setMouseTracking(true);
     trackListView_->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     trackListScroller_ = SmoothScroller::attach(trackListView_);
+    trackListView_->enableWheelSwipe(); // after the scroller: see WheelSwipe
     ScrollEdgeFade::attach(trackListView_, [] {
         const Theme::Palette& pal = Theme::palette();
         if (!Theme::glassEnabled())
@@ -434,6 +451,14 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
         return Theme::over(layer, Theme::chromeGlass());
     });
     OverlayScrollBar::attach(trackListView_);
+    currentTrackButton_ = new CurrentTrackButton(trackListView_, trackListScroller_);
+    connect(trackListView_, &QueueListView::draggingChanged, currentTrackButton_, &CurrentTrackButton::setSuppressed);
+    // Another list in the old one's place (shuffle toggled, another
+    // playlist): the scroll stays where it was.
+    connect(trackListFilter_, &QAbstractItemModel::modelAboutToBeReset, this,
+        [this]() { trackListScroll_ = trackListView_->verticalScrollBar()->value(); });
+    connect(trackListFilter_, &QAbstractItemModel::modelReset, this,
+        [this]() { trackListView_->verticalScrollBar()->setValue(trackListScroll_); });
     connect(trackListView_, &QListView::doubleClicked, this, &MainWindow::onTrackDoubleClicked);
     activateCurrentOnKey(trackListView_, [this](const QModelIndex& index, Qt::Key) { onTrackDoubleClicked(index); });
     connect(trackRowDelegate_, &TrackRowDelegate::playRequested, this, &MainWindow::onTrackDoubleClicked);
@@ -466,8 +491,15 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     trackListFilterEdit_->setProperty("variant", "filter"); // see StyleSheet.cpp's inputsBlock()
     trackListFilterEdit_->setPlaceholderText(tr("Filter by title, artist or album"));
     trackListFilterEdit_->setFont(Theme::font(Theme::TextStyle::Body));
-    configureTrackFilterField(trackListFilterEdit_, [this](const QString& text) { openSearch(text); });
+    configureTrackFilterField(trackListFilterEdit_, [this](const QString& text) {
+        // The words go on to the search; the list is whole again.
+        playlistBar_->closeFilter();
+        openSearch(text);
+    });
     connect(trackListFilterEdit_, &QLineEdit::textChanged, trackListFilter_, &ViewModel::TrackFilterModel::setNeedle);
+    // Filtered rows' neighbors aren't the queue's.
+    connect(trackListFilterEdit_, &QLineEdit::textChanged, this,
+        [this](const QString& text) { trackListView_->setMovingEnabled(text.isEmpty()); });
     // What was found starts at the top, not wherever the whole list was scrolled.
     connect(trackListFilterEdit_, &QLineEdit::textChanged, trackListView_, &QAbstractItemView::scrollToTop);
     // Escape empties the filter; an empty one it closes, going back to the list.
@@ -525,8 +557,26 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     });
     connect(heroPanel_, &HeroPanel::coverClicked, this, [this]() {
         if (const std::optional<ImageSubject> subject = heroSubject())
-            showImageViewer(*subject, heroCoverRect());
+            showImageViewer(*subject, heroCoverRect(), /*followPlaying=*/true);
     });
+    connect(heroPanel_, &HeroPanel::linkImageRequested, this,
+        [this](HeroPanel::Link link, const Artist& artist, const QRect& rect) {
+            const std::optional<Playback::QueueEntry> entry = heroTrack();
+            if (!entry)
+                return;
+            const QRect from = rect.translated(heroPanel_->mapTo(this, QPoint()));
+            if (link == HeroPanel::Link::Artist) {
+                showArtistImage(entry->sourceId, artist.id, from).detach();
+                return;
+            }
+            std::optional<Playlist> album = trackActions_.album(entry->sourceId, entry->track);
+            if (!album)
+                return;
+            // The track's cover is the album's, where the source gives none of its own.
+            if (album->coverUrl.value_or(QString()).isEmpty())
+                album->coverUrl = entry->track.coverUrl;
+            showImageViewer(albumSubject(entry->sourceId, *album), from);
+        });
     connect(heroPanel_, &HeroPanel::linkClicked, this, [this](HeroPanel::Link link, const Artist& artist) {
         const std::optional<Playback::QueueEntry> entry = heroTrack();
         if (!entry)
@@ -639,17 +689,7 @@ MainWindow::MainWindow(App::DesktopCore& core, QWidget* parent)
     bindActivePlaylist();
     bindBrowse();
 
-    introductionOverlay_ = new IntroductionOverlay(
-        core.introduction(),
-        [this]() {
-            QStringList paths;
-            for (const Rpc::RpcClient* client : sourceManager_.clients()) {
-                if (const QString path = sources_.iconPath(client->sourceId()); !path.isEmpty())
-                    paths.append(path);
-            }
-            return paths;
-        },
-        this);
+    introductionOverlay_ = new IntroductionOverlay(core.introduction(), this);
     // On to the sources: the sidebar, with nothing of an open page over the rest.
     connect(introductionOverlay_, &IntroductionOverlay::started, &browse_, &ViewModel::Browse::close);
     connect(introductionOverlay_, &IntroductionOverlay::dismissed, sidebarView_, qOverload<>(&QWidget::setFocus));
@@ -767,6 +807,27 @@ void MainWindow::bindNowPlaying()
     });
     showDownloads();
     connect(nowPlayingBar_, &NowPlayingBar::playlistsClicked, this, &MainWindow::showPlaylistsMenu);
+    connect(nowPlayingBar_, &NowPlayingBar::speakersClicked, this,
+        [this](QWidget* button) {
+            auto* panel = new SpeakersPanel(remoteControl_, this);
+            // Queued: the dialog runs its own loop, and the panel is still closing.
+            connect(
+                panel, &SpeakersPanel::settingsRequested, this,
+                [this]() { showSettingsDialog(QStringLiteral("remote")); }, Qt::QueuedConnection);
+            panel->popup(button);
+        });
+    const auto showSpeakers = [this]() {
+        nowPlayingBar_->setSpeakersState(remoteControl_.enabled() && remoteControl_.speakersAllowed(),
+            remoteControl_.speakers().size() > 1,
+            remoteControl_.speakerTrouble());
+        nowPlayingBar_->setMicrophoneUse(remoteControl_.microphoneUse(), remoteControl_.microphoneUseText());
+    };
+    connect(&remoteControl_, &ViewModel::RemoteControl::enabledChanged, this, showSpeakers);
+    connect(&remoteControl_, &ViewModel::RemoteControl::speakersAllowedChanged, this, showSpeakers);
+    connect(&remoteControl_, &ViewModel::RemoteControl::speakersChanged, this, showSpeakers);
+    connect(&remoteControl_, &ViewModel::RemoteControl::speakerTroubleChanged, this, showSpeakers);
+    connect(&remoteControl_, &ViewModel::RemoteControl::microphoneUseChanged, this, showSpeakers);
+    showSpeakers();
 
     // ...and what it says is shown: the toolbar, the hero panel (the
     // playing track; once playback stops, the active playlist again) and
@@ -807,8 +868,9 @@ void MainWindow::bindNowPlaying()
     connect(&nowPlaying_, &NowPlaying::trackChanged, this, [this, showTrack]() {
         showTrack(true);
         if (playback_.hasCurrentTrack()) {
-            const QModelIndex index = trackListIndex(playback_.currentIndex());
-            if (index.isValid())
+            const QModelIndex index = trackListIndex(activePlaylist_.currentRow());
+            // Not from under a row being dragged.
+            if (index.isValid() && !trackListView_->isDragging())
                 glideTrackListTo(index);
         }
     });
@@ -889,7 +951,7 @@ void MainWindow::bindActivePlaylist()
     refreshMainList();
     nowPlayingBar_->setPlaylistAvailable(!activePlaylist_.entries().isEmpty());
     if (playback_.hasCurrentTrack()) {
-        const QModelIndex index = trackListIndex(playback_.currentIndex());
+        const QModelIndex index = trackListIndex(activePlaylist_.currentRow());
         if (index.isValid())
             trackListView_->scrollTo(index, QAbstractItemView::EnsureVisible);
     }
@@ -1048,6 +1110,35 @@ PlaylistSheet* MainWindow::makeSheet(BrowseEntry* entry)
             artists.append(Artist { artist.id, artist.name });
         openArtistOf(context.sourceId, artists, globalPos);
     });
+    connect(sheet, &PlaylistSheet::subtitleLinkImageRequested, entry, [this, entry](const QPoint& globalPos) {
+        const ActiveContext& context = entry->context();
+        const QList<PlaylistArtist> artists = trackActions_.artists(context.sourceId, context.playlist);
+        const QRect from = imageViewerOrigin(globalPos);
+        if (artists.size() == 1) {
+            showArtistImage(context.sourceId, artists.first().id, from).detach();
+            return;
+        }
+        if (artists.isEmpty())
+            return;
+        auto* menu = new QMenu(this);
+        menu->setAttribute(Qt::WA_DeleteOnClose);
+        for (const PlaylistArtist& artist : artists) {
+            // An "&" in a name isn't a mnemonic.
+            menu->addAction(QString(artist.name).replace(QLatin1Char('&'), QStringLiteral("&&")), this,
+                [this, sourceId = context.sourceId, id = artist.id, from]() {
+                    showArtistImage(sourceId, id, from).detach();
+                });
+        }
+        Theme::popupMenu(menu, globalPos);
+    });
+    connect(sheet->artistPanel(), &ArtistPanel::albumImageRequested, entry,
+        [this, entry](const Playlist& album, const QRect& from) {
+            showImageViewer(albumSubject(entry->sourceId(), album), from);
+        });
+    connect(sheet->artistPanel(), &ArtistPanel::similarImageRequested, entry,
+        [this, entry](const SavedArtist& artist, const QRect& from) {
+            showImageViewer(artistSubject(entry->sourceId(), artist), from);
+        });
     connect(sheet, &PlaylistSheet::trackContextMenuRequested, entry,
         [this, entry, sheet](int row, const QPoint& globalPos) {
             TrackListModel* model = sheet->trackModel();
@@ -1092,6 +1183,14 @@ PlaylistSheet* MainWindow::makeSheet(BrowseEntry* entry)
         connect(panel, &SourcePanel::favoriteToggled, this, &MainWindow::toggleFavorite);
         connect(panel, &SourcePanel::artistActivated, &browse_, &ViewModel::Browse::openArtist);
         connect(panel, &SourcePanel::albumActivated, &browse_, &ViewModel::Browse::openAlbum);
+        connect(panel, &SourcePanel::artistImageRequested, this,
+            [this](const QString& sourceId, const SavedArtist& artist, const QRect& from) {
+                showImageViewer(artistSubject(sourceId, artist), from);
+            });
+        connect(panel, &SourcePanel::albumImageRequested, this,
+            [this](const QString& sourceId, const Playlist& album, const QRect& from) {
+                showImageViewer(albumSubject(sourceId, album), from);
+            });
         connect(panel, &SourcePanel::playlistMenuRequested, this, &MainWindow::showPlaylistMenu);
         connect(panel, &SourcePanel::albumMenuRequested, this,
             [this](const QString& sourceId, const Playlist& album, const QPoint& globalPos) {
@@ -1108,10 +1207,8 @@ PlaylistSheet* MainWindow::makeSheet(BrowseEntry* entry)
 
 void MainWindow::openSearch(QString query)
 {
-    if (!query.isEmpty()) {
-        search_.setQuery(query);
-        search_.submit();
-    }
+    if (!query.isEmpty())
+        search_.searchFor(query);
     browse_.openSearch(!query.isEmpty());
     settleSheets();
     if (!sheets_.isEmpty() && sheets_.last().first->page() == ViewModel::Browse::Page::Search) {
@@ -1144,6 +1241,14 @@ void MainWindow::bindSearch(PlaylistSheet* sheet)
     });
     connect(panel, &SearchPanel::artistActivated, &browse_, &ViewModel::Browse::openArtist);
     connect(panel, &SearchPanel::albumActivated, &browse_, &ViewModel::Browse::openAlbum);
+    connect(panel, &SearchPanel::artistImageRequested, this,
+        [this](const QString& sourceId, const SavedArtist& artist, const QRect& from) {
+            showImageViewer(artistSubject(sourceId, artist), from);
+        });
+    connect(panel, &SearchPanel::albumImageRequested, this,
+        [this](const QString& sourceId, const Playlist& album, const QRect& from) {
+            showImageViewer(albumSubject(sourceId, album), from);
+        });
     connect(panel, &SearchPanel::artistMenuRequested, sheet,
         [this](const QString& id, const SavedArtist& artist, const QPoint& pos) { showArtistMenu(id, artist, pos); });
     connect(panel, &SearchPanel::albumMenuRequested, sheet,
@@ -1273,6 +1378,7 @@ void MainWindow::showBrowseHeader(BrowseEntry* entry, PlaylistSheet* sheet)
         undated.year.reset();
         sheet->setSubtitleLink(trackActions_.artists(context.sourceId, playlist).isEmpty()
                 ? QString() : ViewModel::albumSubtitle(undated));
+        sheet->setAlbumAbout(ViewModel::albumAbout(playlist));
     }
 }
 
@@ -1482,6 +1588,24 @@ void MainWindow::onSidebarDoubleClicked(const QModelIndex& index)
     activePlaylist_.activateAndPlay(sourceId, playlist).detach();
 }
 
+void MainWindow::showSidebarImage(const QModelIndex& index, const QPoint& globalPos)
+{
+    const auto kind = static_cast<ViewModel::SidebarModel::Kind>(index.data(ViewModel::SidebarModel::KindRole).toInt());
+    const QString sourceId = index.data(ViewModel::SidebarModel::SourceIdRole).toString();
+    const QRect from = imageViewerOrigin(globalPos);
+    if (kind == ViewModel::SidebarModel::Kind::SavedArtist) {
+        showImageViewer(artistSubject(sourceId,
+                            SavedArtist { index.data(ViewModel::SidebarModel::ArtistIdRole).toString(),
+                                index.data(Qt::DisplayRole).toString(),
+                                index.data(ViewModel::SidebarModel::CoverUrlRole).toString() }),
+            from);
+        return;
+    }
+    // Rows without a playlist give an empty one: no picture, nothing to show.
+    showImageViewer(
+        albumSubject(sourceId, index.data(ViewModel::SidebarModel::PlaylistDataRole).value<Playlist>()), from);
+}
+
 void MainWindow::onSidebarContextMenuRequested(const QPoint& pos)
 {
     const QModelIndex index = sidebarView_->indexAt(pos);
@@ -1581,7 +1705,7 @@ void MainWindow::onHeroContextMenuRequested(const QPoint& pos)
     if (const std::optional<ImageSubject> subject = heroSubject()) {
         menu->addSeparator();
         menu->addAction(Theme::icon(QStringLiteral("fullscreen"), Theme::IconColor::Ink, 16), tr("View image"), this,
-            [this, subject = *subject]() { showImageViewer(subject, heroCoverRect()); });
+            [this, subject = *subject]() { showImageViewer(subject, heroCoverRect(), /*followPlaying=*/true); });
     }
     Theme::popupMenu(menu, heroPanel_->mapToGlobal(pos));
 }
@@ -1666,16 +1790,13 @@ QRect MainWindow::heroCoverRect() const
 
 QRect MainWindow::imageViewerOrigin(const QPoint& globalPos) const { return QRect(mapFromGlobal(globalPos), QSize()); }
 
-void MainWindow::showImageViewer(const ImageSubject& subject, const QRect& from)
+void MainWindow::showImageViewer(const ImageSubject& subject, const QRect& from, bool followPlaying)
 {
     const Covers::ImageCaption& caption = subject.caption;
-    const QString url = caption.bestUrl();
-    if (url.isEmpty())
+    if (caption.bestUrl().isEmpty())
         return;
-    coverArtCache_->assignSource(caption.sourceId, url);
     auto* overlay = new PictureOverlay(this, nullptr);
     overlay->setPhoto(true);
-    overlay->setCaption(caption);
     // The covers of an artist are cropped to their circle; the others show the picture whole.
     overlay->setFitsPlace(caption.kind != Covers::ImageCaption::Kind::Artist);
     QPointer<PictureOverlay> guard(overlay);
@@ -1691,6 +1812,66 @@ void MainWindow::showImageViewer(const ImageSubject& subject, const QRect& from)
         if (guard)
             guard->dismiss(origin);
     };
+    // Nothing to grow yet: a flat square, replaced by the picture as it arrives.
+    QPixmap blank(1, 1);
+    blank.fill(Qt::black);
+    overlay->present(origin, blank);
+    setViewerSubject(overlay, subject, origin);
+    connect(coverArtCache_, &Covers::CoverArtCache::pixmapReady, overlay, [this, guard](const QString& ready) {
+        if (!guard)
+            return;
+        const QString best = guard->property("bestUrl").toString();
+        // The smaller one meanwhile, never over the larger.
+        if (ready == best
+            || (ready == guard->property("coverUrl").toString() && coverArtCache_->source(best).isNull()))
+            guard->setPicture(QPixmap::fromImage(coverArtCache_->source(ready)));
+    });
+    if (!followPlaying)
+        return;
+    connect(&nowPlaying_, &ViewModel::NowPlaying::trackChanged, overlay, [this, guard, origin]() {
+        if (!guard || !guard->isOpen() || !playback_.hasCurrentTrack())
+            return;
+        const ImageSubject next = trackSubject(nowPlaying_.sourceId(), nowPlaying_.track());
+        if (next.caption.bestUrl().isEmpty()) {
+            guard->dismiss(origin);
+            return;
+        }
+        guard->unzoom();
+        setViewerSubject(guard, next, origin);
+    });
+}
+
+Rpc::Task<void> MainWindow::showArtistImage(QString sourceId, QString artistId, QRect from)
+{
+    Rpc::RpcClient* client = sourceManager_.client(sourceId);
+    if (client == nullptr || artistId.isEmpty())
+        co_return;
+    const QPointer<MainWindow> self(this);
+    const quint64 request = ++artistImageRequest_;
+    ArtistDetails details;
+    try {
+        details = co_await Rpc::catalogGetArtist(*client, GetArtistParams { artistId });
+    } catch (const std::exception& e) {
+        qWarning() << "artist picture:" << e.what();
+        co_return;
+    }
+    // Only the last one asked for: not a picture over another.
+    if (!self || request != artistImageRequest_)
+        co_return;
+    ImageSubject subject = artistSubject(sourceId, SavedArtist { artistId, details.name, details.coverUrl });
+    subject.caption.largeUrl = details.largeCoverUrl.value_or(QString());
+    showImageViewer(subject, from);
+}
+
+void MainWindow::setViewerSubject(PictureOverlay* overlay, const ImageSubject& subject, const QRect& origin)
+{
+    const Covers::ImageCaption& caption = subject.caption;
+    const QString url = caption.bestUrl();
+    overlay->setProperty("bestUrl", url);
+    overlay->setProperty("coverUrl", caption.coverUrl);
+    coverArtCache_->assignSource(caption.sourceId, url);
+    overlay->setCaption(caption);
+    QPointer<PictureOverlay> guard(overlay);
     overlay->onCaptionClicked
         = [this, guard, caption, album = subject.album, origin](Covers::ImageCaption::Target target) {
               if (guard)
@@ -1719,21 +1900,10 @@ void MainWindow::showImageViewer(const ImageSubject& subject, const QRect& from)
         picture = QPixmap::fromImage(coverArtCache_->source(caption.coverUrl));
     if (picture.isNull())
         picture = coverArtCache_->pixmap(caption.coverUrl, QSize(512, 512), Covers::CoverArtCache::Fit::Blurred);
-    if (picture.isNull()) {
-        // Nothing to grow yet: a flat square, replaced by the picture as it arrives.
-        picture = QPixmap(1, 1);
-        picture.fill(Qt::black);
-    }
-    overlay->present(origin, picture);
-    if (coverArtCache_->source(url).isNull()) {
+    // Null: what's shown stays till the picture arrives.
+    overlay->setPicture(picture);
+    if (coverArtCache_->source(url).isNull())
         coverArtCache_->request(url);
-        connect(coverArtCache_, &Covers::CoverArtCache::pixmapReady, overlay, [this, guard, url](const QString& ready) {
-            if (guard && ready == url)
-                guard->setPicture(QPixmap::fromImage(coverArtCache_->source(url)));
-        });
-    } else {
-        overlay->setPicture(QPixmap::fromImage(coverArtCache_->source(url)));
-    }
 }
 
 void MainWindow::toggleFavorite(const QString& sourceId, const QString& playlistId)
@@ -1768,20 +1938,9 @@ void MainWindow::refreshMainList()
     emptyStatePlaceholder_->setVisible(!hasActive);
     contentSplitter_->setVisible(hasActive);
 
-    const QVector<Playback::QueueEntry> entries = activePlaylist_.entries();
-    QList<TrackListModel::MixedSourceEntry> rows;
-    rows.reserve(entries.size());
-    for (const Playback::QueueEntry& entry : entries)
-        rows.append({ entry.sourceId, entry.track, QDateTime() });
-    // A radio's tracksAdded refreshes this while the user may be scrolled
-    // down the list — keep their place across the model reset.
-    const int scroll = trackListView_->verticalScrollBar()->value();
-    trackListModel_->setMixedSourceTracks(rows);
-    trackListView_->verticalScrollBar()->setValue(scroll);
-
     // A radio station that hasn't started yet has nothing to list — the
     // hero (with its Play button) takes the whole width then.
-    const bool showList = !(rows.isEmpty() && active.isRadio());
+    const bool showList = !(trackListModel_->rowCount() == 0 && active.isRadio());
     if (showList != trackListPane_->isVisibleTo(contentSplitter_))
         setTrackListVisible(showList);
     if (restoreTrackPositionPending_ && isVisible())
@@ -1805,7 +1964,7 @@ void MainWindow::restoreSavedTrackPosition()
         restoreTrackPositionPending_ = false;
         return;
     }
-    const QModelIndex index = trackListIndex(activePlaylist_.resumeIndex());
+    const QModelIndex index = trackListIndex(activePlaylist_.savedRow());
     if (!index.isValid())
         return; // Cached tracks may still be loading from the source.
     trackListView_->scrollTo(index, QAbstractItemView::EnsureVisible);
@@ -1929,8 +2088,9 @@ void MainWindow::onTrackContextMenuRequested(const QPoint& pos)
         return;
     const int row = trackListRow(index);
     const QPoint globalPos = trackListView_->viewport()->mapToGlobal(pos);
-    // On one of several selected: what's for all of them — deleting the
-    // ones of the clicked row's source that can be.
+    // On one of several selected: what's for all of them — removing them
+    // from the queue, and deleting the ones of the clicked row's source that
+    // can be.
     const QModelIndexList selected = trackListView_->selectionModel()->selectedRows();
     if (selected.size() > 1 && trackListView_->selectionModel()->isSelected(index)) {
         const QString sourceId = trackListModel_->sourceIdAt(row);
@@ -1941,18 +2101,49 @@ void MainWindow::onTrackContextMenuRequested(const QPoint& pos)
             if (trackListModel_->sourceIdAt(otherRow) == sourceId && trackDeletion_.canDelete(sourceId, track))
                 tracks.append(track);
         }
-        if (tracks.isEmpty())
+        const QList<quint64> uids = trackListView_->removableSelection();
+        if (tracks.isEmpty() && uids.isEmpty())
             return;
         auto* menu = new QMenu(this);
         menu->setAttribute(Qt::WA_DeleteOnClose);
-        menu->addAction(Theme::icon(QStringLiteral("delete"), Theme::IconColor::Ink, 16),
-            tr("Delete from the device"), this,
-            [this, sourceId, tracks]() { confirmDeleteTracks(sourceId, tracks); });
+        if (!uids.isEmpty()) {
+            menu->addAction(Theme::icon(QStringLiteral("close"), Theme::IconColor::Ink, 16), tr("Remove from queue"),
+                this, [this, uids]() { trackListView_->removeEntries(uids); });
+        }
+        if (!tracks.isEmpty()) {
+            menu->addAction(Theme::icon(QStringLiteral("delete"), Theme::IconColor::Ink, 16),
+                tr("Delete from the device"), this,
+                [this, sourceId, tracks]() { confirmDeleteTracks(sourceId, tracks); });
+        }
         Theme::popupMenu(menu, globalPos);
         return;
     }
-    showTrackMenu(trackListModel_->sourceIdAt(row), trackListModel_->trackAt(row), globalPos,
-        [this, index]() { onTrackDoubleClicked(index); });
+    // The list may change while the menu is open.
+    showTrackMenu(
+        trackListModel_->sourceIdAt(row), trackListModel_->trackAt(row), globalPos,
+        [this, row = QPersistentModelIndex(index)]() { onTrackDoubleClicked(row); }, queueRowActions(index));
+}
+
+MainWindow::MenuQueueActions MainWindow::queueRowActions(const QModelIndex& index)
+{
+    MenuQueueActions actions;
+    const quint64 uid = index.data(ViewModel::ActiveTracks::UidRole).toULongLong();
+    // Before there's a queue there's nothing to move, and adding the track
+    // again would only double it.
+    if (uid == 0)
+        return actions;
+    const QString sourceId = index.data(TrackListModel::SourceIdRole).toString();
+    const Track track = index.data(TrackListModel::TrackRole).value<Track>();
+    if (!index.data(ViewModel::ActiveTracks::EditableRole).toBool()) {
+        // The one that plays or is starting stays where it is.
+        actions.addToEnd = [this, sourceId, track]() { trackActions_.addToQueue(sourceId, track); };
+        return actions;
+    }
+    if (activePlaylist_.canMoveToPlayNext(uid))
+        actions.playNext = [this, uid]() { activePlaylist_.moveToPlayNext(uid); };
+    actions.addToEnd = [this, uid]() { activePlaylist_.moveInQueue(uid, 0); };
+    actions.remove = [this, uid]() { trackListView_->removeEntries({ uid }); };
+    return actions;
 }
 
 void MainWindow::confirmDeleteTracks(const QString& sourceId, const QList<Track>& tracks)
@@ -2083,8 +2274,8 @@ void MainWindow::addArtistActions(QMenu* menu, const QString& sourceId, const QL
     }
 }
 
-void MainWindow::showTrackMenu(
-    const QString& sourceId, const Track& track, const QPoint& globalPos, std::function<void()> play)
+void MainWindow::showTrackMenu(const QString& sourceId, const Track& track, const QPoint& globalPos,
+    std::function<void()> play, std::optional<MenuQueueActions> queue)
 {
     const ViewModel::TrackActions::Available available = trackActions_.available(sourceId);
     const bool likeSupported = available.like;
@@ -2109,10 +2300,22 @@ void MainWindow::showTrackMenu(
     // Integration::TrayIcon's menu already uses for its own QAction icons.
     menu->addAction(
         Theme::icon(QStringLiteral("play_arrow"), Theme::IconColor::Ink, 16), tr("Play"), this, std::move(play));
-    menu->addAction(Theme::icon(QStringLiteral("playlist_play"), Theme::IconColor::Ink, 16), tr("Play next"), this,
-        [this, sourceId, track]() { trackActions_.playNext(sourceId, track); });
-    menu->addAction(Theme::icon(QStringLiteral("playlist_add"), Theme::IconColor::Ink, 16), tr("Add to queue"), this,
-        [this, sourceId, track]() { trackActions_.addToQueue(sourceId, track); });
+    if (!queue) {
+        queue = MenuQueueActions { [this, sourceId, track]() { trackActions_.playNext(sourceId, track); },
+            [this, sourceId, track]() { trackActions_.addToQueue(sourceId, track); }, { } };
+    }
+    if (queue->playNext) {
+        menu->addAction(Theme::icon(QStringLiteral("playlist_play"), Theme::IconColor::Ink, 16), tr("Play next"), this,
+            queue->playNext);
+    }
+    if (queue->addToEnd) {
+        menu->addAction(Theme::icon(QStringLiteral("playlist_add"), Theme::IconColor::Ink, 16), tr("Add to the end"),
+            this, queue->addToEnd);
+    }
+    if (queue->remove) {
+        menu->addAction(Theme::icon(QStringLiteral("close"), Theme::IconColor::Ink, 16), tr("Remove from queue"), this,
+            queue->remove);
+    }
     if (available.playlists) {
         QMenu* playlists
             = menu->addMenu(Theme::icon(QStringLiteral("playlist_add"), Theme::IconColor::Ink, 16), tr("Playlists"));
@@ -2339,12 +2542,27 @@ Rpc::Task<void> MainWindow::setTrackInPlaylistAsync(
     }
 }
 
-void MainWindow::showAboutDialog() { Ui::AboutDialog(audioPulse_, logoSound_, this).exec(); }
+void MainWindow::showAboutDialog(App::DesktopCore& core)
+{
+    AboutDialog dialog(audioPulse_, logoSound_, core.updateScreen(), this, settings_.holidayMood());
+    about_ = &dialog;
+    connect(&dialog, &AboutDialog::checkForUpdatesRequested, this, &MainWindow::checkForUpdatesRequested);
+    connect(&dialog, &AboutDialog::updateRequested, this, &MainWindow::updateRequested);
+    connect(&dialog, &AboutDialog::whatsNewRequested, &core.highlightsScreen(), &ViewModel::HighlightsScreen::show);
+    connect(&dialog, &AboutDialog::introductionRequested, &core.introduction(), &App::Introduction::open);
+    dialog.exec();
+}
+
+void MainWindow::closeAbout()
+{
+    if (about_)
+        about_->accept();
+}
 
 void MainWindow::showSettingsDialog(const QString& openAt)
 {
     SettingsDialog dialog(
-        settings_, analytics_, sourceManager_, downloads_, preload_, caching_, hotkeys_, this, openAt);
+        settings_, analytics_, sourceManager_, downloads_, preload_, caching_, hotkeys_, remoteControl_, this, openAt);
     // While it's up, this window's toasts (an auth error from App::SourceSession,
     // a download finishing) go to the dialog instead: this window is
     // behind it, where they'd go unseen. Restored before the dialog, and
@@ -2356,6 +2574,7 @@ void MainWindow::showSettingsDialog(const QString& openAt)
     // A language chosen on the General page, switched only now: every text
     // of this window and of the dialog is rebuilt by it.
     translator_.setLanguage(settings_.language());
+    heroPanel_->snow().setAllowed(settings_.holidayMood());
     // A glass change from the General page, applied only now: switching
     // it replaces this window (Ui::WindowHost::recreate()), not something
     // to do under a modal dialog parented to it.
@@ -2466,6 +2685,20 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
             updateSidebarHover(sidebarView_->indexAt(static_cast<QMouseEvent*>(event)->pos()));
         } else if (event->type() == QEvent::Leave) {
             updateSidebarHover(QModelIndex());
+        }
+        // The middle button looks at a row's picture, and does nothing else:
+        // kept from the view, which would select the row.
+        if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonRelease
+            || event->type() == QEvent::MouseButtonDblClick) {
+            auto* mouse = static_cast<QMouseEvent*>(event);
+            if (mouse->button() == Qt::MiddleButton) {
+                const QModelIndex index = sidebarView_->indexAt(mouse->position().toPoint());
+                if (event->type() != QEvent::MouseButtonRelease)
+                    sidebarPressed_ = index;
+                else if (index.isValid() && index == sidebarPressed_)
+                    showSidebarImage(index, mouse->globalPosition().toPoint());
+                return true;
+            }
         }
     }
     return QMainWindow::eventFilter(watched, event);

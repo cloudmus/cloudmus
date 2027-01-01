@@ -13,13 +13,17 @@
 
 namespace ViewModel {
 
-namespace {
-bool isWebLink(const QString& link)
+bool OpenArtist::isWebLink(const QString& link)
 {
     const QUrl url(link, QUrl::StrictMode);
     return url.isValid() && !url.host().isEmpty()
         && (url.scheme() == QStringLiteral("https") || url.scheme() == QStringLiteral("http"));
 }
+
+QList<ArtistLink> OpenArtist::webLinks(QList<ArtistLink> links)
+{
+    links.removeIf([](const ArtistLink& link) { return !isWebLink(link.url); });
+    return links;
 }
 
 OpenArtist::OpenArtist(Rpc::SourceManager& sources, Covers::CoverArtCache& covers, OpenPlaylist& popular,
@@ -31,12 +35,14 @@ OpenArtist::OpenArtist(Rpc::SourceManager& sources, Covers::CoverArtCache& cover
 {
 }
 
-QString OpenArtist::facts() const
+QString OpenArtist::facts() const { return factsFor(details_); }
+
+QString OpenArtist::factsFor(const ArtistDetails& details)
 {
     QStringList facts {
-        details_.genres.value_or(QStringList()).join(QStringLiteral(", ")),
-        details_.countries.value_or(QStringList()).join(QStringLiteral(", ")),
-        details_.listeners ? tr("%1 listeners").arg(*details_.listeners) : QString()
+        details.genres.value_or(QStringList()).join(QStringLiteral(", ")),
+        details.countries.value_or(QStringList()).join(QStringLiteral(", ")),
+        details.listeners ? tr("%1 listeners").arg(*details.listeners) : QString()
     };
     facts.removeAll(QString());
     return facts.join(QStringLiteral(" · "));
@@ -156,7 +162,7 @@ Rpc::Task<void> OpenArtist::fetch(QString sourceId, QString artistId, quint64 re
 
 void OpenArtist::apply(ArtistDetails details)
 {
-    details.links.removeIf([](const ArtistLink& link) { return !isWebLink(link.url); });
+    details.links = webLinks(std::move(details.links));
     if (details.webUrl && !isWebLink(*details.webUrl))
         details.webUrl.reset();
     covers_.assignSource(sourceId_, details.coverUrl.value_or(QString()));

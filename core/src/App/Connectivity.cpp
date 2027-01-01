@@ -82,19 +82,34 @@ void Connectivity::setPaused(bool paused)
 
 void Connectivity::suspect(const QString& sourceId)
 {
-    if (systemOffline_)
+    if (systemOffline_ || !watched(sourceId))
         return;
     suspects_.insert(sourceId);
     if (!suspectTimer_.isActive())
         suspectTimer_.start();
 }
 
-void Connectivity::reportOffline(const QString& sourceId, const QString& detail) { setOffline(sourceId, true, detail); }
+void Connectivity::reportOffline(const QString& sourceId, const QString& detail)
+{
+    if (watched(sourceId))
+        setOffline(sourceId, true, detail);
+}
 
 void Connectivity::reportReached(const QString& sourceId)
 {
     suspects_.remove(sourceId);
     setOffline(sourceId, false, QString());
+}
+
+void Connectivity::forget(const QString& sourceId)
+{
+    suspects_.remove(sourceId);
+    pendingOnline_.remove(sourceId);
+    const bool was = offline();
+    details_.remove(sourceId);
+    if (offlineSources_.remove(sourceId))
+        emit stateChanged(sourceId);
+    notify(was);
 }
 
 void Connectivity::setOffline(const QString& sourceId, bool isOffline, const QString& detail)
@@ -190,6 +205,10 @@ Rpc::Task<void> Connectivity::runCheck(QString sourceId)
     checkingSources_.remove(sourceId);
     if (--running_ == 0)
         emit checkingChanged();
+    // Switched off or signed out while the check ran: its answer no longer
+    // matters.
+    if (!watched(sourceId))
+        co_return;
     if (!result) {
         pendingOnline_.remove(sourceId);
         emit retryWanted(sourceId);

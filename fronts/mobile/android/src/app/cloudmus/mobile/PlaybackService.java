@@ -75,14 +75,12 @@ public final class PlaybackService extends MediaLibraryService {
     // nothing, only this process' priority.
     static final String ACTION_VIEWS = "app.cloudmus.mobile.VIEWS";
 
-    private final android.content.BroadcastReceiver volumes = new android.content.BroadcastReceiver() {
-        @Override public void onReceive(android.content.Context context, Intent intent) { MusicStorage.refresh(); }
-    };
     private MediaLibrarySession session;
     private CorePlayer player;
     private PendingIntent openScreen;
     private boolean autoplayed;
     private boolean openFirst;
+    private RemoteHost remoteHost;
     // On a car's screen through Android Auto: the buttons are the car's then
     // (see buttons()).
     private CarProjection projection;
@@ -93,21 +91,17 @@ public final class PlaybackService extends MediaLibraryService {
     public void onCreate() {
         CmLog.mark("service onCreate");
         super.onCreate();
+        MusicStorage.prepare(this);
         CoreBridge.start(this);
-        MusicStorage.start(this);
-        android.content.IntentFilter mounts = new android.content.IntentFilter(Intent.ACTION_MEDIA_MOUNTED);
-        mounts.addAction(Intent.ACTION_MEDIA_UNMOUNTED);
-        mounts.addAction(Intent.ACTION_MEDIA_REMOVED);
-        mounts.addAction(Intent.ACTION_MEDIA_EJECT);
-        mounts.addDataScheme("file");
-        if (android.os.Build.VERSION.SDK_INT >= 33)
-            registerReceiver(volumes, mounts, RECEIVER_NOT_EXPORTED);
-        else
-            registerReceiver(volumes, mounts);
+        MusicStorage.start();
         openFirst = GwmMediaCenter.present(this);
         player = new CorePlayer(this, getMainLooper());
         CoreBridge.setListener(player);
         CoreBridge.setStopHandler(() -> new android.os.Handler(getMainLooper()).post(() -> close("stopped in the app")));
+        remoteHost = new RemoteHost(this, this::remoteAwakeChanged);
+        android.os.Handler mainHandler = new android.os.Handler(getMainLooper());
+        CoreBridge.setRemoteListener((enabled, clients, resting) ->
+            mainHandler.post(() -> updateRemote(enabled, clients, resting)));
         Intent open = new Intent(this, MainActivity.class);
         openScreen = PendingIntent.getActivity(this, 0, open,
             PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
@@ -149,6 +143,7 @@ public final class PlaybackService extends MediaLibraryService {
             autoplayed = true;
             MusicStorage.openExternal(intent.getData(), intent.getFlags(), intent.getType());
         } else if (ACTION_MUSIC_REFRESH.equals(action)) {
+            MusicStorage.refreshVolumes();
             MusicStorage.refresh();
         } else if (ACTION_MUSIC_PROBE.equals(action)) {
             MusicStorage.probe();
@@ -325,35 +320,66 @@ public final class PlaybackService extends MediaLibraryService {
         stopSelf();
     }
 
+    private void updateRemote(boolean enabled, int clients, boolean resting) {
+        if (remoteHost == null)
+            return;
+        boolean before = remoteHost.awake();
+        remoteHost.update(enabled, clients, resting);
+        if (remoteHost.awake() != before)
+            remoteAwakeChanged();
+    }
+
+    private void remoteAwakeChanged() {
+        CmLog.i(TAG, "web remote awake: " + remoteAwake());
+        if (session == null)
+            return;
+        try {
+            onUpdateNotification(session, player.getPlayWhenReady());
+        } catch (IllegalStateException error) {
+            CmLog.w(TAG, "notification update for web remote: " + error.getMessage());
+        }
+    }
+
+    private boolean remoteAwake() {
+        return remoteHost != null && remoteHost.awake();
+    }
+
     @Override
     public void onUpdateNotification(MediaSession session, boolean startInForegroundRequired) {
         CmLog.i(TAG, "notification update, foreground " + startInForegroundRequired + ", playing "
-                + session.getPlayer().getPlayWhenReady() + ", items " + session.getPlayer().getMediaItemCount());
-        super.onUpdateNotification(session, startInForegroundRequired);
+                + session.getPlayer().getPlayWhenReady() + ", items " + session.getPlayer().getMediaItemCount()
+                + ", remote awake " + remoteAwake());
+        super.onUpdateNotification(session, startInForegroundRequired || remoteAwake());
     }
 
     @Override
     public void onTaskRemoved(Intent rootIntent) {
-        // The UI was swiped away; the music goes on. Without playback there
-        // is nothing to keep the service for.
-        CmLog.i(TAG, "task removed, playing: " + player.getPlayWhenReady());
+        // The UI was swiped away; the music goes on. Without playback or
+        // someone at the web remote there is nothing to keep the service for:
+        // that the remote is on isn't enough, or a swipe wouldn't end it.
+        boolean remoteInUse = remoteHost != null && remoteHost.inUse();
+        CmLog.i(TAG, "task removed, playing: " + player.getPlayWhenReady() + ", remote in use: " + remoteInUse);
         try {
             CoreBridge.nativeViewsGone();
         } catch (UnsatisfiedLinkError noCore) {
             CmLog.i(TAG, "no core to tell");
         }
-        if (!player.getPlayWhenReady())
+        if (!player.getPlayWhenReady() && !remoteInUse)
             stopSelf();
     }
 
     @Override
     public void onDestroy() {
-        unregisterReceiver(volumes);
         MusicStorage.stop();
         CmLog.i(TAG, "service onDestroy");
         CoreBridge.setListener(null);
         CoreBridge.setStopHandler(null);
+        CoreBridge.setRemoteListener(null);
         CoreBridge.setLibraryListener(null);
+        if (remoteHost != null) {
+            remoteHost.release();
+            remoteHost = null;
+        }
         projection.stop();
         if (session != null) {
             session.release();

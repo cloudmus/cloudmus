@@ -1,6 +1,22 @@
 #include "TrackStates.h"
 
+#include <QStringList>
+
 namespace Library {
+
+QString streamQualityText(const StreamQuality& quality, const QString& kbpsFormat)
+{
+    static const QHash<QString, QString> names {
+        { QStringLiteral("opus"), QStringLiteral("Opus") },
+        { QStringLiteral("vorbis"), QStringLiteral("Vorbis") },
+    };
+    QStringList parts;
+    if (!quality.codec.isEmpty())
+        parts.append(names.value(quality.codec.toLower(), quality.codec.toUpper()));
+    if (quality.bitrateKbps > 0)
+        parts.append(kbpsFormat.arg(quality.bitrateKbps));
+    return parts.join(QStringLiteral(" · "));
+}
 
 TrackStates::TrackStates(QObject* parent)
     : QObject(parent)
@@ -96,16 +112,21 @@ void TrackStates::setStreamQuality(const QString& sourceId, const QString& track
     if (quality.codec.isEmpty() && quality.bitrateKbps <= 0)
         return;
     TrackState& s = states_[key(sourceId, trackId)];
-    if (s.streamQuality == quality)
+    StreamQuality known = quality;
+    // The same stream resolved again: its source still can't tell the
+    // bitrate, but the file has.
+    if (known.bitrateKbps <= 0 && s.streamQuality.has_value() && s.streamQuality->codec == known.codec)
+        known.bitrateKbps = s.streamQuality->bitrateKbps;
+    if (s.streamQuality == known)
         return;
-    s.streamQuality = quality;
+    s.streamQuality = known;
     emit changed(sourceId, trackId);
 }
 
 void TrackStates::requestStreamQuality(const QString& sourceId, const QString& trackId)
 {
     const auto it = states_.constFind(key(sourceId, trackId));
-    if (it == states_.constEnd() || !it->streamQuality.has_value())
+    if (it == states_.constEnd() || !it->streamQuality.has_value() || it->streamQuality->bitrateKbps <= 0)
         emit streamQualityWanted(sourceId, trackId);
 }
 
@@ -116,6 +137,7 @@ void TrackStates::setUnavailable(const QString& sourceId, const QString& trackId
         return;
     s.unavailable = true;
     emit changed(sourceId, trackId);
+    emit availabilityChanged(sourceId, trackId);
 }
 
 void TrackStates::clearUnavailable(const QString& sourceId, const QString& trackId)
@@ -125,6 +147,7 @@ void TrackStates::clearUnavailable(const QString& sourceId, const QString& track
         return;
     it->unavailable = false;
     emit changed(sourceId, trackId);
+    emit availabilityChanged(sourceId, trackId);
 }
 
 } // namespace Library

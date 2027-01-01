@@ -107,6 +107,12 @@ public:
     void setDownloadsVisible(bool visible);
     void setDownloadState(bool capabilitySupported);
     void setDownloadActivity(bool active, double progress);
+    // The speakers' button, there while the web remote is on; lit while
+    // somebody plays the sound along with this device.
+    void setSpeakersState(bool visible, bool playing, const QString& trouble);
+    // A little microphone on that button, by RemoteControl::microphoneUse():
+    // lit while it listens, dim while what it heard is worked out.
+    void setMicrophoneUse(const QString& use, const QString& text);
     // The "playlists" button (add to / remove from the user's playlists):
     // enabled iff the current track's source declares browse.editPlaylists.
     void setPlaylistsState(bool capabilitySupported);
@@ -144,6 +150,7 @@ signals:
     // `button`: what the downloads panel, or the playlists menu, opens from.
     void downloadClicked(QWidget* button);
     void playlistsClicked(QWidget* button);
+    void speakersClicked(QWidget* button);
 
 private:
     void updatePlayAvailability();
@@ -169,6 +176,11 @@ private:
     QPushButton* dislikeButton_ = nullptr;
     QPushButton* downloadButton_ = nullptr;
     QPushButton* playlistsButton_ = nullptr;
+    void refreshSpeakersToolTip();
+    QPushButton* speakersButton_ = nullptr;
+    QLabel* microphoneMark_ = nullptr;
+    QString speakersTrouble_;
+    QString microphoneText_;
     ThemedSlider* seekSlider_ = nullptr;
     QHBoxLayout* slidersRow_ = nullptr;
     QLabel* elapsedLabel_ = nullptr;

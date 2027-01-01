@@ -270,20 +270,31 @@ add_library(cloudmus-ui STATIC
     src/Ui/CloudsBackdrop.cpp
     src/Ui/PulsingLogo.cpp
     src/Ui/InfoDialog.cpp
+    src/Ui/SlideDeck.cpp
+    src/Ui/LottieSlideDeck.cpp
+    src/Ui/ReleaseNotesView.cpp
     src/Ui/IntroductionOverlay.cpp
     src/Ui/UpdateDialog.cpp
+    src/Ui/WhatsNewDialog.cpp
     src/Ui/UpdateFlow.cpp
     src/Ui/StarPromptFlow.cpp
     src/Ui/NavItemDelegate.cpp
     src/Ui/SidebarTreeView.cpp
     src/Ui/TrackRowDelegate.cpp
     src/Ui/NowPlayingBar.cpp
+    src/Ui/HeadedListView.cpp
     src/Ui/HeroPanel.cpp
+    src/Ui/RemoteGuestsStrip.cpp
     src/Ui/PlaylistBar.cpp
     src/Ui/EmptyStatePlaceholder.cpp
     src/Ui/GeneratedCoverArt.cpp
+    src/Ui/AboutBlock.cpp
+    src/Ui/AlbumAboutPane.cpp
     src/Ui/ArtistPanel.cpp
     src/Ui/SearchPanel.cpp
+    src/Ui/PopupPanel.cpp
+    src/Ui/SpeakerRoom.cpp
+    src/Ui/SpeakersPanel.cpp
     src/Ui/TrackFilterField.cpp
     src/Ui/TileSection.cpp
     src/Ui/SourcePanel.cpp
@@ -299,9 +310,13 @@ add_library(cloudmus-ui STATIC
     src/Ui/SmoothScroller.cpp
     src/Ui/OverlayScrollBar.cpp
     src/Ui/ThemedSlider.cpp
+    src/Ui/ValueBubble.cpp
     src/Ui/PreloadCells.cpp
     src/Ui/TabOrder.cpp
     src/Ui/KeyActivation.cpp
+    src/Ui/QueueListView.cpp
+    src/Ui/WheelSwipe.cpp
+    src/Ui/CurrentTrackButton.cpp
     src/Ui/ThemeCrossfade.cpp
     src/Ui/Transition.cpp
     src/Ui/TrackHoverCard.cpp
@@ -331,6 +346,7 @@ add_library(cloudmus-ui STATIC
     src/Ui/Settings/SourcePage.cpp
     src/Ui/Settings/SettingsForm.cpp
     src/Ui/Settings/NetworkPage.cpp
+    src/Ui/Settings/RemotePage.cpp
     src/Ui/Settings/HotkeysPage.cpp
     src/Ui/AppShortcuts.cpp
 
@@ -622,6 +638,8 @@ add_executable(cloudmus-qt-ui-tests
     tests/ui/FocusTest.cpp
     tests/ui/HotkeysPageTest.cpp
     tests/ui/BatteryPageTest.cpp
+    tests/ui/RemotePageTest.cpp
+    tests/ui/RemoteGuestsStripTest.cpp
     tests/ui/SourcePageTest.cpp
     tests/ui/AmbientTickerTest.cpp
     tests/ui/PreloadUiTest.cpp
@@ -639,12 +657,19 @@ add_executable(cloudmus-qt-ui-tests
     tests/ui/SettingsDialogTest.cpp
     tests/ui/IntroductionOverlayTest.cpp
     tests/ui/MenuPlacementTest.cpp
+    tests/ui/QueueEditingUiTest.cpp
+    tests/ui/SlideDeckTest.cpp
+    tests/ui/ReleaseDialogsTest.cpp
     # Real glyphs, so a test can check what color an icon is tinted.
     resources/icons.qrc
+    # The app's own font, for the pictures of the dialogs.
+    resources/fonts.qrc
     # The About dialog's license and contributors.
     resources/about.qrc
 )
 target_include_directories(cloudmus-qt-ui-tests PRIVATE tests)
+# The slides' real texts, for the dialogs to be tried with every language.
+target_compile_definitions(cloudmus-qt-ui-tests PRIVATE CLOUDMUS_HIGHLIGHTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../highlights")
 target_link_libraries(cloudmus-qt-ui-tests PRIVATE cloudmus-ui cloudmus-core-test-support Qt6::Test)
 add_test(NAME cloudmus-qt-ui-tests COMMAND cloudmus-qt-ui-tests)
 set_tests_properties(cloudmus-qt-ui-tests PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)

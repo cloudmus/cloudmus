@@ -171,13 +171,25 @@ QWidget* SettingsForm::makeEditor(Row& row, QWidget* parent)
     browse->setFont(Theme::font(Theme::TextStyle::Button));
     const bool pickFile = field.pathKind.value_or(QString()) == QStringLiteral("file");
     const QString title = field.label;
-    connect(browse, &QPushButton::clicked, parent, [edit, pickFile, title]() {
+    // Only for a file: the kinds the source takes, with a way to see them all.
+    // Written in both cases, as the dialog's patterns aren't blind to it on
+    // every system.
+    QStringList filters;
+    if (pickFile && field.fileExtensions && !field.fileExtensions->isEmpty()) {
+        QStringList patterns;
+        for (const QString& extension : *field.fileExtensions)
+            patterns << QStringLiteral("*.") + extension.toLower() << QStringLiteral("*.") + extension.toUpper();
+        filters << tr("Supported files (%1)").arg(patterns.join(QLatin1Char(' '))) << tr("All files (*)");
+    }
+    connect(browse, &QPushButton::clicked, parent, [edit, pickFile, title, filters]() {
         // Constructed by hand rather than QFileDialog::getExistingDirectory(),
         // to keep it on the system font — see DownloadsPage.
         QFileDialog dialog(edit, title, edit->text());
         dialog.setFileMode(pickFile ? QFileDialog::ExistingFile : QFileDialog::Directory);
         if (!pickFile)
             dialog.setOption(QFileDialog::ShowDirsOnly);
+        if (!filters.isEmpty())
+            dialog.setNameFilters(filters);
         Theme::useSystemFont(&dialog);
         if (dialog.exec() == QDialog::Accepted && !dialog.selectedFiles().isEmpty())
             edit->setText(dialog.selectedFiles().constFirst());

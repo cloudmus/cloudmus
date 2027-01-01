@@ -119,7 +119,7 @@ The script builds libmpv 0.41 and FFmpeg 8.1 from the shared source pins in
 `packaging/mpv/sources.txt`, using NDK r26b and API 26. Each ABI has its own
 prefix, `build-android/mpv-<abi>`, with downloaded sources and dependency
 stamps; reruns skip completed dependencies. Delete the prefixes after changing
-source pins or build options (CI keys them on `packaging/mpv/**`). Only
+source pins, patches or build options (CI keys them on `packaging/mpv/**`). Only
 `libmpv.so` is shared: FFmpeg, dav1d, mbedTLS and the subtitle/render dependencies
 are static inside it. It uses Qt's existing `libc++_shared.so`.
 
@@ -365,19 +365,63 @@ the track's session in `adb shell dumpsys media.audio_flinger`.
 
 ## Local music and saving
 
-The Local Folder source shows tracks saved by CloudMus. In the source settings
-you can set a music folder by its absolute path, including a mounted USB
-path on a head unit. The app checks the path under its own Android permissions.
+The Local Folder source shows tracks saved by CloudMus and the music on USB
+drives and cards (below). In the source settings you can also set a music
+folder: type its absolute path, or pick it in the app's own dialog
+(`PathPicker.qml`, `FolderModel`). The dialog lists the device's storage and
+each mounted drive, under the app's own Android permissions; the system's
+picker isn't used, as a head unit may have none. The path over the list is a
+row of chips (`PathCrumbs.qml`): a tap on one goes to that folder, and a long
+path is shown by its end and swiped to its beginning. Any source's `path` setting
+gets it, a folder or a file (`pathKind`, `fileExtensions`). **Open file** in
+the main page's menu picks a track with it, and plays it as **Open with
+CloudMus** does.
 The source's **Device music** setting adds the rest of the audio MediaStore
 indexes; switching it on asks for Android's audio or storage permission, and
-Settings → Music storage offers the question again until it's granted. None
-of these actions opens a system folder chooser.
+Settings → Music storage offers the question again until it's granted.
 
 The app hands MediaStore's index to the sources that ask for it
 (`hostMedia`, `docs/protocol.md` §7.10): `MusicStorage.java` writes it to
 `files/android-music.json` whenever MediaStore changes, and the core sends
 it with `media.setLibrary`. What a source wants (`media/wanted`) decides
 whether the index lists only what CloudMus saved or everything.
+With **Device music** on, Local Folder uses the full index for a music folder
+set to the same shared `Music/CloudMus` folder where the index lists a saved track.
+
+### USB drives and cards
+
+A removable volume the app can read is in the same index (`volumes`), whatever
+the sources want. `StorageVolumes.java` finds them, in both processes: the
+player's for the index, the views' for the dialog. A source lists the volume's
+folders itself; Local Folder shows each one as a playlist with its folders
+inside.
+
+- **Which drive it is.** A volume's id is its file system's UUID, or a hash of
+  its name and size where it has none. Playlist ids start with it, so stars
+  and the last playlist belong to that drive: they go when it's taken out and
+  come back with it. Formatting the drive, or renaming a folder, makes a new id.
+- **Plugged in again,** it gets a new `mount`, and the source reads it anew.
+- **Taken out.** On `MEDIA_EJECT` the player lets go of its files at once and
+  the volume leaves the index: Android kills a process that still holds a file
+  there a few seconds later. The queue stays.
+- **Mounted after the app started,** as when a car starts: the last playlist
+  is restored, and plays if it was to, once the drive is listed.
+- **Can't be read.** Without the permission the app asks for it when the drive
+  is plugged in. Many phones mount USB drives for the system only; such a
+  drive is only seen as a USB device, and the app says it can't read it.
+
+To try it without a drive, on an emulator or a phone:
+
+```bash
+adb shell sm set-virtual-disk true
+adb shell sm list-disks                       # disk:7,…
+adb shell sm partition disk:7,… public
+adb shell sm list-volumes public              # public:7,…
+adb shell sm unmount public:7,…               # and `mount`
+adb shell sm set-virtual-disk false
+```
+
+### Saving
 
 CloudMus first saves to shared `Music/CloudMus`. Android 8–9 uses direct file
 access with the storage permission. Android 10 and later publishes tagged files
@@ -388,7 +432,8 @@ app-specific Music directory or its internal files if the external volume is
 unavailable. Settings → Saving tracks shows the actual destination, and the
 subfolders a track goes into (none, by source, by artist, by artist and album),
 as on the desktop. Android
-removes app-specific files on uninstall.
+removes app-specific files on uninstall. After a saved track disappears from
+the index, CloudMus removes any empty parent folders below shared `Music/CloudMus`.
 
 What's being saved is on the Downloads page (`DownloadsScreen`), one row per
 track or playlist, with its progress, a way to cancel each or all, and Clear for
@@ -434,10 +479,11 @@ read grant or one that persists across restarts.
 The app updates itself as the desktop does: the core (`Update::UpdateChecker`,
 `ViewModel::UpdateScreen`, shared with the desktop) asks GitHub's releases a
 while after start (not for a build between tags), and an update found is
-pointed at by an icon on the main page. **Check for updates** in the main
-page's menu (⋮, beside **About CloudMus**) asks at once: a newer version opens the Update page (`UpdatePage.qml`) with the notes
-of every release since; otherwise a toast says it's the latest (green) or that
-the check failed (red). How it's installed depends on the build
+pointed at by an icon on the main page. **Check for updates** on
+the About page (its Overview tab, with **What's New** and the **Introduction**)
+asks at once: a newer version opens the Update page (`UpdatePage.qml`) with the
+notes of every release since; otherwise the row says it's the latest or that the
+check failed, or a toast does if the page was left meanwhile. How it's installed depends on the build
 (`CLOUDMUS_ANDROID_DISTRIBUTION`, `build-android.sh` takes it from the
 environment):
 
@@ -475,8 +521,9 @@ the server is set; clear the field to go back to GitHub. Android refuses an
 APK with a lower versionCode than the installed one.
 
 Without a second device, `Android/data/app.cloudmus.mobile/files/update-feed.txt`
-holds a feed's URL and, on a second line, the version to pretend to be
-(`CoreBridge.useTestUpdateFeed`; it wins over the setting). For the store
+holds a feed's URL, on a second line the version to pretend to be, and on a
+third line an optional highlights index URL (`CLOUDMUS_HIGHLIGHTS_FEED`, read by
+`CoreBridge.useTestUpdateFeed`; the first line wins over the setting). For the store
 build, `adb install -i com.android.vending` (or `ru.vk.store`) sets who
 installed it; the stores' flows themselves only work on an install from them
 (Play's internal testing track or internal app sharing).
@@ -541,6 +588,39 @@ card:
 - Android Auto keeps buttons' icons by resource number while connected: right
   after an update that moves the numbers, the buttons may show other icons
   until the car connects again.
+
+## Web remote
+
+The web remote (`docs/web-remote.md`) runs in the `:playback` process, owned by
+`App::Core` (`ViewModel::RemoteControl`) and offered to the views over Qt Remote
+Objects (`RemoteSettingsPage.qml`, under Settings → Remote and speakers).
+
+- **Addresses**: `ServiceMain.cpp` supplies `RemoteControl::setAddressProvider()`
+  from `LocalAddresses.hosts()`, so links use the same interface ranking as
+  phone sign-in. While the remote is enabled, `RemoteHost.java` registers a
+  `ConnectivityManager.NetworkCallback` that posts `refreshAddresses()` to the
+  core thread on network changes; the settings page also refreshes every 5 s
+  while open.
+- **Process and locks**: `CoreBridge.onRemote()` reports `enabled`, the open
+  client count and `resting` to `PlaybackService`. While the remote is awake
+  (`RemoteHost.awake()`), `PlaybackService` stays in the foreground even when
+  paused (`onUpdateNotification`). While any client page is open too
+  (`RemoteHost.inUse()`), `RemoteHost` holds a partial wake lock and a Wi-Fi lock
+  (`WIFI_MODE_FULL_LOW_LATENCY` on API 29+, `WIFI_MODE_FULL_HIGH_PERF` on API
+  26–28), and swiping the app away while paused (`onTaskRemoved()`) doesn't end
+  the service. With no page open it does, and the remote goes with it.
+- **Rest**: the remote is awake while it's enabled, until it rests
+  (`WebRemote::Api::resting()`: 10 minutes with nothing playing and nothing
+  asked for). On external power it stays awake anyway. Resting on battery, the
+  locks are released and the service leaves the foreground, so Android may stop
+  it, and the remote with it, until the app is opened or played again.
+- **Volume**: `RemoteControl::setVolumeControl()` reads and sets Android's
+  `AudioManager.STREAM_MUSIC` scaled to 0–100 (returning -1 when
+  `isVolumeFixed()`). When Android returns -1, the web remote reads and sets
+  the player's own volume through `NowPlaying`, as it does for everyone's
+  volume while guests play the sound too. `RemoteHost` listens for
+  `android.media.VOLUME_CHANGED_ACTION` for the music stream to post
+  `systemVolumeChanged()` back to the core thread.
 
 ## Open issue: a click on pause and track change
 

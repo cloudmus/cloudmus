@@ -80,6 +80,7 @@ void SearchScreen::announceState()
 }
 
 void SearchScreen::setQuery(const QString& text) { core_.search().setQuery(text); }
+void SearchScreen::searchFor(const QString& text) { core_.search().searchFor(text); }
 void SearchScreen::submit() { core_.search().submit(); }
 void SearchScreen::retry() { core_.search().retry(); }
 void SearchScreen::refresh() { core_.search().refresh(); }

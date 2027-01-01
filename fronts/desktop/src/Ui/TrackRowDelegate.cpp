@@ -12,6 +12,7 @@
 #include <cmath>
 
 #include "AccentStrip.h"
+#include "ActiveTracks.h"
 #include "CoverArtCache.h"
 #include "CoverPlaceholder.h"
 #include "FocusRing.h"
@@ -48,6 +49,20 @@ constexpr int kCachedDotSize = 6;
 // What's downloaded is marked with a faint accent, as on mobile (TrackRow.qml).
 constexpr qreal kDownloadedAlpha = 0.35;
 constexpr qreal kUnavailableAlpha = 0.45;
+// Cover and texts of what has played, the same in every front.
+constexpr qreal kPlayedOpacity = 0.5;
+
+// The grip: two lines, at the row's right end. Its right edge stays clear of
+// the overlay scrollbar's strip, which would take the press.
+constexpr int kGripWidth = 16;
+constexpr int kGripHeight = 10;
+constexpr int kGripLine = 2;
+constexpr int kGripEdge = 12;
+// What the right column gives way for it, shown or not: nothing shifts as
+// the pointer goes over the rows.
+constexpr int kGripReserve = kGripEdge + kGripWidth;
+// How far around it still counts as the grip.
+constexpr int kGripSlack = 6;
 
 // The cover's dark scrim under the play button and the bars: fixed, not a
 // theme token — what's under it is a cover, not a theme surface.
@@ -343,7 +358,34 @@ QString TrackRowDelegate::formatPlayedAt(const QDateTime& utcWhen)
     return QStringLiteral("%1, %2").arg(datePart, local.time().toString(QStringLiteral("HH:mm")));
 }
 
+QRect TrackRowDelegate::gripRect(const QRect& rowRect) const
+{
+    return QRect(rowRect.right() + 1 - kGripEdge - kGripWidth, rowRect.center().y() + 1 - kGripHeight / 2, kGripWidth,
+        kGripHeight);
+}
+
+QRect TrackRowDelegate::gripHitRect(const QRect& itemRect) const
+{
+    const QRect row = insetRow(itemRect);
+    const QRect grip = gripRect(row);
+    return QRect(grip.left() - kGripSlack, row.top(), grip.width() + 2 * kGripSlack, row.height());
+}
+
+void TrackRowDelegate::cancelPress() { pressedIndex_ = QPersistentModelIndex(); }
+
 void TrackRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const
+{
+    paintRow(painter, option, index, false);
+}
+
+void TrackRowDelegate::paintLifted(
+    QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const
+{
+    paintRow(painter, option, index, true);
+}
+
+void TrackRowDelegate::paintRow(
+    QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index, bool lifted) const
 {
     const Track track = index.data(TrackListModel::TrackRole).value<Track>();
     const Theme::Palette& pal = Theme::palette();
@@ -352,9 +394,10 @@ void TrackRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
     painter->setRenderHint(QPainter::Antialiasing);
 
     const bool isCurrentTrack = !currentTrackId_.isEmpty() && track.id == currentTrackId_
-        && index.data(TrackListModel::SourceIdRole).toString() == currentSourceId_;
-    const bool selected = option.state & QStyle::State_Selected;
-    const bool hovered = option.state & QStyle::State_MouseOver;
+        && (queueList_ ? index.data(TrackListModel::IsCurrentRole).toBool()
+                       : index.data(TrackListModel::SourceIdRole).toString() == currentSourceId_);
+    const bool selected = !lifted && (option.state & QStyle::State_Selected);
+    const bool hovered = !lifted && (option.state & QStyle::State_MouseOver);
     const qreal playStart = isCurrentTrack ? playStartProgress(option.widget) : 1.0;
 
     // Selected and playing render identically per the design system's
@@ -367,30 +410,40 @@ void TrackRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
     // A row spanning the view's full width (the main list) gets square
     // corners — rounding them against the view's own edges looks chipped.
     const int radius = (insetLeft_ > 0 || insetRight_ > 0) ? Theme::Radius::md : 0;
-    if (selected || isCurrentTrack) {
+    if (lifted) {
+        // The view has painted the surface under it.
+    } else if (selected || isCurrentTrack) {
         fillRoundedRect(painter, rect, Theme::selectedFill(pal.surface0), radius);
     } else if (hovered) {
         fillRoundedRect(painter, rect, Theme::hoverFill(pal.surface0), radius);
     }
     // A track that has just started flashes accent and settles into the
     // playing fill: the answer to the click (or the next track arriving).
-    if (playStart < 1.0) {
+    if (playStart < 1.0 && !lifted) {
         QColor flash = pal.accent;
         flash.setAlphaF(kPlayFlashAlpha * (1.0 - QEasingCurve(QEasingCurve::OutCubic).valueForProgress(playStart)));
         fillRoundedRect(painter, rect, flash, radius);
     }
 
-    if (isCurrentTrack)
+    if (isCurrentTrack && !lifted)
         Theme::paintAccentStrip(painter, rect, Qt::LeftEdge);
 
-    if ((option.state & QStyle::State_HasFocus) && Theme::focusVisible(option.widget))
+    if (!lifted && (option.state & QStyle::State_HasFocus) && Theme::focusVisible(option.widget))
         Theme::paintFocusRing(painter, QRectF(rect).adjusted(1, 1, -1, -1), radius > 0 ? radius : Theme::Radius::sm);
 
     const int margin = (rect.height() - kThumbSize) / 2;
     const QRect thumb = thumbRect(rect);
 
+    // A track the source couldn't play is dimmed: it is skipped, not broken.
+    const bool unavailable = index.data(TrackListModel::UnavailableRole).toBool();
+    // What has played is dimmed too, but the two don't multiply.
+    const qreal rowOpacity
+        = queueList_ && !unavailable && index.data(ViewModel::ActiveTracks::PlayedRole).toBool() ? kPlayedOpacity : 1.0;
+
+    painter->setOpacity(rowOpacity);
     paintThumb(painter, thumb, track.coverUrl.value_or(QString()),
         index.data(TrackListModel::SourceIdRole).toString() + track.id, option.widget);
+    painter->setOpacity(1.0);
 
     // Hover-only play button, drawn over the cover thumbnail (the
     // Spotify/YouTube Music convention) rather than as a separate widget —
@@ -454,8 +507,6 @@ void TrackRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
         painter->restore();
     }
 
-    // A track the source couldn't play is dimmed: it is skipped, not broken.
-    const bool unavailable = index.data(TrackListModel::UnavailableRole).toBool();
     QColor textColor = (selected || isCurrentTrack) ? pal.accent : pal.ink;
     QColor secondaryColor = pal.inkSecondary;
     if (unavailable) {
@@ -483,14 +534,18 @@ void TrackRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
     const QString playedAtText = playedAt.isValid() ? formatPlayedAt(playedAt) : QString();
     const int playedAtWidth = playedAtText.isEmpty() ? 0 : captionMetrics.horizontalAdvance(playedAtText);
     const int rightColumnWidth = qMax(durationWidth, playedAtWidth);
+    // Everything right of the texts is placed from here.
+    const int columnRight = rect.right() - (queueList_ ? kGripReserve + margin : margin);
+
+    painter->setOpacity(rowOpacity);
 
     // Liked / disliked badge, left of the right column.
     const bool liked = index.data(TrackListModel::LikedRole).toBool();
     const bool disliked = !liked && index.data(TrackListModel::DislikedRole).toBool();
     const int badgeReserve = (liked || disliked) ? kBadgeSize + kColumnGap : 0;
     if (liked || disliked) {
-        const QRect badgeRect(rect.right() - margin - rightColumnWidth - badgeReserve + 1,
-            rect.center().y() - kBadgeSize / 2, kBadgeSize, kBadgeSize);
+        const QRect badgeRect(columnRight - rightColumnWidth - badgeReserve + 1, rect.center().y() - kBadgeSize / 2,
+            kBadgeSize, kBadgeSize);
         Theme::icon(liked ? QStringLiteral("favorite") : QStringLiteral("heart_off"),
             liked ? Theme::IconColor::Accent : Theme::IconColor::InkTertiary, kBadgeSize)
             .paint(painter, badgeRect);
@@ -504,14 +559,14 @@ void TrackRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
         dot.setAlphaF(kDownloadedAlpha);
         painter->setPen(Qt::NoPen);
         painter->setBrush(dot);
-        painter->drawEllipse(QRectF(rect.right() - margin - rightColumnWidth - badgeReserve - cachedReserve + 1,
+        painter->drawEllipse(QRectF(columnRight - rightColumnWidth - badgeReserve - cachedReserve + 1,
             rect.center().y() + 0.5 - kCachedDotSize / 2.0, kCachedDotSize, kCachedDotSize));
     }
 
     const QString sourceIconPath = index.data(TrackListModel::SourceIconPathRole).toString();
     const int sourceReserve = sourceIconPath.isEmpty() ? 0 : kBadgeSize + kColumnGap;
     if (sourceReserve > 0) {
-        const QRect iconRect(rect.right() - margin - rightColumnWidth - badgeReserve - cachedReserve - sourceReserve + 1,
+        const QRect iconRect(columnRight - rightColumnWidth - badgeReserve - cachedReserve - sourceReserve + 1,
             rect.center().y() - kBadgeSize / 2, kBadgeSize, kBadgeSize);
         Theme::iconFromFile(sourceIconPath, Theme::IconColor::InkSecondary, kBadgeSize).paint(painter, iconRect);
     }
@@ -520,14 +575,14 @@ void TrackRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
     const int videoReserve = index.data(TrackListModel::IsVideoRole).toBool() ? kBadgeSize + kColumnGap : 0;
     if (videoReserve > 0) {
         const QRect iconRect(
-            rect.right() - margin - rightColumnWidth - badgeReserve - cachedReserve - sourceReserve - videoReserve + 1,
+            columnRight - rightColumnWidth - badgeReserve - cachedReserve - sourceReserve - videoReserve + 1,
             rect.center().y() - kBadgeSize / 2, kBadgeSize, kBadgeSize);
         Theme::icon(QStringLiteral("videocam"), Theme::IconColor::InkSecondary, kBadgeSize).paint(painter, iconRect);
     }
 
     const int textLeft = thumb.right() + margin;
     const int textRight
-        = rect.right() - margin - rightColumnWidth - badgeReserve - cachedReserve - sourceReserve - videoReserve - margin;
+        = columnRight - rightColumnWidth - badgeReserve - cachedReserve - sourceReserve - videoReserve - margin;
 
     // ...and while it downloads, a thin line along the bottom of the row,
     // as far as it has got.
@@ -536,7 +591,7 @@ void TrackRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
         QColor line = pal.accent;
         line.setAlphaF(kDownloadedAlpha);
         const qreal lineHeight = Theme::Metrics::sliderGrooveHeight - 1;
-        const qreal fullWidth = rect.right() - margin - textLeft;
+        const qreal fullWidth = columnRight - textLeft;
         painter->setPen(Qt::NoPen);
         painter->setBrush(line);
         painter->drawRoundedRect(QRectF(textLeft, rect.bottom() - lineHeight,
@@ -566,15 +621,25 @@ void TrackRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
     painter->setFont(captionFont);
     painter->setPen(secondaryColor);
     if (!playedAtText.isEmpty()) {
-        const QRect playedAtRect(rect.right() - margin - rightColumnWidth, rect.top() + margin - 2, rightColumnWidth,
-            captionMetrics.height());
+        const QRect playedAtRect(
+            columnRight - rightColumnWidth, rect.top() + margin - 2, rightColumnWidth, captionMetrics.height());
         const QRect durationRect2(
-            rect.right() - margin - rightColumnWidth, playedAtRect.bottom(), rightColumnWidth, captionMetrics.height());
+            columnRight - rightColumnWidth, playedAtRect.bottom(), rightColumnWidth, captionMetrics.height());
         painter->drawText(playedAtRect, Qt::AlignVCenter | Qt::AlignRight, playedAtText);
         painter->drawText(durationRect2, Qt::AlignVCenter | Qt::AlignRight, durationText);
     } else {
-        const QRect durationRect(rect.right() - margin - durationWidth, rect.top(), durationWidth, rect.height());
+        const QRect durationRect(columnRight - durationWidth, rect.top(), durationWidth, rect.height());
         painter->drawText(durationRect, Qt::AlignVCenter | Qt::AlignRight, durationText);
+    }
+
+    painter->setOpacity(1.0);
+    if (queueList_ && (lifted || (gripsEnabled_ && hovered))
+        && index.data(ViewModel::ActiveTracks::EditableRole).toBool()) {
+        const QRect grip = gripRect(rect);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(pal.inkTertiary);
+        painter->drawRoundedRect(QRectF(grip.left(), grip.top(), grip.width(), kGripLine), 1, 1);
+        painter->drawRoundedRect(QRectF(grip.left(), grip.bottom() + 1 - kGripLine, grip.width(), kGripLine), 1, 1);
     }
 
     painter->restore();

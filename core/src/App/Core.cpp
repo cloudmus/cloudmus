@@ -39,11 +39,12 @@ Core::Core(QObject* parent)
           playlistEditing_, messages_, playlistTracks_)
     , activeTracks_(activePlaylist_, playback_, trackStates_, preload_, caching_, coverArtCache_)
     , search_(sourceManager_, sources_, authStates_, settings_, trackStates_, coverArtCache_, activePlaylist_)
-    , trackActions_(sourceManager_, playback_, activePlaylist_, downloads_, playlistEditing_)
+    , trackActions_(sourceManager_, activePlaylist_, downloads_, playlistEditing_)
     , trackDeletion_(sourceManager_, sources_, messages_)
     , sourcePage_(sourceSession_)
     , listeningTime_(playback_, analytics_)
     , connectionStatus_(connectivity_, sourceManager_, playback_)
+    , remoteControl_(*this)
 {
     connect(&trackDeletion_, &TrackDeletion::deleted, &activePlaylist_, &ViewModel::ActivePlaylist::dropTracks);
     connect(&trackDeletion_, &TrackDeletion::deleted, &search_, &ViewModel::Search::dropTracks);
@@ -72,6 +73,8 @@ Core::Core(QObject* parent)
         if (playback_.hasCurrentTrack() && playback_.currentSourceId() == sourceId)
             playback_.dropCurrentTrack();
     });
+    // Nor is it something to be unreachable.
+    connect(&sourceManager_, &Rpc::SourceManager::sourceStopped, &connectivity_, &Connectivity::forget);
     // Every track that starts playing goes into History, and its "last
     // played" with it.
     // The music steps back while the logo's sound plays over it.
@@ -94,7 +97,8 @@ Core::Core(QObject* parent)
                 sourceId, trackId, { stream.codec.value_or(QString()), stream.bitrateKbps.value_or(0) });
         });
     // A track played from the cache is never resolved, so its source never
-    // says what it is: the file itself does.
+    // says what it is, and a source may not know a stream's bitrate: the
+    // file itself does.
     connect(&trackStates_, &Library::TrackStates::streamQualityWanted, this,
         [this](const QString& sourceId, const QString& trackId) {
             const QString file = playback_.preloader().cachedFile(sourceId, trackId);
@@ -107,6 +111,12 @@ Core::Core(QObject* parent)
         });
     connect(&playback_, &Playback::PlaybackController::trackChanged, &trackStates_,
         [this](const Track& track, const QString& sourceId) { trackStates_.requestStreamQuality(sourceId, track.id); });
+    connect(&playback_.preloader(), &Playback::Preloader::ready, &trackStates_,
+        [this](const QString& sourceId, const QString& trackId) {
+            // Maybe another stream than the one that was cached there before.
+            probedFiles_.remove(playback_.preloader().cachedFile(sourceId, trackId));
+            trackStates_.requestStreamQuality(sourceId, trackId);
+        });
     connect(&playback_, &Playback::PlaybackController::errorOccurred, &messages_,
         [this](const QString& text) { messages_.error(text); });
     connect(&playback_, &Playback::PlaybackController::offlineNotice, &messages_,
@@ -151,13 +161,13 @@ Core::Core(QObject* parent)
                 connectivity_.reportOffline(sourceId, detail);
         });
     connectivity_.setChecker([this](QString sourceId) { return checkConnection(std::move(sourceId)); });
-    connectivity_.setSourcesProvider([this]() {
-        QStringList ids;
-        for (const Rpc::RpcClient* client : sourceManager_.clients()) {
-            if (client->usesNetwork())
-                ids.append(client->sourceId());
-        }
-        return ids;
+    connectivity_.setSourcesProvider([this]() { return watchedSources(); });
+    // Signed in, its listing says whether it can be reached.
+    connect(&authStates_, &Rpc::AuthStates::changed, this, [this](const QString& sourceId) {
+        if (authStates_.state(sourceId).hasProblem)
+            connectivity_.forget(sourceId);
+        // Without the system's network the mark follows the sign-in alone.
+        markOffline(sourceId);
     });
     // Back: what failed for lack of it is asked for again — the playlists,
     // and with them (ActivePlaylist) the tracks, a radio's station, the
@@ -171,9 +181,7 @@ Core::Core(QObject* parent)
         [this](const QString& sourceId, int count) { return activePlaylist_.cachedRadioTracks(sourceId, count); });
     playback_.setReachableCheck([this](QString sourceId) { return reachable(std::move(sourceId)); });
     // The sidebar marks each service that can't be reached.
-    connect(&connectivity_, &Connectivity::stateChanged, this, [this](const QString& sourceId) {
-        sources_.model().setSourceOffline(sourceId, connectivity_.isOffline(sourceId));
-    });
+    connect(&connectivity_, &Connectivity::stateChanged, this, &Core::markOffline);
     connect(&playback_, &Playback::PlaybackController::trackUnavailable, &trackStates_,
         &Library::TrackStates::setUnavailable);
     connect(&playback_, &Playback::PlaybackController::trackAvailableAgain, &trackStates_,
@@ -352,6 +360,22 @@ void Core::setUpOutbox()
                 trackStates_.setDisliked(item.sourceId, trackId, method == QStringLiteral("feedback.dislike"));
         }
     }
+}
+
+QStringList Core::watchedSources() const
+{
+    QStringList ids;
+    for (const Rpc::RpcClient* client : sourceManager_.clients()) {
+        if (client->usesNetwork() && !authStates_.state(client->sourceId()).hasProblem)
+            ids.append(client->sourceId());
+    }
+    return ids;
+}
+
+void Core::markOffline(const QString& sourceId)
+{
+    sources_.model().setSourceOffline(
+        sourceId, connectivity_.isOffline(sourceId) && watchedSources().contains(sourceId));
 }
 
 Rpc::Task<bool> Core::reachable(QString sourceId)

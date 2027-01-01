@@ -1,4 +1,5 @@
 import QtQuick
+import Cloudmus.Mobile
 
 // The logo, moving with the music: it swells on a hit and settles back, and
 // grows a little with the loudness. As the desktop's Ui::PulsingLogo. A tap
@@ -79,6 +80,22 @@ Item {
         sourceSize.width: Math.ceil(logo.side * 1.6)
         sourceSize.height: Math.ceil(logo.side * 1.6)
         source: "qrc:/icons/logo.svg"
+        smooth: true
+        scale: logo._scale
+    }
+
+    // The holidays' hat. Its picture is half as large again as the logo's and
+    // centered on it.
+    Snow { id: season }
+    Image {
+        objectName: "logoHat"
+        anchors.centerIn: parent
+        visible: Theme.holidayMood && season.inSeason
+        width: logo.side * 1.5
+        height: width
+        sourceSize.width: Math.ceil(width * 1.6)
+        sourceSize.height: Math.ceil(width * 1.6)
+        source: visible ? "qrc:/icons/santa_hat.svg" : ""
         smooth: true
         scale: logo._scale
     }

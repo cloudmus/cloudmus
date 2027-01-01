@@ -19,6 +19,8 @@ ApplicationWindow {
     title: "CloudMus"
     color: Theme.windowBackground
 
+    // A new one goes last: for one the file doesn't have yet, Qt 6.7 writes the
+    // defaults of those declared after it over what the user has set.
     Settings {
         id: uiSettings
         category: "ui"
@@ -41,13 +43,12 @@ ApplicationWindow {
         property bool ownBrowserOnly: false
         // A phone's mini player over every page, not just the main one.
         property bool miniPlayerEverywhere: true
+        property bool holidayMood: true
+        // The first launch's slides (OnboardingPage) have been through.
+        property bool onboardingSeen: false
         // Developer tools in Settings: off until the version on the About
         // page is tapped five times; their own page turns them off again.
         property bool developerTools: false
-        // The first launch's slides (OnboardingPage) have been through.
-        property bool onboardingSeen: false
-        // Its pictures drawn by the core: the Developer page's experiment.
-        property bool paintedIntroduction: false
     }
 
     Binding {
@@ -56,6 +57,7 @@ ApplicationWindow {
         value: uiSettings.colorScheme === "auto" ? Qt.styleHints.colorScheme !== Qt.ColorScheme.Light
                                                  : uiSettings.colorScheme === "dark"
     }
+    Binding { target: Theme; property: "holidayMood"; value: uiSettings.holidayMood }
     Binding { target: PowerSaver; property: "mode"; value: uiSettings.powerSaver === "on" ? PowerSaver.On
         : uiSettings.powerSaver === "off" ? PowerSaver.Off : PowerSaver.Auto }
     Binding { target: PowerSaver; property: "fps"; value: Math.round(uiSettings.ambientFps) }
@@ -120,6 +122,37 @@ ApplicationWindow {
                 window.platform.requestMusicPermission()
         }
         function onMediaDeleteConsentNeeded(uris) { window.platform.requestMediaDelete(uris) }
+    }
+    // A USB drive was plugged in that can't be read: said once for each time,
+    // with the way out if there is one. It closes by itself when the reason's gone.
+    Connections {
+        target: window.backend.settingsScreen
+        ignoreUnknownSignals: true
+        function onBlockedVolumeChanged() {
+            const screen = window.backend.settingsScreen
+            if (screen.blockedVolume === "")
+                blockedVolumeDialog.close()
+            else if (!blockedVolumeDialog.opened)
+                blockedVolumeDialog.open()
+        }
+    }
+    ConfirmDialog {
+        id: blockedVolumeDialog
+        objectName: "blockedVolumeDialog"
+        readonly property QtObject screen: window.backend.settingsScreen
+        readonly property bool permission: screen !== null && screen.blockedVolumeReason === "permission"
+        // Kept as it fades out, when the reason has already gone.
+        property string driveName: ""
+        readonly property string _name: screen !== null ? screen.blockedVolume : ""
+        on_NameChanged: if (_name !== "") driveName = _name
+        danger: false
+        heading: qsTr("Drive found: %1").arg(driveName)
+        text: permission
+            ? qsTr("Allow CloudMus to access the storage to listen to the music on it. On some head units this opens the app's page in the system settings: choose Permissions, then Storage.")
+            : qsTr("This system doesn't let apps read USB drives, so the music on it can't be played here.")
+        actionText: permission ? qsTr("Allow access") : ""
+        cancelText: permission ? "" : qsTr("OK")
+        onAccepted: window.platform.requestMusicPermission()
     }
     Binding { target: Theme; property: "catchingUp"; value: window.backend.catchingUp === true }
     Binding { target: Theme; property: "dynamicBlur"; value: uiSettings.dynamicBlur }
@@ -263,13 +296,14 @@ ApplicationWindow {
         }
 
         function canGoBack() {
-            return window.onboardingOpen || depth > 1 || nowPlayingSheet.shown || trackSheet.visible
+            return window.onboardingOpen || depth > 1 || nowPlayingSheet.shown || window.sheetShown
+                || (currentItem !== null && currentItem.reordering === true)
         }
         function goBack() {
             if (onboarding.item)
                 onboarding.item.close()
-            else if (trackSheet.visible)
-                trackSheet.close()
+            else if (window.sheetShown)
+                window.closeSheets()
             else if (nowPlayingSheet.shown)
                 nowPlayingSheet.close()
             else if (!(currentItem && currentItem.backInside && currentItem.backInside()))
@@ -321,13 +355,14 @@ ApplicationWindow {
             backend: window.backend
             platform: window.platform
             progress: nowPlayingSheet.progress
-            swipeEnabled: !trackSheet.visible
+            swipeEnabled: !window.sheetShown
             onOpenRequested: nowPlayingSheet.open()
             onCloseRequested: nowPlayingSheet.close()
             onTrackMenuRequested: trackSheet.open()
             onArtistRequested: window.openPlayingArtist()
             onAlbumRequested: window.openPlayingAlbum()
             onCopyRequested: (text) => window.copy(text)
+            onSpeakersRequested: speakerSheet.open()
             onDragged: (share) => nowPlayingSheet.follow(share)
             onDragEnded: (velocity, fromOpen) => nowPlayingSheet.settleAfterDrag(velocity, fromOpen)
         }
@@ -339,7 +374,7 @@ ApplicationWindow {
             objectName: "playlist"
             onSearchEverywhereRequested: (query) => window.openSearch(query)
             backend: window.backend
-            gesturesEnabled: !trackSheet.visible && !window.onboardingOpen
+            gesturesEnabled: !window.sheetShown && !Popups.shown && !window.onboardingOpen
             platform: window.platform
             nowPlayingProgress: nowPlayingSheet.progress
             onNowPlayingRequested: nowPlayingSheet.open()
@@ -350,14 +385,13 @@ ApplicationWindow {
             onPowerSaverRequested: stack.open(batterySettingsPage)
             onDownloadsRequested: window.openDownloads()
             onUpdateRequested: window.openUpdate()
-            onCheckForUpdatesRequested: window.checkForUpdates(true)
             onAboutRequested: stack.open(aboutPage)
-            onIntroRequested: window.onboardingOpen = true
             onLibraryRequested: window.openLibrary()
             onTrackMenuRequested: trackSheet.open()
             onArtistRequested: window.openPlayingArtist()
             onAlbumRequested: window.openPlayingAlbum()
             onCopyRequested: (text) => window.copy(text)
+            onSpeakersRequested: speakerSheet.open()
             Component.onCompleted: window.mainPageItem = this
         }
     }
@@ -609,6 +643,19 @@ ApplicationWindow {
         backend: window.backend
         platform: window.platform
     }
+    SpeakerSheet {
+        id: speakerSheet
+        objectName: "speakerSheet"
+        behind: pages
+        remote: window.backend.remoteControl
+        platform: window.platform
+        onSettingsRequested: window.openRemoteSettings()
+    }
+    readonly property bool sheetShown: trackSheet.visible || speakerSheet.visible
+    function closeSheets() {
+        trackSheet.close()
+        speakerSheet.close()
+    }
     // What the app has to tell the user, over everything.
     ToastStack {
         id: appToast
@@ -629,7 +676,7 @@ ApplicationWindow {
     // of its own that can't tell.
     readonly property bool appShown: Qt.application.state === Qt.ApplicationActive
     function tellViewShown() {
-        if (window.backend.mainScreen !== null)
+        if (window.backend.ready)
             window.backend.mainScreen.setViewShown(window.appShown)
     }
     onAppShownChanged: tellViewShown()
@@ -658,7 +705,7 @@ ApplicationWindow {
         if (!_openedTrackPending || !_trackShowable)
             return
         _openedTrackPending = false
-        trackSheet.close()
+        closeSheets()
         stack.pop(null)
         stack.currentItem.showTrack()
         nowPlayingSheet.open()
@@ -674,7 +721,7 @@ ApplicationWindow {
     // The Downloads page, from the main screen's indicator, Settings, or the
     // notification: on top of where the user is, once.
     function openDownloads() {
-        trackSheet.close()
+        closeSheets()
         nowPlayingSheet.close()
         if (stack.currentItem && stack.currentItem.objectName === "downloadsPage")
             return
@@ -733,8 +780,14 @@ ApplicationWindow {
     function openUpdate() {
         if (updates === null)
             return
+        // One at a time: this comes when What's New is gone (and the stack
+        // has settled, which takes no push while a pop is under way).
+        if (_whatsNewUp || stack.busy) {
+            _updateWaiting = true
+            return
+        }
         updates.reopen()
-        trackSheet.close()
+        closeSheets()
         nowPlayingSheet.close()
         if (stack.currentItem && stack.currentItem.objectName === "updatePage")
             return
@@ -743,15 +796,15 @@ ApplicationWindow {
     Connections {
         target: window.updates
         ignoreUnknownSignals: true
-        // A check asked for found nothing new, or failed: a toast says so.
+        // A check asked for found nothing new, or failed: a toast says so,
+        // unless the About page is there to.
         function onCheckingChanged() {
             const updates = window.updates
-            if (updates.checking || updates.checkHeading === "")
+            if (updates.checking || updates.checkHeading === ""
+                    || (stack.currentItem && stack.currentItem.objectName === "aboutPage"))
                 return
-            // The versions are in bold in checkText: a toast shows plain text.
-            const detail = updates.checkText.replace(/<[^>]*>/g, "")
-                .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")
-            appToast.show(updates.checkHeading, updates.checkFailed === true, detail, updates.checkFailed !== true)
+            appToast.show(updates.checkHeading, updates.checkFailed === true, updates.checkDetail,
+                          updates.checkFailed !== true)
             updates.clearCheck()
         }
         function onOffered(manual) {
@@ -800,6 +853,63 @@ ApplicationWindow {
         }
     }
 
+    // What's New (ViewModel::HighlightsScreen): the core opens it, once after
+    // an update (asked for once a launch, when the app is in front) or from
+    // the About page, and its page follows. It and the update offer are never on top
+    // of each other: the one that's up first is finished, then the other comes.
+    readonly property QtObject highlights: backend.ready ? backend.highlightsScreen : null
+    property bool _highlightsAsked: false
+    readonly property bool _highlightsAskable: highlights !== null && startSplash.contentShown
+        && Qt.application.state === Qt.ApplicationActive
+    on_HighlightsAskableChanged: {
+        if (!_highlightsAsked && _highlightsAskable) {
+            _highlightsAsked = true
+            // Not _onboardingDue: it may be behind, being told of the same
+            // changes as this.
+            highlights.showAfterUpdate(_introducedThisLaunch || !uiSettings.onboardingSeen)
+        }
+    }
+    readonly property bool _whatsNewWanted: highlights !== null && highlights.open === true
+    readonly property bool _whatsNewUp: stack.currentItem !== null && stack.currentItem.objectName === "whatsNewPage"
+    // Opened by the core, its page not shown yet; an update's page asked for meanwhile.
+    property bool _whatsNewPending: false
+    property bool _updateWaiting: false
+    on_WhatsNewWantedChanged: {
+        _whatsNewPending = _whatsNewWanted
+        if (!_whatsNewWanted && _whatsNewUp)
+            stack.close()
+        _showWhatsNew()
+    }
+    function _showWhatsNew() {
+        if (!_whatsNewPending || stack.busy || (stack.currentItem && stack.currentItem.objectName === "updatePage"))
+            return
+        _whatsNewPending = false
+        trackSheet.close()
+        nowPlayingSheet.close()
+        stack.open(whatsNewPage)
+    }
+    // Whichever is waiting comes once the stack has settled (it takes no push
+    // while a pop is under way).
+    Connections {
+        target: stack
+        function onBusyChanged() {
+            if (stack.busy)
+                return
+            window._showWhatsNew()
+            if (window._updateWaiting && !window._whatsNewUp) {
+                window._updateWaiting = false
+                window.openUpdate()
+            }
+        }
+    }
+    Component {
+        id: whatsNewPage
+        WhatsNewPage {
+            objectName: "whatsNewPage"
+            onCloseRequested: stack.close()
+        }
+    }
+
     Component {
         id: downloadsPage
         DownloadsPage {
@@ -818,6 +928,7 @@ ApplicationWindow {
             onSavingRequested: stack.open(savingSettingsPage)
             onCachingRequested: stack.open(cachingSettingsPage)
             onNetworkRequested: stack.open(networkSettingsPage)
+            onRemoteRequested: stack.open(remoteSettingsPage)
             onBatteryRequested: stack.open(batterySettingsPage)
             onPrivacyRequested: stack.open(privacySettingsPage)
             onDeveloperRequested: stack.open(developerPage)
@@ -864,6 +975,22 @@ ApplicationWindow {
             objectName: "networkSettings"
             onCloseRequested: stack.close()
             onProxyRequested: (proxy) => stack.open(proxyPage, proxy)
+        }
+    }
+    function openRemoteSettings() {
+        nowPlayingSheet.close()
+        const open = stack.find((item) => item.objectName === "remoteSettings")
+        if (!open)
+            stack.open(remoteSettingsPage)
+        else if (open !== stack.currentItem)
+            stack.pop(open)
+    }
+    Component {
+        id: remoteSettingsPage
+        RemoteSettingsPage {
+            objectName: "remoteSettings"
+            onSpeakersRequested: speakerSheet.open()
+            onCloseRequested: stack.close()
         }
     }
     Component {
@@ -916,6 +1043,10 @@ ApplicationWindow {
         AboutPage {
             objectName: "aboutPage"
             onCloseRequested: stack.close()
+            onCheckForUpdatesRequested: window.checkForUpdates(true)
+            onUpdateRequested: window.openUpdate()
+            onWhatsNewRequested: window.highlights.show()
+            onIntroRequested: window.onboardingOpen = true
             onDeveloperToolsRequested: {
                 appToast.show(uiSettings.developerTools ? qsTr("Developer tools are already on: Settings → App")
                                                         : qsTr("Developer tools are on: Settings → App"),
@@ -934,12 +1065,15 @@ ApplicationWindow {
 
     // The first launch's slides, as the start screen starts to fade: they're
     // there at once, under it, with no fade of their own for the pages to show
-    // through. Or asked for again from the main page's menu. Over the pages
+    // through. Or asked for again from the About page. Over the pages
     // and the player, whose swipes are off meanwhile.
     property bool onboardingOpen: false
     property bool _onboardingAtLaunch: false
     readonly property bool _onboardingDue: !uiSettings.onboardingSeen && backend.ready && startSplash.contentShown
-    on_OnboardingDueChanged: if (_onboardingDue) { _onboardingAtLaunch = true; onboardingOpen = true }
+    // The introduction opened by itself in this launch: What's New has no
+    // release to catch up on (_highlightsAskable).
+    property bool _introducedThisLaunch: false
+    on_OnboardingDueChanged: if (_onboardingDue) { _onboardingAtLaunch = true; _introducedThisLaunch = true; onboardingOpen = true }
     Loader {
         id: onboarding
         anchors.fill: parent
@@ -947,11 +1081,9 @@ ApplicationWindow {
         active: window.onboardingOpen
         sourceComponent: OnboardingPage {
             objectName: "onboarding"
-            backend: window.backend
-            painted: uiSettings.paintedIntroduction
             fadeIn: !window._onboardingAtLaunch
             onLibraryRequested: {
-                trackSheet.close()
+                window.closeSheets()
                 nowPlayingSheet.close()
                 stack.pop(null)
                 window.openLibrary()

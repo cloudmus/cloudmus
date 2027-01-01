@@ -1,13 +1,23 @@
 #pragma once
 
+#include <QList>
 #include <QObject>
+#include <QPointer>
 #include <QString>
+#include <QVariantList>
 
 #include <functional>
 #include <optional>
 
+#include "Feed.h"
 #include "ReleaseFeed.h"
 
+namespace Config {
+class Settings;
+}
+namespace I18n {
+class Translator;
+}
 namespace Update {
 class UpdateChecker;
 class UpdateDownloader;
@@ -38,6 +48,9 @@ class UpdateScreen : public QObject {
     Q_PROPERTY(QString releasePage READ releasePage NOTIFY releasePageChanged)
     Q_PROPERTY(QString currentVersionText READ currentVersionText NOTIFY currentVersionTextChanged)
     Q_PROPERTY(QString notes READ notes NOTIFY notesChanged)
+    // Release highlight slides for the offered releases:
+    // [{id, seed, title, text, art}].
+    Q_PROPERTY(QVariantList slides READ slides NOTIFY slidesChanged)
     // Why this run can't install by itself (Via::ReleasePage), for the user.
     Q_PROPERTY(QString unavailableReason READ unavailableReason NOTIFY unavailableReasonChanged)
     // An update is known and not skipped, offered or not: a view may point
@@ -58,6 +71,11 @@ class UpdateScreen : public QObject {
     Q_PROPERTY(QString checkText READ checkText NOTIFY checkTextChanged)
     // That outcome is a failure, not "up to date".
     Q_PROPERTY(bool checkFailed READ checkFailed NOTIFY checkFailedChanged)
+    // checkText as plain text.
+    Q_PROPERTY(QString checkDetail READ checkDetail NOTIFY checkDetailChanged)
+    // Where it all stands, in a line of plain text for the About pages: a check
+    // under way, the update known, a check's outcome, or what there is to do.
+    Q_PROPERTY(QString status READ status NOTIFY statusChanged)
 
 public:
     enum Step {
@@ -80,9 +98,15 @@ public:
     explicit UpdateScreen(Update::UpdateChecker& checker, QObject* parent = nullptr);
     ~UpdateScreen() override;
 
+    // Optional highlights feed and settings (when unset, behaves without slides).
+    void setHighlights(Highlights::Feed* feed, Config::Settings& settings, I18n::Translator* translator = nullptr);
+    void setTranslator(I18n::Translator* translator);
+    void setSlidesWaitMs(int ms) { slidesWaitMs_ = ms; }
+
     // checkAutomatically() for a build between releases too: one trying an
     // update from a feed of its own.
     void setCheckDevBuilds(bool check) { checkDevBuilds_ = check; }
+    bool checkDevBuilds() const { return checkDevBuilds_; }
     // Where a release's file is downloaded to (Via::Here).
     void setDownloadPath(std::function<QString(const Update::Release&)> path) { downloadPath_ = std::move(path); }
 
@@ -92,6 +116,7 @@ public:
     QString releasePage() const;
     QString currentVersionText() const;
     QString notes() const { return notes_; }
+    QVariantList slides() const { return slides_; }
     QString unavailableReason() const { return unavailableReason_; }
     bool available() const { return update_.has_value(); }
     double progress() const { return progress_; }
@@ -102,6 +127,8 @@ public:
     QString checkHeading() const { return checkHeading_; }
     QString checkText() const { return checkText_; }
     bool checkFailed() const { return checkFailed_; }
+    QString checkDetail() const;
+    QString status() const;
     // The offer itself (desktop: the dialog lays the notes out by release).
     const std::optional<Update::PendingUpdate>& pendingUpdate() const { return update_; }
 
@@ -131,6 +158,11 @@ public slots:
     void reopen();
     // The view opened the release page (for statistics).
     void releasePageOpened();
+    // The user went through the slides, if there are any: remember as seen and emit
+    // stepTaken("slides_seen") once per offer.
+    void slidesSeen();
+    // Retranslates slides and notes into the current language.
+    void retranslate();
     // Backs out at any step: a download is cancelled, a file not handed on
     // is removed. The update stays known (available).
     void close();
@@ -150,6 +182,7 @@ signals:
     void releasePageChanged();
     void currentVersionTextChanged();
     void notesChanged();
+    void slidesChanged();
     void unavailableReasonChanged();
     void availableChanged();
     void progressChanged();
@@ -159,15 +192,25 @@ signals:
     void checkingChanged();
     void checkHeadingChanged();
     void checkTextChanged();
+    void checkDetailChanged();
     void checkFailedChanged();
+    void statusChanged();
     // An update for the view to show: found at startup or asked for.
     void offered(bool manual);
     // A step taken, for statistics: "install", "install_launched",
-    // "failed", "release_page".
+    // "failed", "release_page", "slides_seen".
     void stepTaken(const QString& step);
 
 private:
+    struct PendingOffer {
+        Update::PendingUpdate update;
+        bool fromStore = false;
+        bool manual = false;
+    };
+
     void takeUpdate(const Update::PendingUpdate& update, bool manual);
+    void finishOffer(const Update::PendingUpdate& update, bool fromStore, bool manual, QList<Highlights::Slide> slides);
+    void cancelSlidesFetch();
     void takeCheckOutcome(const QString& heading, const QString& text, bool manual, bool failed);
     void setStep(Step step);
     // Each property of a group its own signal (see the class' comment).
@@ -181,8 +224,17 @@ private:
 
     Update::UpdateChecker& checker_;
     Update::UpdateDownloader* downloader_ = nullptr;
+    QPointer<Highlights::Feed> highlightsFeed_;
+    Config::Settings* settings_ = nullptr;
+    QPointer<I18n::Translator> translator_;
+    QPointer<Highlights::Request> slidesFetch_;
+    std::optional<PendingOffer> pendingOffer_;
+    int slidesWaitMs_ = Highlights::Feed::kWaitMs;
     std::function<QString(const Update::Release&)> downloadPath_;
     std::optional<Update::PendingUpdate> update_;
+    QList<Highlights::Slide> rawSlides_;
+    QVariantList slides_;
+    bool slidesSeenEmitted_ = false;
     // offerStoreVersion() waits for the feed's notes.
     std::optional<Update::Version> storeVersion_;
     bool storeManual_ = false;

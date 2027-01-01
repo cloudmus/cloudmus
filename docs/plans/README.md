@@ -19,3 +19,6 @@ part of the app, and the plan is shortened to what's left or deleted.
   GWM's own permission pages.
 - [`go-backends.md`](go-backends.md): backends in Go instead of Python
   (evaluated, not started).
+- [`surround-sound.md`](surround-sound.md): surround sound in one room from
+  several phones with Bluetooth speakers, joined through the web remote
+  (prototype written, to be tried on real speakers).

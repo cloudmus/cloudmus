@@ -46,6 +46,10 @@ public:
     struct AlbumRow { QString sourceId; Playlist album; };
     struct TrackRow { QString sourceId; Track track; };
 
+    static void deduplicateResult(SearchResult& result);
+    static void mergeResults(const QStringList& ids, const QList<SearchResult>& answers,
+        QList<ArtistRow>& artists, QList<AlbumRow>& albums, QList<TrackRow>& tracks);
+
     enum class State { NoQuery, NoSources, Searching, Results, Empty, Failed };
     Q_ENUM(State)
 
@@ -66,7 +70,11 @@ public:
     QStringList failures() const;
     QString error() const;
 
+    // As it's typed: the rows shown stay until the new ones are in.
     void setQuery(const QString& text);
+    // A search of its own, not a query being typed (a list's filter taken here):
+    // asked at once, and another query's rows don't stay meanwhile.
+    void searchFor(const QString& text);
     void submit();
     void retry();
     void refresh();

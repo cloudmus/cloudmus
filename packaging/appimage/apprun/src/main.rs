@@ -62,11 +62,14 @@ fn main() -> ExitCode {
         if !display::has_display(&prepared.env) {
             eprintln!("cloudmus-apprun: no graphical session (neither WAYLAND_DISPLAY nor DISPLAY is set)");
         }
-        match report::Reporter::new(&appdir, &dirs) {
+        let at_login = display::launched_at_login(&args);
+        let never_started = marker.as_deref().is_some_and(Path::exists);
+        let not_ours = never_started.then(|| report::environment_failure(&outcome, &prepared.env, at_login)).flatten();
+        match not_ours.map_or_else(|| report::Reporter::new(&appdir, &dirs), Err) {
             Err(reason) => eprintln!("cloudmus-apprun: not reporting: {reason}"),
             Ok(reporter) => match marker.as_deref() {
                 Some(marker) if marker.exists() => {
-                    reporter.startup_failure(&appdir, &outcome, &prepared.env, display::launched_at_login(&args))
+                    reporter.startup_failure(&appdir, &outcome, &prepared.env, at_login)
                 }
                 Some(_) => reporter.stored_crashes(&dirs.app_state().join("crashes/sentry")),
                 None => eprintln!("cloudmus-apprun: not reporting: no startup marker, can't tell how far the app got"),

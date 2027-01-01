@@ -9,35 +9,47 @@
 
 namespace Tests {
 QObject* makeActivePlaylistTest();
+QObject* makeAlbumAboutTest();
 QObject* makeAnalyticsTest();
 QObject* makeAudioFileProbeTest();
 QObject* makeAudioPulseTest();
 QObject* makeCachingTest();
+QObject* makeCalibrationSignalTest();
+QObject* makeCalibrationTuningTest();
 QObject* makeConnectivityTest();
 QObject* makeCoverArtCacheTest();
+QObject* makeDeliveryLoadTest();
 QObject* makeDownloadsTest();
+QObject* makeHiddenCodeTest();
+QObject* makeHighlightsFeedTest();
+QObject* makeHighlightsScreenTest();
 QObject* makeI18nTest();
 QObject* makeImageCaptionTest();
-QObject* makeIntroArtTest();
 QObject* makeIntroSlidesTest();
+QObject* makeLottieAnimationTest();
 QObject* makeNowPlayingTest();
 QObject* makeOutboxTest();
 QObject* makeParallelDownloadTest();
 QObject* makePathsTest();
+QObject* makePcmDecoderTest();
 QObject* makePlaybackPreloadTest();
 QObject* makePlaylistEditingTest();
 QObject* makePowerSaverTest();
 QObject* makeLoaderStyleTest();
+QObject* makeSwipeOutTest();
+QObject* makeHolidayTest();
 QObject* makePowerTimingTest();
 QObject* makePreloaderTest();
 QObject* makePreloadTest();
 QObject* makeProxyTunnelTest();
 QObject* makeQrPictureTest();
+QObject* makeQueueEditingTest();
 QObject* makeRemotingTest();
 QObject* makeRpcClientTest();
 QObject* makeSavedItemsTest();
 QObject* makeSearchTest();
 QObject* makeSequenceTest();
+QObject* makeSoundTimelineTest();
 QObject* makeSourceSessionTest();
 QObject* makeSourceSettingsTest();
 QObject* makeSourcesTest();
@@ -48,6 +60,9 @@ QObject* makeTrackFileTest();
 QObject* makeTrackListUpdateTest();
 QObject* makeTrackStatesTest();
 QObject* makeUpdateScreenTest();
+QObject* makeWebRemoteAccessTest();
+QObject* makeWebRemoteApiTest();
+QObject* makeWebRemoteServerTest();
 }
 
 int main(int argc, char** argv)
@@ -63,36 +78,47 @@ int main(int argc, char** argv)
     // Anything a test saves goes to throwaway locations, not the user's.
     QStandardPaths::setTestModeEnabled(true);
     int failures = 0;
-    for (auto make : { Tests::makeActivePlaylistTest,
+    for (auto make : { Tests::makeActivePlaylistTest, Tests::makeAlbumAboutTest,
              Tests::makeAnalyticsTest,
              Tests::makeAudioFileProbeTest,
              Tests::makeAudioPulseTest,
              Tests::makeCachingTest,
+             Tests::makeCalibrationSignalTest,
+             Tests::makeCalibrationTuningTest,
              Tests::makeConnectivityTest,
              Tests::makeCoverArtCacheTest,
+             Tests::makeDeliveryLoadTest,
              Tests::makeDownloadsTest,
+             Tests::makeHiddenCodeTest,
+             Tests::makeHighlightsFeedTest,
+             Tests::makeHighlightsScreenTest,
              Tests::makeI18nTest,
              Tests::makeImageCaptionTest,
-             Tests::makeIntroArtTest,
              Tests::makeIntroSlidesTest,
+             Tests::makeLottieAnimationTest,
              Tests::makeNowPlayingTest,
              Tests::makeOutboxTest,
              Tests::makeParallelDownloadTest,
              Tests::makePathsTest,
+             Tests::makePcmDecoderTest,
              Tests::makePlaybackPreloadTest,
              Tests::makePlaylistEditingTest,
              Tests::makePowerSaverTest,
              Tests::makeLoaderStyleTest,
+             Tests::makeSwipeOutTest,
+             Tests::makeHolidayTest,
              Tests::makePowerTimingTest,
              Tests::makePreloaderTest,
              Tests::makePreloadTest,
              Tests::makeProxyTunnelTest,
              Tests::makeQrPictureTest,
+             Tests::makeQueueEditingTest,
              Tests::makeRemotingTest,
              Tests::makeRpcClientTest,
              Tests::makeSavedItemsTest,
              Tests::makeSearchTest,
              Tests::makeSequenceTest,
+             Tests::makeSoundTimelineTest,
              Tests::makeSourceSessionTest,
              Tests::makeSourceSettingsTest,
              Tests::makeSourcesTest,
@@ -102,7 +128,10 @@ int main(int argc, char** argv)
              Tests::makeTrackFileTest,
              Tests::makeTrackListUpdateTest,
              Tests::makeTrackStatesTest,
-             Tests::makeUpdateScreenTest }) {
+             Tests::makeUpdateScreenTest,
+             Tests::makeWebRemoteAccessTest,
+             Tests::makeWebRemoteApiTest,
+             Tests::makeWebRemoteServerTest }) {
         std::unique_ptr<QObject> test(make());
         failures += QTest::qExec(test.get(), argc, argv);
     }

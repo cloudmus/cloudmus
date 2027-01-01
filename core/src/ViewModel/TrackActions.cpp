@@ -4,18 +4,16 @@
 
 #include "ActivePlaylist.h"
 #include "Downloads.h"
-#include "PlaybackController.h"
 #include "PlaylistEditing.h"
 #include "RpcClient.h"
 #include "SourceManager.h"
 
 namespace ViewModel {
 
-TrackActions::TrackActions(Rpc::SourceManager& sourceManager, Playback::PlaybackController& playback,
-    ActivePlaylist& activePlaylist, Downloads& downloads, App::PlaylistEditing& playlistEditing, QObject* parent)
+TrackActions::TrackActions(Rpc::SourceManager& sourceManager, ActivePlaylist& activePlaylist,
+    Downloads& downloads, App::PlaylistEditing& playlistEditing, QObject* parent)
     : QObject(parent)
     , sourceManager_(sourceManager)
-    , playback_(playback)
     , activePlaylist_(activePlaylist)
     , downloads_(downloads)
     , playlistEditing_(playlistEditing)
@@ -87,9 +85,11 @@ bool TrackActions::canDownloadPlaylist(const QString& sourceId, const Playlist& 
     return client != nullptr && Downloads::canSave(client->capabilities());
 }
 
-void TrackActions::playNext(const QString& sourceId, const Track& track) { playback_.enqueueNext(sourceId, track); }
+void TrackActions::playNow(const QString& sourceId, const Track& track) { activePlaylist_.playNow(sourceId, track); }
 
-void TrackActions::addToQueue(const QString& sourceId, const Track& track) { playback_.enqueueAtEnd(sourceId, track); }
+void TrackActions::playNext(const QString& sourceId, const Track& track) { activePlaylist_.playNext(sourceId, track); }
+
+void TrackActions::addToQueue(const QString& sourceId, const Track& track) { activePlaylist_.addToQueue(sourceId, track); }
 
 void TrackActions::startRadio(const QString& sourceId, const Track& track, const QString& title)
 {
@@ -102,7 +102,7 @@ void TrackActions::startRadio(const QString& sourceId, const Track& track, const
     // per docs/protocol.md §7.1, so the front must not format it.
     const PlaylistContext context { sourceId,
         Playlist { track.id, title, std::nullopt, std::nullopt, 0, QStringLiteral("radioStation") } };
-    activePlaylist_.startRadio(sourceId, track.id, context).detach();
+    activePlaylist_.startRadio(sourceId, track.id, context, track).detach();
 }
 
 } // namespace ViewModel

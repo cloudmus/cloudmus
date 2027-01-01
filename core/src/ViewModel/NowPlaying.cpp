@@ -14,6 +14,7 @@
 #include "Outbox.h"
 #include "PlaybackController.h"
 #include "PlaybackHistory.h"
+#include "Preloader.h"
 #include "RpcClient.h"
 #include "RpcMethods.h"
 #include "Settings.h"
@@ -80,6 +81,7 @@ NowPlaying::NowPlaying(Playback::PlaybackController& playback, Rpc::SourceManage
         emit feedbackChanged();
     });
     connect(&playback_, &Playback::PlaybackController::playingChanged, this, &NowPlaying::playingChanged);
+    connect(&playback_, &Playback::PlaybackController::seeked, this, &NowPlaying::seeked);
     connect(&playback_, &Playback::PlaybackController::loadingChanged, this, [this](bool loading) {
         loading_ = loading;
         emit loadingChanged(loading);
@@ -299,6 +301,7 @@ void NowPlaying::seek(qint64 positionMs)
     settings_.setLastActivePositionMs(std::clamp(positionMs, qint64(0), std::max(durationMs(), qint64(0))));
     emit positionChanged(this->positionMs(), durationMs());
     emit positionMsChanged();
+    emit seeked();
 }
 
 qint64 NowPlaying::positionMs() const
@@ -312,7 +315,12 @@ qint64 NowPlaying::positionMs() const
     return savedTrack_->durationMs > 0 ? std::min(saved, qint64(savedTrack_->durationMs)) : saved;
 }
 
-void NowPlaying::setVolume(int volume0To100)
+// A slider drag or a key press is heard at once, not faded.
+void NowPlaying::setVolume(int volume0To100) { changeVolume(volume0To100, false); }
+
+void NowPlaying::glideToVolume(int volume0To100) { changeVolume(volume0To100, true); }
+
+void NowPlaying::changeVolume(int volume0To100, bool animated)
 {
     const int level = std::clamp(volume0To100, 0, 100);
     int& current = quiet_ ? quietVolume_ : volume_;
@@ -323,8 +331,7 @@ void NowPlaying::setVolume(int volume0To100)
         settings_.setQuietVolume(level);
     else
         settings_.setVolume(level);
-    // A slider drag or a key press is heard at once, not faded.
-    applyVolume(false);
+    applyVolume(animated);
     emit volumeChanged(level);
 }
 
@@ -558,6 +565,8 @@ void NowPlaying::applyLiked(const QString& sourceId, const QString& trackId, boo
     emit feedbackSent(sourceId, liked ? QStringLiteral("like") : QStringLiteral("unlike"));
     // Cross-clears the dislike too (docs/protocol.md §7.4).
     trackStates_.setLiked(sourceId, trackId, liked);
+    if (liked)
+        playback_.preloader().keep(sourceId, trackId);
     history_.markTrackLiked(sourceId, trackId, liked); // keeps the saved snapshot fresh
     if (announce)
         messages_.info(liked ? tr("Added to Liked") : tr("Removed from Liked"));
@@ -568,8 +577,12 @@ void NowPlaying::applyDisliked(const QString& sourceId, const QString& trackId, 
     emit feedbackSent(sourceId, disliked ? QStringLiteral("dislike") : QStringLiteral("undislike"));
     // Cross-clears the like too (docs/protocol.md §7.4).
     trackStates_.setDisliked(sourceId, trackId, disliked);
-    if (disliked)
+    if (disliked) {
         history_.markTrackLiked(sourceId, trackId, false);
+        playback_.preloader().evict(sourceId, trackId);
+    } else {
+        playback_.preloader().keep(sourceId, trackId);
+    }
     if (announce)
         messages_.info(disliked ? tr("Disliked") : tr("Removed dislike"));
 }

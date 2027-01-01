@@ -272,10 +272,14 @@ class RadioSession:
         self._upcoming = [catalog._bare_id(t.id) for t in tracks]
         await self._send_feedback("radioStarted", **{"from": "cloudmus"})
 
-        return {
-            "stationId": self.station,
-            "initialTracks": [catalog.to_track(t).to_dict() for t in tracks],
-        }
+        initial = [catalog.to_track(t).to_dict() for t in tracks]
+        # The seed track keeps the id it was asked for by: the rotor's may
+        # lack the album part, and the front would take it for another track.
+        if kind == "track" and catalog._bare_id(seed) == seed_id:
+            for track in initial:
+                if catalog._bare_id(track["id"]) == seed_id:
+                    track["id"] = seed
+        return {"stationId": self.station, "initialTracks": initial}
 
     async def _top_up(self, played_track_id: str, *, replace: bool) -> None:
         # queue=[played_track_id] tells the session API to advance the chain

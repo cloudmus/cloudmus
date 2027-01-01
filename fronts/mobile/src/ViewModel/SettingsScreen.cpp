@@ -65,6 +65,7 @@ SettingsScreen::SettingsScreen(App::Core& core, SourceSettings& sourceSettings, 
     connect(&manager, &Rpc::SourceManager::sourceReady, this, [this]() { rebuildSources(); });
     connect(&manager, &Rpc::SourceManager::mediaPermissionNeededChanged, this,
         &SettingsScreen::mediaPermissionNeededChanged);
+    connect(&manager, &Rpc::SourceManager::mediaBlockedVolumeChanged, this, &SettingsScreen::blockedVolumeChanged);
     connect(&manager, &Rpc::SourceManager::mediaRemovalNeedsConsent, this, &SettingsScreen::mediaDeleteConsentNeeded);
     connect(&manager, &Rpc::SourceManager::sourceUnavailable, this, [this]() { rebuildSources(); });
     connect(&core_.authStates(), &Rpc::AuthStates::changed, this, [this]() { rebuildSources(); });
@@ -182,6 +183,23 @@ bool SettingsScreen::mediaPermissionNeeded() const
 {
     const Rpc::HostMedia* media = core_.sourceManager().hostMedia();
     return media != nullptr && media->permissionNeeded();
+}
+
+QString SettingsScreen::blockedVolume() const
+{
+    const Rpc::HostMedia* media = core_.sourceManager().hostMedia();
+    const auto volume = media != nullptr ? media->blockedVolume() : std::nullopt;
+    return volume ? volume->title : QString();
+}
+
+QString SettingsScreen::blockedVolumeReason() const
+{
+    const Rpc::HostMedia* media = core_.sourceManager().hostMedia();
+    const auto volume = media != nullptr ? media->blockedVolume() : std::nullopt;
+    if (!volume)
+        return { };
+    return volume->reason == Rpc::BlockedVolume::Reason::Permission ? QStringLiteral("permission")
+                                                                    : QStringLiteral("system");
 }
 
 QString SettingsScreen::language() const { return core_.settings().language(); }

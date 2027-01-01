@@ -1,11 +1,14 @@
 #include "UpdateScreen.h"
 
 #include <QFile>
-#include <QLocale>
 #include <QLoggingCategory>
+#include <QRegularExpression>
 
+#include <algorithm>
 #include <utility>
 
+#include "Rules.h"
+#include "Translator.h"
 #include "UpdateChecker.h"
 #include "UpdateDownloader.h"
 
@@ -16,6 +19,13 @@ namespace {
 Q_LOGGING_CATEGORY(lcUpdate, "cloudmus.update")
 
 QString bold(const QString& text) { return QStringLiteral("<b>%1</b>").arg(text.toHtmlEscaped()); }
+
+bool sameReleaseVersions(const QList<Update::Release>& a, const QList<Update::Release>& b)
+{
+    return a.size() == b.size()
+        && std::equal(a.cbegin(), a.cend(), b.cbegin(),
+            [](const Update::Release& lhs, const Update::Release& rhs) { return lhs.version == rhs.version; });
+}
 
 } // namespace
 
@@ -79,7 +89,30 @@ UpdateScreen::UpdateScreen(Update::UpdateChecker& checker, QObject* parent)
     });
 }
 
-UpdateScreen::~UpdateScreen() { discardDownload(); }
+UpdateScreen::~UpdateScreen()
+{
+    cancelSlidesFetch();
+    discardDownload();
+}
+
+void UpdateScreen::setHighlights(Highlights::Feed* feed, Config::Settings& settings, I18n::Translator* translator)
+{
+    highlightsFeed_ = feed;
+    settings_ = &settings;
+    if (translator != nullptr)
+        setTranslator(translator);
+}
+
+void UpdateScreen::setTranslator(I18n::Translator* translator)
+{
+    if (translator_ == translator)
+        return;
+    if (translator_ != nullptr)
+        disconnect(translator_, &I18n::Translator::languageChanged, this, &UpdateScreen::retranslate);
+    translator_ = translator;
+    if (translator_ != nullptr)
+        connect(translator_, &I18n::Translator::languageChanged, this, &UpdateScreen::retranslate);
+}
 
 QString UpdateScreen::version() const { return update_ ? update_->latest().name : QString(); }
 
@@ -93,16 +126,45 @@ QString UpdateScreen::currentVersionText() const
                           : checker_.currentVersion();
 }
 
-QString UpdateScreen::releaseDate(const QDate& date)
+QString UpdateScreen::checkDetail() const
 {
-    // QLocale::LongFormat would add the weekday.
-    return QLocale().toString(date, QStringLiteral("d MMMM yyyy"));
+    static const QRegularExpression tag(QStringLiteral("<[^>]*>"));
+    QString text = checkText_;
+    return text.remove(tag)
+        .replace(QLatin1String("&lt;"), QLatin1String("<"))
+        .replace(QLatin1String("&gt;"), QLatin1String(">"))
+        .replace(QLatin1String("&quot;"), QLatin1String("\""))
+        .replace(QLatin1String("&amp;"), QLatin1String("&"));
 }
+
+QString UpdateScreen::status() const
+{
+    if (checking_)
+        return tr("Checking…");
+    if (update_)
+        return tr("Version %1 is out").arg(version());
+    if (checkFailed_)
+        return checkHeading_ + QStringLiteral(". ") + checkDetail();
+    if (!checkText_.isEmpty())
+        return checkDetail();
+    return tr("See if there's a newer version");
+}
+
+QString UpdateScreen::releaseDate(const QDate& date) { return Update::releaseDate(date); }
 
 void UpdateScreen::check()
 {
     if (step_ == Downloading || step_ == Installing)
         return; // the answer is on screen already
+    if (pendingOffer_) {
+        pendingOffer_->manual = true;
+        checkHeading_.clear();
+        checkText_.clear();
+        checkFailed_ = false;
+        checking_ = true;
+        emitCheckingChanged();
+        return;
+    }
     clearCheck();
     checking_ = true;
     emitCheckingChanged();
@@ -115,6 +177,8 @@ void UpdateScreen::checkAutomatically()
         qCDebug(lcUpdate) << "a build between releases: not checked at startup";
         return;
     }
+    if (pendingOffer_)
+        return;
     checker_.check(false);
 }
 
@@ -136,10 +200,25 @@ void UpdateScreen::offerStoreVersion(int versionCode, bool manual)
         reportStoreCheck(QString(), manual);
         return;
     }
+    if (pendingOffer_ && pendingOffer_->fromStore && pendingOffer_->update.latest().version == *version) {
+        pendingOffer_->manual = pendingOffer_->manual || manual;
+        if (pendingOffer_->manual) {
+            checkHeading_.clear();
+            checkText_.clear();
+            checkFailed_ = false;
+            checking_ = true;
+            emitCheckingChanged();
+        }
+        return;
+    }
+    const bool wasManual = pendingOffer_ && pendingOffer_->manual;
+    cancelSlidesFetch();
+    pendingOffer_.reset();
     qCDebug(lcUpdate).noquote() << "the store has" << version->toString() << "(code" << versionCode << ")";
+    const bool samePendingStore = storeVersion_ && *storeVersion_ == *version;
     storeVersion_ = version;
-    storeManual_ = manual;
-    if (manual) {
+    storeManual_ = (samePendingStore && storeManual_) || manual || wasManual;
+    if (storeManual_) {
         checking_ = true;
         emitCheckingChanged();
     }
@@ -149,13 +228,17 @@ void UpdateScreen::offerStoreVersion(int versionCode, bool manual)
 
 void UpdateScreen::reportStoreCheck(const QString& error, bool manual)
 {
+    const bool wasManual = pendingOffer_ && pendingOffer_->manual;
+    cancelSlidesFetch();
+    pendingOffer_.reset();
+    const bool effectiveManual = manual || wasManual;
     if (!error.isEmpty()) {
         qCWarning(lcUpdate).noquote() << "the store's check failed:" << error;
-        takeCheckOutcome(tr("Couldn't check for updates"), error.toHtmlEscaped(), manual, true);
+        takeCheckOutcome(tr("Couldn't check for updates"), error.toHtmlEscaped(), effectiveManual, true);
         return;
     }
     takeCheckOutcome(tr("CloudMus is up to date"),
-        tr("Version %1 is the latest one.").arg(bold(checker_.currentVersion())), manual, false);
+        tr("Version %1 is the latest one.").arg(bold(checker_.currentVersion())), effectiveManual, false);
 }
 
 void UpdateScreen::takeUpdate(const Update::PendingUpdate& update, bool manual)
@@ -168,6 +251,46 @@ void UpdateScreen::takeUpdate(const Update::PendingUpdate& update, bool manual)
         qCDebug(lcUpdate).noquote() << latest.name << "is in the store, but the user skipped it";
         return;
     }
+    const bool busy = step_ == Downloading || step_ == Ready || step_ == Installing;
+    if (busy || highlightsFeed_ == nullptr) {
+        finishOffer(update, fromStore, manual, { });
+        return;
+    }
+
+    const bool combinedManual = manual || (pendingOffer_ && pendingOffer_->manual);
+    if (pendingOffer_ && pendingOffer_->fromStore == fromStore
+        && sameReleaseVersions(pendingOffer_->update.releases, update.releases)) {
+        pendingOffer_->manual = combinedManual;
+        return;
+    }
+
+    cancelSlidesFetch();
+    pendingOffer_ = PendingOffer { update, fromStore, combinedManual };
+
+    QList<Update::Version> wantedVersions;
+    wantedVersions.reserve(update.releases.size());
+    for (const Update::Release& release : update.releases)
+        wantedVersions.append(Highlights::baseVersion(release.version));
+
+    slidesFetch_ = highlightsFeed_->fetch(
+        [wantedVersions](const Update::Version& version) { return !version.dev && wantedVersions.contains(version); },
+        slidesWaitMs_, this);
+    connect(
+        slidesFetch_, &Highlights::Request::finished, this, [this](QList<Highlights::Slide> slides, bool /*reached*/) {
+            if (slidesFetch_ != nullptr) {
+                slidesFetch_->deleteLater();
+                slidesFetch_ = nullptr;
+            }
+            if (!pendingOffer_)
+                return;
+            const PendingOffer offer = *std::exchange(pendingOffer_, std::nullopt);
+            finishOffer(offer.update, offer.fromStore, offer.manual, std::move(slides));
+        });
+}
+
+void UpdateScreen::finishOffer(
+    const Update::PendingUpdate& update, bool fromStore, bool manual, QList<Highlights::Slide> slides)
+{
     if (checking_) {
         checking_ = false;
         emitCheckingChanged();
@@ -181,19 +304,23 @@ void UpdateScreen::takeUpdate(const Update::PendingUpdate& update, bool manual)
     }
     update_ = update;
     via_ = fromStore ? Store : defaultVia_;
-    notes_.clear();
-    for (const Update::Release& release : update.releases) {
-        notes_ += QStringLiteral("**%1**").arg(release.name);
-        if (release.published.isValid())
-            notes_ += QStringLiteral(" · %1").arg(releaseDate(release.published));
-        notes_ += QStringLiteral("\n\n");
-        notes_ += release.notes.isEmpty() ? tr("No description.") : release.notes;
-        notes_ += QStringLiteral("\n\n");
-    }
+    notes_ = Update::formatReleaseNotes(update.releases);
+    rawSlides_ = std::move(slides);
+    slides_ = Highlights::toVariantList(rawSlides_, Highlights::resolveSlideLanguage(translator_));
+    slidesSeenEmitted_ = false;
     error_.clear();
     emitOfferChanged();
     setStep(Offer);
     emit offered(manual);
+}
+
+void UpdateScreen::cancelSlidesFetch()
+{
+    if (slidesFetch_ == nullptr)
+        return;
+    slidesFetch_->disconnect(this);
+    delete slidesFetch_.data();
+    slidesFetch_ = nullptr;
 }
 
 void UpdateScreen::takeCheckOutcome(const QString& heading, const QString& text, bool manual, bool failed)
@@ -258,6 +385,36 @@ void UpdateScreen::install()
 
 void UpdateScreen::releasePageOpened() { emit stepTaken(QStringLiteral("release_page")); }
 
+void UpdateScreen::slidesSeen()
+{
+    // Without slides nothing was seen: they may be there after the update.
+    if (!update_ || slides_.isEmpty() || slidesSeenEmitted_)
+        return;
+    slidesSeenEmitted_ = true;
+    if (settings_ != nullptr)
+        Highlights::rememberSeen(*settings_, update_->latest().version);
+    emit stepTaken(QStringLiteral("slides_seen"));
+}
+
+void UpdateScreen::retranslate()
+{
+    emit statusChanged();
+    if (!update_)
+        return;
+    const QVariantList nextSlides
+        = Highlights::toVariantList(rawSlides_, Highlights::resolveSlideLanguage(translator_));
+    if (nextSlides != slides_) {
+        slides_ = nextSlides;
+        emit slidesChanged();
+    }
+    const QString nextNotes = Update::formatReleaseNotes(update_->releases);
+    if (nextNotes != notes_) {
+        notes_ = nextNotes;
+        emit notesChanged();
+    }
+    emit currentVersionTextChanged();
+}
+
 void UpdateScreen::skip()
 {
     if (update_)
@@ -265,6 +422,9 @@ void UpdateScreen::skip()
     close();
     // Not pointed at any more (available).
     update_.reset();
+    rawSlides_.clear();
+    slides_.clear();
+    notes_.clear();
     emitOfferChanged();
 }
 
@@ -276,6 +436,14 @@ void UpdateScreen::reopen()
 
 void UpdateScreen::close()
 {
+    if (pendingOffer_) {
+        cancelSlidesFetch();
+        pendingOffer_.reset();
+        if (checking_) {
+            checking_ = false;
+            emitCheckingChanged();
+        }
+    }
     if (step_ == Installing) {
         // The installer has the file (and may still answer); if it never
         // does, this is the way out. A file it left is cleared at the next
@@ -337,7 +505,9 @@ void UpdateScreen::emitOfferChanged()
     emit releasePageChanged();
     emit currentVersionTextChanged();
     emit notesChanged();
+    emit slidesChanged();
     emit unavailableReasonChanged();
+    emit statusChanged();
     emit availableChanged();
 }
 
@@ -360,7 +530,9 @@ void UpdateScreen::emitCheckingChanged()
     // `checking` last: a replica has the outcome when it sees the check over.
     emit checkHeadingChanged();
     emit checkTextChanged();
+    emit checkDetailChanged();
     emit checkFailedChanged();
+    emit statusChanged();
     emit checkingChanged();
 }
 

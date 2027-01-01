@@ -37,6 +37,9 @@ struct QueueEntry {
     bool userQueued = false;
     QString localInput = { };
     bool persistentInput = false;
+    // Which entry of the queue this is, whatever its index becomes: unique for
+    // the run. PlaybackController sets it as the entry enters the queue.
+    quint64 uid = 0;
 };
 
 // Ties an Rpc::SourceManager (many backends) to one shared AudioPlayer
@@ -60,6 +63,7 @@ public:
         Rpc::SourceManager& sourceManager, QObject* parent = nullptr, const QString& trackCacheDir = QString());
     ~PlaybackController() override;
 
+    AudioPlayer& audioPlayer() { return *audioPlayer_; }
     Preloader& preloader() { return *preloader_; }
     TrackCache& trackCache() { return *trackCache_; }
     // How many tracks past the playing one are downloaded ahead: of a
@@ -121,10 +125,19 @@ public:
     // played before the source is there to run it — see attachStation().
     void startRadio(
         const QString& sourceId, const QString& stationId, const QList<Track>& initialTracks, int startIndex = 0);
+    // The same with the first of `tracks` being the one that plays (or is
+    // paused): it goes on without a break, and the rest of the queue becomes
+    // the station's. False, changing nothing, if another track plays, or none.
+    bool continueAsRadio(const QString& sourceId, const QString& stationId, const QList<Track>& tracks);
     // The track, when it next starts, goes on from there rather than from its
     // beginning: what was playing when the app last ran. Not if little is left.
     void resumeAt(const QString& trackId, qint64 positionMs);
     void loadRadioQueue(const QString& sourceId, const QString& stationId, QVector<QueueEntry> entries, int startIndex);
+    // The queue of the last run, shown and editable before anything plays: as
+    // after stop(), no track is current and nothing is downloaded for it. A
+    // radio's (`radioSourceId` non-empty) awaitsStation(). Not over a queue
+    // that is there already.
+    void restoreQueue(QVector<QueueEntry> entries, const QString& radioSourceId = QString());
     // A radio playing without a station behind it yet.
     bool awaitsStation() const { return waveMode_ && waveStationId_.isEmpty(); }
     // Puts a started station behind the radio that awaitsStation(): what
@@ -135,23 +148,36 @@ public:
     // still starting gets another try.
     void sourceCameUp(const QString& sourceId);
 
-    // Insert a single track without disturbing the rest of the queue
-    // (unlike loadQueue/startRadio, which replace it wholesale) — for the
-    // track list's context menu. Each QueueEntry already carries its own
-    // sourceId, so a track from a different source than what's currently
-    // playing queues just fine. If nothing is playing when either is
-    // called, the queue was effectively empty for the user's purposes, so
-    // "queue it" just means "play it now" — same fallback loadQueue/
-    // startRadio already have via playIndex().
-    void enqueueNext(const QString& sourceId, const Track& track);
-    void playLocalInput(QueueEntry entry);
+    // Inserts after a storage index (-1: at the end), in play order too.
+    void insertQueueEntry(QueueEntry entry, int afterIndex, bool playImmediately = false);
+
 #ifdef Q_OS_ANDROID
     void setContentOpener(std::function<int(const QString&)> opener)
     {
         audioPlayer_->setContentOpener(std::move(opener));
     }
 #endif
-    void enqueueAtEnd(const QString& sourceId, const Track& track);
+
+    // Editing the queue by hand, by QueueEntry::uid. Both leave what plays
+    // alone and return false, changing nothing, for an entry that isn't there
+    // or is the current or starting one.
+    //
+    // A playlist refreshed later (replaceQueue()) keeps to these edits: what
+    // was removed doesn't come back, the order stays, and the playlist's new
+    // tracks go to the end. loadQueue() and a radio's start forget them. In a
+    // radio a moved track counts as queued by the user, so the station doesn't
+    // replace it; a removed one isn't a skip, the station isn't told.
+    bool removeFromQueue(quint64 uid);
+    // To just before `beforeUid` in play order (0: to the end of it). With
+    // shuffle on only the play order changes, not queue().
+    bool moveInQueue(quint64 uid, quint64 beforeUid);
+    bool moveToPlayNext(quint64 uid, int fallbackIndex = -1);
+    bool canEditQueueIndex(int index) const;
+    // Indices of queue() in the order they play: the shuffled one, or 0, 1, 2…
+    QVector<int> playOrder() const;
+    // A track being started (even while its source wakes up) takes over the
+    // play order before it becomes current in the player.
+    int playOrderHead() const;
 
     // Called by whoever wires up RpcClient::notifications for each source
     // (see Ui/MainWindow.cpp) — not signals themselves, since the caller
@@ -169,10 +195,11 @@ public:
     bool handleTrackError(const QString& sourceId, const QJsonObject& data, const QString& message = { });
 
     void togglePause();
+    void resumeCurrent();
     void stop();
     // Stops like stop(), but not by choice: the current track's source went
     // away. No halted() — playback was still wanted.
-    void dropCurrentTrack();
+    void dropCurrentTrack(bool immediate = false);
     void next();
     void previous();
     void seek(qint64 positionMs);
@@ -190,8 +217,7 @@ public:
     // Play modes, kept as the user set them; a radio overrides what it
     // can't do (its queue grows as it plays, so there's no whole list to
     // shuffle or start over) — see shuffleActive()/effectiveRepeatMode().
-    // Shuffle picks a random play order over the queue without reordering
-    // it, so the track list keeps its order.
+    // Shuffle changes the play order without changing the stored queue.
     void setShuffle(bool on);
     void setRepeatMode(RepeatMode mode);
     bool shuffle() const { return shuffle_; }
@@ -277,6 +303,9 @@ signals:
     // Emitted whenever queue() changes content — replaced, inserted into,
     // or extended by a radio's tracksAdded. The main track list mirrors it.
     void queueChanged();
+    // playOrder() changed with queue() as it was: shuffled anew, or an entry
+    // moved while shuffled.
+    void playOrderChanged();
     // Playback was paused or stopped on purpose (by the user, or at the
     // end of the queue) — not a track change, a failure or a lost source.
     void halted();
@@ -290,15 +319,18 @@ signals:
     void preloadWindowChanged(const QVector<QueueEntry>& entries);
 
 private:
-    int insertNext(QueueEntry entry);
+    QueueEntry newQueueEntry(QueueEntry entry);
+    void resetQueueEdits();
+    int queueIndexForUid(quint64 uid) const;
+    bool isPinned(int index) const;
     void playIndex(int index, bool isRetry = false);
     // isRetry: re-resolving the track that just failed to start — it was
     // already announced (trackChanged), so history and notifications must
     // not see it again.
     Rpc::Task<void> playIndexAsync(int index, bool isRetry);
-    void stopForTransition();
+    void stopForTransition(int nextStartingIndex = -1, bool immediate = false);
     // `index` is what plays from now on: bookkeeping and announcements.
-    void becomeCurrent(int index, const QueueEntry& entry, bool isRetry);
+    void becomeCurrent(int index, QueueEntry entry, bool isRetry);
     // Hands the current track to mpv: its file if it's all there, else its
     // download as it comes, else the stream itself.
     void startCurrentAudio(const std::optional<StreamDescriptor>& stream);
@@ -315,7 +347,7 @@ private:
     void invalidatePrepared();
     // A radio's queue only grows; drops its oldest played tracks past
     // kMaxRadioQueue (never the current one, nor anything after it).
-    void trimRadioQueue();
+    bool trimRadioQueue();
     Rpc::Task<StreamDescriptor> resolveStreamAsync(QPointer<Rpc::RpcClient> client, int requestId, QString trackId);
     void promotePrepared(int nextIndex, bool manual);
     QString titleFor(const Track& track) const;
@@ -378,6 +410,9 @@ private:
     StreamRouteProvider streamRouteProvider_;
 
     QVector<QueueEntry> queue_;
+    bool queueEdited_ = false;
+    QHash<QString, QVector<quint64>> removedPlaylistEntries_;
+    QSet<QString> removedRadioTracks_;
     int index_ = -1;
     bool playing_ = false;
     FeedbackHold feedbackHold_;
@@ -439,6 +474,9 @@ private:
     QTimer* sourceWaitTimer_ = nullptr;
     static constexpr int kSourceWaitMs = 30000;
     void playAwaited();
+    // Where the listener is in the station's queue, which is also what makes
+    // it send more once little is left after it.
+    void reportCurrentToStation();
     void clearAwaited();
     int startTimeoutMs_ = 20000;
     StartTimeoutProvider startTimeoutProvider_;
