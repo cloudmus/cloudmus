@@ -279,6 +279,10 @@ const char* const kReleaseWindow = R"(
     }
 )";
 
+// The version the app takes itself for. Not the build's own: built from a
+// release's tag, it opens What's New from the real site over what is tested.
+constexpr char kVersion[] = "999.0.0-1-g0000000";
+
 // The longest title and the longest text of each language of the slides of
 // 0.9.0 (highlights/0.9.0/texts.json), the phone's text where there's one.
 struct LongestTexts {
@@ -9405,7 +9409,7 @@ private slots:
             s.setHighlightsSeenVersion(QString());
             s.setLanguage(QString());
             QSettings().remove(QStringLiteral("ui/language"));
-            qunsetenv("CLOUDMUS_UPDATE_FROM");
+            qputenv("CLOUDMUS_UPDATE_FROM", kVersion);
             qunsetenv("CLOUDMUS_UPDATE_FEED");
             qunsetenv("CLOUDMUS_HIGHLIGHTS_FEED");
         };
@@ -10013,7 +10017,7 @@ private slots:
         const auto forget = [] {
             Config::Settings s;
             s.setHighlightsSeenVersion(QString());
-            qunsetenv("CLOUDMUS_UPDATE_FROM");
+            qputenv("CLOUDMUS_UPDATE_FROM", kVersion);
             qunsetenv("CLOUDMUS_UPDATE_FEED");
             qunsetenv("CLOUDMUS_HIGHLIGHTS_FEED");
         };
@@ -10184,6 +10188,7 @@ int main(int argc, char** argv)
     QStandardPaths::setTestModeEnabled(true);
     // The same all the year round: the holidays come in the tests about them.
     qputenv("CLOUDMUS_HOLIDAY", "0");
+    qputenv("CLOUDMUS_UPDATE_FROM", kVersion);
     SharedCoreTest test;
     return QTest::qExec(&test, argc, argv);
 }
