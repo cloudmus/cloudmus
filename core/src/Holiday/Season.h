@@ -4,7 +4,7 @@
 
 namespace Holiday {
 
-// December 20 to January 14 (the old New Year), every year.
+// December 20 to the end of January, every year.
 bool isHoliday(const QDate& date);
 
 // Whether it's on today. CLOUDMUS_HOLIDAY=1 or 0 says so instead of the date.

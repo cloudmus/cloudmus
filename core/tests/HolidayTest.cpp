@@ -56,8 +56,8 @@ private slots:
         QVERIFY(Holiday::isHoliday(QDate(2026, 12, 20)));
         QVERIFY(Holiday::isHoliday(QDate(2026, 12, 31)));
         QVERIFY(Holiday::isHoliday(QDate(2027, 1, 1)));
-        QVERIFY(Holiday::isHoliday(QDate(2027, 1, 14)));
-        QVERIFY(!Holiday::isHoliday(QDate(2027, 1, 15)));
+        QVERIFY(Holiday::isHoliday(QDate(2027, 1, 31)));
+        QVERIFY(!Holiday::isHoliday(QDate(2027, 2, 1)));
         QVERIFY(!Holiday::isHoliday(QDate(2027, 7, 1)));
     }
     void theDriftShedsBeforeItGetsThick()

@@ -4,7 +4,7 @@ namespace Holiday {
 
 bool isHoliday(const QDate& date)
 {
-    return (date.month() == 12 && date.day() >= 20) || (date.month() == 1 && date.day() <= 14);
+    return (date.month() == 12 && date.day() >= 20) || date.month() == 1;
 }
 
 bool isNow()
