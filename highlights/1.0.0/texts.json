@@ -2,7 +2,6 @@
   "order": [
     "web-remote",
     "room-speakers",
-    "speaker-tuning",
     "queue-edit",
     "usb-music"
   ],
@@ -73,40 +72,6 @@
       "ru": {
         "title": "Объёмный звук из ваших телефонов",
         "text": "Подключите телефоны к пульту и расставьте по комнате: спереди, в центре, сзади, сабвуфер. Каждый играет свой канал, как в системе 5.1, а микрофон их подстроит."
-      }
-    },
-    "speaker-tuning": {
-      "en": {
-        "title": "In step, by ear",
-        "text": "Put a microphone where you listen: in about 20 seconds it evens out the speakers' delays and volumes. It can also keep them in step while the music plays."
-      },
-      "be": {
-        "title": "У адзін такт, на слых",
-        "text": "Пастаўце мікрафон там, дзе слухаеце: прыкладна за 20 секунд ён выраўняе затрымкі і гучнасць калонак. Ён можа трымаць іх у такт і падчас музыкі."
-      },
-      "de": {
-        "title": "Im Takt, nach Gehör",
-        "text": "Stellen Sie ein Mikrofon dorthin, wo Sie zuhören: In rund 20 Sekunden gleicht es Verzögerung und Lautstärke der Lautsprecher ab. Auf Wunsch hält es sie auch während der Musik im Takt."
-      },
-      "es": {
-        "title": "Al compás, de oído",
-        "text": "Pon un micrófono donde escuchas: en unos 20 segundos iguala los retardos y volúmenes de los altavoces. También puede mantenerlos al compás mientras suena la música."
-      },
-      "fr": {
-        "title": "En mesure, à l'oreille",
-        "text": "Placez un micro là où vous écoutez : en une vingtaine de secondes, il accorde les retards et les volumes des enceintes. Il peut aussi les garder en mesure pendant la musique."
-      },
-      "it": {
-        "title": "A tempo, a orecchio",
-        "text": "Metti un microfono dove ascolti: in circa 20 secondi allinea ritardi e volumi degli altoparlanti. Può anche tenerli a tempo mentre suona la musica."
-      },
-      "pt": {
-        "title": "A compasso, de ouvido",
-        "text": "Ponha um microfone onde costuma ouvir: em cerca de 20 segundos acerta os atrasos e os volumes das colunas. Também pode mantê-las a compasso enquanto a música toca."
-      },
-      "ru": {
-        "title": "В такт, на слух",
-        "text": "Поставьте микрофон там, где слушаете: примерно за 20 секунд он выровняет задержки и громкость колонок. Он может держать их в такт и во время музыки."
       }
     },
     "queue-edit": {
