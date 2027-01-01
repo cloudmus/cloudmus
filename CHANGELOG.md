@@ -1,3 +1,29 @@
+# 1.0.0 (2027-01-01)
+
+- **Web remote**: control the player from the browser of any phone or computer on your network, with nothing to install. Turn it on in the settings and show the QR code: guests play, skip, search and change the queue. Your playlists and likes aren't shown, and a guest can be disconnected or blocked
+- **Surround sound from your phones**: devices with the remote open play the sound too, in step with the player and from track to track without a gap. Give each a place in the room, as in a 5.1 system: front, center, rear, subwoofer or a stereo side. A microphone evens out their delays and volumes, and can keep them in step while the music plays
+- Edit the queue: move a track by dragging it or with Alt+Up/Alt+Down, remove it with a swipe, from its menu or with Delete; the playlist itself stays as it was. After a restart the queue can be edited at once
+- What's New: animated slides about a release after an update, in the update offer and on the About page
+- Android: music from a USB drive plugged into a car head unit or a phone, and from memory cards: each comes up as a playlist with its folders. And a file picker of the app's own, for head units that have none
+- Holiday mood: from December 20 to January 31 snow falls on the cover, in time with the music, and comes down at a click; can be turned off in the settings
+- Album pages show the description and links, such as Wikipedia. Protocol 2.7: an album's `links`
+- Desktop: a middle click on a cover or an artist's photo shows it large
+- Protocol 2.6: removable volumes in the host's media library, `fileExtensions` of a `path` setting
+- A track found in the search plays next in the queue instead of replacing it, and with shuffle on the lists show the order tracks will play in
+- A radio started from a track keeps that track, which plays on without a break
+- The full-screen cover changes with the track
+- A disliked track is removed from the cache
+- Services you aren't signed in to, or have switched off, are no longer checked or shown as unreachable
+- About: updates, What's New and the introduction are in one place
+- YouTube Music: tracks play through the "confirm you're not a bot" check, and streams with the account no longer fail or take up to 40 seconds
+- macOS: fix a crash when headphones or another audio device are connected or disconnected
+- Android: fix a crash on coming back to the app, hanging on the start screen after it was swiped away, and errors on open pages when the system had unloaded the player
+- Android: fix Device music taking too long to open, or not opening, with many folders, and remove the empty folders deleted tracks leave behind
+- Android: a swipe no longer turns switches in the settings or reaches the list under a dialog or a message
+- Linux: fix stutter with EasyEffects when the system's volume widget opens or closes
+- Search opened from a list's filter no longer shows the previous results, and the filter is cleared
+- The bitrate is shown for tracks whose service doesn't tell it
+
 # 0.8.0 (2026-12-13)
 
 - Android: the first release of CloudMus for phones and car head units, as an APK (arm64, Android 8 and later) attached to releases. It has the desktop's sources, radio, search, downloads and offline playback, takes local music from the device, works with Android Auto and system equalizers, and updates itself. On a device whose built-in browser is too old to sign in, sign in with a phone or with the separate CloudMus Sign-in app (`-signin.apk`)
