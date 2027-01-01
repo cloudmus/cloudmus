@@ -505,7 +505,8 @@ void reportRemote(App::MobileCore& core)
 {
     const auto& remote = core.remoteControl();
     JNIEnv* env = Android::Jni::env();
-    env->CallStaticVoidMethod(bridgeClass, onRemoteMethod, jboolean(remote.enabled()), jint(remote.clients()));
+    env->CallStaticVoidMethod(bridgeClass, onRemoteMethod, jboolean(remote.enabled()), jint(remote.clients()),
+        jboolean(remote.resting()));
     Android::Jni::checkException(env, "CoreBridge.onRemote");
 }
 
@@ -682,6 +683,7 @@ void runCore(QString filesDir, QString cacheDir, QString libraryDir, QString nat
     auto remote = [&core] { reportRemote(core); };
     QObject::connect(&core.remoteControl(), &ViewModel::RemoteControl::enabledChanged, &core, remote);
     QObject::connect(&core.remoteControl(), &ViewModel::RemoteControl::clientsChanged, &core, remote);
+    QObject::connect(&core.remoteControl(), &ViewModel::RemoteControl::restingChanged, &core, remote);
     core.settings().onAutoplayChanged = [](bool enabled) {
         JNIEnv* env = Android::Jni::env();
         env->CallStaticVoidMethod(bridgeClass, onAutoplayMethod, jboolean(enabled));
@@ -809,7 +811,7 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*)
         bridgeClass, "onSignIn", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V");
     onListeningMethod = env->GetStaticMethodID(
         bridgeClass, "onListening", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V");
-    onRemoteMethod = env->GetStaticMethodID(bridgeClass, "onRemote", "(ZI)V");
+    onRemoteMethod = env->GetStaticMethodID(bridgeClass, "onRemote", "(ZIZ)V");
     mediaVolumeMethod = env->GetStaticMethodID(bridgeClass, "mediaVolume", "()I");
     setMediaVolumeMethod = env->GetStaticMethodID(bridgeClass, "setMediaVolume", "(I)V");
     deviceInfoMethod = env->GetStaticMethodID(bridgeClass, "deviceInfo", "()Ljava/lang/String;");

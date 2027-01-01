@@ -78,6 +78,18 @@ volume before starting playback.
    (`kPositionSaveIntervalMs`, `ActivePlaylist.cpp`). Saving less often would
    restore it less exactly after a sudden power cut, a car's for one.
 
+## Paused with a guest's page open
+
+Found 2026-12-31, fixed since. A phone paused at night with a guest's page still
+open lost 707 mAh in 3.5 hours: the `:playback` process kept one core fully busy
+(3 h 30 min of CPU time), under a wake lock. Two causes:
+
+- mpv's `ao_audiotrack` looped without waiting when paused with
+  `audio-stream-silence` (`packaging/mpv/patches/android`).
+- Any open page held the wake lock, the Wi-Fi lock and the output for as long as
+  it stayed open. Now the remote rests after 10 minutes with nothing going on
+  ([`../android.md`](../android.md), "Web remote").
+
 ## Not verified
 
 - **Minimizing from the About page or the welcome panel.** There the core also

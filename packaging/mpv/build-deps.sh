@@ -282,6 +282,12 @@ build_libplacebo() {
 }
 
 build_mpv() {
+    local fix
+    if [[ $target == android-* ]]; then
+        for fix in "$here"/patches/android/*.patch; do
+            patch -d "$1" -p1 -i "$fix"
+        done
+    fi
     if [[ $target == macos ]]; then
         # Core Audio calls utils-mac.c, normally built only with Cocoa,
         # which would pull in Swift and video output. Keep the original fix.
@@ -291,7 +297,6 @@ build_mpv() {
         # From mpv 0.42.0: an output that failed to open left its device
         # listener behind, and the next device change crashed in it. Drop
         # them when mpv is updated.
-        local fix
         for fix in "$here"/patches/macos/*.patch; do
             patch -d "$1" -p1 -i "$fix"
         done

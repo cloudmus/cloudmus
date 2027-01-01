@@ -27,6 +27,9 @@ using Kind = Handles::Item::Kind;
 using Playback::RepeatMode;
 
 constexpr int kPositionIntervalMs = 5000;
+// How long after the last sound or request the remote rests. Long enough for a
+// break, short enough for a page forgotten overnight to cost nothing.
+constexpr int kRestAfterMs = 10 * 60 * 1000;
 constexpr int kCoverTimeoutMs = 20000;
 constexpr int kMaxTelemetryBytes = 8 * 1024;
 constexpr int kQualityTimeoutMs = 1000;
@@ -269,6 +272,9 @@ Api::Api(App::Core& core, QObject* parent)
     connect(&speakers_.syncCheck(), &SyncCheck::statusChanged, this, &Api::syncCheckChanged);
     connect(&speakers_.syncCheck(), &SyncCheck::levelChanged, this, &Api::syncCheckLevelChanged);
     connect(&speakers_, &Speakers::testedChanged, this, &Api::testedSpeakersChanged);
+    restTimer_.setSingleShot(true);
+    restTimer_.setInterval(kRestAfterMs);
+    connect(&restTimer_, &QTimer::timeout, this, [this] { setResting(true); });
     speakers_.setFormat(core_.settings().webRemoteSpeakerFormat());
     speakers_.setOwnTrim(core_.settings().webRemoteSpeakerTrim());
     connect(&speakers_, &Speakers::ownTrimChanged, this, [this](int percent) {
@@ -294,6 +300,7 @@ Api::Api(App::Core& core, QObject* parent)
     };
     connect(&nowPlaying, &ViewModel::NowPlaying::trackChanged, this, immediatePlayer);
     connect(&nowPlaying, &ViewModel::NowPlaying::playingChanged, this, playerChanged);
+    connect(&nowPlaying, &ViewModel::NowPlaying::playingChanged, this, &Api::stayAwake);
     connect(&nowPlaying, &ViewModel::NowPlaying::loadingChanged, this, playerChanged);
     connect(&nowPlaying, &ViewModel::NowPlaying::playModesChanged, this, playerChanged);
     connect(&nowPlaying, &ViewModel::NowPlaying::volumeChanged, this, playerChanged);
@@ -320,6 +327,42 @@ Api::Api(App::Core& core, QObject* parent)
         if (!core_.playback().hasQueue())
             queueChanged();
     });
+    stayAwake();
+}
+
+void Api::stayAwake()
+{
+    setResting(false);
+    if (core_.nowPlaying().playing())
+        restTimer_.stop();
+    else
+        restTimer_.start();
+}
+
+void Api::setRestAfter(int ms)
+{
+    restTimer_.setInterval(ms);
+    stayAwake();
+}
+
+void Api::setResting(bool resting)
+{
+    if (std::exchange(resting_, resting) == resting)
+        return;
+    speakers_.setResting(resting);
+    emit restingChanged();
+}
+
+void Api::testSpeaker(const QString& clientId)
+{
+    stayAwake();
+    speakers_.test(clientId);
+}
+
+void Api::startCalibration(const QString& microphone)
+{
+    stayAwake();
+    speakers_.startCalibration(microphone);
 }
 
 QVariantList Api::speakerMembers() const
@@ -1553,6 +1596,7 @@ void Api::handle(Exchange* exchange)
             error(exchange, 405, QStringLiteral("method"));
             return;
         }
+        stayAwake();
         const auto body = QJsonDocument::fromJson(request.body);
         const QPointer<Api> self(this);
         const QPointer<Exchange> pending(exchange);
@@ -1619,6 +1663,7 @@ void Api::handle(Exchange* exchange)
             error(exchange, 400, QStringLiteral("request"));
         }
     } else if (search) {
+        stayAwake();
         this->search(exchange);
     } else {
         const QString handle = path.mid(prefix.size());

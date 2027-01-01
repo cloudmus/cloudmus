@@ -80,7 +80,6 @@ public final class PlaybackService extends MediaLibraryService {
     private PendingIntent openScreen;
     private boolean autoplayed;
     private boolean openFirst;
-    private boolean remoteOn;
     private RemoteHost remoteHost;
     // On a car's screen through Android Auto: the buttons are the car's then
     // (see buttons()).
@@ -99,9 +98,10 @@ public final class PlaybackService extends MediaLibraryService {
         player = new CorePlayer(this, getMainLooper());
         CoreBridge.setListener(player);
         CoreBridge.setStopHandler(() -> new android.os.Handler(getMainLooper()).post(() -> close("stopped in the app")));
-        remoteHost = new RemoteHost(this);
+        remoteHost = new RemoteHost(this, this::remoteAwakeChanged);
         android.os.Handler mainHandler = new android.os.Handler(getMainLooper());
-        CoreBridge.setRemoteListener((enabled, clients) -> mainHandler.post(() -> updateRemote(enabled, clients)));
+        CoreBridge.setRemoteListener((enabled, clients, resting) ->
+            mainHandler.post(() -> updateRemote(enabled, clients, resting)));
         Intent open = new Intent(this, MainActivity.class);
         openScreen = PendingIntent.getActivity(this, 0, open,
             PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
@@ -320,39 +320,51 @@ public final class PlaybackService extends MediaLibraryService {
         stopSelf();
     }
 
-    private void updateRemote(boolean enabled, int clients) {
-        boolean changed = enabled != remoteOn;
-        remoteOn = enabled;
-        if (remoteHost != null)
-            remoteHost.update(enabled, clients);
-        if (changed && session != null) {
-            try {
-                onUpdateNotification(session, false);
-            } catch (IllegalStateException error) {
-                CmLog.w(TAG, "notification update for web remote: " + error.getMessage());
-            }
+    private void updateRemote(boolean enabled, int clients, boolean resting) {
+        if (remoteHost == null)
+            return;
+        boolean before = remoteHost.awake();
+        remoteHost.update(enabled, clients, resting);
+        if (remoteHost.awake() != before)
+            remoteAwakeChanged();
+    }
+
+    private void remoteAwakeChanged() {
+        CmLog.i(TAG, "web remote awake: " + remoteAwake());
+        if (session == null)
+            return;
+        try {
+            onUpdateNotification(session, player.getPlayWhenReady());
+        } catch (IllegalStateException error) {
+            CmLog.w(TAG, "notification update for web remote: " + error.getMessage());
         }
+    }
+
+    private boolean remoteAwake() {
+        return remoteHost != null && remoteHost.awake();
     }
 
     @Override
     public void onUpdateNotification(MediaSession session, boolean startInForegroundRequired) {
         CmLog.i(TAG, "notification update, foreground " + startInForegroundRequired + ", playing "
                 + session.getPlayer().getPlayWhenReady() + ", items " + session.getPlayer().getMediaItemCount()
-                + ", remote " + remoteOn);
-        super.onUpdateNotification(session, startInForegroundRequired || remoteOn);
+                + ", remote awake " + remoteAwake());
+        super.onUpdateNotification(session, startInForegroundRequired || remoteAwake());
     }
 
     @Override
     public void onTaskRemoved(Intent rootIntent) {
-        // The UI was swiped away; the music goes on. Without playback or the
-        // web remote there is nothing to keep the service for.
-        CmLog.i(TAG, "task removed, playing: " + player.getPlayWhenReady() + ", remote: " + remoteOn);
+        // The UI was swiped away; the music goes on. Without playback or
+        // someone at the web remote there is nothing to keep the service for:
+        // that the remote is on isn't enough, or a swipe wouldn't end it.
+        boolean remoteInUse = remoteHost != null && remoteHost.inUse();
+        CmLog.i(TAG, "task removed, playing: " + player.getPlayWhenReady() + ", remote in use: " + remoteInUse);
         try {
             CoreBridge.nativeViewsGone();
         } catch (UnsatisfiedLinkError noCore) {
             CmLog.i(TAG, "no core to tell");
         }
-        if (!player.getPlayWhenReady() && !remoteOn)
+        if (!player.getPlayWhenReady() && !remoteInUse)
             stopSelf();
     }
 

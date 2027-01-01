@@ -119,7 +119,7 @@ The script builds libmpv 0.41 and FFmpeg 8.1 from the shared source pins in
 `packaging/mpv/sources.txt`, using NDK r26b and API 26. Each ABI has its own
 prefix, `build-android/mpv-<abi>`, with downloaded sources and dependency
 stamps; reruns skip completed dependencies. Delete the prefixes after changing
-source pins or build options (CI keys them on `packaging/mpv/**`). Only
+source pins, patches or build options (CI keys them on `packaging/mpv/**`). Only
 `libmpv.so` is shared: FFmpeg, dav1d, mbedTLS and the subtitle/render dependencies
 are static inside it. It uses Qt's existing `libc++_shared.so`.
 
@@ -601,13 +601,19 @@ Objects (`RemoteSettingsPage.qml`, under Settings → Remote and speakers).
   `ConnectivityManager.NetworkCallback` that posts `refreshAddresses()` to the
   core thread on network changes; the settings page also refreshes every 5 s
   while open.
-- **Process and locks**: `CoreBridge.onRemote()` reports `enabled` and the open
-  client count to `PlaybackService`. While enabled, `PlaybackService` stays in
-  the foreground even when paused (`onUpdateNotification`) and doesn't stop on
-  `onTaskRemoved()`. While any client page is open (`clients > 0`), `RemoteHost`
-  holds a partial wake lock and a Wi-Fi lock (`WIFI_MODE_FULL_LOW_LATENCY` on
-  API 29+, `WIFI_MODE_FULL_HIGH_PERF` on API 26–28), releasing both when clients
-  drop to 0 or the remote is turned off.
+- **Process and locks**: `CoreBridge.onRemote()` reports `enabled`, the open
+  client count and `resting` to `PlaybackService`. While the remote is awake
+  (`RemoteHost.awake()`), `PlaybackService` stays in the foreground even when
+  paused (`onUpdateNotification`). While any client page is open too
+  (`RemoteHost.inUse()`), `RemoteHost` holds a partial wake lock and a Wi-Fi lock
+  (`WIFI_MODE_FULL_LOW_LATENCY` on API 29+, `WIFI_MODE_FULL_HIGH_PERF` on API
+  26–28), and swiping the app away while paused (`onTaskRemoved()`) doesn't end
+  the service. With no page open it does, and the remote goes with it.
+- **Rest**: the remote is awake while it's enabled, until it rests
+  (`WebRemote::Api::resting()`: 10 minutes with nothing playing and nothing
+  asked for). On external power it stays awake anyway. Resting on battery, the
+  locks are released and the service leaves the foreground, so Android may stop
+  it, and the remote with it, until the app is opened or played again.
 - **Volume**: `RemoteControl::setVolumeControl()` reads and sets Android's
   `AudioManager.STREAM_MUSIC` scaled to 0–100 (returning -1 when
   `isVolumeFixed()`). When Android returns -1, the web remote reads and sets

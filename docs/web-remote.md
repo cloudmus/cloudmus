@@ -14,7 +14,8 @@ is in `core/`, as `WebRemote::` (`core/src/WebRemote/`) with
 - Mobile: Settings → Remote and speakers (`RemoteSettingsPage.qml`), and connected
   guests at the bottom-left of the player hero (`RemoteGuestsStrip.qml`); on
   Android the service stays in the foreground while it's on, and holds a Wi-Fi
-  lock while a page is open (`docs/android.md`, "Web remote").
+  lock while a page is open, until the remote rests (`docs/android.md`, "Web
+  remote").
 
 Both settings pages show the switch, the QR code and link of the address shown
 (`RemoteControl::shownLink`, with a copy button), "Another network", how many
@@ -88,7 +89,13 @@ track loads) and the end of the queue: an endless silent file stands behind
 every track and in place of a stopped one, for mpv closes its output as soon
 as it has nothing to play. Reopening it would give a Bluetooth speaker another
 delay than the one it was tuned with. The last guest leaving restores ordinary
-output behavior; until then a paused phone keeps its audio hardware awake.
+output behavior. So does the remote's rest (`Api::resting()`): after 10 minutes
+with nothing playing, and no one searching or pressing anything, the output is
+let go while the guests stay members, and it's kept running again from the next
+such action or the music. What an open page sends by itself doesn't count.
+Until then a paused phone keeps its audio hardware awake. mpv's `ao_audiotrack`
+needs our patch for this (`packaging/mpv/patches/android`): without it a pause
+wrote no silence and kept a processor core busy.
 A guest's page keeps its own output open too, by a constant too low to hear:
 Chrome closes one after 30 s of pure silence.
 
@@ -348,8 +355,9 @@ the screen. The phone's own volume stays as it is.
 permission and listens with the screen off too, by a foreground service of the
 microphone type (`MicrophoneService`), with a notification. Android lets such a
 service start only while the app is on the screen. So it runs from the moment a
-speaker has joined, through a guest's absence of up to ten minutes, and is made up
-for at the next check with the app open; until then the line under the switch asks
+speaker has joined until ten seconds after the last one has gone, enough for a
+page to be opened anew, or until the remote rests. Later it's made up for at the
+next check with the app open; until then the line under the switch asks
 to open CloudMus.
 
 The page's part: the speaker button in its player opens a sheet with the switch,
