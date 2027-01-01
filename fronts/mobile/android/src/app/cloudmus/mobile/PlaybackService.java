@@ -354,15 +354,17 @@ public final class PlaybackService extends MediaLibraryService {
 
     @Override
     public void onTaskRemoved(Intent rootIntent) {
-        // The UI was swiped away; the music goes on. Without playback or an
-        // awake web remote there is nothing to keep the service for.
-        CmLog.i(TAG, "task removed, playing: " + player.getPlayWhenReady() + ", remote awake: " + remoteAwake());
+        // The UI was swiped away; the music goes on. Without playback or
+        // someone at the web remote there is nothing to keep the service for:
+        // that the remote is on isn't enough, or a swipe wouldn't end it.
+        boolean remoteInUse = remoteHost != null && remoteHost.inUse();
+        CmLog.i(TAG, "task removed, playing: " + player.getPlayWhenReady() + ", remote in use: " + remoteInUse);
         try {
             CoreBridge.nativeViewsGone();
         } catch (UnsatisfiedLinkError noCore) {
             CmLog.i(TAG, "no core to tell");
         }
-        if (!player.getPlayWhenReady() && !remoteAwake())
+        if (!player.getPlayWhenReady() && !remoteInUse)
             stopSelf();
     }
 

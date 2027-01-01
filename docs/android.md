@@ -604,10 +604,11 @@ Objects (`RemoteSettingsPage.qml`, under Settings → Remote and speakers).
 - **Process and locks**: `CoreBridge.onRemote()` reports `enabled`, the open
   client count and `resting` to `PlaybackService`. While the remote is awake
   (`RemoteHost.awake()`), `PlaybackService` stays in the foreground even when
-  paused (`onUpdateNotification`) and doesn't stop on `onTaskRemoved()`. While
-  any client page is open too (`clients > 0`), `RemoteHost` holds a partial wake
-  lock and a Wi-Fi lock (`WIFI_MODE_FULL_LOW_LATENCY` on API 29+,
-  `WIFI_MODE_FULL_HIGH_PERF` on API 26–28).
+  paused (`onUpdateNotification`). While any client page is open too
+  (`RemoteHost.inUse()`), `RemoteHost` holds a partial wake lock and a Wi-Fi lock
+  (`WIFI_MODE_FULL_LOW_LATENCY` on API 29+, `WIFI_MODE_FULL_HIGH_PERF` on API
+  26–28), and swiping the app away while paused (`onTaskRemoved()`) doesn't end
+  the service. With no page open it does, and the remote goes with it.
 - **Rest**: the remote is awake while it's enabled, until it rests
   (`WebRemote::Api::resting()`: 10 minutes with nothing playing and nothing
   asked for). On external power it stays awake anyway. Resting on battery, the

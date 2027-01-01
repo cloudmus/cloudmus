@@ -66,6 +66,11 @@ final class RemoteHost {
         return enabled && (!resting || powered);
     }
 
+    // Somebody has its page open, and it isn't resting.
+    boolean inUse() {
+        return awake() && clients > 0;
+    }
+
     void update(boolean enabled, int clients, boolean resting) {
         this.clients = clients;
         this.resting = resting;
@@ -82,7 +87,7 @@ final class RemoteHost {
                 unregisterPower();
             }
         }
-        updateLocks(awake() && clients > 0);
+        updateLocks(inUse());
     }
 
     private void setPowered(boolean powered) {
@@ -92,7 +97,7 @@ final class RemoteHost {
         this.powered = powered;
         if (awake() == before)
             return;
-        updateLocks(awake() && clients > 0);
+        updateLocks(inUse());
         awakeChanged.run();
     }
 
