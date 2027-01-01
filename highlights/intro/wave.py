@@ -4,6 +4,7 @@ import math
 
 from lib import app
 from lib.lottie import Scene, keys, loop
+from lib.parts import spreading
 
 STEP = 1600
 COVERS = 6
@@ -23,8 +24,7 @@ def scene() -> Scene:
     s = Scene(DURATION)
     back = s.layer()
     for i in range(3):
-        ring = back.group(y=-40, scale=loop(lambda p, o=i / 3: 0.42 + 0.58 * ((p + o) % 1), 4800, 12),
-                          opacity=loop(lambda p, o=i / 3: 0.55 * math.sin(math.pi * ((p + o) % 1)), 4800, 12))
+        ring = back.group(y=-40, **spreading(DURATION, 4800, i / 3, peak=0.55, steps=12))
         ring.circle(0, 0, 274, stroke="#FFFFFF", width=2.5)
 
     # The middle one last, over its neighbours: they don't overlap by much.

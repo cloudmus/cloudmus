@@ -29,6 +29,41 @@ def floating(amplitude: float, period_ms: float = 3200, steps: int = 16) -> Loop
     return loop(lambda p: -amplitude * math.cos(2.0 * math.pi * p), period_ms, steps)
 
 
+def spreading(
+    duration_ms: int, period_ms: int, shift: float = 0.0, *, start: float = 0.42, peak: float = 0.9, steps: int = 10
+) -> dict[str, Keys]:
+    """A ring's ``scale`` and ``opacity`` as it spreads over and over, ``shift`` of a period ahead.
+
+    It goes back to the start unseen: a ``loop()`` would show it shrink on
+    the way from its last sample to the first.
+    """
+    frame = 1000 / 60
+    scale: list[tuple] = []
+    opacity: list[tuple] = []
+
+    def add(t: float, phase: float, *easing: str) -> None:
+        scale.append((t, start + (1 - start) * phase, *easing))
+        opacity.append((t, peak * math.sin(math.pi * phase) if 0 < phase < 1 else 0.0))
+
+    add(0, shift)
+    for period in range(duration_ms // period_ms + 1):
+        for step in range(steps + 1):
+            t = (period + step / steps - shift) * period_ms
+            if not 0 < t < duration_ms:
+                continue
+            if step == 0:
+                add(t + frame, 0.0, "hold")
+            else:
+                add(t, step / steps)
+    # It ends as it began.
+    if shift:
+        add(duration_ms, shift)
+    else:
+        add(duration_ms - frame, 1.0)
+        add(duration_ms, 0.0, "hold")
+    return {"scale": keys(*scale), "opacity": keys(*opacity)}
+
+
 def glass_panel(
     g: Group,
     x: Any,

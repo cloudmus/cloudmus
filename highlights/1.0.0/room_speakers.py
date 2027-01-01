@@ -4,6 +4,7 @@ import math
 
 from lib import app
 from lib.lottie import Group, Scene, keys, loop
+from lib.parts import spreading
 
 SEED = "CloudMus · Room"
 
@@ -36,10 +37,7 @@ def _waves(g: Group, x: float, y: float, colour: str, since: int, size: float = 
     on = keys((0, 0), (since, 0), (since + 300, 1), (OUT - 200, 1), (OUT + 100, 0), (DURATION, 0)) if since else 1
     way = g.group(x=x, y=y, rotation=turn, opacity=on)
     for shift in (0.0, 0.5):
-        wave = way.group(
-            scale=loop(lambda p, s=shift: 0.42 + 0.58 * ((p + s) % 1), 2 * BEAT, 10),
-            opacity=loop(lambda p, s=shift: 0.9 * math.sin(math.pi * ((p + s) % 1)), 2 * BEAT, 10),
-        )
+        wave = way.group(**spreading(DURATION, 2 * BEAT, shift))
         wave.arc(0, 0, 2 * size, -wide, wide, stroke=colour, width=3.5)
 
 

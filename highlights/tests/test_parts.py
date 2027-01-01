@@ -4,7 +4,7 @@ import pytest
 
 from lib import app
 from lib.lottie import Scene, keys
-from lib.parts import badge, floating, glass_panel, pointer, tap_ripple
+from lib.parts import badge, floating, glass_panel, pointer, spreading, tap_ripple
 
 
 def test_parts_go_together() -> None:
@@ -31,3 +31,15 @@ def test_the_app_is_drawn_for_any_track(track: int) -> None:
     app.mini_player(g, 196, 350, 66, track)
     app.hand(g, 0, keys((0, 0), (1600, 9), (3200, 0)))
     s.check()
+
+
+@pytest.mark.parametrize("shift", [0.0, 1 / 3, 0.5])
+def test_a_spreading_ring_goes_back_unseen(shift: float) -> None:
+    ring = spreading(4800, 1600, shift)
+    scale, opacity = ring["scale"].keyframes, ring["opacity"].keyframes
+    shrinks = [i for i, (a, b) in enumerate(zip(scale, scale[1:])) if b.value < a.value]
+    assert len(shrinks) == 3
+    for i in shrinks:
+        assert scale[i + 1].easing == "hold"
+        assert opacity[i].value == opacity[i + 1].value == 0
+    Scene(4800).layer().group(**ring).circle(0, 0, 10, fill="#FFFFFF")
