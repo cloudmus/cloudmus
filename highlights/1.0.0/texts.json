@@ -119,35 +119,35 @@
     "usb-music": {
       "en": {
         "title": "Your USB drive, in your car",
-        "text": "Plug a drive into the car, and it comes up on the screen with its folders: pick a track and go. A drive or a memory card in a phone works the same way."
+        "text": "Plug a drive into the car, and it comes up under Local Folder with its folders: press Play and go. A drive or a memory card in a phone works the same way."
       },
       "be": {
         "title": "Ваша флэшка ў машыне",
-        "text": "Устаўце флэшку ў машыне, і яна з'явіцца на экране са сваімі папкамі: выбірайце трэк і едзьце. Гэтак жа працуе флэшка або карта памяці ў тэлефоне."
+        "text": "Устаўце флэшку ў машыне, і яна з'явіцца ў крыніцы «Файлы» са сваімі папкамі: націсніце Play і едзьце. Гэтак жа працуе флэшка або карта памяці ў тэлефоне."
       },
       "de": {
         "title": "Ihr USB-Stick im Auto",
-        "text": "Stecken Sie einen Stick im Auto ein, und er erscheint mit seinen Ordnern auf dem Bildschirm: Titel wählen und los. Mit Stick oder Speicherkarte am Handy geht es genauso."
+        "text": "Stecken Sie einen Stick im Auto ein, und er erscheint unter „Dateien“ mit seinen Ordnern: Play drücken und los. Mit Stick oder Speicherkarte am Handy geht es genauso."
       },
       "es": {
         "title": "Tu memoria USB, en el coche",
-        "text": "Conecta una memoria USB en el coche y aparecerá en la pantalla con sus carpetas: elige una pista y en marcha. En el móvil funciona igual, también con tarjetas."
+        "text": "Conecta una memoria USB en el coche y aparecerá en «Archivos» con sus carpetas: pulsa Play y en marcha. En el móvil funciona igual, también con tarjetas."
       },
       "fr": {
         "title": "Votre clé USB, en voiture",
-        "text": "Branchez une clé dans la voiture : elle apparaît à l'écran avec ses dossiers. Choisissez un titre et en route. Sur un téléphone, une clé ou une carte mémoire marche de même."
+        "text": "Branchez une clé dans la voiture : elle apparaît dans « Fichiers » avec ses dossiers. Appuyez sur Play et en route. Sur un téléphone, une clé ou une carte mémoire marche de même."
       },
       "it": {
         "title": "La tua chiavetta USB, in auto",
-        "text": "Collega una chiavetta in auto e comparirà sullo schermo con le sue cartelle: scegli un brano e parti. Sul telefono funziona allo stesso modo, anche con una scheda di memoria."
+        "text": "Collega una chiavetta in auto e comparirà in «File» con le sue cartelle: premi Play e parti. Sul telefono funziona allo stesso modo, anche con una scheda di memoria."
       },
       "pt": {
         "title": "A sua pen USB, no carro",
-        "text": "Ligue uma pen no carro e aparece no ecrã com as suas pastas: escolha uma faixa e siga viagem. No telemóvel funciona da mesma forma, também com cartões de memória."
+        "text": "Ligue uma pen no carro e aparece em «Ficheiros» com as suas pastas: carregue em Play e siga viagem. No telemóvel funciona da mesma forma, também com cartões de memória."
       },
       "ru": {
         "title": "Ваша флешка в машине",
-        "text": "Вставьте флешку в машине, и она появится на экране со своими папками: выбирайте трек и поехали. Так же работает флешка или карта памяти в телефоне."
+        "text": "Вставьте флешку в машине, и она появится в источнике «Файлы» со своими папками: нажмите Play и поехали. Так же работает флешка или карта памяти в телефоне."
       }
     }
   }

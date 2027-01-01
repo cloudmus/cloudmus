@@ -1,4 +1,4 @@
-"""A USB drive goes into a car's dashboard: it comes up on the head unit's screen, opens and plays."""
+"""A USB drive goes into a car's dashboard: it comes up in the Library, opens and plays."""
 
 from lib import app
 from lib.lottie import Group, Linear, Scene, keys
@@ -8,13 +8,21 @@ SEED = "CloudMus · USB"
 
 DURATION = 8000
 PLUGGED, SHOWN, TAP, OPEN = 1200, 1500, 3000, 3200
-PICK, PLAYS = 4600, 4800
-OUT, RESET = 6900, 7300
-# The head unit's screen: the player at its left, the list at its right.
+PICK, PLAYS, OUT = 4700, 4900, 6900
+# The Library goes back to having no drive while the player covers it.
+RESET = 6200
+# The head unit's screen.
 X, Y, W, H = -150, -160, 300, 172
-HERO = 116
-LIST_X, LIST_Y, LIST_W = X + HERO, Y + 24, W - HERO
-ROW = 29.6
+# The Library: the sources at its left, then the picked one's playlists.
+SOURCES_W = 54
+LIST_X, LIST_W = X + SOURCES_W, W - SOURCES_W
+LIST_Y, ENTRY = Y + 42, 26
+# The drive's place, after the music folder.
+DRIVE = 1
+# The drive's page: its header, its folders, its tracks.
+BAR, LINE = 38, 26.8
+# The main screen: the player at its left, the queue at its right.
+HERO, ROW = 116, 29.6
 # The socket, under the vents.
 SOCKET = 103
 METAL, EDGE = "#8B8682", "#B9B3AD"
@@ -58,24 +66,95 @@ def _screen(g: Group) -> None:
     g.rect(X, Y, W, H, fill=app.SURFACE0)
 
 
-def _player(g: Group, track: int) -> None:
-    app.aura(g, X, Y, HERO, H, track)
+def _tile(g: Group, x: float, y: float, side: float, icon: str, colours: tuple[str, str]) -> None:
+    """A cover made up for what has none: its icon on a gradient."""
+    g.rect(x, y, side, side, radius=side * 0.2, fill=Linear(x, y, x + side, y + side, [(0, colours[0]), (1, colours[1])]))
+    g.icon(icon, x + side / 2, y + side / 2, side * 0.66, fill="#FFFFFF")
+
+
+DRIVE_COLOURS = ("#FF8A5C", "#C23A3A")
+
+
+def _entry(g: Group, x: float, y: float, w: float, h: float, icon: str, colours: tuple[str, str], title: float, more: float,
+           mark: str) -> None:
+    """A playlist or a folder, ``mark`` at its end."""
+    side = h - 7
+    _tile(g, x + 9, y + 3.5, side, icon, colours)
+    left, cy = x + 9 + side + 9, y + h / 2
+    g.rect(left, cy - 7.5, title, 5.5, radius=2.75, fill=app.INK)
+    g.rect(left, cy + 2.5, more, 4.5, radius=2.25, fill=app.INK3)
+    g.icon(mark, x + w - 15, cy, 11, fill=app.INK2)
+
+
+def _library(s: Scene) -> None:
+    g = s.layer()
+    g.rect(X, Y, W, H, fill=app.SURFACE0)
+    g.rect(X, Y, SOURCES_W, H, fill=app.SURFACE1)
+    g.icon("arrow_back", X + 14, Y + 14, 12, fill=app.INK)
+    for i, (name, _) in enumerate(app.SOURCES):
+        y, picked = Y + 28 + i * 24, name == "local-folder"
+        if picked:
+            g.rect(X, y, SOURCES_W, 24, fill=app.SURFACE3)
+            g.rect(X + SOURCES_W - 2, y, 2, 24, fill=app.ACCENT)
+        colour = app.ACCENT if picked else app.INK
+        g.icon(name, X + 14, y + 12, 12, fill=colour)
+        g.rect(X + 25, y + 9.5, (20, 22, 16)[i], 5, radius=2.5, fill=app.INK)
+    for i, name in enumerate(("search", "history", "tune")):
+        g.icon(name, X + 12 + i * 15, Y + H - 13, 10, fill=app.INK2)
+    g.icon("local-folder", LIST_X + 17, Y + 15, 14, fill=app.ACCENT)
+    g.rect(LIST_X + 30, Y + 11.5, 46, 7, radius=3.5, fill=app.INK)
+    g.icon("more_vert", X + W - 15, Y + 15, 12, fill=app.INK2)
+    g.rect(LIST_X + 10, Y + 31, 74, 4, radius=2, fill=app.INK3)
+
+    # The drive's row comes in after the first, and the rest make way.
+    room = s.layer(clip=(LIST_X, LIST_Y - 2, LIST_W, H - 40, 0))
+    down = room.group(y=keys((0, 0), (SHOWN, 0), (SHOWN + 400, ENTRY, "in_out_cubic"), (RESET, ENTRY), (RESET + 1, 0), (DURATION, 0)))
+    for i, (icon, colours, title, more) in enumerate((
+            ("folder", ("#D9952F", "#8A4B1E"), 62, 40), ("file_download", ("#3E63D8", "#1B2350"), 84, 50),
+            ("playlist_play", ("#25A08D", "#0F3B3D"), 54, 36), ("playlist_play", ("#8F86E8", "#4A2F8A"), 72, 44),
+            ("playlist_play", ("#6FB04A", "#1D3A1E"), 60, 38))):
+        _entry(room if i < DRIVE else down, LIST_X, LIST_Y + i * ENTRY, LIST_W, ENTRY, icon,
+               colours, title, more, "star_border")
+    fresh = room.group(
+        x=keys((0, -40), (SHOWN + 150, -40), (SHOWN + 550, 0, "out_cubic"), (RESET, 0), (RESET + 1, -40), (DURATION, -40)),
+        opacity=keys((0, 0), (SHOWN + 150, 0), (SHOWN + 450, 1), (RESET, 1), (RESET + 1, 0), (DURATION, 0)))
+    y = LIST_Y + DRIVE * ENTRY
+    # Lit as it comes, for the eye to find it.
+    fresh.rect(LIST_X + 4, y, LIST_W - 8, ENTRY, radius=6, fill=(app.ACCENT, keys(
+        (0, 0.35), (SHOWN + 900, 0.35), (SHOWN + 1400, 0), (RESET + 1, 0), (RESET + 2, 0.35), (DURATION, 0.35))))
+    _entry(fresh, LIST_X, y, LIST_W, ENTRY, "usb_drive", DRIVE_COLOURS, 76, 52, "star_border")
+
+
+def _drive_page(g: Group) -> None:
+    g.rect(X, Y, W, H, fill=app.SURFACE0)
+    g.rect(X, Y, W, BAR, fill=Linear(X, Y, X + W, Y + BAR, [(0, "#B5432F"), (0.5, "#4A1A16"), (1, "#8A3A2A")]))
+    g.icon("arrow_back", X + 13, Y + BAR / 2, 12, fill="#FFFFFF")
+    _tile(g, X + 26, Y + 5, 28, "usb_drive", DRIVE_COLOURS)
+    g.rect(X + 62, Y + 9, 72, 7, radius=3.5, fill="#FFFFFF")
+    g.rect(X + 62, Y + 21, 44, 5, radius=2.5, fill=("#FFFFFF", 0.6))
+    g.circle(X + W - 22, Y + BAR / 2, 27, fill=app.ACCENT)
+    g.icon("play_arrow", X + W - 22, Y + BAR / 2, 18, fill=app.ON_ACCENT)
+    for i, (title, more) in enumerate(((70, 34), (52, 30))):
+        _entry(g, X, Y + BAR + i * LINE, W, LINE, "folder", ("#D9952F", "#8A4B1E"), title, more, "chevron_right")
+    for i, track in enumerate((3, 4, 2)):
+        app.row(g, X, Y + BAR + (2 + i) * LINE, W, LINE, track)
+
+
+def _main(g: Group) -> None:
+    g.rect(X, Y, W, H, fill=app.SURFACE0)
+    app.aura(g, X, Y, HERO, H, 3)
     cx, side = X + HERO / 2, 74
-    app.cover(g, cx - side / 2, Y + 15, side, track, 8)
+    app.cover(g, cx - side / 2, Y + 15, side, 3, 8)
     g.rect(cx - 35, Y + 101, 70, 6.5, radius=3.25, fill="#FFFFFF")
     g.rect(cx - 22, Y + 113, 44, 5, radius=2.5, fill=("#FFFFFF", 0.6))
-    app.seek(g, cx - 42, Y + 130, 84, 0.3)
+    app.seek(g, cx - 42, Y + 130, 84, 0.06)
     app.controls(g, cx, Y + 151, 25, 29)
-
-
-def _entry(g: Group, y: float, icon: str, colour: str, title: float, more: float, lit: bool = False) -> None:
-    """A playlist or a folder."""
-    if lit:
-        g.rect(LIST_X, y, LIST_W, ROW, fill=app.SURFACE3)
-    g.rect(LIST_X + 8, y + 4, 21.6, 21.6, radius=5, fill=colour)
-    g.icon(icon, LIST_X + 18.8, y + ROW / 2, 15, fill="#FFFFFF")
-    g.rect(LIST_X + 39, y + 8, title, 5.5, radius=2.75, fill=app.INK)
-    g.rect(LIST_X + 39, y + 18, more, 4.5, radius=2.25, fill=app.INK3)
+    left = X + HERO
+    g.rect(left + 10, Y + 9, 62, 6, radius=3, fill=app.INK)
+    g.icon("search", X + W - 32, Y + 12, 12, fill=app.INK2)
+    g.icon("more_vert", X + W - 14, Y + 12, 12, fill=app.INK2)
+    for i, track in enumerate((3, 4, 2, 6, 1)):
+        app.row(g, left, Y + 24 + i * ROW, W - HERO, ROW, track, current=i == 0, grip=True)
 
 
 def _drive(g: Group) -> None:
@@ -93,56 +172,28 @@ def phone() -> Scene:
     _dashboard(s.layer())
     # Within the dashboard.
     _wheel(s.layer(clip=(-173, -129, 346, 300, 25)))
-    g = s.layer()
-    _screen(g)
-    _player(g, 0)
+    _screen(s.layer())
+    _library(s)
+    _drive_page(s.layer(opacity=_between(OPEN, PLAYS + 400)))
+    _main(s.layer(opacity=_between(PLAYS, OUT, 350)))
 
     # What's past the socket's edge is inside it.
     drive = s.layer(clip=(-40, SOCKET, 80, 180 - SOCKET, 0), opacity=keys(
-        (0, 0), (150, 0), (400, 1), (RESET, 1), (RESET + 350, 0), (DURATION, 0)))
+        (0, 0), (150, 0), (400, 1), (OUT + 400, 1), (OUT + 750, 0), (DURATION, 0)))
     _drive(drive.group(y=keys(
         (0, SOCKET + 40), (450, SOCKET + 40), (PLUGGED, SOCKET - 14, "in_out_cubic"), (OUT + 50, SOCKET - 14),
-        (RESET + 350, SOCKET + 40, "in_cubic"), (DURATION, SOCKET + 40))))
-
-    head = s.layer()
-    head.rect(LIST_X + 10, Y + 9, 56, 6, radius=3, fill=app.INK)
-    head.icon("search", X + W - 32, Y + 12, 12, fill=app.INK2)
-    head.icon("more_vert", X + W - 14, Y + 12, 12, fill=app.INK2)
-
-    room = (LIST_X, LIST_Y, LIST_W, H - 24, 0)
-    # The playlists: the drive's comes in on top and pushes the rest down.
-    lists = s.layer(clip=room, opacity=keys((0, 1), (OPEN, 1), (OPEN + 250, 0), (RESET, 0), (RESET + 300, 1), (DURATION, 1)))
-    down = lists.group(y=keys((0, 0), (SHOWN, 0), (SHOWN + 400, ROW, "in_out_cubic"), (RESET - 50, ROW), (RESET - 49, 0), (DURATION, 0)))
-    for i, (icon, colour, title, more) in enumerate((
-            ("favorite", "#C23A8F", 62, 40), ("radio", "#3E63D8", 84, 50), ("playlist_play", "#25A08D", 54, 36),
-            ("playlist_play", "#8F86E8", 72, 44), ("playlist_play", "#6FB04A", 60, 38))):
-        _entry(down, LIST_Y + i * ROW, icon, colour, title, more)
-    fresh = lists.group(
-        x=keys((0, -40), (SHOWN + 150, -40), (SHOWN + 550, 0, "out_cubic"), (RESET - 50, 0), (RESET - 49, -40), (DURATION, -40)),
-        opacity=keys((0, 0), (SHOWN + 150, 0), (SHOWN + 450, 1), (RESET - 50, 1), (RESET - 49, 0), (DURATION, 0)))
-    _entry(fresh, LIST_Y, "usb_drive", app.ACCENT, 76, 48, lit=True)
-
-    # What's on it: its folders, then tracks.
-    inside = s.layer(clip=room, opacity=_between(OPEN + 100, OUT))
-    for i, (title, more) in enumerate(((70, 30), (52, 30))):
-        _entry(inside, LIST_Y + i * ROW, "folder", "#D9952F", title, more)
-    for i, track in enumerate((3, 4, 2)):
-        app.row(inside, LIST_X, LIST_Y + (2 + i) * ROW, LIST_W, ROW, track)
-    playing = s.layer(opacity=_between(PLAYS, OUT))
-    _player(playing, 4)
-    y = LIST_Y + 3 * ROW
-    playing.rect(LIST_X, y, LIST_W, ROW, fill=app.SURFACE0)
-    app.row(playing, LIST_X, y, LIST_W, ROW, 4, current=True)
+        (OUT + 750, SOCKET + 40, "in_cubic"), (DURATION, SOCKET + 40))))
 
     over = s.layer()
-    tx, ty1, ty2 = LIST_X + 112, LIST_Y + ROW / 2, LIST_Y + 3.5 * ROW
-    tap_ripple(over, tx, ty1, TAP, 50)
-    tap_ripple(over, tx, ty2, PICK, 50)
+    x1, y1 = LIST_X + 120, LIST_Y + (DRIVE + 0.5) * ENTRY
+    x2, y2 = X + W - 22, Y + BAR / 2
+    tap_ripple(over, x1, y1, TAP, 50)
+    tap_ripple(over, x2, y2, PICK, 50)
     hand = s.layer(opacity=keys((0, 0), (TAP - 900, 0), (TAP - 650, 1), (PICK + 500, 1), (PICK + 800, 0), (DURATION, 0)))
     app.hand(hand,
-             keys((0, tx + 40), (TAP - 900, tx + 40), (TAP - 100, tx, "in_out_cubic"), (PICK + 250, tx), (PICK + 850, tx + 40, "in_out_cubic"),
-                  (DURATION, tx + 40)),
-             keys((0, ty1 + 60), (TAP - 900, ty1 + 60), (TAP - 100, ty1, "in_out_cubic"), (TAP + 350, ty1), (PICK - 150, ty2, "in_out_cubic"),
-                  (PICK + 250, ty2), (PICK + 850, ty2 + 30, "in_out_cubic"), (PICK + 851, ty1 + 60), (DURATION, ty1 + 60)),
+             keys((0, x1 + 50), (TAP - 900, x1 + 50), (TAP - 100, x1, "in_out_cubic"), (TAP + 400, x1), (PICK - 150, x2, "in_out_cubic"),
+                  (PICK + 250, x2), (PICK + 850, x2 + 16, "in_out_cubic"), (PICK + 851, x1 + 50), (DURATION, x1 + 50)),
+             keys((0, y1 + 60), (TAP - 900, y1 + 60), (TAP - 100, y1, "in_out_cubic"), (TAP + 400, y1), (PICK - 150, y2, "in_out_cubic"),
+                  (PICK + 250, y2), (PICK + 850, y2 + 40, "in_out_cubic"), (PICK + 851, y1 + 60), (DURATION, y1 + 60)),
              0.85)
     return s
