@@ -14,8 +14,10 @@
 #ifdef Q_OS_MACOS
 #include <CoreAudio/CoreAudio.h>
 #elif defined(Q_OS_WIN)
-#include <cfgmgr32.h>
+// Before cfgmgr32.h, which is built on its types.
 #include <windows.h>
+
+#include <cfgmgr32.h>
 #endif
 
 #define MA_NO_DECODING
