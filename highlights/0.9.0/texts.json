@@ -1,93 +1,50 @@
 {
   "order": [
-    "queue-reorder",
-    "queue-remove",
+    "queue-edit",
     "web-remote",
     "room-speakers"
   ],
   "slides": {
-    "queue-reorder": {
+    "queue-edit": {
       "en": {
         "title": "Your queue, your order",
-        "text": "Drag a track in the list to where it should play. Alt+Up and Alt+Down move it from the keyboard.",
-        "textPhone": "Hold a track by the grip at its right and drag it to where it should play."
+        "text": "Drag a track to where it should play, or remove it from its menu or with the Delete key. Your playlist stays as it was.",
+        "textPhone": "Drag a track by the grip at its right to where it should play, or swipe it aside to remove it. Your playlist stays as it was."
       },
       "be": {
         "title": "Чарга ў вашым парадку",
-        "text": "Перацягніце трэк у спісе туды, дзе ён павінен прагучаць. З клавіятуры яго рухаюць Alt+Уверх і Alt+Уніз.",
-        "textPhone": "Вазьміце трэк за ручку справа і перацягніце туды, дзе ён павінен прагучаць."
+        "text": "Перацягніце трэк туды, дзе ён павінен прагучаць, або прыбярыце яго праз меню ці клавішай Delete. Плэйліст застанецца ранейшым.",
+        "textPhone": "Перацягніце трэк за ручку справа туды, дзе ён павінен прагучаць, або змахніце ўбок, каб прыбраць. Плэйліст застанецца ранейшым."
       },
       "de": {
         "title": "Ihre Warteschlange, Ihre Reihenfolge",
-        "text": "Ziehen Sie einen Titel in der Liste an die gewünschte Stelle. Mit der Tastatur geht es über Alt+Auf und Alt+Ab.",
-        "textPhone": "Fassen Sie einen Titel am Griff rechts und ziehen Sie ihn an die gewünschte Stelle."
+        "text": "Ziehen Sie einen Titel an die gewünschte Stelle oder entfernen Sie ihn über sein Menü oder mit der Entf-Taste. Die Playlist bleibt, wie sie war.",
+        "textPhone": "Ziehen Sie einen Titel am Griff rechts an die gewünschte Stelle oder wischen Sie ihn zur Seite, um ihn zu entfernen. Die Playlist bleibt, wie sie war."
       },
       "es": {
         "title": "Tu cola, en tu orden",
-        "text": "Arrastra una pista de la lista al lugar donde deba sonar. Con el teclado se mueve con Alt+Arriba y Alt+Abajo.",
-        "textPhone": "Agarra una pista por el tirador de la derecha y arrástrala al lugar donde deba sonar."
+        "text": "Arrastra una pista al lugar donde deba sonar, o quítala desde su menú o con la tecla Supr. Tu lista queda como estaba.",
+        "textPhone": "Arrastra una pista por el tirador de la derecha al lugar donde deba sonar, o deslízala hacia un lado para quitarla. Tu lista queda como estaba."
       },
       "fr": {
         "title": "Votre file, dans votre ordre",
-        "text": "Faites glisser un titre de la liste à l'endroit voulu. Au clavier, Alt+Haut et Alt+Bas le déplacent.",
-        "textPhone": "Saisissez un titre par la poignée à droite et faites-le glisser à l'endroit voulu."
+        "text": "Faites glisser un titre à l'endroit voulu, ou retirez-le depuis son menu ou avec la touche Suppr. Votre playlist reste intacte.",
+        "textPhone": "Faites glisser un titre par la poignée à droite à l'endroit voulu, ou balayez-le sur le côté pour le retirer. Votre playlist reste intacte."
       },
       "it": {
         "title": "La tua coda, nel tuo ordine",
-        "text": "Trascina un brano dell'elenco nel punto in cui deve suonare. Da tastiera si sposta con Alt+Su e Alt+Giù.",
-        "textPhone": "Afferra un brano dalla maniglia a destra e trascinalo nel punto in cui deve suonare."
+        "text": "Trascina un brano nel punto in cui deve suonare, o rimuovilo dal suo menu o con il tasto Canc. La playlist resta com'era.",
+        "textPhone": "Trascina un brano dalla maniglia a destra nel punto in cui deve suonare, o scorrilo di lato per rimuoverlo. La playlist resta com'era."
       },
       "pt": {
         "title": "A sua fila, na sua ordem",
-        "text": "Arraste uma faixa da lista para o lugar onde deve tocar. No teclado, Alt+Cima e Alt+Baixo movem-na.",
-        "textPhone": "Segure uma faixa pela pega à direita e arraste-a para o lugar onde deve tocar."
+        "text": "Arraste uma faixa para o lugar onde deve tocar, ou remova-a pelo menu ou com a tecla Delete. A sua playlist fica como estava.",
+        "textPhone": "Arraste uma faixa pela pega à direita para o lugar onde deve tocar, ou deslize-a para o lado para a remover. A sua playlist fica como estava."
       },
       "ru": {
         "title": "Очередь в вашем порядке",
-        "text": "Перетащите трек в списке туда, где он должен прозвучать. С клавиатуры его двигают Alt+Вверх и Alt+Вниз.",
-        "textPhone": "Возьмите трек за ручку справа и перетащите туда, где он должен прозвучать."
-      }
-    },
-    "queue-remove": {
-      "en": {
-        "title": "Not in the mood? Out of the queue",
-        "text": "Remove a track from its menu or with the Delete key. It leaves the queue only: your playlist stays as it was.",
-        "textPhone": "Swipe a track aside and it's gone. It leaves the queue only: your playlist stays as it was."
-      },
-      "be": {
-        "title": "Не пад настрой? Прэч з чаргі",
-        "text": "Прыбярыце трэк праз меню або клавішай Delete. Ён знікне толькі з чаргі: плэйліст застанецца ранейшым.",
-        "textPhone": "Змахніце трэк убок, і яго няма. Ён знікне толькі з чаргі: плэйліст застанецца ранейшым."
-      },
-      "de": {
-        "title": "Passt gerade nicht? Raus damit",
-        "text": "Entfernen Sie einen Titel über sein Menü oder mit der Entf-Taste. Er verlässt nur die Warteschlange, die Playlist bleibt, wie sie war.",
-        "textPhone": "Wischen Sie einen Titel zur Seite, und er ist weg. Er verlässt nur die Warteschlange, die Playlist bleibt, wie sie war."
-      },
-      "es": {
-        "title": "¿No te apetece? Fuera de la cola",
-        "text": "Quita una pista desde su menú o con la tecla Supr. Solo sale de la cola: tu lista queda como estaba.",
-        "textPhone": "Desliza una pista hacia un lado y desaparece. Solo sale de la cola: tu lista queda como estaba."
-      },
-      "fr": {
-        "title": "Pas d'humeur ? Hors de la file",
-        "text": "Retirez un titre depuis son menu ou avec la touche Suppr. Il ne quitte que la file : votre playlist reste intacte.",
-        "textPhone": "Balayez un titre sur le côté et il disparaît. Il ne quitte que la file : votre playlist reste intacte."
-      },
-      "it": {
-        "title": "Non è il momento? Fuori dalla coda",
-        "text": "Rimuovi un brano dal suo menu o con il tasto Canc. Esce solo dalla coda: la playlist resta com'era.",
-        "textPhone": "Scorri un brano di lato e sparisce. Esce solo dalla coda: la playlist resta com'era."
-      },
-      "pt": {
-        "title": "Não apetece? Fora da fila",
-        "text": "Remova uma faixa pelo menu ou com a tecla Delete. Só sai da fila: a sua playlist fica como estava.",
-        "textPhone": "Deslize uma faixa para o lado e ela desaparece. Só sai da fila: a sua playlist fica como estava."
-      },
-      "ru": {
-        "title": "Не под настроение? Вон из очереди",
-        "text": "Уберите трек через меню или клавишей Delete. Он исчезнет только из очереди: плейлист останется прежним.",
-        "textPhone": "Смахните трек в сторону, и его нет. Он исчезнет только из очереди: плейлист останется прежним."
+        "text": "Перетащите трек туда, где он должен прозвучать, или уберите его через меню либо клавишей Delete. Плейлист останется прежним.",
+        "textPhone": "Перетащите трек за ручку справа туда, где он должен прозвучать, или смахните в сторону, чтобы убрать. Плейлист останется прежним."
       }
     },
     "web-remote": {

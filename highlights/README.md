@@ -12,16 +12,16 @@ slide (replace dashes `-` in the slide ID with underscores `_` in the filename):
 ```
 highlights/0.9.0/
   texts.json
-  queue_reorder.py
+  queue_edit.py
 ```
 
 ### `texts.json`
 
 ```json
 {
-  "order": ["queue-reorder"],
+  "order": ["queue-edit"],
   "slides": {
-    "queue-reorder": {
+    "queue-edit": {
       "en": {
         "title": "Reorder the queue",
         "text": "Drag tracks or move them with the keyboard.",
