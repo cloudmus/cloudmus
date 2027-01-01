@@ -85,7 +85,7 @@ class ReleaseDialogsTest : public QObject {
     Q_OBJECT
 
 private:
-    // Offered at 0.8.0, the notes and the slides of 0.9.0 with it.
+    // Offered at 0.8.0, the notes and the slides of 1.0.0 with it.
     static void offer(App::DesktopCore& core)
     {
         QSignalSpy offered(&core.updateScreen(), &ViewModel::UpdateScreen::offered);
@@ -132,7 +132,7 @@ private slots:
             if (page == deck->pageCount() - 1) {
                 QVERIFY(slidesSeen());
                 QTRY_VERIFY(notes->isVisibleTo(deck));
-                QCOMPARE(core.settings().highlightsSeenVersion(), QStringLiteral("0.9.0"));
+                QCOMPARE(core.settings().highlightsSeenVersion(), QStringLiteral("1.0.0"));
             }
         }
         // Back to the first, and the notes are gone from view.
@@ -224,7 +224,7 @@ private slots:
     {
         App::DesktopCore core;
         ReleaseSite site;
-        site.use(core, QStringLiteral("0.9.0"));
+        site.use(core, QStringLiteral("1.0.0"));
         core.translator().setLanguage(QStringLiteral("en"));
         QSignalSpy steps(&core.highlightsScreen(), &ViewModel::HighlightsScreen::stepTaken);
         core.highlightsScreen().show();
@@ -277,7 +277,7 @@ private slots:
     {
         App::DesktopCore core;
         ReleaseSite site;
-        site.use(core, QStringLiteral("0.9.0"));
+        site.use(core, QStringLiteral("1.0.0"));
         core.translator().setLanguage(QStringLiteral("en"));
         core.highlightsScreen().show();
         Held<Ui::WhatsNewDialog> held(core.highlightsScreen());
@@ -302,7 +302,7 @@ private slots:
         App::DesktopCore core;
         ReleaseSite site;
         site.withoutSlides();
-        site.use(core, QStringLiteral("0.9.0"));
+        site.use(core, QStringLiteral("1.0.0"));
         QSignalSpy steps(&core.highlightsScreen(), &ViewModel::HighlightsScreen::stepTaken);
         core.highlightsScreen().show();
         Held<Ui::WhatsNewDialog> held(core.highlightsScreen());
@@ -369,7 +369,7 @@ private slots:
 #ifndef Q_OS_MACOS
         auto* update = host.window()->findChild<QAction*>(QStringLiteral("updatesAction"));
         QVERIFY(update->isVisible());
-        QVERIFY(update->text().contains(QStringLiteral("0.9.0")));
+        QVERIFY(update->text().contains(QStringLiteral("1.0.0")));
         update->trigger();
         QTRY_VERIFY(updateOf(host) != nullptr && updateOf(host)->isVisible());
         updateOf(host)->reject();
@@ -380,7 +380,7 @@ private slots:
         whatsNewOf(host)->reject();
         QTRY_VERIFY(!whatsNewOf(host));
         inAbout([](Ui::AboutDialog& about) {
-            QVERIFY(button(&about, "aboutUpdates")->text().contains(QStringLiteral("0.9.0")));
+            QVERIFY(button(&about, "aboutUpdates")->text().contains(QStringLiteral("1.0.0")));
             button(&about, "aboutUpdates")->click();
         });
         QTRY_VERIFY(updateOf(host) != nullptr && updateOf(host)->isVisible());
@@ -390,7 +390,7 @@ private slots:
     {
         App::DesktopCore core;
         ReleaseSite site;
-        site.use(core, QStringLiteral("0.9.0"));
+        site.use(core, QStringLiteral("1.0.0"));
         Ui::WindowHost host(core);
         Ui::UpdateFlow flow(core.updateScreen(), core.highlightsScreen(), host, core.analytics());
 
@@ -418,9 +418,9 @@ private slots:
     void whatsNewAndAnOfferAreNeverOnTopOfEachOther()
     {
         App::DesktopCore core;
-        // 0.9.0 is what's new; 0.9.1 is what's offered.
-        ReleaseSite site(QStringLiteral("0.9.0"), QStringLiteral("0.9.1"));
-        site.use(core, QStringLiteral("0.9.0"));
+        // 1.0.0 is what's new; a made-up later version is what's offered.
+        ReleaseSite site(QStringLiteral("1.0.0"), QStringLiteral("9.9.9"));
+        site.use(core, QStringLiteral("1.0.0"));
         Ui::WindowHost host(core);
         Ui::UpdateFlow flow(core.updateScreen(), core.highlightsScreen(), host, core.analytics());
         host.show();
@@ -452,8 +452,8 @@ private slots:
     void theDialogsComeBackAfterANewWindowAtTheirPage()
     {
         App::DesktopCore core;
-        ReleaseSite site(QStringLiteral("0.9.0"), QStringLiteral("0.9.1"));
-        site.use(core, QStringLiteral("0.9.0"));
+        ReleaseSite site(QStringLiteral("1.0.0"), QStringLiteral("9.9.9"));
+        site.use(core, QStringLiteral("1.0.0"));
         Ui::WindowHost host(core);
         Ui::UpdateFlow flow(core.updateScreen(), core.highlightsScreen(), host, core.analytics());
         host.show();
@@ -493,7 +493,7 @@ private slots:
         Theme::applyGlobalStyleSheet(*qApp);
         const QString language = qEnvironmentVariable("CLOUDMUS_SHOTS_LANGUAGE", QStringLiteral("de"));
         App::DesktopCore core;
-        ReleaseSite site(QStringLiteral("0.9.0"), QStringLiteral("0.9.1"));
+        ReleaseSite site(QStringLiteral("1.0.0"), QStringLiteral("9.9.9"));
         core.translator().setLanguage(QStringLiteral("en"));
 
         const auto shoot = [&](QDialog& dialog, Ui::LottieSlideDeck* deck, const QString& name) {
@@ -532,8 +532,8 @@ private slots:
                 }
                 core.updateScreen().close();
 
-                // What's new, at 0.9.0.
-                site.use(core, QStringLiteral("0.9.0"));
+                // What's new, at 1.0.0.
+                site.use(core, QStringLiteral("1.0.0"));
                 core.highlightsScreen().show();
                 {
                     Held<Ui::WhatsNewDialog> held(core.highlightsScreen());
@@ -550,7 +550,7 @@ private slots:
                 core.highlightsScreen().close();
             }
             // Without slides, as today's.
-            ReleaseSite bare(QStringLiteral("0.9.0"), QStringLiteral("0.9.1"));
+            ReleaseSite bare(QStringLiteral("1.0.0"), QStringLiteral("9.9.9"));
             bare.withoutSlides();
             bare.use(core, QStringLiteral("0.8.0"));
             offer(core);
@@ -562,7 +562,7 @@ private slots:
                 shoot(dialog, nullptr, QStringLiteral("update-%1-without-slides").arg(mode));
             }
             core.updateScreen().close();
-            bare.use(core, QStringLiteral("0.9.0"));
+            bare.use(core, QStringLiteral("1.0.0"));
             core.highlightsScreen().show();
             {
                 Held<Ui::WhatsNewDialog> held(core.highlightsScreen());
@@ -575,7 +575,7 @@ private slots:
             core.highlightsScreen().close();
 
             // While it loads, and when there's nothing to show.
-            bare.use(core, QStringLiteral("0.9.0"));
+            bare.use(core, QStringLiteral("1.0.0"));
             core.highlightsScreen().show();
             {
                 Held<Ui::WhatsNewDialog> held(core.highlightsScreen());

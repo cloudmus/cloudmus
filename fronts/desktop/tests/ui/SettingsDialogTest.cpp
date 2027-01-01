@@ -14,6 +14,7 @@
 #include "CoverArtCache.h"
 #include "Downloads.h"
 #include "FakeBackend.h"
+#include "Fonts.h"
 #include "Languages.h"
 #include "Messages.h"
 #include "PlaybackController.h"
@@ -253,6 +254,8 @@ private slots:
     void theRemotePagesTitleFitsTheSidebar()
     {
         QFETCH(QString, code);
+        // In the app's own font: the system's may be wider.
+        Theme::registerApplicationFonts();
         I18n::Catalog catalog;
         if (code != QLatin1String("en"))
             QVERIFY(catalog.load(QStringLiteral("cloudmus_%1.qm").arg(code), QStringLiteral(":/i18n")));

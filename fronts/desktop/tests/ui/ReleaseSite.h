@@ -24,7 +24,7 @@ namespace Tests {
 class ReleaseSite {
 public:
     // `offered`: the newest release, when it's a later one than the slides'.
-    explicit ReleaseSite(const QString& version = QStringLiteral("0.9.0"), const QString& offered = QString())
+    explicit ReleaseSite(const QString& version = QStringLiteral("1.0.0"), const QString& offered = QString())
     {
         QFile texts(QStringLiteral(CLOUDMUS_HIGHLIGHTS_DIR "/%1/texts.json").arg(version));
         QVERIFY2(texts.open(QIODevice::ReadOnly), "highlights/<version>/texts.json");
