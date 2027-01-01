@@ -118,36 +118,36 @@
     },
     "usb-music": {
       "en": {
-        "title": "Music from a USB drive",
-        "text": "Plug in a drive or a memory card, and it comes up in the list with its folders. Take it out, and your favorites will be back with it next time."
+        "title": "Your USB drive, in your car",
+        "text": "Plug a drive into the car, and it comes up on the screen with its folders: pick a track and go. A drive or a memory card in a phone works the same way."
       },
       "be": {
-        "title": "Музыка з флэшкі",
-        "text": "Устаўце флэшку або карту памяці, і яна з'явіцца ў спісе са сваімі папкамі. Выміце яе, і абранае вернецца разам з ёй наступным разам."
+        "title": "Ваша флэшка ў машыне",
+        "text": "Устаўце флэшку ў машыне, і яна з'явіцца на экране са сваімі папкамі: выбірайце трэк і едзьце. Гэтак жа працуе флэшка або карта памяці ў тэлефоне."
       },
       "de": {
-        "title": "Musik vom USB-Stick",
-        "text": "Stecken Sie einen Stick oder eine Speicherkarte ein, und sie erscheint mit ihren Ordnern in der Liste. Ihre Favoriten sind beim nächsten Einstecken wieder da."
+        "title": "Ihr USB-Stick im Auto",
+        "text": "Stecken Sie einen Stick im Auto ein, und er erscheint mit seinen Ordnern auf dem Bildschirm: Titel wählen und los. Mit Stick oder Speicherkarte am Handy geht es genauso."
       },
       "es": {
-        "title": "Música desde un USB",
-        "text": "Conecta una memoria USB o una tarjeta y aparecerá en la lista con sus carpetas. Si la quitas, tus favoritos volverán con ella la próxima vez."
+        "title": "Tu memoria USB, en el coche",
+        "text": "Conecta una memoria USB en el coche y aparecerá en la pantalla con sus carpetas: elige una pista y en marcha. En el móvil funciona igual, también con tarjetas."
       },
       "fr": {
-        "title": "La musique d'une clé USB",
-        "text": "Branchez une clé ou une carte mémoire : elle apparaît dans la liste avec ses dossiers. Retirez-la, et vos favoris reviendront avec elle la prochaine fois."
+        "title": "Votre clé USB, en voiture",
+        "text": "Branchez une clé dans la voiture : elle apparaît à l'écran avec ses dossiers. Choisissez un titre et en route. Sur un téléphone, une clé ou une carte mémoire marche de même."
       },
       "it": {
-        "title": "Musica da una chiavetta USB",
-        "text": "Collega una chiavetta o una scheda di memoria e comparirà nell'elenco con le sue cartelle. Se la togli, i preferiti torneranno con lei la prossima volta."
+        "title": "La tua chiavetta USB, in auto",
+        "text": "Collega una chiavetta in auto e comparirà sullo schermo con le sue cartelle: scegli un brano e parti. Sul telefono funziona allo stesso modo, anche con una scheda di memoria."
       },
       "pt": {
-        "title": "Música de uma pen USB",
-        "text": "Ligue uma pen ou um cartão de memória e aparece na lista com as suas pastas. Se a retirar, os favoritos voltam com ela da próxima vez."
+        "title": "A sua pen USB, no carro",
+        "text": "Ligue uma pen no carro e aparece no ecrã com as suas pastas: escolha uma faixa e siga viagem. No telemóvel funciona da mesma forma, também com cartões de memória."
       },
       "ru": {
-        "title": "Музыка с флешки",
-        "text": "Вставьте флешку или карту памяти, и она появится в списке со своими папками. Выньте её, и избранное вернётся вместе с ней в следующий раз."
+        "title": "Ваша флешка в машине",
+        "text": "Вставьте флешку в машине, и она появится на экране со своими папками: выбирайте трек и поехали. Так же работает флешка или карта памяти в телефоне."
       }
     }
   }
