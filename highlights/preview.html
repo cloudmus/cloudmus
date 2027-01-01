@@ -206,7 +206,7 @@ const PREVIEW_DATA = __PREVIEW_DATA__;
     opt.textContent = code;
     langSelect.appendChild(opt);
   }
-  langSelect.value = langs.includes("en") ? "en" : langs[0];
+  langSelect.value = [navigator.language.slice(0, 2), "en", langs[0]].find((code) => langs.includes(code));
 
   let device = "computer";
   let paused = false;
@@ -248,15 +248,17 @@ const PREVIEW_DATA = __PREVIEW_DATA__;
         stage.className = "stage";
         card.appendChild(stage);
 
+        // One made for the other device only is shown all the same, and says so.
+        const only = slide.devices && !slide.devices.includes(device) ? slide.devices[0] : null;
+        const shownOn = only || device;
         let artKey = null;
         if (typeof slide.art === "string") {
           artKey = slide.art;
-        } else if (slide.art && slide.art[device]) {
-          artKey = slide.art[device];
+        } else if (slide.art && slide.art[shownOn]) {
+          artKey = slide.art[shownOn];
         }
 
-        const allowed = !slide.devices || slide.devices.includes(device);
-        const lottieData = allowed && artKey ? PREVIEW_DATA.animations[artKey] : null;
+        const lottieData = artKey ? PREVIEW_DATA.animations[artKey] : null;
 
         if (lottieData && window.lottie) {
           const box = document.createElement("div");
@@ -281,7 +283,7 @@ const PREVIEW_DATA = __PREVIEW_DATA__;
         } else {
           const msg = document.createElement("div");
           msg.className = "unavailable";
-          msg.textContent = lottieData ? "lottie-web unavailable" : `Not shown on ${device}`;
+          msg.textContent = lottieData ? "lottie-web unavailable" : "No picture";
           stage.appendChild(msg);
         }
 
@@ -291,7 +293,7 @@ const PREVIEW_DATA = __PREVIEW_DATA__;
         const idRow = document.createElement("div");
         idRow.className = "id-row";
         const idSpan = document.createElement("span");
-        idSpan.textContent = slide.id;
+        idSpan.textContent = only ? `${slide.id} · ${only} only` : slide.id;
         const seedSpan = document.createElement("span");
         seedSpan.textContent = slide.seed || "";
         idRow.appendChild(idSpan);
@@ -302,7 +304,7 @@ const PREVIEW_DATA = __PREVIEW_DATA__;
         titleEl.textContent = texts.title || "(missing title)";
 
         const bodyEl = document.createElement("p");
-        const textVal = (device === "phone" && texts.textPhone) ? texts.textPhone : texts.text;
+        const textVal = (shownOn === "phone" && texts.textPhone) ? texts.textPhone : texts.text;
         bodyEl.textContent = textVal || "(missing text)";
 
         meta.appendChild(idRow);
