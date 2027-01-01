@@ -10,7 +10,7 @@ Create `highlights/<x.y.z>/` with `texts.json` and one `<slide_id>.py` per
 slide (replace dashes `-` in the slide ID with underscores `_` in the filename):
 
 ```
-highlights/0.9.0/
+highlights/1.0.0/
   texts.json
   queue_edit.py
 ```
@@ -114,7 +114,7 @@ python3 highlights/build.py --intro-out core/resources/intro
 
 ```bash
 python3 highlights/build.py --out dist/highlights --preview
-python3 highlights/build.py --out dist/highlights --only 0.9.0
+python3 highlights/build.py --out dist/highlights --only 1.0.0
 python3 highlights/build.py --intro-out core/resources/intro
 ```
 

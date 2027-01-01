@@ -1,52 +1,12 @@
 {
   "order": [
-    "queue-edit",
     "web-remote",
-    "room-speakers"
+    "room-speakers",
+    "speaker-tuning",
+    "queue-edit",
+    "usb-music"
   ],
   "slides": {
-    "queue-edit": {
-      "en": {
-        "title": "Your queue, your order",
-        "text": "Drag a track to where it should play, or remove it from its menu or with the Delete key. Your playlist stays as it was.",
-        "textPhone": "Drag a track by the grip at its right to where it should play, or swipe it aside to remove it. Your playlist stays as it was."
-      },
-      "be": {
-        "title": "Чарга ў вашым парадку",
-        "text": "Перацягніце трэк туды, дзе ён павінен прагучаць, або прыбярыце яго праз меню ці клавішай Delete. Плэйліст застанецца ранейшым.",
-        "textPhone": "Перацягніце трэк за ручку справа туды, дзе ён павінен прагучаць, або змахніце ўбок, каб прыбраць. Плэйліст застанецца ранейшым."
-      },
-      "de": {
-        "title": "Ihre Warteschlange, Ihre Reihenfolge",
-        "text": "Ziehen Sie einen Titel an die gewünschte Stelle oder entfernen Sie ihn über sein Menü oder mit der Entf-Taste. Die Playlist bleibt, wie sie war.",
-        "textPhone": "Ziehen Sie einen Titel am Griff rechts an die gewünschte Stelle oder wischen Sie ihn zur Seite, um ihn zu entfernen. Die Playlist bleibt, wie sie war."
-      },
-      "es": {
-        "title": "Tu cola, en tu orden",
-        "text": "Arrastra una pista al lugar donde deba sonar, o quítala desde su menú o con la tecla Supr. Tu lista queda como estaba.",
-        "textPhone": "Arrastra una pista por el tirador de la derecha al lugar donde deba sonar, o deslízala hacia un lado para quitarla. Tu lista queda como estaba."
-      },
-      "fr": {
-        "title": "Votre file, dans votre ordre",
-        "text": "Faites glisser un titre à l'endroit voulu, ou retirez-le depuis son menu ou avec la touche Suppr. Votre playlist reste intacte.",
-        "textPhone": "Faites glisser un titre par la poignée à droite à l'endroit voulu, ou balayez-le sur le côté pour le retirer. Votre playlist reste intacte."
-      },
-      "it": {
-        "title": "La tua coda, nel tuo ordine",
-        "text": "Trascina un brano nel punto in cui deve suonare, o rimuovilo dal suo menu o con il tasto Canc. La playlist resta com'era.",
-        "textPhone": "Trascina un brano dalla maniglia a destra nel punto in cui deve suonare, o scorrilo di lato per rimuoverlo. La playlist resta com'era."
-      },
-      "pt": {
-        "title": "A sua fila, na sua ordem",
-        "text": "Arraste uma faixa para o lugar onde deve tocar, ou remova-a pelo menu ou com a tecla Delete. A sua playlist fica como estava.",
-        "textPhone": "Arraste uma faixa pela pega à direita para o lugar onde deve tocar, ou deslize-a para o lado para a remover. A sua playlist fica como estava."
-      },
-      "ru": {
-        "title": "Очередь в вашем порядке",
-        "text": "Перетащите трек туда, где он должен прозвучать, или уберите его через меню либо клавишей Delete. Плейлист останется прежним.",
-        "textPhone": "Перетащите трек за ручку справа туда, где он должен прозвучать, или смахните в сторону, чтобы убрать. Плейлист останется прежним."
-      }
-    },
     "web-remote": {
       "en": {
         "title": "A remote on any phone",
@@ -113,6 +73,116 @@
       "ru": {
         "title": "Объёмный звук из ваших телефонов",
         "text": "Подключите телефоны к пульту и расставьте по комнате: спереди, в центре, сзади, сабвуфер. Каждый играет свой канал, как в системе 5.1, а микрофон их подстроит."
+      }
+    },
+    "speaker-tuning": {
+      "en": {
+        "title": "In step, by ear",
+        "text": "Put a microphone where you listen: in about 20 seconds it evens out the speakers' delays and volumes. It can also keep them in step while the music plays."
+      },
+      "be": {
+        "title": "У адзін такт, на слых",
+        "text": "Пастаўце мікрафон там, дзе слухаеце: прыкладна за 20 секунд ён выраўняе затрымкі і гучнасць калонак. Ён можа трымаць іх у такт і падчас музыкі."
+      },
+      "de": {
+        "title": "Im Takt, nach Gehör",
+        "text": "Stellen Sie ein Mikrofon dorthin, wo Sie zuhören: In rund 20 Sekunden gleicht es Verzögerung und Lautstärke der Lautsprecher ab. Auf Wunsch hält es sie auch während der Musik im Takt."
+      },
+      "es": {
+        "title": "Al compás, de oído",
+        "text": "Pon un micrófono donde escuchas: en unos 20 segundos iguala los retardos y volúmenes de los altavoces. También puede mantenerlos al compás mientras suena la música."
+      },
+      "fr": {
+        "title": "En mesure, à l'oreille",
+        "text": "Placez un micro là où vous écoutez : en une vingtaine de secondes, il accorde les retards et les volumes des enceintes. Il peut aussi les garder en mesure pendant la musique."
+      },
+      "it": {
+        "title": "A tempo, a orecchio",
+        "text": "Metti un microfono dove ascolti: in circa 20 secondi allinea ritardi e volumi degli altoparlanti. Può anche tenerli a tempo mentre suona la musica."
+      },
+      "pt": {
+        "title": "A compasso, de ouvido",
+        "text": "Ponha um microfone onde costuma ouvir: em cerca de 20 segundos acerta os atrasos e os volumes das colunas. Também pode mantê-las a compasso enquanto a música toca."
+      },
+      "ru": {
+        "title": "В такт, на слух",
+        "text": "Поставьте микрофон там, где слушаете: примерно за 20 секунд он выровняет задержки и громкость колонок. Он может держать их в такт и во время музыки."
+      }
+    },
+    "queue-edit": {
+      "en": {
+        "title": "Your queue, your order",
+        "text": "Drag a track to where it should play, or remove it from its menu or with the Delete key. Your playlist stays as it was.",
+        "textPhone": "Drag a track by the grip at its right to where it should play, or swipe it aside to remove it. Your playlist stays as it was."
+      },
+      "be": {
+        "title": "Чарга ў вашым парадку",
+        "text": "Перацягніце трэк туды, дзе ён павінен прагучаць, або прыбярыце яго праз меню ці клавішай Delete. Плэйліст застанецца ранейшым.",
+        "textPhone": "Перацягніце трэк за ручку справа туды, дзе ён павінен прагучаць, або змахніце ўбок, каб прыбраць. Плэйліст застанецца ранейшым."
+      },
+      "de": {
+        "title": "Ihre Warteschlange, Ihre Reihenfolge",
+        "text": "Ziehen Sie einen Titel an die gewünschte Stelle oder entfernen Sie ihn über sein Menü oder mit der Entf-Taste. Die Playlist bleibt, wie sie war.",
+        "textPhone": "Ziehen Sie einen Titel am Griff rechts an die gewünschte Stelle oder wischen Sie ihn zur Seite, um ihn zu entfernen. Die Playlist bleibt, wie sie war."
+      },
+      "es": {
+        "title": "Tu cola, en tu orden",
+        "text": "Arrastra una pista al lugar donde deba sonar, o quítala desde su menú o con la tecla Supr. Tu lista queda como estaba.",
+        "textPhone": "Arrastra una pista por el tirador de la derecha al lugar donde deba sonar, o deslízala hacia un lado para quitarla. Tu lista queda como estaba."
+      },
+      "fr": {
+        "title": "Votre file, dans votre ordre",
+        "text": "Faites glisser un titre à l'endroit voulu, ou retirez-le depuis son menu ou avec la touche Suppr. Votre playlist reste intacte.",
+        "textPhone": "Faites glisser un titre par la poignée à droite à l'endroit voulu, ou balayez-le sur le côté pour le retirer. Votre playlist reste intacte."
+      },
+      "it": {
+        "title": "La tua coda, nel tuo ordine",
+        "text": "Trascina un brano nel punto in cui deve suonare, o rimuovilo dal suo menu o con il tasto Canc. La playlist resta com'era.",
+        "textPhone": "Trascina un brano dalla maniglia a destra nel punto in cui deve suonare, o scorrilo di lato per rimuoverlo. La playlist resta com'era."
+      },
+      "pt": {
+        "title": "A sua fila, na sua ordem",
+        "text": "Arraste uma faixa para o lugar onde deve tocar, ou remova-a pelo menu ou com a tecla Delete. A sua playlist fica como estava.",
+        "textPhone": "Arraste uma faixa pela pega à direita para o lugar onde deve tocar, ou deslize-a para o lado para a remover. A sua playlist fica como estava."
+      },
+      "ru": {
+        "title": "Очередь в вашем порядке",
+        "text": "Перетащите трек туда, где он должен прозвучать, или уберите его через меню либо клавишей Delete. Плейлист останется прежним.",
+        "textPhone": "Перетащите трек за ручку справа туда, где он должен прозвучать, или смахните в сторону, чтобы убрать. Плейлист останется прежним."
+      }
+    },
+    "usb-music": {
+      "en": {
+        "title": "Music from a USB drive",
+        "text": "Plug in a drive or a memory card, and it comes up in the list with its folders. Take it out, and your favorites will be back with it next time."
+      },
+      "be": {
+        "title": "Музыка з флэшкі",
+        "text": "Устаўце флэшку або карту памяці, і яна з'явіцца ў спісе са сваімі папкамі. Выміце яе, і абранае вернецца разам з ёй наступным разам."
+      },
+      "de": {
+        "title": "Musik vom USB-Stick",
+        "text": "Stecken Sie einen Stick oder eine Speicherkarte ein, und sie erscheint mit ihren Ordnern in der Liste. Ihre Favoriten sind beim nächsten Einstecken wieder da."
+      },
+      "es": {
+        "title": "Música desde un USB",
+        "text": "Conecta una memoria USB o una tarjeta y aparecerá en la lista con sus carpetas. Si la quitas, tus favoritos volverán con ella la próxima vez."
+      },
+      "fr": {
+        "title": "La musique d'une clé USB",
+        "text": "Branchez une clé ou une carte mémoire : elle apparaît dans la liste avec ses dossiers. Retirez-la, et vos favoris reviendront avec elle la prochaine fois."
+      },
+      "it": {
+        "title": "Musica da una chiavetta USB",
+        "text": "Collega una chiavetta o una scheda di memoria e comparirà nell'elenco con le sue cartelle. Se la togli, i preferiti torneranno con lei la prossima volta."
+      },
+      "pt": {
+        "title": "Música de uma pen USB",
+        "text": "Ligue uma pen ou um cartão de memória e aparece na lista com as suas pastas. Se a retirar, os favoritos voltam com ela da próxima vez."
+      },
+      "ru": {
+        "title": "Музыка с флешки",
+        "text": "Вставьте флешку или карту памяти, и она появится в списке со своими папками. Выньте её, и избранное вернётся вместе с ней в следующий раз."
       }
     }
   }
