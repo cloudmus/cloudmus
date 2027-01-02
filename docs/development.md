@@ -279,13 +279,27 @@ menu, as on macOS; Settings → Startup and tray can make it show the window ins
 pytest backends/                               # Python backends, from the repo root
 cargo test --locked --manifest-path backends/local-folder/Cargo.toml
 (cd fronts/tui && python -m pytest tests/ -q)   # TUI
-ctest --test-dir fronts/desktop/build                # Desktop front, with the core's tests
+ctest --test-dir fronts/desktop/build -j$(nproc)     # Desktop front, with the core's tests
 
 # Conformance suite: drives a real backend over the wire, validates against the schemas
 python -m rpc_common.testing.conformance python3 -m cloudmus_backend_yandex
 python -m rpc_common.testing.conformance backends/local-folder/target/debug/cloudmus-backend-local-folder
 python -m rpc_common.testing.conformance python3 -m cloudmus_backend_ytmusic
 ```
+
+`ctest -j` runs the Qt tests side by side, a class at a time, the longest
+classes in parts; each process has a throwaway home (`core/tests/TestRunner.h`),
+so they don't share settings. One class, or one test of it, by hand:
+
+```bash
+fronts/desktop/build/bin/cloudmus-core-tests --only SearchTest [function[:row]]
+```
+
+Without arguments a test binary runs everything it has, one after another.
+A new `XTest.cpp` needs its class `XTest` in the binary's `main.cpp`; ctest
+takes it from the file's name. Tests that wait for something watch for it
+(`QTRY_…`) rather than sleep; a pause for a screenshot belongs under the check
+for `CLOUDMUS_MOBILE_SHOTS`.
 
 The root `pyproject.toml` isn't a package: it only sets pytest's
 `--import-mode=importlib`, so same-named test files in different backends

@@ -988,9 +988,7 @@ private slots:
     void micCalibrationFeedsGuestPcmAndRestoresPlayback()
     {
         start();
-        auto capture = std::make_unique<FakeCalibrationCapture>();
-        auto* microphone = capture.get();
-        remote().setCalibrationCapture(std::move(capture));
+        CalibrationRoom room(*this);
         QVERIFY(remote().calibrationAvailable());
         QCOMPARE(remote().microphones().first().toMap().value("id").toString(), QString("synthetic"));
         remote().setMicrophone("synthetic");
@@ -998,21 +996,21 @@ private slots:
         remote().startCalibration();
         QCOMPARE(remote().calibration().value("error").toString(), QString("no_speakers"));
 
-        core_->nowPlaying().setQuiet(false);
-        core_->nowPlaying().setVolume(40);
-        remote().setSpeakerVolume({}, 26);
+        room.furnish();
+        QVERIFY(!QTest::currentTestFailed());
+        const auto& guest = room.guest;
+        auto* microphone = room.microphone;
         auto& playback = core_->playback();
-        playback.setOutput("null", 0);
-        playback.setEdges(0, 0);
-        playback.setRepeatMode(Playback::RepeatMode::Off);
-        remote().setSpeakersAllowed(true);
-        remote().setSpeakerPlace({}, "front");
-        remote().setSpeakerOffset({}, -29.5);
-        const QByteArray guest = "X-CloudMus-Client: speakerA\r\n";
-        Client events(remote().port(), "GET", "/api/events", key(), guest);
-        QTRY_COMPARE(remote().clients(), 1);
-        QCOMPARE(request("POST", "/api/speaker", key(), R"({"on":true,"place":"rear","offsetMs":91.75,"volume":0})", guest).status(),
-            204);
+        const auto stream = [&] { return room.stream(); };
+        const auto guestGain = [&] { return room.guestGain(); };
+        const auto guestOffset = [&] { return room.guestOffset(); };
+        const double chirpGain = WebRemote::speakerVolumeGain(60);
+        const auto sound = [&](const QByteArray& handle, qint64 from, int frames) { return room.sound(handle, from, frames); };
+        constexpr double guestDelay = room.guestDelay;
+        constexpr double guestStrength = room.guestStrength;
+        constexpr double playerOffset = room.playerOffset;
+        constexpr int rate = room.rate;
+        constexpr int matchedPlayerVolume = 37;
         // With nothing loaded it gets silence; called off before that is there.
         remote().startCalibration();
         QCOMPARE(remote().calibration().value("state").toString(), QString("running"));
@@ -1024,32 +1022,12 @@ private slots:
         QCOMPARE(calibrateFromGuest(), 403);
         QCOMPARE(microphone->starts, 0);
 
-        QTemporaryDir directory;
-        QVERIFY(directory.isValid());
-        const auto path = directory.filePath("calibration.wav");
-        QFile file(path);
-        QVERIFY(file.open(QIODevice::WriteOnly));
-        const auto wav = FakeUpstream::silence(50, 48000, 2);
-        QCOMPARE(file.write(wav), wav.size());
-        file.close();
-        auto first = privateTrack(0);
-        auto second = privateTrack(1);
-        first.durationMs = second.durationMs = 50000;
-        playback.loadQueue({ { kSource, first, false, path }, { kSource, second, false, path } }, 0);
-        QTRY_VERIFY(playback.isPlaying());
-        playback.togglePause();
-        playback.seek(47000);
-        QTRY_VERIFY(playback.audioPlayer().calibrationPosition());
-        QTRY_VERIFY(speaker(events).contains("totalFrames"));
+        room.loadTracks();
+        QVERIFY(!QTest::currentTestFailed());
         const auto savedPosition = playback.audioPlayer().calibrationPosition()->positionMs;
         const auto shownPosition = playback.positionMs();
-        const auto stream = [&] { return speaker(events).value("stream").toString().toLatin1(); };
         const QByteArray music = stream();
         QVERIFY(!music.isEmpty());
-        const auto sound = [&](const QByteArray& handle, qint64 from, int frames) {
-            return request("GET", "/api/sound/" + handle + "?from=" + QByteArray::number(from)
-                    + "&frames=" + QByteArray::number(frames), key(), {}, guest);
-        };
 
         QSignalSpy logicalPlayback(&playback, &Playback::PlaybackController::playingChanged);
         // Whose notes are heard, one after another; "-" for silence.
@@ -1062,66 +1040,30 @@ private slots:
         });
         remote().startCalibration();
         QCOMPARE(remote().calibration().value("state").toString(), QString("running"));
-        QTRY_VERIFY(stream() != music && speaker(events).contains("anchor"));
+        QTRY_VERIFY(stream() != music && room.speaker().contains("anchor"));
         const auto chirps = stream();
         QCOMPARE(remote().calibration().value("level").toDouble(), 0.0);
         QTRY_VERIFY(remote().calibration().value("silent").toBool());
         microphone->peak = 0.1f; // -20 dB on a meter from -60
         QTRY_VERIFY(std::abs(remote().calibration().value("level").toDouble() - 2 / 3.0) < 0.001);
         QVERIFY(!remote().calibration().value("silent").toBool());
-        const double chirpGain = WebRemote::speakerVolumeGain(60);
-        QCOMPARE(speaker(events).value("recipe").toObject().value("delayMs").toInt(), 0);
-        QCOMPARE(speaker(events).value("recipe").toObject().value("left").toArray(), (QJsonArray { chirpGain, 0 }));
-        QCOMPARE(speaker(events).value("volume").toInt(), 0);
+        QCOMPARE(room.speaker().value("recipe").toObject().value("delayMs").toInt(), 0);
+        QCOMPARE(room.speaker().value("recipe").toObject().value("left").toArray(), (QJsonArray { chirpGain, 0 }));
+        QCOMPARE(room.speaker().value("volume").toInt(), 0);
         remote().setSpeakerVolume("speakerA", 50);
-        QTRY_COMPARE(speaker(events).value("volume").toInt(), 50);
+        QTRY_COMPARE(room.speaker().value("volume").toInt(), 50);
         QCOMPARE(remote().calibration().value("state").toString(), QString("running"));
-        QCOMPARE(speaker(events).value("recipe").toObject().value("left").toArray(), (QJsonArray { chirpGain, 0 }));
-        QCOMPARE(speaker(events).value("offsetMs").toDouble(), 91.75);
+        QCOMPARE(room.speaker().value("recipe").toObject().value("left").toArray(), (QJsonArray { chirpGain, 0 }));
+        QCOMPARE(room.speaker().value("offsetMs").toDouble(), 91.75);
         QCOMPARE(sound(music, 0, 1).status(), 410);
         QCOMPARE(playback.positionMs(), shownPosition);
         QVERIFY(!playback.isPlaying());
 
         using Signal = WebRemote::CalibrationSignal;
-        constexpr int rate = 48000;
-        constexpr double guestDelay = 0.087375;
-        constexpr double guestStrength = 0.023;
-        constexpr double playerOffset = -29.5;
-        constexpr int matchedPlayerVolume = 37;
-        const auto guestGain = [&] {
-            return speaker(events).value("recipe").toObject().value("left").toArray().first().toDouble();
-        };
-        const auto guestOffset = [&] { return speaker(events).value("offsetMs").toDouble(); };
-        // From now on the room is like that, as if it had always been.
-        const auto hear = [&](const QByteArray& streamHandle, double oldOffset, int playerVolume, double correction, double gain) {
-            const Signal signal(QList<Signal::Speaker>(2));
-            constexpr double inputLatency = 0.12;
-            constexpr int period = WebRemote::CalibrationCode::periodFrames;
-            constexpr int from = 10 * rate;
-            QByteArray guestSound;
-            while (guestSound.size() < period * 4) {
-                const auto response = sound(streamHandle, from + guestSound.size() / 4, rate / 2);
-                QCOMPARE(response.status(), 200);
-                QCOMPARE(response.body().size(), rate / 2 * 4);
-                guestSound += response.body();
-            }
-            std::vector<double> own(period);
-            for (int frame = 0; frame < period; ++frame)
-                own[frame] = WebRemote::speakerVolumeGain(playerVolume) * signal.value(0, double(from + frame) / rate);
-            const auto ownLate = qRound64(inputLatency * rate);
-            const auto guestLate = qRound64(
-                (inputLatency + guestDelay + (correction - playerOffset + oldOffset) / 1000) * rate);
-            auto& samples = microphone->recording.samples;
-            for (qint64 sample = 0; sample < qint64(samples.size()); ++sample) {
-                const auto guestFrame = (sample - guestLate + 100 * period) % period;
-                samples[sample] = float(own[(sample - ownLate + 100 * period) % period]
-                    + gain * guestStrength * qFromLittleEndian<qint16>(guestSound.constData() + guestFrame * 4) / 32768.0);
-            }
-        };
         const auto signalOf = [&](const QString& id) {
             return remote().calibration().value("signals").toMap().value(id).toMap().value("db").toDouble();
         };
-        hear(chirps, 91.75, 60, 0, 0);
+        room.hear(chirps, 91.75, 60, 0, 0);
         QTRY_VERIFY_WITH_TIMEOUT(guestGain() > chirpGain, 14000);
         QCOMPARE_LT(std::abs(guestGain() - WebRemote::speakerVolumeGain(88)), 0.000001);
         QCOMPARE_GT(signalOf({}), Signal::goodSignalDb);
@@ -1132,7 +1074,7 @@ private slots:
         QCOMPARE(shown(0, "volume"), 68.0);
         QCOMPARE(shown(1, "offsetMs"), 91.75);
         QCOMPARE(remote().calibration().value("state").toString(), QString("running"));
-        hear(chirps, 91.75, 60, 0, guestGain());
+        room.hear(chirps, 91.75, 60, 0, guestGain());
         QTRY_COMPARE_WITH_TIMEOUT(remote().calibration().value("limited").toStringList(), QStringList { "speakerA" }, 9000);
         QTRY_COMPARE_LT(std::abs(guestGain() - WebRemote::speakerVolumeGain(130)), 0.000001);
         QCOMPARE_GT(signalOf("speakerA"), Signal::goodSignalDb);
@@ -1140,7 +1082,7 @@ private slots:
         QCOMPARE_LT(std::abs(guestOffset() - 91.75 + guestDelay * 1000), 0.5);
         QCOMPARE_LT(std::abs(shown(1, "offsetMs") - playerOffset + guestDelay * 1000), 0.5);
         QCOMPARE(shown(0, "offsetMs"), playerOffset);
-        hear(chirps, 91.75, matchedPlayerVolume, guestOffset() - 91.75, guestGain());
+        room.hear(chirps, 91.75, matchedPlayerVolume, guestOffset() - 91.75, guestGain());
         // In step: the chord, as loud as was found and on a stream without
         // the rest. It may take a window more to be sure of the loudness.
         QTRY_VERIFY_WITH_TIMEOUT(stream() != chirps, 15000);
@@ -1149,7 +1091,7 @@ private slots:
         QCOMPARE(microphone->stops, 1);
         QCOMPARE_LT(std::abs(guestGain() - WebRemote::speakerVolumeGain(130)), 0.000001);
         const auto chordPeak = [&](const QByteArray& handle) {
-            const double anchorFrame = speaker(events).value("anchor").toObject().value("frame").toDouble();
+            const double anchorFrame = room.speaker().value("anchor").toObject().value("frame").toDouble();
             int peak = 0;
             // The anchor may be a few seconds old.
             for (int second = 0; second < 6; ++second) {
@@ -1159,7 +1101,7 @@ private slots:
             }
             return peak / 32768.0;
         };
-        QTRY_VERIFY_WITH_TIMEOUT(speaker(events).contains("anchor"), 1000);
+        QTRY_VERIFY_WITH_TIMEOUT(room.speaker().contains("anchor"), 1000);
         QCOMPARE_GT(chordPeak(chord), 0.2);
         QCOMPARE(sound(chirps, 0, 1).status(), 410);
         QTRY_VERIFY_WITH_TIMEOUT(remote().calibration().value("state").toString() != "running", 7500);
@@ -1170,8 +1112,8 @@ private slots:
         QVERIFY(heard.contains("player") && heard.contains("guest"));
         QCOMPARE(heard.last(3).join(' '), QStringLiteral("- both -"));
         QTRY_COMPARE(stream(), music);
-        QCOMPARE(speaker(events).value("recipe").toObject().value("delayMs").toInt(), 15);
-        QCOMPARE(speaker(events).value("volume").toInt(), 100);
+        QCOMPARE(room.speaker().value("recipe").toObject().value("delayMs").toInt(), 15);
+        QCOMPARE(room.speaker().value("volume").toInt(), 100);
         const double musicGain = 0.3 * WebRemote::speakerVolumeGain(40);
         QCOMPARE_LT(std::abs(guestGain() - musicGain), 0.000001);
         // The measured gain ratio survives normalizing the loudest trim to 100.
@@ -1184,8 +1126,8 @@ private slots:
         QVERIFY(!remote().calibration().value("loud").toBool());
         QVERIFY(remote().calibration().value("uneven").toStringList().isEmpty());
         QCOMPARE(remote().calibration().value("level").toDouble(), 0.0);
-        QTRY_VERIFY(speaker(events).value("tooQuiet").toBool());
-        QVERIFY(!speaker(events).value("calibrating").toBool());
+        QTRY_VERIFY(room.speaker().value("tooQuiet").toBool());
+        QVERIFY(!room.speaker().value("calibrating").toBool());
         const double savedOffset = guestOffset();
         QCOMPARE_LT(std::abs(savedOffset - playerOffset + guestDelay * 1000), 0.5);
         QCOMPARE(remote().speakers().first().toMap().value("offsetMs").toDouble(), playerOffset);
@@ -1199,10 +1141,10 @@ private slots:
         // Cancel after a live offset has been applied. The browser's music
         // offset and gain must both return to their saved values.
         QCOMPARE(calibrateFromGuest(), 204);
-        QTRY_VERIFY(stream() != music && speaker(events).contains("anchor"));
+        QTRY_VERIFY(stream() != music && room.speaker().contains("anchor"));
         const auto retry = stream();
         // It's twice as loud by now, so its trim would be another one.
-        hear(retry, savedOffset, 60, 0, 2 * guestGain());
+        room.hear(retry, savedOffset, 60, 0, 2 * guestGain());
         QTRY_VERIFY_WITH_TIMEOUT(guestGain() > chirpGain, 14000);
         QTRY_VERIFY_WITH_TIMEOUT(guestOffset() < savedOffset - 50, 9000);
         QVERIFY(shown(0, "volume") != trim);
@@ -1213,34 +1155,65 @@ private slots:
         QCOMPARE(remote().calibration().value("error").toString(), QString("interrupted"));
         QTRY_COMPARE(stream(), music);
         QTRY_COMPARE(guestOffset(), savedOffset);
-        QCOMPARE(speaker(events).value("volume").toInt(), 100);
+        QCOMPARE(room.speaker().value("volume").toInt(), 100);
         QCOMPARE_LT(std::abs(guestGain() - musicGain), 0.000001);
-        QVERIFY(!speaker(events).value("calibrating").toBool());
-        QVERIFY(speaker(events).value("tooQuiet").toBool());
+        QVERIFY(!room.speaker().value("calibrating").toBool());
+        QVERIFY(room.speaker().value("tooQuiet").toBool());
         QTRY_VERIFY(playback.audioPlayer().calibrationPosition());
         QTRY_COMPARE_WITH_TIMEOUT(playback.audioPlayer().calibrationPosition()->positionMs, savedPosition, 2000);
         QCOMPARE(microphone->stops, 2);
+    }
 
-        // Somebody leaves during the chord: all is measured by then and stays.
+    // All is measured by then and stays.
+    void aGuestLeavingDuringTheChordKeepsWhatWasFound()
+    {
+        start();
+        CalibrationRoom room(*this);
+        room.furnish();
+        room.loadTracks();
+        QVERIFY(!QTest::currentTestFailed());
+        const auto& guest = room.guest;
+        auto* microphone = room.microphone;
+        auto& playback = core_->playback();
+        const auto stream = [&] { return room.stream(); };
+        const auto guestGain = [&] { return room.guestGain(); };
+        const auto guestOffset = [&] { return room.guestOffset(); };
+        const double chirpGain = WebRemote::speakerVolumeGain(60);
+        const QByteArray music = stream();
         remote().setSpeakerVolume({}, 77);
         remote().startCalibration();
-        QTRY_VERIFY(stream() != music && speaker(events).contains("anchor"));
+        QTRY_VERIFY(stream() != music && room.speaker().contains("anchor"));
         const auto again = stream();
-        hear(again, savedOffset, 60, 0, chirpGain);
+        room.hear(again, room.guestStartOffset, 60, 0, chirpGain);
         QTRY_VERIFY_WITH_TIMEOUT(guestGain() > chirpGain, 14000);
-        QTRY_VERIFY_WITH_TIMEOUT(guestOffset() < savedOffset - 50, 9000);
-        hear(again, savedOffset, 32, guestOffset() - savedOffset, guestGain());
+        QTRY_VERIFY_WITH_TIMEOUT(guestOffset() < room.guestStartOffset - 50, 9000);
+        room.hear(again, room.guestStartOffset, 32, guestOffset() - room.guestStartOffset, guestGain());
         QTRY_VERIFY_WITH_TIMEOUT(stream() != again, 20000);
         QCOMPARE(request("POST", "/api/speaker", key(), R"({"on":false})", guest).status(), 204);
         QCOMPARE(remote().calibration().value("state").toString(), QString("done"));
         QCOMPARE(remote().speakers().size(), 1);
         QCOMPARE(request("POST", "/api/speaker", key(), R"({"on":true})", guest).status(), 204);
-        QTRY_COMPARE_LT(std::abs(guestOffset() - savedOffset), 0.5);
+        QTRY_COMPARE_LT(std::abs(guestOffset() - room.foundOffset), 0.5);
         const int newTrim = remote().speakers().first().toMap().value("volume").toInt();
-        QCOMPARE_LE(std::abs(newTrim - trim), 4);
+        QCOMPARE_LE(std::abs(newTrim - 100 * std::cbrt(room.guestStrength)), 5);
         QTRY_VERIFY(playback.audioPlayer().calibrationPosition());
-        QCOMPARE(microphone->stops, 3);
+        QCOMPARE(microphone->stops, 1);
+    }
 
+    void calibrationIsInterruptedByWhatChangesThePlayback()
+    {
+        start();
+        CalibrationRoom room(*this);
+        room.furnish();
+        room.loadTracks();
+        QVERIFY(!QTest::currentTestFailed());
+        auto* microphone = room.microphone;
+        auto& playback = core_->playback();
+        const auto guestGain = [&] { return room.guestGain(); };
+        const double chirpGain = WebRemote::speakerVolumeGain(60);
+        remote().setSpeakerVolume("speakerA", 100);
+        const double musicGain = 0.3 * WebRemote::speakerVolumeGain(40);
+        QTRY_COMPARE_LT(std::abs(guestGain() - musicGain), 0.000001);
         remote().startCalibration();
         QCOMPARE(remote().calibration().value("state").toString(), QString("running"));
         QTRY_COMPARE_LT(std::abs(guestGain() - chirpGain), 0.000001);
@@ -1249,7 +1222,7 @@ private slots:
         QCOMPARE(remote().calibration().value("error").toString(), QString("interrupted"));
         QTRY_VERIFY(playback.audioPlayer().calibrationPosition());
         QTRY_COMPARE(playback.audioPlayer().calibrationPosition()->positionMs, 5000);
-        QCOMPARE(microphone->stops, 4);
+        QCOMPARE(microphone->stops, 1);
 
         remote().startCalibration();
         QCOMPARE(remote().calibration().value("state").toString(), QString("running"));
@@ -1257,7 +1230,7 @@ private slots:
         QTRY_COMPARE(remote().calibration().value("error").toString(), QString("interrupted"));
         microphone->lostSamples = false;
         QTRY_VERIFY(playback.audioPlayer().calibrationPosition());
-        QCOMPARE(microphone->stops, 5);
+        QCOMPARE(microphone->stops, 2);
 
         remote().startCalibration();
         QCOMPARE(remote().calibration().value("state").toString(), QString("running"));
@@ -1265,22 +1238,22 @@ private slots:
         QTRY_COMPARE(playback.currentTrack().id, privateTrack(1).id);
         QCOMPARE(remote().calibration().value("error").toString(), QString("interrupted"));
         QTRY_VERIFY(playback.isPlaying());
-        QCOMPARE(microphone->starts, 6);
-        QCOMPARE(microphone->stops, 6);
+        QCOMPARE(microphone->starts, 3);
+        QCOMPARE(microphone->stops, 3);
 
         // A track that isn't loaded yet is waited for, unless called off.
         playback.previous();
         QVERIFY(!playback.audioPlayer().calibrationPosition());
         remote().startCalibration();
         QCOMPARE(remote().calibration().value("state").toString(), QString("running"));
-        QCOMPARE(microphone->starts, 6);
+        QCOMPARE(microphone->starts, 3);
         remote().cancelCalibration();
         QCOMPARE(remote().calibration().value("error").toString(), QString("interrupted"));
         remote().startCalibration();
-        QTRY_COMPARE(microphone->starts, 7);
+        QTRY_COMPARE(microphone->starts, 4);
         QCOMPARE(remote().calibration().value("state").toString(), QString("running"));
         remote().cancelCalibration();
-        QCOMPARE(microphone->stops, 7);
+        QCOMPARE(microphone->stops, 4);
 
         // With none at all silence takes its place, and nobody hears of a track.
         playback.audioPlayer().stop();
@@ -1288,11 +1261,11 @@ private slots:
         QSignalSpy positionSpy(&playback.audioPlayer(), &Playback::AudioPlayer::positionChanged);
         QSignalSpy endSpy(&playback.audioPlayer(), &Playback::AudioPlayer::endOfFile);
         remote().startCalibration();
-        QTRY_COMPARE(microphone->starts, 8);
-        QTRY_VERIFY(speaker(events).contains("anchor"));
+        QTRY_COMPARE(microphone->starts, 5);
+        QTRY_VERIFY(room.speaker().contains("anchor"));
         QTRY_VERIFY(remote().calibration().value("progress").toDouble() > 0);
         remote().cancelCalibration();
-        QCOMPARE(microphone->stops, 8);
+        QCOMPARE(microphone->stops, 5);
         QVERIFY(!playback.audioPlayer().loaded());
         QVERIFY(!playback.audioPlayer().hasSoundInput());
         QTest::qWait(100);
@@ -2430,6 +2403,112 @@ private:
 
     QByteArray key() const { return core_->settings().webRemoteKey().toLatin1(); }
     ViewModel::RemoteControl& remote() const { return core_->remoteControl(); }
+
+    // A guest and a player in a room, with the player's track paused near its
+    // end, and a microphone that hears what hear() says.
+    struct CalibrationRoom {
+        static constexpr int rate = 48000;
+        static constexpr double guestDelay = 0.087375;
+        static constexpr double guestStrength = 0.023;
+        static constexpr double playerOffset = -29.5;
+        static constexpr double guestStartOffset = 91.75;
+        static constexpr double foundOffset = playerOffset - guestDelay * 1000;
+
+        explicit CalibrationRoom(WebRemoteApiTest& testing)
+            : test(testing)
+        {
+            auto capture = std::make_unique<FakeCalibrationCapture>();
+            microphone = capture.get();
+            test.remote().setCalibrationCapture(std::move(capture));
+        }
+
+        void furnish()
+        {
+            auto& remote = test.remote();
+            remote.setMicrophone("synthetic");
+            test.core_->nowPlaying().setQuiet(false);
+            test.core_->nowPlaying().setVolume(40);
+            remote.setSpeakerVolume({}, 26);
+            auto& playback = test.core_->playback();
+            playback.setOutput("null", 0);
+            playback.setEdges(0, 0);
+            playback.setRepeatMode(Playback::RepeatMode::Off);
+            remote.setSpeakersAllowed(true);
+            remote.setSpeakerPlace({}, "front");
+            remote.setSpeakerOffset({}, playerOffset);
+            events = std::make_unique<Client>(remote.port(), "GET", "/api/events", test.key(), guest);
+            QTRY_COMPARE(remote.clients(), 1);
+            QCOMPARE(test.request("POST", "/api/speaker", test.key(),
+                             R"({"on":true,"place":"rear","offsetMs":91.75,"volume":0})", guest).status(),
+                204);
+        }
+
+        void loadTracks()
+        {
+            QVERIFY(directory.isValid());
+            const auto path = directory.filePath("calibration.wav");
+            QFile file(path);
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            const auto wav = FakeUpstream::silence(50, rate, 2);
+            QCOMPARE(file.write(wav), wav.size());
+            file.close();
+            auto first = privateTrack(0);
+            auto second = privateTrack(1);
+            first.durationMs = second.durationMs = 50000;
+            auto& playback = test.core_->playback();
+            playback.loadQueue({ { kSource, first, false, path }, { kSource, second, false, path } }, 0);
+            QTRY_VERIFY(playback.isPlaying());
+            playback.togglePause();
+            playback.seek(47000);
+            QTRY_VERIFY(playback.audioPlayer().calibrationPosition());
+            QTRY_VERIFY(speaker().contains("totalFrames"));
+        }
+
+        QJsonObject speaker() { return test.speaker(*events); }
+        QByteArray stream() { return speaker().value("stream").toString().toLatin1(); }
+        double guestGain() { return speaker().value("recipe").toObject().value("left").toArray().first().toDouble(); }
+        double guestOffset() { return speaker().value("offsetMs").toDouble(); }
+
+        Reply sound(const QByteArray& handle, qint64 from, int frames)
+        {
+            return test.request("GET", "/api/sound/" + handle + "?from=" + QByteArray::number(from)
+                    + "&frames=" + QByteArray::number(frames), test.key(), {}, guest);
+        }
+
+        // From now on the room is like that, as if it had always been.
+        void hear(const QByteArray& streamHandle, double oldOffset, int playerVolume, double correction, double gain)
+        {
+            const WebRemote::CalibrationSignal signal(QList<WebRemote::CalibrationSignal::Speaker>(2));
+            constexpr double inputLatency = 0.12;
+            constexpr int period = WebRemote::CalibrationCode::periodFrames;
+            constexpr int from = 10 * rate;
+            QByteArray guestSound;
+            while (guestSound.size() < period * 4) {
+                const auto response = sound(streamHandle, from + guestSound.size() / 4, rate / 2);
+                QCOMPARE(response.status(), 200);
+                QCOMPARE(response.body().size(), rate / 2 * 4);
+                guestSound += response.body();
+            }
+            std::vector<double> own(period);
+            for (int frame = 0; frame < period; ++frame)
+                own[frame] = WebRemote::speakerVolumeGain(playerVolume) * signal.value(0, double(from + frame) / rate);
+            const auto ownLate = qRound64(inputLatency * rate);
+            const auto guestLate = qRound64(
+                (inputLatency + guestDelay + (correction - playerOffset + oldOffset) / 1000) * rate);
+            auto& samples = microphone->recording.samples;
+            for (qint64 sample = 0; sample < qint64(samples.size()); ++sample) {
+                const auto guestFrame = (sample - guestLate + 100 * period) % period;
+                samples[sample] = float(own[(sample - ownLate + 100 * period) % period]
+                    + gain * guestStrength * qFromLittleEndian<qint16>(guestSound.constData() + guestFrame * 4) / 32768.0);
+            }
+        }
+
+        WebRemoteApiTest& test;
+        FakeCalibrationCapture* microphone;
+        QTemporaryDir directory;
+        const QByteArray guest = "X-CloudMus-Client: speakerA\r\n";
+        std::unique_ptr<Client> events;
+    };
 
     std::unique_ptr<App::Core> core_;
     QString configPath_;

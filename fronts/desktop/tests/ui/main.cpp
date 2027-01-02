@@ -1,11 +1,10 @@
 #include <QApplication>
 #include <QStandardPaths>
-#include <QTest>
 
 #include <cstring>
-#include <memory>
 
 #include "FakeBackend.h"
+#include "TestRunner.h"
 
 namespace Tests {
 QObject* makeAuthCardTest();
@@ -47,22 +46,18 @@ int main(int argc, char** argv)
             return Tests::runFakeBackend(argc - i - 1, argv + i + 1);
     }
 
+    Tests::useThrowawayHome();
     QApplication app(argc, argv);
     // Anything a test saves goes to throwaway locations, not the user's.
     QStandardPaths::setTestModeEnabled(true);
     // The same all the year round: the holidays come in the tests about them.
     qputenv("CLOUDMUS_HOLIDAY", "0");
-    int failures = 0;
-    for (auto make : { Tests::makeWindowHostTest, Tests::makeFocusTest, Tests::makeHotkeysPageTest,
+    return Tests::runTests({ Tests::makeWindowHostTest, Tests::makeFocusTest, Tests::makeHotkeysPageTest,
              Tests::makeBatteryPageTest, Tests::makeRemotePageTest, Tests::makeRemoteGuestsStripTest, Tests::makeSourcePageTest, Tests::makePreloadUiTest,
              Tests::makeCachingUiTest, Tests::makeAboutDialogTest,
              Tests::makeCoverArtCacheTest, Tests::makeDisabledLookTest, Tests::makeAutostartTest,
              Tests::makeToastNotifierTest, Tests::makeThemedToolTipTest, Tests::makeQrCodeViewTest,
              Tests::makeAmbientTickerTest, Tests::makeSettingsDialogTest, Tests::makeHoldToQuitTest,
              Tests::makeIntroductionOverlayTest, Tests::makeAuthCardTest, Tests::makeMenuPlacementTest, Tests::makeSearchPageTest, Tests::makeHeroPanelTest,
-             Tests::makeQueueEditingUiTest, Tests::makeSlideDeckTest, Tests::makeReleaseDialogsTest }) {
-        std::unique_ptr<QObject> test(make());
-        failures += QTest::qExec(test.get(), argc, argv);
-    }
-    return failures == 0 ? 0 : 1;
+             Tests::makeQueueEditingUiTest, Tests::makeSlideDeckTest, Tests::makeReleaseDialogsTest }, argc, argv);
 }

@@ -57,7 +57,7 @@ cmake --build fronts/mobile/build
 export CLOUDMUS_DEV_BACKENDS=1                 # the backends of this checkout
 fronts/mobile/build/cloudmus-mobile            # one process
 fronts/mobile/build/cloudmus-mobile --split    # core in its own process, as on Android
-ctest --test-dir fronts/mobile/build           # CLOUDMUS_MOBILE_SHOTS=<dir> saves screenshots
+ctest --test-dir fronts/mobile/build -j$(nproc)  # CLOUDMUS_MOBILE_SHOTS=<dir> saves screenshots
 ```
 
 Offscreen the tests draw in software, where shaders and effects show nothing

@@ -108,6 +108,11 @@ jobs:
             qt: 6.7.3
     env:
       QT_VERSION: ${{ matrix.qt }}
+      # Here and not in a front's CMake, so that both are cached. The precompiled
+      # headers are cacheable only with the sloppiness.
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CCACHE_SLOPPINESS: pch_defines,time_macros
     steps:
       - uses: actions/checkout@v7
 
@@ -164,12 +169,12 @@ jobs:
           pactl info
 
       # Offscreen: no display on the runner. The tests of mobile that need a
-      # real GPU draw in software there (docs/android.md). The time is for the
-      # core's and mobile's suites: each runs for more than ten minutes here.
+      # real GPU draw in software there (docs/android.md). Side by side, each
+      # with a home of its own (core/tests/TestRunner.h).
       - name: Test
         env:
           QT_QPA_PLATFORM: offscreen
           CLOUDMUS_DEV_BACKENDS: "1"
         run: |
           source .venv/bin/activate
-          ctest --test-dir build --output-on-failure --timeout 2400
+          ctest --test-dir build --output-on-failure --timeout 600 -j"$(nproc)"
