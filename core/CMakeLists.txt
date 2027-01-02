@@ -197,6 +197,21 @@ add_library(cloudmus-core STATIC
 )
 add_dependencies(cloudmus-core protocol_codegen_cpp)
 
+# The work on the sound itself is some fifteen times slower unoptimized: the
+# check under the music can't keep up in a debug build, nor can its tests.
+if(NOT MSVC)
+    set_source_files_properties(
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/CalibrationCode.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/CalibrationSignal.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/Fourier.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/HiddenCode.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/HiddenCodeSearch.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/MusicFrames.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/PlayedPace.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/WebRemote/SyncWindow.cpp
+        PROPERTIES COMPILE_OPTIONS "$<$<CONFIG:Debug>:-O2>" SKIP_PRECOMPILE_HEADERS ON)
+endif()
+
 # GCC 10 miscompiles our coroutines: a braced temporary inside a co_await
 # expression (`co_await f(Params { a, b })`) is destroyed twice, which
 # over-releases the QStrings in it and corrupts the heap much later, far
