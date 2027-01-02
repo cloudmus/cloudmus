@@ -1,11 +1,10 @@
 #include <QCoreApplication>
 #include <QStandardPaths>
-#include <QTest>
 
 #include <cstring>
-#include <memory>
 
 #include "FakeBackend.h"
+#include "TestRunner.h"
 
 namespace Tests {
 QObject* makeBrowseTest();
@@ -32,20 +31,16 @@ int main(int argc, char** argv)
     if (const int code = Tests::runCrashReporterChildIfAsked(argc, argv); code >= 0)
         return code;
 
+    Tests::useThrowawayHome();
     QCoreApplication app(argc, argv);
     // Anything a test saves goes to throwaway locations, not the user's.
     QStandardPaths::setTestModeEnabled(true);
-    int failures = 0;
-    for (auto make : { Tests::makeBrowseTest,
+    return Tests::runTests({ Tests::makeBrowseTest,
              Tests::makeBrowserSignInTest,
              Tests::makeCrashReporterTest,
              Tests::makeHotkeysTest,
              Tests::makeIntroductionTest,
              Tests::makeSingleInstanceTest,
              Tests::makeStarPromptTest,
-             Tests::makeUpdateTest }) {
-        std::unique_ptr<QObject> test(make());
-        failures += QTest::qExec(test.get(), argc, argv);
-    }
-    return failures == 0 ? 0 : 1;
+             Tests::makeUpdateTest }, argc, argv);
 }

@@ -66,6 +66,7 @@
 #include "QrImageProvider.h"
 #include "QrPicture.h"
 #include "QueueDrag.h"
+#include "TestRunner.h"
 #include "TestSupport.h"
 
 #include <QtQml/QQmlExtensionPlugin>
@@ -5896,8 +5897,9 @@ private slots:
         QTRY_COMPARE(results->property("count").toInt(), 6);
 
         // An artist opens on top, and back comes to the same page and query.
-        auto* tile = findItem(page, QStringLiteral("artistTile"));
-        QVERIFY(tile);
+        // (A tile comes before what it shows: the model is in another process.)
+        QQuickItem* tile = nullptr;
+        QTRY_VERIFY((tile = findItem(page, QStringLiteral("artistTile"))) && !tile->property("artistId").toString().isEmpty());
         QMetaObject::invokeMethod(tile, "clicked");
         QTRY_VERIFY(currentName().startsWith(QStringLiteral("artistPage")));
         QMetaObject::invokeMethod(stack, "close");
@@ -5906,8 +5908,8 @@ private slots:
         QCOMPARE(field->property("text").toString(), QStringLiteral("sea"));
         QVERIFY(!field->property("activeFocus").toBool());
         // An album too.
-        auto* album = findItem(page, QStringLiteral("albumTile"));
-        QVERIFY(album);
+        QQuickItem* album = nullptr;
+        QTRY_VERIFY((album = findItem(page, QStringLiteral("albumTile"))) && !album->property("playlistId").toString().isEmpty());
         QMetaObject::invokeMethod(album, "clicked");
         QTRY_VERIFY(currentName().startsWith(QStringLiteral("playlistScreen")));
         QTRY_VERIFY(backend.openEntries()->rowCount() > 0);
@@ -6268,8 +6270,8 @@ private slots:
         QVERIFY(stack);
         const QString shots = qEnvironmentVariable("CLOUDMUS_MOBILE_SHOTS");
         auto shot = [&](const QString& name) {
-            QTest::qWait(900);
             if (!shots.isEmpty()) {
+                QTest::qWait(900);
                 QDir().mkpath(shots);
                 window->grabWindow().save(QStringLiteral("%1/%2-%3.png").arg(shots, QTest::currentDataTag(), name));
             }
@@ -6430,6 +6432,13 @@ private slots:
         QVERIFY2(object, qPrintable(component.errorString()));
         auto* panel = qobject_cast<QQuickItem*>(object.get());
         QVERIFY(panel);
+        // It watches only in an app that's active, which takes a window.
+        QQuickWindow window;
+        window.resize(420, 700);
+        panel->setParentItem(window.contentItem());
+        window.show();
+        window.requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(&window));
         QTRY_VERIFY(core.pulseScreen().watching());
         auto* backdrop = panel->findChild<QQuickItem*>("welcomeClouds");
         QVERIFY(backdrop);
@@ -6482,8 +6491,9 @@ private slots:
         QVERIFY(stack);
         const QString shots = qEnvironmentVariable("CLOUDMUS_MOBILE_SHOTS");
         auto shot = [&](const char* name) {
-            QTest::qWait(700);
+            QTRY_VERIFY(!stack->property("busy").toBool());
             if (!shots.isEmpty()) {
+                QTest::qWait(700);
                 QDir().mkpath(shots);
                 window->grabWindow().save(QStringLiteral("%1/%2-%3.png").arg(shots, QTest::currentDataTag(), name));
             }
@@ -6636,8 +6646,9 @@ private slots:
         QVERIFY(playlist);
         const QString shots = qEnvironmentVariable("CLOUDMUS_MOBILE_SHOTS");
         auto shot = [&](const char* name) {
-            QTest::qWait(700); // transitions, async covers
+            QTRY_VERIFY(!stack->property("busy").toBool());
             if (!shots.isEmpty()) {
+                QTest::qWait(700); // transitions, async covers
                 QDir().mkpath(shots);
                 window->grabWindow().save(QStringLiteral("%1/%2-%3.png").arg(shots, QTest::currentDataTag(), name));
             }
@@ -7827,6 +7838,15 @@ private slots:
         const QPoint at = onSwitch ? cell->mapToScene(QPointF(cell->width() - 40, cell->height() / 2)).toPoint()
                                    : cell->mapToScene(QPointF(80, cell->height() / 2)).toPoint();
         std::unique_ptr<QPointingDevice> finger(QTest::createTouchDevice());
+        // The flick over, and a moment for a tap that comes late.
+        const auto still = [&]() {
+            QTest::qWait(50);
+            for (auto* view = cell->parentItem(); view; view = view->parentItem()) {
+                if (view->property("contentY").isValid())
+                    QTRY_VERIFY(!view->property("moving").toBool());
+            }
+            QTest::qWait(50);
+        };
         const auto swipe = [&](std::initializer_list<int> path) {
             QTest::touchEvent(window, finger.get()).press(0, at, window);
             int y = 0;
@@ -7838,7 +7858,7 @@ private slots:
                 }
             }
             QTest::touchEvent(window, finger.get()).release(0, at + QPoint(0, y), window);
-            QTest::qWait(700); // the flick is over
+            still();
         };
         for (const auto& path : { std::initializer_list<int> { -20 }, { 20 }, { -100 }, { 100 }, { -40, 0 }, { 40, 0 } }) {
             swipe(path);
@@ -7863,7 +7883,7 @@ private slots:
                 QTest::qWait(60);
                 QVERIFY2(window->property("toggles").toInt() == 0, qPrintable(QStringLiteral("thrown by %1").arg(step * way)));
             }
-            QTest::qWait(900);
+            still();
         }
         const auto taken = [&]() {
             const int count = window->property("toggles").toInt();
@@ -7892,7 +7912,7 @@ private slots:
                 QTest::touchEvent(window, finger.get()).move(0, at + QPoint(0, way * 5 * i), window);
             }
             QTest::touchEvent(window, finger.get()).release(0, at + QPoint(0, way * 20), window);
-            QTest::qWait(700);
+            still();
             shortOnes += taken();
         }
         // A touch that only stops the page.
@@ -7910,7 +7930,7 @@ private slots:
                 QTest::touchEvent(window, finger.get()).press(0, now, window);
                 QTest::qWait(60);
                 QTest::touchEvent(window, finger.get()).release(0, now, window);
-                QTest::qWait(700);
+                still();
                 stopped += taken();
                 for (auto* view = cell->parentItem(); view; view = view->parentItem()) {
                     if (view->property("contentY").isValid())
@@ -10181,6 +10201,7 @@ int main(int argc, char** argv)
     // The texts the tests look for are English, whatever the machine speaks.
     qputenv("LC_ALL", "en_US.UTF-8");
     qunsetenv("LANGUAGE");
+    Tests::useThrowawayHome();
     QGuiApplication app(argc, argv);
     QCoreApplication::setOrganizationName(QStringLiteral("cloudmus-tests"));
     QCoreApplication::setApplicationName(QStringLiteral("cloudmus-mobile-tests"));
@@ -10189,8 +10210,7 @@ int main(int argc, char** argv)
     // The same all the year round: the holidays come in the tests about them.
     qputenv("CLOUDMUS_HOLIDAY", "0");
     qputenv("CLOUDMUS_UPDATE_FROM", kVersion);
-    SharedCoreTest test;
-    return QTest::qExec(&test, argc, argv);
+    return Tests::runTests({ []() -> QObject* { return new SharedCoreTest; } }, argc, argv);
 }
 
 #include "SharedCoreTest.moc"

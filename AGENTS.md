@@ -110,8 +110,8 @@ On review look across all the parts for:
 - defensive checks in place of a contract, and leftovers of an earlier try;
 - a request taken too literally (the presets a setting offers turned into
   the only values the code accepts);
-- parts that touched the same file, or ran tests against shared state
-  (`~/.qttest/config`, build dirs, Gradle daemons) at the same time;
+- parts that touched the same file, or shared state (build dirs, Gradle
+  daemons) at the same time;
 - build dirs, symlinks or copied `.env.local` left in a worktree;
 - "verified" for what couldn't be run here (macOS, a real Windows, the
   device): say so instead.

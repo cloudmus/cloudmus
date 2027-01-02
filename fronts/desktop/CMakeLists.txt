@@ -627,7 +627,7 @@ add_executable(cloudmus-qt-tests
 target_link_libraries(cloudmus-qt-tests PRIVATE cloudmus-desktop-core cloudmus-core-test-support Qt6::Test)
 # CrashReporterTest checks that a crash report names the crashing function.
 set_target_properties(cloudmus-qt-tests PROPERTIES ENABLE_EXPORTS ON)
-add_test(NAME cloudmus-qt-tests COMMAND cloudmus-qt-tests)
+cloudmus_add_tests(cloudmus-qt-tests)
 
 # The window's own tests — widgets, run without a screen (offscreen).
 add_executable(cloudmus-qt-ui-tests
@@ -671,6 +671,5 @@ target_include_directories(cloudmus-qt-ui-tests PRIVATE tests)
 # The slides' real texts, for the dialogs to be tried with every language.
 target_compile_definitions(cloudmus-qt-ui-tests PRIVATE CLOUDMUS_HIGHLIGHTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../highlights")
 target_link_libraries(cloudmus-qt-ui-tests PRIVATE cloudmus-ui cloudmus-core-test-support Qt6::Test)
-add_test(NAME cloudmus-qt-ui-tests COMMAND cloudmus-qt-ui-tests)
-set_tests_properties(cloudmus-qt-ui-tests PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
+cloudmus_add_tests(cloudmus-qt-ui-tests ENVIRONMENT QT_QPA_PLATFORM=offscreen)
 endif()

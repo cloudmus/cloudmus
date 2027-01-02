@@ -1,11 +1,10 @@
 #include <QCoreApplication>
 #include <QStandardPaths>
-#include <QTest>
 
 #include <cstring>
-#include <memory>
 
 #include "FakeBackend.h"
+#include "TestRunner.h"
 
 namespace Tests {
 QObject* makeActivePlaylistTest();
@@ -74,11 +73,11 @@ int main(int argc, char** argv)
             return Tests::runFakeBackend(argc - i - 1, argv + i + 1);
     }
 
+    Tests::useThrowawayHome();
     QCoreApplication app(argc, argv);
     // Anything a test saves goes to throwaway locations, not the user's.
     QStandardPaths::setTestModeEnabled(true);
-    int failures = 0;
-    for (auto make : { Tests::makeActivePlaylistTest, Tests::makeAlbumAboutTest,
+    return Tests::runTests({ Tests::makeActivePlaylistTest, Tests::makeAlbumAboutTest,
              Tests::makeAnalyticsTest,
              Tests::makeAudioFileProbeTest,
              Tests::makeAudioPulseTest,
@@ -131,9 +130,5 @@ int main(int argc, char** argv)
              Tests::makeUpdateScreenTest,
              Tests::makeWebRemoteAccessTest,
              Tests::makeWebRemoteApiTest,
-             Tests::makeWebRemoteServerTest }) {
-        std::unique_ptr<QObject> test(make());
-        failures += QTest::qExec(test.get(), argc, argv);
-    }
-    return failures == 0 ? 0 : 1;
+             Tests::makeWebRemoteServerTest }, argc, argv);
 }

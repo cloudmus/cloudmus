@@ -7,7 +7,7 @@ On top of the root `AGENTS.md`.
 ```bash
 cmake -S fronts/desktop -B fronts/desktop/build && cmake --build fronts/desktop/build
 CLOUDMUS_DEV_BACKENDS=1 ./fronts/desktop/build/bin/cloudmus-qt
-ctest --test-dir fronts/desktop/build
+ctest --test-dir fronts/desktop/build -j$(nproc)
 ```
 
 On macOS the app is `build/bin/CloudMus.app` (run

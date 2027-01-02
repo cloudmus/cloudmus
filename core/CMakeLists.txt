@@ -438,10 +438,50 @@ if(BUILD_TESTING AND NOT ANDROID)
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/FakeBackend.h
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/FakeUpstream.h
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/LottieSample.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/TestRunner.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/TestRunner.h
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/TestSupport.h
     )
     target_include_directories(cloudmus-core-test-support PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/tests)
     target_link_libraries(cloudmus-core-test-support PUBLIC cloudmus-core Qt6::Test)
+
+    # Gives ctest a test binary in parts, which `ctest -j` runs side by side:
+    # one per XTest.cpp, its class being XTest. SPLIT names the classes too long
+    # for that, each followed by the number of parts to cut it into. CLASSES
+    # takes the place of the files' names. Run by hand without arguments, the
+    # binary runs them all.
+    function(cloudmus_add_tests target)
+        cmake_parse_arguments(arg "" "" "CLASSES;SPLIT;ENVIRONMENT" ${ARGN})
+        set(classes ${arg_CLASSES})
+        if(NOT classes)
+            get_target_property(sources ${target} SOURCES)
+            list(FILTER sources INCLUDE REGEX "Test\\.cpp$")
+            foreach(source ${sources})
+                cmake_path(GET source STEM class)
+                list(APPEND classes ${class})
+            endforeach()
+        endif()
+        set(tests)
+        foreach(class ${classes})
+            list(FIND arg_SPLIT ${class} at)
+            if(at EQUAL -1)
+                add_test(NAME ${target}.${class} COMMAND ${target} --only ${class})
+                list(APPEND tests ${target}.${class})
+                continue()
+            endif()
+            math(EXPR at "${at} + 1")
+            list(GET arg_SPLIT ${at} parts)
+            foreach(part RANGE 1 ${parts})
+                add_test(NAME ${target}.${class}.${part} COMMAND ${target} --only ${class} --part ${part}/${parts})
+                list(APPEND tests ${target}.${class}.${part})
+            endforeach()
+        endforeach()
+        set_tests_properties(${tests} PROPERTIES ENVIRONMENT "${arg_ENVIRONMENT}")
+        # Without a home of their own (TestRunner.h) they'd share their files.
+        if(WIN32)
+            set_tests_properties(${tests} PROPERTIES RESOURCE_LOCK cloudmus-test-home)
+        endif()
+    endfunction()
 
     if(CLOUDMUS_BUILD_CORE_TESTS)
         add_executable(cloudmus-core-tests
@@ -503,10 +543,15 @@ if(BUILD_TESTING AND NOT ANDROID)
             tests/WebRemoteServerTest.cpp
         )
         target_link_libraries(cloudmus-core-tests PRIVATE cloudmus-core-test-support)
+        # These make minutes of sound to listen to.
+        if(NOT MSVC)
+            set_source_files_properties(tests/CalibrationSignalTest.cpp tests/CalibrationTuningTest.cpp
+                tests/HiddenCodeTest.cpp PROPERTIES COMPILE_OPTIONS "$<$<CONFIG:Debug>:-O2>")
+        endif()
         # Looks again into what the check under the music kept (docs/development.md).
         add_executable(cloudmus-sync-lab tools/SyncLab.cpp)
         target_link_libraries(cloudmus-sync-lab PRIVATE cloudmus-core)
         # The test files' own directory: TrackFileTest finds data/ by it.
-        add_test(NAME cloudmus-core-tests COMMAND cloudmus-core-tests)
+        cloudmus_add_tests(cloudmus-core-tests SPLIT HiddenCodeTest 7 WebRemoteApiTest 6)
     endif()
 endif()
